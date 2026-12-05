@@ -1,0 +1,224 @@
+[gd_scene load_steps=23 format=3 uid="uid://o41cw3p5d3tl"]
+
+[ext_resource type="Script" path="res://gd/game/interface/soldier/PrisonerBox.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://ctfu6xfe2pjum" path="res://resource/button/prisoner_drawer.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://bfoqdvhvlcg8u" path="res://resource/icon/soldier_tag.png" id="4"]
+[ext_resource type="PackedScene" uid="uid://3umhi88e31qi" path="res://tscn/baseModule/button/CommonButton.tscn" id="5"]
+[ext_resource type="Texture2D" uid="uid://dtcg7xvvauhkx" path="res://resource/icon/smallIcon/to_right_icon_26.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://dq2n8cun62pad" path="res://resource/icon/sell_all_icon_30.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://bqqhogtauh3t" path="res://resource/icon/delete_icon.png" id="8"]
+[ext_resource type="Texture2D" uid="uid://jcb4r74nax2p" path="res://resource/icon/delete_all_icon.png" id="9"]
+[ext_resource type="Texture2D" uid="uid://bb5ajgd7te6p3" path="res://resource/icon/prisoner_door_icon_32.png" id="10"]
+[ext_resource type="Texture2D" uid="uid://cfafscbjk300s" path="res://resource/icon/prisoner_door_all_icon_32.png" id="11"]
+[ext_resource type="Texture2D" uid="uid://b20kc7iadutu3" path="res://resource/icon/surrender_icon_30.png" id="12"]
+[ext_resource type="Texture2D" uid="uid://cjfhcclr420l2" path="res://resource/icon/surrender_all_icon_30.png" id="13"]
+[ext_resource type="PackedScene" uid="uid://bct6pqli2iyph" path="res://tscn/baseModule/BaseTextureButton.tscn" id="14"]
+[ext_resource type="Texture2D" uid="uid://dmqgf4a6m6vd7" path="res://resource/button/prisoner_button.png" id="15"]
+[ext_resource type="Texture2D" uid="uid://dl4n5p0db0k6" path="res://resource/button/prisoner_button_p.png" id="16"]
+[ext_resource type="Texture2D" uid="uid://bq2j7tx0yvllg" path="res://resource/icon/prisoner_door_icon_45.png" id="17"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="18"]
+[ext_resource type="PackedScene" uid="uid://7brakiim22q0" path="res://tscn/game/interface/other/FadeInAndOutText.tscn" id="19"]
+[ext_resource type="PackedScene" uid="uid://k2cutry5ttq2" path="res://tscn/game/soldier/AvatarWB.tscn" id="20"]
+[ext_resource type="Texture2D" uid="uid://dsitc3byxsm1r" path="res://resource/icon/star_icon_18.png" id="21"]
+[ext_resource type="Texture2D" uid="uid://dsr54acn85x6s" path="res://resource/icon/smallIcon/money_icon_16.png" id="22"]
+
+[node name="PrisonerBox" type="Control"]
+custom_minimum_size = Vector2(696, 72)
+layout_mode = 3
+anchors_preset = 0
+offset_left = -320.0
+offset_right = 376.0
+offset_bottom = 72.0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="DrawerRoot" parent="." instance=ExtResource("2")]
+layout_mode = 0
+offset_left = 320.0
+offset_right = 684.0
+offset_bottom = 72.0
+texture = ExtResource("3")
+expand_mode = 0
+
+[node name="SoldierTag" parent="DrawerRoot" instance=ExtResource("2")]
+layout_mode = 0
+offset_left = 2.0
+offset_top = 6.0
+offset_right = 2.0
+offset_bottom = 6.0
+texture = ExtResource("4")
+
+[node name="FuncButtonRoot" type="HBoxContainer" parent="DrawerRoot"]
+layout_mode = 0
+offset_left = 28.0
+offset_top = 4.0
+offset_right = 308.0
+offset_bottom = 68.0
+theme_override_constants/separation = 8
+
+[node name="SellButton" parent="DrawerRoot/FuncButtonRoot" instance=ExtResource("5")]
+visible = false
+layout_mode = 2
+icon = ExtResource("6")
+
+[node name="SellAllButton" parent="DrawerRoot/FuncButtonRoot" instance=ExtResource("5")]
+visible = false
+layout_mode = 2
+icon = ExtResource("7")
+
+[node name="DeleteButton" parent="DrawerRoot/FuncButtonRoot" instance=ExtResource("5")]
+visible = false
+layout_mode = 2
+icon = ExtResource("8")
+
+[node name="DeleteAllButton" parent="DrawerRoot/FuncButtonRoot" instance=ExtResource("5")]
+visible = false
+layout_mode = 2
+icon = ExtResource("9")
+
+[node name="PrisonerButton" parent="DrawerRoot/FuncButtonRoot" instance=ExtResource("5")]
+layout_mode = 2
+icon = ExtResource("10")
+
+[node name="PrisonerAllButton" parent="DrawerRoot/FuncButtonRoot" instance=ExtResource("5")]
+layout_mode = 2
+icon = ExtResource("11")
+
+[node name="SurrenderButton" parent="DrawerRoot/FuncButtonRoot" instance=ExtResource("5")]
+layout_mode = 2
+icon = ExtResource("12")
+
+[node name="SurrenderAllButton" parent="DrawerRoot/FuncButtonRoot" instance=ExtResource("5")]
+layout_mode = 2
+icon = ExtResource("13")
+
+[node name="Button" parent="." instance=ExtResource("14")]
+layout_mode = 0
+offset_left = 336.0
+offset_right = 696.0
+offset_bottom = 72.0
+mouse_filter = 1
+texture_normal = ExtResource("15")
+texture_pressed = ExtResource("16")
+texture_hover = ExtResource("16")
+
+[node name="SoldierCountBackground" parent="Button" instance=ExtResource("2")]
+layout_mode = 0
+offset_left = 296.0
+offset_top = 10.0
+offset_right = 336.0
+offset_bottom = 58.0
+texture = ExtResource("17")
+expand_mode = 0
+
+[node name="Count" parent="Button/SoldierCountBackground" instance=ExtResource("18")]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 44.0
+theme_override_font_sizes/font_size = 20
+text = "100"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SurrenderRecruitmentCountBox" parent="Button/SoldierCountBackground" instance=ExtResource("19")]
+offset_left = 26.0
+offset_top = 30.0
+offset_right = 26.0
+offset_bottom = 30.0
+init_color = Color(0.27451, 0.607843, 0.470588, 1)
+
+[node name="AvatarWB" parent="." instance=ExtResource("20")]
+position = Vector2(372, 66)
+
+[node name="Horse" parent="AvatarWB" index="0"]
+region_rect = Rect2(0, 44, 128, 64)
+
+[node name="Harmour" parent="AvatarWB" index="1"]
+region_rect = Rect2(2.08165e-12, 44, 128, 64)
+
+[node name="BShield" parent="AvatarWB" index="2"]
+region_rect = Rect2(2.08165e-12, 44, 128, 64)
+
+[node name="Body" parent="AvatarWB" index="3"]
+region_rect = Rect2(0, 44, 128, 64)
+
+[node name="Hair" parent="AvatarWB" index="4"]
+region_rect = Rect2(0, 44, 128, 64)
+
+[node name="Armour" parent="AvatarWB" index="5"]
+region_rect = Rect2(0, 44, 128, 64)
+
+[node name="Helmet" parent="AvatarWB" index="6"]
+region_rect = Rect2(0, 44, 128, 64)
+
+[node name="ViceWeapon" parent="AvatarWB" index="7"]
+region_rect = Rect2(0, 44, 128, 64)
+
+[node name="MainWeapon" parent="AvatarWB" index="8"]
+region_rect = Rect2(0, 44, 128, 64)
+
+[node name="Name" parent="." instance=ExtResource("18")]
+layout_mode = 0
+offset_left = 416.0
+offset_right = 616.0
+offset_bottom = 40.0
+text = "皇家步兵"
+vertical_alignment = 1
+
+[node name="InfoBox" type="Node2D" parent="."]
+position = Vector2(416, 38)
+
+[node name="StarBox" type="Node2D" parent="InfoBox"]
+
+[node name="StarIcon" parent="InfoBox/StarBox" instance=ExtResource("2")]
+offset_right = 18.0
+offset_bottom = 24.0
+texture = ExtResource("21")
+stretch_mode = 3
+
+[node name="Key" parent="InfoBox/StarBox" instance=ExtResource("18")]
+visible = false
+offset_left = 80.0
+offset_top = 56.0
+offset_right = 123.0
+offset_bottom = 80.0
+text = "LV
+"
+vertical_alignment = 1
+
+[node name="Value" parent="InfoBox/StarBox" instance=ExtResource("18")]
+offset_left = 22.0
+offset_right = 65.0
+offset_bottom = 24.0
+text = "3"
+vertical_alignment = 1
+
+[node name="MoneyBox" type="Node2D" parent="InfoBox"]
+visible = false
+position = Vector2(50, 0)
+
+[node name="MoneyIcon" parent="InfoBox/MoneyBox" instance=ExtResource("2")]
+offset_right = 18.0
+offset_bottom = 24.0
+texture = ExtResource("22")
+stretch_mode = 3
+
+[node name="Value" parent="InfoBox/MoneyBox" instance=ExtResource("18")]
+offset_left = 22.0
+offset_right = 65.0
+offset_bottom = 24.0
+text = "100"
+vertical_alignment = 1
+
+[connection signal="custom_pressed" from="DrawerRoot/FuncButtonRoot/SellButton" to="." method="_on_sell_button_pressed"]
+[connection signal="custom_pressed" from="DrawerRoot/FuncButtonRoot/SellAllButton" to="." method="_on_sell_all_button_pressed"]
+[connection signal="custom_pressed" from="DrawerRoot/FuncButtonRoot/DeleteButton" to="." method="_on_delete_button_pressed"]
+[connection signal="custom_pressed" from="DrawerRoot/FuncButtonRoot/DeleteAllButton" to="." method="_on_delete_all_button_pressed"]
+[connection signal="custom_pressed" from="DrawerRoot/FuncButtonRoot/PrisonerButton" to="." method="_on_prisoner_button_pressed"]
+[connection signal="custom_pressed" from="DrawerRoot/FuncButtonRoot/PrisonerAllButton" to="." method="_on_prisoner_all_button_pressed"]
+[connection signal="custom_pressed" from="DrawerRoot/FuncButtonRoot/SurrenderButton" to="." method="_on_surrender_button_pressed"]
+[connection signal="custom_pressed" from="DrawerRoot/FuncButtonRoot/SurrenderAllButton" to="." method="_on_surrender_all_button_pressed"]
+[connection signal="custom_pressed" from="Button" to="." method="_on_button_pressed"]
+
+[editable path="AvatarWB"]

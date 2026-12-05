@@ -1,0 +1,98 @@
+[gd_scene load_steps=8 format=3 uid="uid://bv41htx1pq53e"]
+
+[ext_resource type="Script" path="res://gd/game/mw/PrisonerExchangeInterface.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://d1fwni3qttdf1" path="res://tscn/game/interface/ws/EGMoneyInterface.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://dvo4lvpyf4eh8" path="res://tscn/game/interface/soldier/PrisonerListInterface.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://ckay82s4ysrer" path="res://tscn/baseModule/BorderButtonM.tscn" id="4"]
+[ext_resource type="Texture2D" uid="uid://dq2n8cun62pad" path="res://resource/icon/sell_all_icon_30.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://0o5yfivdxyjn" path="res://resource/icon/restore_icon_32.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://8v8x4awae0ms" path="res://resource/icon/save_icon_32.png" id="7"]
+
+[node name="PrisonerExchangeInterface" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.392157)
+
+[node name="EGMoneyInterface" parent="." instance=ExtResource("2")]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -38.0
+offset_top = 264.0
+offset_right = -38.0
+offset_bottom = 264.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PrisonerListInterface" parent="." instance=ExtResource("3")]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 176.0
+offset_top = -336.0
+offset_right = 176.0
+offset_bottom = -336.0
+grow_horizontal = 2
+grow_vertical = 2
+title = "出售俘虏"
+need_init_surrender = false
+button_group_type = 2
+show_hero = false
+
+[node name="ButtonRoot" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 596.0
+offset_top = -288.0
+offset_right = 670.0
+offset_bottom = 310.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="SellAllButton" parent="ButtonRoot" instance=ExtResource("4")]
+layout_mode = 2
+icon = ExtResource("5")
+
+[node name="ResetButton" parent="ButtonRoot" instance=ExtResource("4")]
+layout_mode = 2
+icon = ExtResource("6")
+
+[node name="SaveButton" parent="ButtonRoot" instance=ExtResource("4")]
+visible = false
+layout_mode = 2
+icon = ExtResource("7")
+
+[node name="CloseButton" parent="ButtonRoot" instance=ExtResource("4")]
+layout_mode = 2
+
+[connection signal="sell_action_sign" from="PrisonerListInterface" to="." method="_on_prisoner_list_interface_sell_action_sign"]
+[connection signal="custom_pressed" from="ButtonRoot/SellAllButton" to="." method="_on_sell_all_button_pressed"]
+[connection signal="custom_pressed" from="ButtonRoot/ResetButton" to="." method="_on_reset_button_pressed"]
+[connection signal="custom_pressed" from="ButtonRoot/SaveButton" to="." method="_on_save_button_pressed"]
+[connection signal="custom_pressed" from="ButtonRoot/CloseButton" to="." method="_on_close_button_pressed"]

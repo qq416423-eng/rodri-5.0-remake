@@ -1,0 +1,43 @@
+[gd_scene load_steps=5 format=3 uid="uid://e05o1g2xhy5u"]
+
+[ext_resource type="PackedScene" uid="uid://clbl3t61uswn1" path="res://tscn/baseModule/BaseControl.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/interface/ws/BattleInfoBox.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="3"]
+[ext_resource type="Texture2D" uid="uid://cuej24iqybng1" path="res://resource/illustration/vs_icon.png" id="4"]
+
+[node name="BattleInfoBox" instance=ExtResource("1")]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2")
+
+[node name="LeftInfoRoot" type="VBoxContainer" parent="." index="0"]
+layout_mode = 0
+offset_left = -480.0
+offset_top = -336.0
+offset_right = -120.0
+offset_bottom = 336.0
+mouse_filter = 2
+alignment = 1
+
+[node name="RightInfoRoot" type="VBoxContainer" parent="." index="1"]
+layout_mode = 0
+offset_left = 128.0
+offset_top = -336.0
+offset_right = 488.0
+offset_bottom = 336.0
+mouse_filter = 2
+alignment = 1
+
+[node name="VSIcon" parent="." index="2" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = -96.0
+offset_top = -128.0
+offset_right = 96.0
+offset_bottom = 128.0
+texture = ExtResource("4")
+expand_mode = 0

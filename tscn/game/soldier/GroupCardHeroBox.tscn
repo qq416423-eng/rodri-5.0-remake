@@ -1,0 +1,42 @@
+[gd_scene load_steps=7 format=3 uid="uid://0llv1bpfnsa1"]
+
+[ext_resource type="Script" path="res://gd/game/soldier/GroupCardHeroBox.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://dxq73nj2nflks" path="res://resource/bs/ui/scene/group_card_hero_box_background.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://c348f4manehb5" path="res://resource/bs/ui/scene/group_card_hero_box_empty_effect.png" id="4"]
+[ext_resource type="PackedScene" uid="uid://dg75mxem56ey1" path="res://tscn/game/soldier/Avatar.tscn" id="5"]
+[ext_resource type="Texture2D" uid="uid://c6c0matwi3161" path="res://resource/bs/ui/scene/group_card_hero_hp_bar.png" id="6"]
+
+[node name="GroupCardHeroBox" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Background" parent="." instance=ExtResource("2")]
+layout_mode = 0
+offset_right = 36.0
+offset_bottom = 36.0
+texture = ExtResource("3")
+
+[node name="EmptyEffect" parent="." instance=ExtResource("2")]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 4.0
+offset_bottom = 4.0
+texture = ExtResource("4")
+
+[node name="Avatar" parent="." instance=ExtResource("5")]
+visible = false
+position = Vector2(18, 18)
+
+[node name="HeroHpBar" type="TextureProgressBar" parent="."]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 32.0
+offset_bottom = 32.0
+mouse_filter = 2
+fill_mode = 2
+texture_progress = ExtResource("6")

@@ -1,0 +1,18 @@
+[gd_scene load_steps=4 format=3 uid="uid://bhhnbr5350ruc"]
+
+[ext_resource type="PackedScene" uid="uid://p60mh3fj4rgm" path="res://tscn/baseModule/BaseTextureSelectButton.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://cd4w8svw05cyg" path="res://resource/button/unit_tree_button_c.png" id="2"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="3"]
+
+[node name="UnitTreeButton" instance=ExtResource("1")]
+texture_normal = ExtResource("2")
+
+[node name="Name" parent="." index="1" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 8.0
+offset_right = 176.0
+offset_bottom = 64.0
+text = "爱丽丝战斗女仆骑士"
+horizontal_alignment = 1
+autowrap_mode = 3

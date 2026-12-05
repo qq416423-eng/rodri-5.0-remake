@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3 uid="uid://cjjf6pw3hef2v"]
+
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://dqff25fmfvrca" path="res://resource/baseUI/line.png" id="2"]
+
+[node name="Line" instance=ExtResource("1")]
+offset_right = 64.0
+offset_bottom = 4.0
+texture = ExtResource("2")
+stretch_mode = 1

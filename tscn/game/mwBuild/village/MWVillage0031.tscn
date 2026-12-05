@@ -1,0 +1,60 @@
+[gd_scene load_steps=7 format=3 uid="uid://cdcb4wwl4kayl"]
+
+[ext_resource type="PackedScene" uid="uid://b36vfwtromyhh" path="res://tscn/game/mwBuild/MWLocationVillage.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://c1rju6wokyb34" path="res://resource/mw/localtion/village/village_0031.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://dglf82yb4qfto" path="res://resource/mw/localtion/village/village_0031_light.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://qruyeuvmnuyd" path="res://resource/mw/localtion/village/village_0031_s.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://dnqglfhqs0nxj" path="res://resource/mw/localtion/village/village_0031_v.png" id="5"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_effpv"]
+resource_local_to_scene = true
+animations = [{
+"frames": [],
+"loop": false,
+"name": &"animation",
+"speed": 5.0
+}]
+
+[node name="MWVillage0031" instance=ExtResource("1")]
+master_location_name = "MWCastle0007"
+
+[node name="Shape" parent="." index="0"]
+position = Vector2(-272, -280)
+
+[node name="Base" parent="Shape" index="0"]
+texture = ExtResource("2")
+
+[node name="WindowLight2" parent="Shape" index="1"]
+texture = ExtResource("3")
+
+[node name="SelectEffect" parent="Shape" index="2"]
+texture = ExtResource("4")
+
+[node name="ViewSelectEffect" parent="Shape" index="3"]
+texture = ExtResource("5")
+
+[node name="FocusEffect" parent="Shape" index="4"]
+texture = null
+
+[node name="AnimatedSprite" parent="Shape" index="6"]
+visible = false
+sprite_frames = SubResource("SpriteFrames_effpv")
+autoplay = ""
+frame_progress = 0.370158
+
+[node name="InfoRoot" parent="Shape" index="7"]
+position = Vector2(272, 192)
+
+[node name="EntranceRoot" parent="." index="1"]
+position = Vector2(-16, -32)
+
+[node name="EntrancePosition" parent="EntranceRoot" index="0"]
+position = Vector2(116, 70)
+
+[node name="CheckChooseArea" parent="." index="2"]
+offset_left = -64.0
+offset_top = -48.0
+offset_right = 64.0
+offset_bottom = 48.0
+
+[editable path="CheckChooseArea"]

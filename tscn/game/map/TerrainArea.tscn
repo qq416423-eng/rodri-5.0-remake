@@ -1,0 +1,19 @@
+[gd_scene load_steps=2 format=3 uid="uid://dhtm16pxywm57"]
+
+[ext_resource type="Script" path="res://gd/game/map/TerrainArea.gd" id="1"]
+
+[node name="TerrainArea" type="CollisionPolygon2D"]
+polygon = PackedVector2Array(0, 0, 128, 0, 128, 128, 0, 128)
+script = ExtResource("1")
+
+[node name="Area2D" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 33
+monitorable = false
+
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="Area2D"]
+
+[connection signal="area_entered" from="Area2D" to="." method="_on_area_2d_area_entered"]
+[connection signal="area_exited" from="Area2D" to="." method="_on_area_2d_area_exited"]
+[connection signal="body_entered" from="Area2D" to="." method="_on_area_2d_body_entered"]
+[connection signal="body_exited" from="Area2D" to="." method="_on_area_2d_body_exited"]

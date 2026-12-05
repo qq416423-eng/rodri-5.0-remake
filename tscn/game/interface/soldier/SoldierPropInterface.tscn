@@ -1,0 +1,1419 @@
+[gd_scene load_steps=11 format=3 uid="uid://b5pofka3iyd1m"]
+
+[ext_resource type="Script" path="res://gd/game/interface/soldier/SoldierPropInterface.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://byosv5xyusqf4" path="res://tscn/game/interface/base/BIMessageTitleFrame.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="3"]
+[ext_resource type="Texture2D" uid="uid://3tkuvq8h8db" path="res://resource/icon/smallIcon/persion_icon_16.png" id="4"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="5"]
+[ext_resource type="Theme" uid="uid://lkpvpjnml427" path="res://tres/fontTheme/font_3.tres" id="6"]
+[ext_resource type="Texture2D" uid="uid://lghdfbcqx6ot" path="res://resource/icon/smallIcon/battle_prop_icon.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://koxg04swed4p" path="res://resource/icon/smallIcon/skill_icon.png" id="8"]
+[ext_resource type="Texture2D" uid="uid://dqxnsr1uv7cmr" path="res://resource/icon/smallIcon/practise_icon.png" id="9"]
+[ext_resource type="PackedScene" uid="uid://c3hinq2x12un1" path="res://tscn/game/interface/ValueSmallBox.tscn" id="10"]
+
+[node name="SoldierPropInterface" type="HFlowContainer"]
+custom_minimum_size = Vector2(384, 0)
+offset_right = 384.0
+offset_bottom = 784.0
+mouse_filter = 2
+theme_override_constants/h_separation = 16
+script = ExtResource("1")
+
+[node name="Column1" type="VBoxContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
+
+[node name="BasePropSoldierRoot" parent="Column1" instance=ExtResource("2")]
+visible = false
+custom_minimum_size = Vector2(184, 160)
+layout_mode = 2
+metadata/_edit_lock_ = true
+
+[node name="TitleRoot" type="Control" parent="Column1/BasePropSoldierRoot"]
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="TitleIcon" parent="Column1/BasePropSoldierRoot/TitleRoot" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 2.0
+offset_right = 28.0
+offset_bottom = 40.0
+texture = ExtResource("4")
+stretch_mode = 3
+
+[node name="Title" parent="Column1/BasePropSoldierRoot/TitleRoot" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 2.0
+offset_right = 176.0
+offset_bottom = 40.0
+theme = ExtResource("6")
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "基础属性"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PropRoot" type="VBoxContainer" parent="Column1/BasePropSoldierRoot"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 40.0
+offset_right = 112.0
+offset_bottom = 108.0
+mouse_filter = 2
+
+[node name="BaseStrength" type="Control" parent="Column1/BasePropSoldierRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BasePropSoldierRoot/PropRoot/BaseStrength" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "力量"
+
+[node name="Value" parent="Column1/BasePropSoldierRoot/PropRoot/BaseStrength" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0"
+
+[node name="BaseAgile" type="Control" parent="Column1/BasePropSoldierRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BasePropSoldierRoot/PropRoot/BaseAgile" instance=ExtResource("5")]
+layout_mode = 0
+offset_right = 32.0
+offset_bottom = 17.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "技巧"
+
+[node name="Value" parent="Column1/BasePropSoldierRoot/PropRoot/BaseAgile" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="BasePhysical" type="Control" parent="Column1/BasePropSoldierRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BasePropSoldierRoot/PropRoot/BasePhysical" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "体格"
+
+[node name="Value" parent="Column1/BasePropSoldierRoot/PropRoot/BasePhysical" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="BaseIntelligence" type="Control" parent="Column1/BasePropSoldierRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BasePropSoldierRoot/PropRoot/BaseIntelligence" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "智力"
+
+[node name="Value" parent="Column1/BasePropSoldierRoot/PropRoot/BaseIntelligence" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="Wages10" type="Control" parent="Column1/BasePropSoldierRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BasePropSoldierRoot/PropRoot/Wages10" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "薪酬(10天)"
+
+[node name="Value" parent="Column1/BasePropSoldierRoot/PropRoot/Wages10" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="BasePropHeroRoot" parent="Column1" instance=ExtResource("2")]
+custom_minimum_size = Vector2(184, 192)
+layout_mode = 2
+
+[node name="TitleRoot" type="Control" parent="Column1/BasePropHeroRoot"]
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="TitleIcon" parent="Column1/BasePropHeroRoot/TitleRoot" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 2.0
+offset_right = 28.0
+offset_bottom = 40.0
+texture = ExtResource("4")
+stretch_mode = 3
+
+[node name="Title" parent="Column1/BasePropHeroRoot/TitleRoot" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 2.0
+offset_right = 176.0
+offset_bottom = 40.0
+theme = ExtResource("6")
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "基础属性"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PropRoot" type="VBoxContainer" parent="Column1/BasePropHeroRoot"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 40.0
+offset_right = 112.0
+offset_bottom = 108.0
+mouse_filter = 2
+
+[node name="BaseStrength" type="Control" parent="Column1/BasePropHeroRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BasePropHeroRoot/PropRoot/BaseStrength" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "力量"
+
+[node name="Value" parent="Column1/BasePropHeroRoot/PropRoot/BaseStrength" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0"
+
+[node name="BaseAgile" type="Control" parent="Column1/BasePropHeroRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BasePropHeroRoot/PropRoot/BaseAgile" instance=ExtResource("5")]
+layout_mode = 0
+offset_right = 32.0
+offset_bottom = 17.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "技巧"
+
+[node name="Value" parent="Column1/BasePropHeroRoot/PropRoot/BaseAgile" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="BasePhysical" type="Control" parent="Column1/BasePropHeroRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BasePropHeroRoot/PropRoot/BasePhysical" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "体格"
+
+[node name="Value" parent="Column1/BasePropHeroRoot/PropRoot/BasePhysical" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="BaseIntelligence" type="Control" parent="Column1/BasePropHeroRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BasePropHeroRoot/PropRoot/BaseIntelligence" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "智力"
+
+[node name="Value" parent="Column1/BasePropHeroRoot/PropRoot/BaseIntelligence" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="AttrPoint" type="Control" parent="Column1/BasePropHeroRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BasePropHeroRoot/PropRoot/AttrPoint" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "待分配点数"
+
+[node name="Value" parent="Column1/BasePropHeroRoot/PropRoot/AttrPoint" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="Wages10" type="Control" parent="Column1/BasePropHeroRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BasePropHeroRoot/PropRoot/Wages10" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "薪酬(10天)"
+
+[node name="Value" parent="Column1/BasePropHeroRoot/PropRoot/Wages10" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="BattlePropRoot" parent="Column1" instance=ExtResource("2")]
+custom_minimum_size = Vector2(184, 480)
+layout_mode = 2
+
+[node name="TitleRoot" type="Control" parent="Column1/BattlePropRoot"]
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="TitleIcon" parent="Column1/BattlePropRoot/TitleRoot" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 2.0
+offset_right = 28.0
+offset_bottom = 40.0
+texture = ExtResource("7")
+stretch_mode = 3
+
+[node name="Title" parent="Column1/BattlePropRoot/TitleRoot" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 2.0
+offset_right = 176.0
+offset_bottom = 40.0
+theme = ExtResource("6")
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "战斗属性"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PropRoot" type="VBoxContainer" parent="Column1/BattlePropRoot"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 40.0
+offset_right = 112.0
+offset_bottom = 108.0
+mouse_filter = 2
+
+[node name="HpMax" type="Control" parent="Column1/BattlePropRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BattlePropRoot/PropRoot/HpMax" instance=ExtResource("5")]
+layout_mode = 0
+offset_right = 52.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "HP上限"
+
+[node name="Value" parent="Column1/BattlePropRoot/PropRoot/HpMax" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0"
+
+[node name="HP" type="Control" parent="Column1/BattlePropRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BattlePropRoot/PropRoot/HP" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "当前HP"
+
+[node name="Value" parent="Column1/BattlePropRoot/PropRoot/HP" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0"
+
+[node name="Atk" type="Control" parent="Column1/BattlePropRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BattlePropRoot/PropRoot/Atk" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "攻击力"
+
+[node name="Value" parent="Column1/BattlePropRoot/PropRoot/Atk" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="HitRatio" type="Control" parent="Column1/BattlePropRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BattlePropRoot/PropRoot/HitRatio" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "命中率"
+
+[node name="Value" parent="Column1/BattlePropRoot/PropRoot/HitRatio" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="ShotAccuracy" type="Control" parent="Column1/BattlePropRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BattlePropRoot/PropRoot/ShotAccuracy" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "射击精度"
+
+[node name="Value" parent="Column1/BattlePropRoot/PropRoot/ShotAccuracy" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="AttackRange" type="Control" parent="Column1/BattlePropRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BattlePropRoot/PropRoot/AttackRange" instance=ExtResource("5")]
+layout_mode = 0
+offset_right = 64.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "攻击范围"
+
+[node name="Value" parent="Column1/BattlePropRoot/PropRoot/AttackRange" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="CritProb" type="Control" parent="Column1/BattlePropRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BattlePropRoot/PropRoot/CritProb" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "暴击率"
+
+[node name="Value" parent="Column1/BattlePropRoot/PropRoot/CritProb" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="CritAtkRatio" type="Control" parent="Column1/BattlePropRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BattlePropRoot/PropRoot/CritAtkRatio" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "暴击伤害"
+
+[node name="Value" parent="Column1/BattlePropRoot/PropRoot/CritAtkRatio" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="Def" type="Control" parent="Column1/BattlePropRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BattlePropRoot/PropRoot/Def" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "防御力"
+
+[node name="Value" parent="Column1/BattlePropRoot/PropRoot/Def" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="CritDef" type="Control" parent="Column1/BattlePropRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BattlePropRoot/PropRoot/CritDef" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "暴击防御力"
+
+[node name="Value" parent="Column1/BattlePropRoot/PropRoot/CritDef" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="Ehp" type="Control" parent="Column1/BattlePropRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BattlePropRoot/PropRoot/Ehp" instance=ExtResource("5")]
+layout_mode = 0
+offset_right = 116.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "盾牌HP(正面)"
+
+[node name="Value" parent="Column1/BattlePropRoot/PropRoot/Ehp" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0"
+
+[node name="BEhp" type="Control" parent="Column1/BattlePropRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BattlePropRoot/PropRoot/BEhp" instance=ExtResource("5")]
+layout_mode = 0
+offset_right = 116.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "盾牌HP(背面)"
+
+[node name="Value" parent="Column1/BattlePropRoot/PropRoot/BEhp" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0"
+
+[node name="BlockProb" type="Control" parent="Column1/BattlePropRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BattlePropRoot/PropRoot/BlockProb" instance=ExtResource("5")]
+layout_mode = 0
+offset_right = 116.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "格挡概率(正面)"
+
+[node name="Value" parent="Column1/BattlePropRoot/PropRoot/BlockProb" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0"
+
+[node name="BBlockProb" type="Control" parent="Column1/BattlePropRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BattlePropRoot/PropRoot/BBlockProb" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "格挡概率(背面)"
+
+[node name="Value" parent="Column1/BattlePropRoot/PropRoot/BBlockProb" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0"
+
+[node name="OriginMoveSpeed" type="Control" parent="Column1/BattlePropRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BattlePropRoot/PropRoot/OriginMoveSpeed" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "移速"
+
+[node name="Value" parent="Column1/BattlePropRoot/PropRoot/OriginMoveSpeed" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="Weight" type="Control" parent="Column1/BattlePropRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BattlePropRoot/PropRoot/Weight" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "装备重量"
+
+[node name="Value" parent="Column1/BattlePropRoot/PropRoot/Weight" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="AttackSpeed" type="Control" parent="Column1/BattlePropRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BattlePropRoot/PropRoot/AttackSpeed" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "攻速倍率"
+
+[node name="Value" parent="Column1/BattlePropRoot/PropRoot/AttackSpeed" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="DesertResistance" type="Control" parent="Column1/BattlePropRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column1/BattlePropRoot/PropRoot/DesertResistance" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "沙漠适应"
+
+[node name="Value" parent="Column1/BattlePropRoot/PropRoot/DesertResistance" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="Column2" type="VBoxContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
+
+[node name="SkillRoot" parent="Column2" instance=ExtResource("2")]
+custom_minimum_size = Vector2(184, 384)
+layout_mode = 2
+
+[node name="TitleRoot" type="Control" parent="Column2/SkillRoot"]
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="TitleIcon" parent="Column2/SkillRoot/TitleRoot" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 2.0
+offset_right = 28.0
+offset_bottom = 40.0
+texture = ExtResource("8")
+stretch_mode = 3
+
+[node name="Title" parent="Column2/SkillRoot/TitleRoot" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 2.0
+offset_right = 176.0
+offset_bottom = 40.0
+theme = ExtResource("6")
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "军事技能"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PropRoot" type="VBoxContainer" parent="Column2/SkillRoot"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 40.0
+offset_right = 112.0
+offset_bottom = 108.0
+mouse_filter = 2
+
+[node name="SkillPhysical" type="Control" parent="Column2/SkillRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/SkillRoot/PropRoot/SkillPhysical" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "强健体魄"
+
+[node name="Value" parent="Column2/SkillRoot/PropRoot/SkillPhysical" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0"
+
+[node name="SkillStrength" type="Control" parent="Column2/SkillRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/SkillRoot/PropRoot/SkillStrength" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "猛虎之力"
+
+[node name="Value" parent="Column2/SkillRoot/PropRoot/SkillStrength" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0"
+
+[node name="SkillAgile" type="Control" parent="Column2/SkillRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/SkillRoot/PropRoot/SkillAgile" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "近战技巧"
+
+[node name="Value" parent="Column2/SkillRoot/PropRoot/SkillAgile" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0"
+
+[node name="SkillBattleTalent" type="Control" parent="Column2/SkillRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/SkillRoot/PropRoot/SkillBattleTalent" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "战斗天赋"
+
+[node name="Value" parent="Column2/SkillRoot/PropRoot/SkillBattleTalent" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0"
+
+[node name="SkillMedical" type="Control" parent="Column2/SkillRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/SkillRoot/PropRoot/SkillMedical" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "医疗"
+
+[node name="Value" parent="Column2/SkillRoot/PropRoot/SkillMedical" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0"
+
+[node name="SkillOperation" type="Control" parent="Column2/SkillRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/SkillRoot/PropRoot/SkillOperation" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "手术"
+
+[node name="Value" parent="Column2/SkillRoot/PropRoot/SkillOperation" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0"
+
+[node name="SkillInvestigation" type="Control" parent="Column2/SkillRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/SkillRoot/PropRoot/SkillInvestigation" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "侦查"
+
+[node name="Value" parent="Column2/SkillRoot/PropRoot/SkillInvestigation" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0"
+
+[node name="SkillMotility" type="Control" parent="Column2/SkillRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/SkillRoot/PropRoot/SkillMotility" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "机动"
+
+[node name="Value" parent="Column2/SkillRoot/PropRoot/SkillMotility" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="SkillManage" type="Control" parent="Column2/SkillRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/SkillRoot/PropRoot/SkillManage" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "管理"
+
+[node name="Value" parent="Column2/SkillRoot/PropRoot/SkillManage" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="SkillTrade" type="Control" parent="Column2/SkillRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/SkillRoot/PropRoot/SkillTrade" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "交易"
+
+[node name="Value" parent="Column2/SkillRoot/PropRoot/SkillTrade" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="SkillPlunder" type="Control" parent="Column2/SkillRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/SkillRoot/PropRoot/SkillPlunder" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "掠夺"
+
+[node name="Value" parent="Column2/SkillRoot/PropRoot/SkillPlunder" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="SkillTrain" type="Control" parent="Column2/SkillRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/SkillRoot/PropRoot/SkillTrain" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "训练"
+
+[node name="Value" parent="Column2/SkillRoot/PropRoot/SkillTrain" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="SkillCharisma" type="Control" parent="Column2/SkillRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/SkillRoot/PropRoot/SkillCharisma" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "魅力"
+
+[node name="Value" parent="Column2/SkillRoot/PropRoot/SkillCharisma" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="SkillEngineer" type="Control" parent="Column2/SkillRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/SkillRoot/PropRoot/SkillEngineer" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "工程"
+
+[node name="Value" parent="Column2/SkillRoot/PropRoot/SkillEngineer" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="SkillSpecialMethodical" type="Control" parent="Column2/SkillRoot/PropRoot"]
+visible = false
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/SkillRoot/PropRoot/SkillSpecialMethodical" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.85098, 0.223529, 0.301961, 1)
+text = "井井有条"
+
+[node name="Value" parent="Column2/SkillRoot/PropRoot/SkillSpecialMethodical" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.85098, 0.223529, 0.301961, 1)
+text = "0
+"
+
+[node name="skillSpecialBluntMaster" type="Control" parent="Column2/SkillRoot/PropRoot"]
+visible = false
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/SkillRoot/PropRoot/skillSpecialBluntMaster" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.85098, 0.223529, 0.301961, 1)
+text = "钝器大师"
+
+[node name="Value" parent="Column2/SkillRoot/PropRoot/skillSpecialBluntMaster" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.85098, 0.223529, 0.301961, 1)
+text = "0
+"
+
+[node name="skillSpecialFearRide" type="Control" parent="Column2/SkillRoot/PropRoot"]
+visible = false
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/SkillRoot/PropRoot/skillSpecialFearRide" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.85098, 0.223529, 0.301961, 1)
+text = "畏惧骑马"
+
+[node name="Value" parent="Column2/SkillRoot/PropRoot/skillSpecialFearRide" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.85098, 0.223529, 0.301961, 1)
+text = "0
+"
+
+[node name="PractiseRoot" parent="Column2" instance=ExtResource("2")]
+custom_minimum_size = Vector2(184, 432)
+layout_mode = 2
+
+[node name="TitleRoot" type="Control" parent="Column2/PractiseRoot"]
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="TitleIcon" parent="Column2/PractiseRoot/TitleRoot" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 2.0
+offset_right = 28.0
+offset_bottom = 40.0
+texture = ExtResource("9")
+stretch_mode = 3
+
+[node name="Title" parent="Column2/PractiseRoot/TitleRoot" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 2.0
+offset_right = 176.0
+offset_bottom = 40.0
+theme = ExtResource("6")
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "武器熟练度"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PropRoot" type="VBoxContainer" parent="Column2/PractiseRoot"]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 40.0
+offset_right = 112.0
+offset_bottom = 108.0
+mouse_filter = 2
+
+[node name="PractiseOhSword" type="Control" parent="Column2/PractiseRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/PractiseRoot/PropRoot/PractiseOhSword" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "单手剑"
+
+[node name="Value" parent="Column2/PractiseRoot/PropRoot/PractiseOhSword" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0"
+
+[node name="PractiseThSword" type="Control" parent="Column2/PractiseRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/PractiseRoot/PropRoot/PractiseThSword" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "双手剑"
+
+[node name="Value" parent="Column2/PractiseRoot/PropRoot/PractiseThSword" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0"
+
+[node name="PractiseOhAxe" type="Control" parent="Column2/PractiseRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/PractiseRoot/PropRoot/PractiseOhAxe" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "单手斧"
+
+[node name="Value" parent="Column2/PractiseRoot/PropRoot/PractiseOhAxe" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0"
+
+[node name="PractiseThAxe" type="Control" parent="Column2/PractiseRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/PractiseRoot/PropRoot/PractiseThAxe" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "双手斧"
+
+[node name="Value" parent="Column2/PractiseRoot/PropRoot/PractiseThAxe" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="PractiseOhBlunt" type="Control" parent="Column2/PractiseRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/PractiseRoot/PropRoot/PractiseOhBlunt" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "单手钝器"
+
+[node name="Value" parent="Column2/PractiseRoot/PropRoot/PractiseOhBlunt" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="PractiseThBlunt" type="Control" parent="Column2/PractiseRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/PractiseRoot/PropRoot/PractiseThBlunt" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "双手钝器"
+
+[node name="Value" parent="Column2/PractiseRoot/PropRoot/PractiseThBlunt" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="PractiseOhLance" type="Control" parent="Column2/PractiseRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/PractiseRoot/PropRoot/PractiseOhLance" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "骑枪"
+
+[node name="Value" parent="Column2/PractiseRoot/PropRoot/PractiseOhLance" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="PractiseOhPole" type="Control" parent="Column2/PractiseRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/PractiseRoot/PropRoot/PractiseOhPole" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "单手长矛"
+
+[node name="Value" parent="Column2/PractiseRoot/PropRoot/PractiseOhPole" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="PractiseThPole" type="Control" parent="Column2/PractiseRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/PractiseRoot/PropRoot/PractiseThPole" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "双手长矛"
+
+[node name="Value" parent="Column2/PractiseRoot/PropRoot/PractiseThPole" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="PractiseThBow" type="Control" parent="Column2/PractiseRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/PractiseRoot/PropRoot/PractiseThBow" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "弓箭"
+
+[node name="Value" parent="Column2/PractiseRoot/PropRoot/PractiseThBow" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="PractiseThCrossbow" type="Control" parent="Column2/PractiseRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/PractiseRoot/PropRoot/PractiseThCrossbow" instance=ExtResource("5")]
+layout_mode = 0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "手弩"
+
+[node name="Value" parent="Column2/PractiseRoot/PropRoot/PractiseThCrossbow" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="PractiseOhThrow" type="Control" parent="Column2/PractiseRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/PractiseRoot/PropRoot/PractiseOhThrow" instance=ExtResource("5")]
+layout_mode = 0
+offset_right = 64.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "投掷武器"
+
+[node name="Value" parent="Column2/PractiseRoot/PropRoot/PractiseOhThrow" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="PractiseThFirearm" type="Control" parent="Column2/PractiseRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/PractiseRoot/PropRoot/PractiseThFirearm" instance=ExtResource("5")]
+layout_mode = 0
+offset_right = 64.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "火枪"
+
+[node name="Value" parent="Column2/PractiseRoot/PropRoot/PractiseThFirearm" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="PractiseOhShield" type="Control" parent="Column2/PractiseRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/PractiseRoot/PropRoot/PractiseOhShield" instance=ExtResource("5")]
+layout_mode = 0
+offset_right = 64.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "盾牌"
+
+[node name="Value" parent="Column2/PractiseRoot/PropRoot/PractiseOhShield" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="PractiseHorse" type="Control" parent="Column2/PractiseRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/PractiseRoot/PropRoot/PractiseHorse" instance=ExtResource("5")]
+layout_mode = 0
+offset_right = 64.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "骑术"
+
+[node name="Value" parent="Column2/PractiseRoot/PropRoot/PractiseHorse" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="PractiseMobile" type="Control" parent="Column2/PractiseRoot/PropRoot"]
+custom_minimum_size = Vector2(100, 20)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Key" parent="Column2/PractiseRoot/PropRoot/PractiseMobile" instance=ExtResource("5")]
+layout_mode = 0
+offset_right = 64.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "骑射"
+
+[node name="Value" parent="Column2/PractiseRoot/PropRoot/PractiseMobile" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 128.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "0
+"
+
+[node name="ShowChangeValueRoot" type="Control" parent="."]
+layout_mode = 2
+
+[node name="ValueSmallBox" parent="ShowChangeValueRoot" instance=ExtResource("10")]
+offset_left = 144.0
+offset_top = -64.0
+offset_right = 144.0
+offset_bottom = -64.0
+
+[node name="ValueSmallBox2" parent="ShowChangeValueRoot" instance=ExtResource("10")]
+offset_left = 144.0
+offset_top = -40.0
+offset_right = 144.0
+offset_bottom = -40.0

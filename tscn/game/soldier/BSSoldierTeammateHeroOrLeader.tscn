@@ -1,0 +1,14 @@
+[gd_scene load_steps=4 format=3 uid="uid://bh7vstfouwgse"]
+
+[ext_resource type="PackedScene" uid="uid://di2et8l44u1hy" path="res://tscn/game/soldier/BSSoldierTeammate.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/soldier/BSSoldierTeammateHeroOrLeader.gd" id="2"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_3lomo"]
+resource_local_to_scene = true
+radius = 6.0
+
+[node name="BSSoldierTeammateHeroOrLeader" instance=ExtResource("1")]
+script = ExtResource("2")
+
+[node name="CollisionShape2D" parent="." index="0"]
+shape = SubResource("CircleShape2D_3lomo")

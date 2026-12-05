@@ -1,0 +1,1122 @@
+[gd_scene load_steps=41 format=3 uid="uid://ba88ttigtlcjn"]
+
+[ext_resource type="Script" path="res://gd/game/StartInterface.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://c2xktibrbe4x5" path="res://tscn/baseModule/button/HeartAvatarButton.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="3"]
+[ext_resource type="Texture2D" uid="uid://tenbq3vetjaf" path="res://resource/illustration/wall_extend.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://b5gwrdimjj04f" path="res://resource/illustration/wall_part01.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://c1sbsbi5emw2r" path="res://resource/illustration/wall_part02.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://cx3iyyrxuq3yx" path="res://resource/illustration/wall_part03.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://cim1adouxrkq7" path="res://resource/illustration/wall_part04.png" id="8"]
+[ext_resource type="Texture2D" uid="uid://cbpbfmocl2b7" path="res://resource/illustration/wall_part05.png" id="9"]
+[ext_resource type="Texture2D" uid="uid://bgurp8gqusywx" path="res://resource/illustration/10w_poster.png" id="10"]
+[ext_resource type="Texture2D" uid="uid://dl6uekeq01lir" path="res://resource/illustration/wall.png" id="11"]
+[ext_resource type="PackedScene" uid="uid://cux0kegkjnnfo" path="res://tscn/baseModule/button/StartInterfaceButton.tscn" id="12"]
+[ext_resource type="PackedScene" uid="uid://bupa7bijvpasa" path="res://tscn/game/GameAnnouncement.tscn" id="13"]
+[ext_resource type="Texture2D" uid="uid://di3tsra0sqt47" path="res://resource/icon/launcherIcon/start_pic.png" id="14"]
+[ext_resource type="PackedScene" uid="uid://d1to7atmij0n3" path="res://tscn/baseModule/LabelTitle.tscn" id="15"]
+[ext_resource type="FontFile" uid="uid://m8a4b85y68dp" path="res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf" id="16"]
+[ext_resource type="PackedScene" uid="uid://bat4ik6ajibks" path="res://tscn/game/interface/CreateCharacterInterface.tscn" id="17"]
+[ext_resource type="PackedScene" uid="uid://crask252xcstb" path="res://tscn/game/interface/LoadGameInterface.tscn" id="18"]
+[ext_resource type="PackedScene" uid="uid://brth3rfb8yu67" path="res://tscn/game/SettingsInterface.tscn" id="19"]
+[ext_resource type="PackedScene" uid="uid://n8lj7vxhhc2g" path="res://tscn/game/SponsorInfo.tscn" id="20"]
+[ext_resource type="PackedScene" uid="uid://cln2ybtdvhem" path="res://tscn/game/SponsorInterface.tscn" id="21"]
+[ext_resource type="PackedScene" uid="uid://byy1pqbbbbac2" path="res://tscn/game/interface/CustomTeamInterface.tscn" id="22"]
+
+[sub_resource type="FontVariation" id="FontVariation_6jl7o"]
+base_font = ExtResource("16")
+
+[sub_resource type="LabelSettings" id="LabelSettings_3coq6"]
+font = SubResource("FontVariation_6jl7o")
+font_size = 200
+font_color = Color(0.901961, 0.901961, 0.901961, 1)
+shadow_size = 0
+shadow_color = Color(0, 0, 0, 0.588235)
+shadow_offset = Vector2(2.08165e-12, 20)
+
+[sub_resource type="FontVariation" id="FontVariation_p1nkt"]
+base_font = ExtResource("16")
+spacing_glyph = 8
+
+[sub_resource type="LabelSettings" id="LabelSettings_u3uhk"]
+line_spacing = 16.0
+font = SubResource("FontVariation_p1nkt")
+font_size = 48
+font_color = Color(0.901961, 0.901961, 0.901961, 1)
+shadow_size = 0
+shadow_color = Color(0, 0, 0, 0.588235)
+shadow_offset = Vector2(1, 6)
+
+[sub_resource type="LabelSettings" id="LabelSettings_ddaye"]
+font = ExtResource("16")
+font_size = 32
+shadow_color = Color(0, 0, 0, 1)
+shadow_offset = Vector2(2.08165e-12, 2)
+
+[sub_resource type="Animation" id="Animation_22qun"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 2.08165e-12)]
+}
+
+[sub_resource type="Animation" id="Animation_hlpms"]
+resource_name = "show"
+length = 0.4
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 2.08165e-12), Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_w41fb"]
+_data = {
+"RESET": SubResource("Animation_22qun"),
+"show": SubResource("Animation_hlpms")
+}
+
+[sub_resource type="Animation" id="Animation_i6ou8"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("CanvasLayer/StartAnimationModule/Title:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("CanvasLayer/StartAnimationModule/Mask:color")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(0, 0, 0, 1)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("CanvasLayer/StartAnimationModule/Content:modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("CanvasLayer/StartAnimationModule/Mask:modulate")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("CanvasLayer/LeftRoot:position:x")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [-320.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("CanvasLayer/StartAnimationModule/Avatar:modulate")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("CanvasLayer/HeartAvatarButton:modulate")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("CanvasLayer/RightTopRoot/GameAnnouncement:position:x")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [30.0]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("CanvasLayer/StartAnimationModule/Version:modulate")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("CanvasLayer/HeartAvatarButton:visible")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+
+[sub_resource type="Animation" id="Animation_38wux"]
+resource_name = "content_menu_show"
+length = 3.0
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("CanvasLayer/StartAnimationModule/Content:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3, 2.6, 3),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("CanvasLayer/StartAnimationModule/Mask:color")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(2.6, 3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(0, 0, 0, 0.705882), Color(0, 0, 0, 0)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("CanvasLayer/LeftRoot:position:x")
+tracks/2/interp = 2
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(2.6, 2.9, 3),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-320.0, -32.0, 2.08165e-12]
+}
+tracks/3/type = "method"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(2.6, 3),
+"transitions": PackedFloat32Array(1, 1),
+"values": [{
+"args": [],
+"method": &"_camera_move_right"
+}, {
+"args": [],
+"method": &"_start_animation_end"
+}]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("CanvasLayer/HeartAvatarButton:modulate")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(2.6, 3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1)]
+}
+tracks/5/type = "method"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath(".")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(3),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [false],
+"method": &"disable_heart_avatar_button"
+}]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("CanvasLayer/RightTopRoot/GameAnnouncement:position:x")
+tracks/6/interp = 2
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(2.6, 2.9, 3),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [30.0, -330.0, -354.0]
+}
+
+[sub_resource type="Animation" id="Animation_636j6"]
+resource_name = "enter_world_wall_animation"
+length = 0.6
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("CanvasLayer/LeftRoot:position:x")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.4, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-320.0, 1900.0, 2200.0]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0.6),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"_ani_enter_world_part01_finish"
+}]
+}
+tracks/2/type = "method"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath(".")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0.2),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"_show_tips"
+}]
+}
+
+[sub_resource type="Animation" id="Animation_r4q10"]
+resource_name = "enter_world_wall_animation_part02"
+length = 0.7
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("CanvasLayer/LeftRoot:position:x")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0.2, 0.7),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [2200.0, 4400.0]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0.2, 0.7),
+"transitions": PackedFloat32Array(1, 1),
+"values": [{
+"args": [],
+"method": &"_hide_tips"
+}, {
+"args": [],
+"method": &"_ani_enter_world_part02_finish"
+}]
+}
+
+[sub_resource type="Animation" id="Animation_fnhnp"]
+resource_name = "menu_hide"
+length = 0.4
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("CanvasLayer/LeftRoot:position:x")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.4),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [2.08165e-12, -288.0, -320.0]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"_camera_move_left"
+}]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("CanvasLayer/HeartAvatarButton:modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+tracks/3/type = "method"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [true],
+"method": &"disable_heart_avatar_button"
+}]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("CanvasLayer/RightTopRoot/GameAnnouncement:position:x")
+tracks/4/interp = 2
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.4),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-354.0, 0.0, 30.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("CanvasLayer/HeartAvatarButton:visible")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0.4),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+
+[sub_resource type="Animation" id="Animation_6ajqw"]
+resource_name = "menu_show"
+length = 0.4
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("CanvasLayer/LeftRoot:position:x")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.4),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-320.0, -32.0, 2.08165e-12]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.1),
+"transitions": PackedFloat32Array(1, 1),
+"values": [{
+"args": [],
+"method": &"_camera_move_right"
+}, {
+"args": [false],
+"method": &"disable_heart_avatar_button"
+}]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("CanvasLayer/HeartAvatarButton:modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("CanvasLayer/RightTopRoot/GameAnnouncement:position:x")
+tracks/3/interp = 2
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.4),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [30.0, -330.0, -354.0]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("CanvasLayer/HeartAvatarButton:visible")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+
+[sub_resource type="Animation" id="Animation_ej2cp"]
+resource_name = "recover_animation_part01"
+length = 0.7
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("CanvasLayer/LeftRoot:position:x")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5, 0.7),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [4400.0, 2300.0, 2200.0]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0.7),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"_recover_animation_part01_finish"
+}]
+}
+tracks/2/type = "method"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath(".")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0.3),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"_show_tips"
+}]
+}
+
+[sub_resource type="Animation" id="Animation_3t5ca"]
+resource_name = "recover_animation_part02"
+length = 1.5
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("CanvasLayer/LeftRoot:position:x")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(1, 1.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [2200.0, 2.08165e-12]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(1, 1.5),
+"transitions": PackedFloat32Array(1, 1),
+"values": [{
+"args": [],
+"method": &"_hide_tips"
+}, {
+"args": [],
+"method": &"_recover_animation_part02_finish"
+}]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("CanvasLayer/HeartAvatarButton:modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(1.2, 1.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1)]
+}
+tracks/3/type = "method"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(1.5),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [false],
+"method": &"disable_heart_avatar_button"
+}]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("CanvasLayer/RightTopRoot/GameAnnouncement:position:x")
+tracks/4/interp = 2
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(1.2, 1.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [30.0, -354.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("CanvasLayer/HeartAvatarButton:visible")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(1.2),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+
+[sub_resource type="Animation" id="Animation_qpf50"]
+resource_name = "title_show"
+length = 2.5
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("CanvasLayer/StartAnimationModule/Title:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.4, 2.1, 2.4),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(2.5),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"_title_show_end"
+}]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("CanvasLayer/StartAnimationModule/Mask:color")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(0, 0, 0, 1), Color(0, 0, 0, 0.705882)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("CanvasLayer/StartAnimationModule/Avatar:modulate")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.4, 2.1, 2.4),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("CanvasLayer/StartAnimationModule/Version:modulate")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.4, 2.1, 2.4),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_r1ya5"]
+_data = {
+"RESET": SubResource("Animation_i6ou8"),
+"content_menu_show": SubResource("Animation_38wux"),
+"enter_world_wall_animation_part01": SubResource("Animation_636j6"),
+"enter_world_wall_animation_part02": SubResource("Animation_r4q10"),
+"menu_hide": SubResource("Animation_fnhnp"),
+"menu_show": SubResource("Animation_6ajqw"),
+"recover_animation_part01": SubResource("Animation_ej2cp"),
+"recover_animation_part02": SubResource("Animation_3t5ca"),
+"title_show": SubResource("Animation_qpf50")
+}
+
+[node name="StartInterface" type="Control"]
+process_mode = 3
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="BattleSceneMask" type="Control" parent="CanvasLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="HeartAvatarButton" parent="CanvasLayer" instance=ExtResource("2")]
+modulate = Color(1, 1, 1, 0)
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -192.0
+offset_top = -216.0
+offset_right = -72.0
+offset_bottom = -92.0
+grow_horizontal = 0
+grow_vertical = 0
+disabled = true
+
+[node name="LeftRoot" type="Control" parent="CanvasLayer"]
+layout_mode = 3
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = -320.0
+offset_right = -320.0
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="WallExtend" parent="CanvasLayer/LeftRoot" instance=ExtResource("3")]
+layout_mode = 1
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_left = -2800.0
+offset_top = -500.0
+offset_right = -1400.0
+offset_bottom = 0.0
+grow_vertical = 2
+scale = Vector2(2, 2)
+texture = ExtResource("4")
+expand_mode = 0
+
+[node name="Part01" parent="CanvasLayer/LeftRoot/WallExtend" instance=ExtResource("3")]
+visible = false
+layout_mode = 0
+offset_left = 424.0
+offset_top = 154.0
+offset_right = 540.0
+offset_bottom = 328.0
+texture = ExtResource("5")
+expand_mode = 0
+
+[node name="Part02" parent="CanvasLayer/LeftRoot/WallExtend" instance=ExtResource("3")]
+visible = false
+layout_mode = 0
+offset_left = 396.0
+offset_top = 154.0
+offset_right = 609.0
+offset_bottom = 341.0
+texture = ExtResource("6")
+expand_mode = 0
+
+[node name="Part03" parent="CanvasLayer/LeftRoot/WallExtend" instance=ExtResource("3")]
+visible = false
+layout_mode = 0
+offset_left = 428.0
+offset_top = 178.0
+offset_right = 539.0
+offset_bottom = 289.0
+texture = ExtResource("7")
+expand_mode = 0
+
+[node name="Part04" parent="CanvasLayer/LeftRoot/WallExtend" instance=ExtResource("3")]
+visible = false
+layout_mode = 0
+offset_left = 440.0
+offset_top = 122.0
+offset_right = 521.0
+offset_bottom = 378.0
+texture = ExtResource("8")
+expand_mode = 0
+
+[node name="Part05" parent="CanvasLayer/LeftRoot/WallExtend" instance=ExtResource("3")]
+visible = false
+layout_mode = 0
+offset_left = 448.0
+offset_top = 166.0
+offset_right = 510.0
+offset_bottom = 332.0
+texture = ExtResource("9")
+expand_mode = 0
+
+[node name="Part06" parent="CanvasLayer/LeftRoot/WallExtend" instance=ExtResource("3")]
+visible = false
+layout_mode = 0
+offset_left = 416.0
+offset_top = 126.0
+offset_right = 542.0
+offset_bottom = 329.0
+texture = ExtResource("10")
+expand_mode = 0
+
+[node name="Wall" parent="CanvasLayer/LeftRoot" instance=ExtResource("3")]
+layout_mode = 1
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_top = -500.0
+offset_right = 480.0
+offset_bottom = 0.0
+grow_vertical = 2
+scale = Vector2(2, 2)
+texture = ExtResource("11")
+expand_mode = 0
+
+[node name="ButtonRoot" type="Control" parent="CanvasLayer/LeftRoot"]
+layout_mode = 1
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="StartGameButton" parent="CanvasLayer/LeftRoot/ButtonRoot" instance=ExtResource("12")]
+layout_mode = 0
+offset_left = 80.0
+offset_top = -86.0
+offset_right = 336.0
+offset_bottom = -30.0
+content = "新 的 冒 险"
+
+[node name="LoadGameButton" parent="CanvasLayer/LeftRoot/ButtonRoot" instance=ExtResource("12")]
+layout_mode = 0
+offset_left = 80.0
+offset_top = 4.0
+offset_right = 336.0
+offset_bottom = 60.0
+content = "继 续 旅 程"
+
+[node name="SettingButton" parent="CanvasLayer/LeftRoot/ButtonRoot" instance=ExtResource("12")]
+layout_mode = 0
+offset_left = 80.0
+offset_top = 94.0
+offset_right = 336.0
+offset_bottom = 150.0
+content = "游 戏 设 置"
+
+[node name="QuitGameButton" parent="CanvasLayer/LeftRoot/ButtonRoot" instance=ExtResource("12")]
+layout_mode = 0
+offset_left = 80.0
+offset_top = 184.0
+offset_right = 336.0
+offset_bottom = 240.0
+content = "退 出 游 戏"
+
+[node name="RightTopRoot" type="Control" parent="CanvasLayer"]
+layout_mode = 3
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+grow_horizontal = 0
+mouse_filter = 2
+
+[node name="GameAnnouncement" parent="CanvasLayer/RightTopRoot" instance=ExtResource("13")]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = 30.0
+offset_top = 8.0
+offset_right = 30.0
+offset_bottom = 8.0
+grow_horizontal = 0
+
+[node name="StartAnimationModule" type="Control" parent="CanvasLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Mask" type="ColorRect" parent="CanvasLayer/StartAnimationModule"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Avatar" parent="CanvasLayer/StartAnimationModule" instance=ExtResource("3")]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -704.0
+offset_top = -352.0
+offset_right = -235.0
+offset_bottom = -117.0
+grow_horizontal = 2
+grow_vertical = 2
+scale = Vector2(3, 3)
+texture = ExtResource("14")
+expand_mode = 0
+stretch_mode = 3
+
+[node name="Version" parent="CanvasLayer/StartAnimationModule" instance=ExtResource("15")]
+visible = false
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 336.0
+offset_top = 46.0
+offset_right = 440.0
+offset_bottom = 69.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "v2.1.1"
+horizontal_alignment = 1
+
+[node name="Title" type="Label" parent="CanvasLayer/StartAnimationModule"]
+visible = false
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -704.0
+offset_top = -280.0
+offset_right = 704.0
+offset_bottom = 280.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "Title"
+label_settings = SubResource("LabelSettings_3coq6")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Content" type="Label" parent="CanvasLayer/StartAnimationModule"]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -576.0
+offset_top = -288.0
+offset_right = 576.0
+offset_bottom = 288.0
+grow_horizontal = 2
+grow_vertical = 2
+text = "Content
+Content
+Content"
+label_settings = SubResource("LabelSettings_u3uhk")
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="Tips" type="Label" parent="CanvasLayer/StartAnimationModule"]
+modulate = Color(1, 1, 1, 2.08165e-12)
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -704.0
+offset_top = -96.0
+offset_right = 704.0
+offset_bottom = -32.0
+grow_horizontal = 2
+grow_vertical = 0
+text = "Tips"
+label_settings = SubResource("LabelSettings_ddaye")
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="TipsAnimationPlayer" type="AnimationPlayer" parent="CanvasLayer/StartAnimationModule/Tips"]
+libraries = {
+"": SubResource("AnimationLibrary_w41fb")
+}
+
+[node name="ChildPageRoot" type="Control" parent="CanvasLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="CreateCharacterInterface" parent="CanvasLayer/ChildPageRoot" instance=ExtResource("17")]
+visible = false
+layout_mode = 1
+
+[node name="LoadGameInterface" parent="CanvasLayer/ChildPageRoot" instance=ExtResource("18")]
+visible = false
+layout_mode = 1
+
+[node name="SettingsInterface" parent="CanvasLayer/ChildPageRoot" instance=ExtResource("19")]
+visible = false
+layout_mode = 1
+
+[node name="SponsorInfo" parent="CanvasLayer/ChildPageRoot" instance=ExtResource("20")]
+visible = false
+layout_mode = 1
+
+[node name="SponsorInterface" parent="CanvasLayer/ChildPageRoot" instance=ExtResource("21")]
+visible = false
+layout_mode = 1
+
+[node name="CustomTeamInterface" parent="CanvasLayer/ChildPageRoot" instance=ExtResource("22")]
+visible = false
+layout_mode = 1
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_r1ya5")
+}
+
+[connection signal="pressed" from="CanvasLayer/HeartAvatarButton" to="." method="_on_heart_avatar_button_pressed"]
+[connection signal="pressed" from="CanvasLayer/LeftRoot/ButtonRoot/StartGameButton" to="." method="_on_start_game_button_pressed"]
+[connection signal="pressed" from="CanvasLayer/LeftRoot/ButtonRoot/LoadGameButton" to="." method="_on_load_game_button_pressed"]
+[connection signal="pressed" from="CanvasLayer/LeftRoot/ButtonRoot/SettingButton" to="." method="_on_setting_button_pressed"]
+[connection signal="pressed" from="CanvasLayer/LeftRoot/ButtonRoot/QuitGameButton" to="." method="_on_quit_game_button_pressed"]
+[connection signal="control_battle_sign" from="CanvasLayer/RightTopRoot/GameAnnouncement" to="." method="_on_game_announcement_control_battle_sign"]
+[connection signal="custom_team_button_sign" from="CanvasLayer/RightTopRoot/GameAnnouncement" to="." method="_on_game_announcement_custom_team_button_sign"]
+[connection signal="sponsor_button_click_sign" from="CanvasLayer/RightTopRoot/GameAnnouncement" to="." method="_on_game_announcement_sponsor_button_click_sign"]
+[connection signal="close_sign" from="CanvasLayer/ChildPageRoot/CreateCharacterInterface" to="." method="_on_create_character_interface_close_sign"]
+[connection signal="create_character_success_sign" from="CanvasLayer/ChildPageRoot/CreateCharacterInterface" to="." method="_on_create_character_interface_create_character_success_sign"]
+[connection signal="close_sign" from="CanvasLayer/ChildPageRoot/LoadGameInterface" to="." method="_on_load_game_interface_close_sign"]
+[connection signal="load_save_success_sign" from="CanvasLayer/ChildPageRoot/LoadGameInterface" to="." method="_on_load_game_interface_load_save_success_sign"]
+[connection signal="close_page_sign" from="CanvasLayer/ChildPageRoot/SettingsInterface" to="." method="_on_settings_interface_close_page_sign"]
+[connection signal="close_page_sign" from="CanvasLayer/ChildPageRoot/SponsorInfo" to="." method="_on_sponsor_info_close_page_sign"]
+[connection signal="close_page_sign" from="CanvasLayer/ChildPageRoot/SponsorInterface" to="." method="_on_sponsor_interface_close_page_sign"]
+[connection signal="close_page_sign" from="CanvasLayer/ChildPageRoot/CustomTeamInterface" to="." method="_on_custom_team_interface_close_page_sign"]
+[connection signal="start_battle_sign" from="CanvasLayer/ChildPageRoot/CustomTeamInterface" to="." method="_on_custom_team_interface_start_battle_sign"]

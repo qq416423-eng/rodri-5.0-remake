@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3 uid="uid://ce7pj4ogkdixw"]
+
+[ext_resource type="Theme" uid="uid://lkpvpjnml427" path="res://tres/fontTheme/font_3.tres" id="1"]
+
+[node name="LabelMid" type="Label"]
+offset_right = 40.0
+offset_bottom = 23.0
+theme = ExtResource("1")
+text = "Test"
+vertical_alignment = 1

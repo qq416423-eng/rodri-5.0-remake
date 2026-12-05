@@ -1,0 +1,75 @@
+[gd_scene load_steps=11 format=3 uid="uid://btoowpwulx0oh"]
+
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://cdojj5eo0h4no" path="res://resource/map/map_background.png" id="2"]
+[ext_resource type="PackedScene" uid="uid://cwi7avud0vjg2" path="res://tscn/game/map/tree/BSTree10101.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://lfrij8x0b3s1" path="res://tscn/game/map/tree/BSTree09501.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://cacs04lru2ysd" path="res://tscn/game/map/tree/BSTree10001.tscn" id="5"]
+[ext_resource type="PackedScene" uid="uid://do2jg0kipojqa" path="res://tscn/game/map/tree/BSTree10201.tscn" id="6"]
+[ext_resource type="PackedScene" uid="uid://6fb4ccpr80nw" path="res://tscn/game/map/tree/BSTree10801.tscn" id="7"]
+[ext_resource type="PackedScene" uid="uid://byp74km55xcbg" path="res://tscn/game/map/tree/BSTree10701.tscn" id="8"]
+[ext_resource type="PackedScene" uid="uid://ccytkcwle82lj" path="res://tscn/game/map/tree/BSTree10601.tscn" id="9"]
+[ext_resource type="PackedScene" uid="uid://cx74shfbifnry" path="res://tscn/game/map/tree/BSTree10501.tscn" id="10"]
+
+[node name="MapBackground" type="Node2D"]
+y_sort_enabled = true
+
+[node name="Background" parent="." instance=ExtResource("1")]
+scale = Vector2(2, 2)
+texture = ExtResource("2")
+expand_mode = 0
+
+[node name="TreeRoot" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="BSTree10101" parent="TreeRoot" instance=ExtResource("3")]
+visible = false
+position = Vector2(288, 208)
+
+[node name="BSTree10102" parent="TreeRoot" instance=ExtResource("3")]
+visible = false
+position = Vector2(32, 224)
+
+[node name="BSTree09501" parent="TreeRoot" instance=ExtResource("4")]
+visible = false
+position = Vector2(544, 208)
+
+[node name="BSTree10001" parent="TreeRoot" instance=ExtResource("5")]
+visible = false
+position = Vector2(376, 520)
+
+[node name="BSTree10201" parent="TreeRoot" instance=ExtResource("6")]
+visible = false
+position = Vector2(168, 232)
+
+[node name="BSTree10202" parent="TreeRoot" instance=ExtResource("6")]
+visible = false
+position = Vector2(200, 584)
+
+[node name="BSTree10203" parent="TreeRoot" instance=ExtResource("6")]
+visible = false
+position = Vector2(456, 192)
+
+[node name="BSTree10204" parent="TreeRoot" instance=ExtResource("6")]
+visible = false
+position = Vector2(544, 568)
+
+[node name="BSTree10801" parent="TreeRoot" instance=ExtResource("7")]
+position = Vector2(168, 240)
+
+[node name="BSTree10701" parent="TreeRoot" instance=ExtResource("8")]
+modulate = Color(1, 1, 1, 0.588235)
+position = Vector2(192, 544)
+
+[node name="BSTree10601" parent="TreeRoot" instance=ExtResource("9")]
+position = Vector2(520, 224)
+
+[node name="BSTree10501" parent="TreeRoot" instance=ExtResource("10")]
+modulate = Color(1, 1, 1, 0.588235)
+position = Vector2(504, 512)
+
+[node name="BSTree10502" parent="TreeRoot" instance=ExtResource("10")]
+position = Vector2(64, 224)
+
+[node name="BSTree10503" parent="TreeRoot" instance=ExtResource("10")]
+position = Vector2(424, 248)

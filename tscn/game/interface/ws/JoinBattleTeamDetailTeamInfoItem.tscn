@@ -1,0 +1,31 @@
+[gd_scene load_steps=5 format=3 uid="uid://delc4lpwhc3hj"]
+
+[ext_resource type="PackedScene" uid="uid://clbl3t61uswn1" path="res://tscn/baseModule/BaseControl.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/interface/ws/JoinBattleTeamDetailTeamInfoItem.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://ltucj5m2dp6d" path="res://tscn/game/interface/ws/TeamAvatar.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="4"]
+
+[node name="JoinBattleTeamDetailTeamInfoItem" instance=ExtResource("1")]
+custom_minimum_size = Vector2(360, 48)
+script = ExtResource("2")
+
+[node name="TeamAvatar" parent="." index="0" instance=ExtResource("3")]
+offset_left = 8.0
+offset_top = 6.0
+offset_right = 44.0
+offset_bottom = 42.0
+
+[node name="Name" parent="." index="1" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 56.0
+offset_right = 248.0
+offset_bottom = 48.0
+text = "Name"
+
+[node name="Nop" parent="." index="2" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 224.0
+offset_right = 344.0
+offset_bottom = 48.0
+text = "100"
+horizontal_alignment = 2

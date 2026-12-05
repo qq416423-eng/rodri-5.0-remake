@@ -1,0 +1,33 @@
+[gd_scene load_steps=8 format=3 uid="uid://c2xktibrbe4x5"]
+
+[ext_resource type="PackedScene" uid="uid://bct6pqli2iyph" path="res://tscn/baseModule/BaseTextureButton.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://l27b0udegyrk" path="res://resource/baseUI/button/heart_avatar_button.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://t4dnqvqf6yjf" path="res://resource/baseUI/button/heart_avatar_button_p.png" id="3"]
+[ext_resource type="Script" path="res://gd/baseModule/button/HeartAvatarButton.gd" id="4"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="5"]
+[ext_resource type="Texture2D" uid="uid://dkgpu15h02ka4" path="res://resource/baseUI/content_background3.png" id="6"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_v4j87"]
+texture = ExtResource("6")
+texture_margin_left = 6.0
+texture_margin_top = 6.0
+texture_margin_right = 6.0
+texture_margin_bottom = 6.0
+
+[node name="HeartAvatarButton" instance=ExtResource("1")]
+texture_normal = ExtResource("2")
+texture_pressed = ExtResource("3")
+texture_hover = ExtResource("3")
+script = ExtResource("4")
+
+[node name="Content" parent="." index="2" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = -40.0
+offset_top = 136.0
+offset_right = 160.0
+offset_bottom = 168.0
+theme_override_constants/line_spacing = 6
+theme_override_styles/normal = SubResource("StyleBoxTexture_v4j87")
+text = "@bilibili 阿牟AMFIG
+游戏版本: #{version}"
+horizontal_alignment = 1

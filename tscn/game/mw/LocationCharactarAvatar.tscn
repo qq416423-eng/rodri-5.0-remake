@@ -1,0 +1,79 @@
+[gd_scene load_steps=10 format=3 uid="uid://b2je3drhdmvhw"]
+
+[ext_resource type="Material" uid="uid://co84a4fx8oeyv" path="res://tres/LightNoEffect.tres" id="1"]
+[ext_resource type="Script" path="res://gd/game/mw/LocationCharactarAvatar.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="3"]
+[ext_resource type="Texture2D" uid="uid://dsw40t2cque4b" path="res://resource/mw/mwTeam/location_charactar_frame.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://btbewnig1beyh" path="res://resource/mw/mwTeam/location_charactar_mask.png" id="5"]
+[ext_resource type="PackedScene" uid="uid://k2cutry5ttq2" path="res://tscn/game/soldier/AvatarWB.tscn" id="6"]
+
+[sub_resource type="Animation" id="Animation_ulkqf"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate:a")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+
+[sub_resource type="Animation" id="Animation_la54u"]
+resource_name = "effect"
+length = 1.5
+loop_mode = 1
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate:a")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5, 1, 1.5),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.5, 1.0, 1.0, 0.5]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_mhv7t"]
+_data = {
+"RESET": SubResource("Animation_ulkqf"),
+"effect": SubResource("Animation_la54u")
+}
+
+[node name="LocationCharactarAvatar" type="Control"]
+process_mode = 3
+material = ExtResource("1")
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("2")
+
+[node name="Frame" parent="." instance=ExtResource("3")]
+use_parent_material = true
+layout_mode = 0
+offset_left = -26.0
+offset_top = -44.0
+offset_right = 26.0
+offset_bottom = 46.0
+texture = ExtResource("4")
+expand_mode = 0
+
+[node name="Mask" type="Sprite2D" parent="."]
+clip_children = 1
+position = Vector2(0, -2)
+texture = ExtResource("5")
+
+[node name="AvatarWB" parent="Mask" instance=ExtResource("6")]
+material = ExtResource("1")
+position = Vector2(0, 18)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_mhv7t")
+}

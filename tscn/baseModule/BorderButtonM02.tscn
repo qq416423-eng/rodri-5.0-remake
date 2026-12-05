@@ -1,0 +1,13 @@
+[gd_scene load_steps=6 format=3 uid="uid://btjklk8dfmysk"]
+
+[ext_resource type="PackedScene" uid="uid://ckay82s4ysrer" path="res://tscn/baseModule/BorderButtonM.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://bo726b2yb5uxf" path="res://resource/baseUI/button/border_button_m_02.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://do65kpc162c7j" path="res://resource/baseUI/button/border_button_m_02_p.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://bggejdec0ido7" path="res://resource/baseUI/button/border_button_m_02_f.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://cqwkr4wwkbgvv" path="res://resource/baseUI/button/border_button_m_02_d.png" id="5"]
+
+[node name="BorderButtonM02" instance=ExtResource("1")]
+texture_normal = ExtResource("2")
+texture_pressed = ExtResource("3")
+texture_hover = ExtResource("4")
+texture_disabled = ExtResource("5")

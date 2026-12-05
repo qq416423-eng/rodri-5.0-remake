@@ -1,0 +1,60 @@
+[gd_resource type="Theme" load_steps=11 format=3 uid="uid://rtxkhhfxwgbg"]
+
+[ext_resource type="FontFile" uid="uid://m8a4b85y68dp" path="res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf" id="1"]
+[ext_resource type="Texture2D" uid="uid://cuvan0qjiyl1b" path="res://resource/baseUI/input_background_f.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://jt7wrxnheuom" path="res://resource/baseUI/input_background.png" id="3"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_rrndh"]
+texture = ExtResource("2")
+texture_margin_left = 8.0
+texture_margin_top = 8.0
+texture_margin_right = 8.0
+texture_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_r1fji"]
+texture = ExtResource("3")
+texture_margin_left = 8.0
+texture_margin_top = 8.0
+texture_margin_right = 8.0
+texture_margin_bottom = 8.0
+
+[sub_resource type="ImageTexture" id="ImageTexture_ofcxr"]
+
+[sub_resource type="StyleBoxLine" id="StyleBoxLine_v6mq2"]
+color = Color(0.329412, 0.431373, 0.478431, 1)
+grow_begin = 0.0
+grow_end = 0.0
+thickness = 6
+vertical = true
+
+[sub_resource type="StyleBoxLine" id="StyleBoxLine_3iebo"]
+color = Color(0.376471, 0.490196, 0.545098, 1)
+grow_begin = 0.0
+grow_end = 0.0
+thickness = 6
+vertical = true
+
+[sub_resource type="StyleBoxLine" id="StyleBoxLine_15l2e"]
+color = Color(0.376471, 0.490196, 0.545098, 1)
+grow_begin = 0.0
+grow_end = 0.0
+thickness = 6
+vertical = true
+
+[sub_resource type="StyleBoxLine" id="StyleBoxLine_kib1m"]
+color = Color(0, 0, 0, 0)
+grow_begin = 0.0
+grow_end = 0.0
+thickness = 6
+vertical = true
+
+[resource]
+LineEdit/font_sizes/font_size = 18
+LineEdit/fonts/font = ExtResource("1")
+LineEdit/styles/focus = SubResource("StyleBoxTexture_rrndh")
+LineEdit/styles/normal = SubResource("StyleBoxTexture_r1fji")
+VScrollBar/icons/increment = SubResource("ImageTexture_ofcxr")
+VScrollBar/styles/grabber = SubResource("StyleBoxLine_v6mq2")
+VScrollBar/styles/grabber_highlight = SubResource("StyleBoxLine_3iebo")
+VScrollBar/styles/grabber_pressed = SubResource("StyleBoxLine_15l2e")
+VScrollBar/styles/scroll = SubResource("StyleBoxLine_kib1m")

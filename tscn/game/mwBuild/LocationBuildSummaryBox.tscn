@@ -1,0 +1,36 @@
+[gd_scene load_steps=5 format=3 uid="uid://cfhjs7d2y5mml"]
+
+[ext_resource type="Script" path="res://gd/game/mwBuild/LocationBuildSummaryBox.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://xkx5wriw863t" path="res://resource/icon/buildIcon/build_barracks_big_icon.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://c00dcfhjp173l" path="res://resource/icon/smallIcon/star_icon_14_03.png" id="4"]
+
+[node name="LocationBuildSummaryBox" type="Control"]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 64.0
+offset_bottom = 64.0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Background" parent="." instance=ExtResource("2")]
+layout_mode = 0
+offset_right = 64.0
+offset_bottom = 64.0
+
+[node name="Icon" parent="Background" instance=ExtResource("2")]
+layout_mode = 0
+offset_right = 64.0
+offset_bottom = 64.0
+texture = ExtResource("3")
+stretch_mode = 3
+
+[node name="LevelIcon" parent="Background" instance=ExtResource("2")]
+layout_mode = 0
+offset_left = 42.0
+offset_top = 8.0
+offset_right = 56.0
+offset_bottom = 22.0
+texture = ExtResource("4")
+expand_mode = 0

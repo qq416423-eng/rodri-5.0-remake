@@ -1,0 +1,57 @@
+[gd_scene load_steps=11 format=3 uid="uid://dowy6f0h7a3ra"]
+
+[ext_resource type="Script" path="res://gd/game/mw/GoodsCategoryButtonListForShop.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://db0l34p381r23" path="res://tscn/baseModule/button/GoodsCategoryButton.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://dy4ej4yjf4vjj" path="res://resource/button/goods_category_button/weapon_category_icon_02.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://dwa2jhrwxgl47" path="res://resource/button/goods_category_button/weapon_category_unchoose_icon_02.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://qehwj6xjyf73" path="res://resource/button/goods_category_button/armour_category_icon_02.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://ca0mjw5l72eaw" path="res://resource/button/goods_category_button/armour_category_unchoose_icon_02.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://ch7m71bmvlux1" path="res://resource/button/goods_category_button/horse_category_icon_02.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://dvwk8cngymyiy" path="res://resource/button/goods_category_button/horse_category_unchoose_icon_02.png" id="8"]
+[ext_resource type="Texture2D" uid="uid://sfhxvfu4rg4k" path="res://resource/button/goods_category_button/grocery_category_icon_02.png" id="9"]
+[ext_resource type="Texture2D" uid="uid://bi1mdcb1fvt6g" path="res://resource/button/goods_category_button/grocery_category_unchoose_icon_02.png" id="10"]
+
+[node name="GoodsCategoryButtonListForShop" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("1")
+
+[node name="HBoxContainer" type="HBoxContainer" parent="."]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="WeaponButton" parent="HBoxContainer" instance=ExtResource("2")]
+layout_mode = 2
+choose_icon = ExtResource("3")
+unchoose_icon = ExtResource("4")
+value = "Smithy"
+is_disabled_after_activation = true
+
+[node name="ArmourButton" parent="HBoxContainer" instance=ExtResource("2")]
+layout_mode = 2
+choose_icon = ExtResource("5")
+unchoose_icon = ExtResource("6")
+value = "Armour"
+is_disabled_after_activation = true
+
+[node name="HorseButton" parent="HBoxContainer" instance=ExtResource("2")]
+layout_mode = 2
+choose_icon = ExtResource("7")
+unchoose_icon = ExtResource("8")
+value = "Horse"
+is_disabled_after_activation = true
+
+[node name="GroceryButton" parent="HBoxContainer" instance=ExtResource("2")]
+layout_mode = 2
+choose_icon = ExtResource("9")
+unchoose_icon = ExtResource("10")
+value = "Grocery"
+is_disabled_after_activation = true
+
+[connection signal="pressed_sign" from="HBoxContainer/WeaponButton" to="." method="_on_category_button_pressed_sign"]
+[connection signal="pressed_sign" from="HBoxContainer/ArmourButton" to="." method="_on_category_button_pressed_sign"]
+[connection signal="pressed_sign" from="HBoxContainer/HorseButton" to="." method="_on_category_button_pressed_sign"]
+[connection signal="pressed_sign" from="HBoxContainer/GroceryButton" to="." method="_on_category_button_pressed_sign"]

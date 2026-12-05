@@ -1,0 +1,50 @@
+[gd_scene load_steps=4 format=3 uid="uid://7jho6jcu13li"]
+
+[ext_resource type="PackedScene" uid="uid://kk6y54owbaqs" path="res://tscn/game/mwBuild/MWLocationPlanformBase.tscn" id="1"]
+[ext_resource type="PackedScene" uid="uid://bem7dnagkolv5" path="res://tscn/baseModule/button/CityPlanformButton.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://bdk80lmchurxk" path="res://tscn/baseModule/button/CityPlanformNpcButton.tscn" id="3"]
+
+[node name="MWVillage0035" instance=ExtResource("1")]
+
+[node name="PlanformPic" parent="BackgroundRoot" index="0"]
+texture = null
+
+[node name="HotelButton" parent="ButtonRoot/LocationButtonRoot" index="0" instance=ExtResource("2")]
+offset_left = 896.0
+offset_top = 168.0
+offset_right = 1088.0
+offset_bottom = 240.0
+
+[node name="GroceryButton" parent="ButtonRoot/LocationButtonRoot" index="1" instance=ExtResource("2")]
+offset_left = 448.0
+offset_top = 344.0
+offset_right = 640.0
+offset_bottom = 416.0
+
+[node name="PiazzaButton" parent="ButtonRoot/LocationButtonRoot" index="2" instance=ExtResource("2")]
+offset_left = 704.0
+offset_top = 296.0
+offset_right = 902.0
+offset_bottom = 368.0
+content = "广场"
+
+[node name="CityPlanformNpcButton" parent="ButtonRoot/NpcButtonRoot" index="0" instance=ExtResource("3")]
+visible = false
+offset_left = 792.0
+offset_top = 328.0
+offset_right = 844.0
+offset_bottom = 384.0
+
+[node name="CityPlanformNpcButton2" parent="ButtonRoot/NpcButtonRoot" index="1" instance=ExtResource("3")]
+visible = false
+offset_left = 432.0
+offset_top = 328.0
+offset_right = 484.0
+offset_bottom = 384.0
+
+[node name="CityPlanformNpcButton3" parent="ButtonRoot/NpcButtonRoot" index="2" instance=ExtResource("3")]
+visible = false
+offset_left = 832.0
+offset_top = 496.0
+offset_right = 884.0
+offset_bottom = 552.0

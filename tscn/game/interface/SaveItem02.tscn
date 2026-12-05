@@ -1,0 +1,117 @@
+[gd_scene load_steps=14 format=3 uid="uid://bsk4gnvmxk88g"]
+
+[ext_resource type="Script" path="res://gd/game/interface/SaveItem02.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://dqe8jpwi1p6r5" path="res://tscn/baseModule/BaseSelectButton03.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://b4opivsqx84qd" path="res://tscn/baseModule/button/BaseNinePic.tscn" id="3"]
+[ext_resource type="Texture2D" uid="uid://bhmipn17fd65p" path="res://resource/background/content_background_02.png" id="4"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="5"]
+[ext_resource type="PackedScene" uid="uid://bgwrxc7be1d6n" path="res://tscn/game/soldier/AvatarAni.tscn" id="6"]
+[ext_resource type="PackedScene" uid="uid://dm768v7ff0oqj" path="res://tscn/game/interface/base/IconKeyValue.tscn" id="7"]
+[ext_resource type="Texture2D" uid="uid://d10oj6bu3m81g" path="res://resource/icon/smallIcon/time_icon_16.png" id="8"]
+[ext_resource type="Texture2D" uid="uid://cpqoe3hk8b6ct" path="res://resource/icon/smallIcon/name_icon_16.png" id="9"]
+[ext_resource type="Texture2D" uid="uid://bo2xlnbw4of6w" path="res://resource/icon/level_16_16.png" id="10"]
+[ext_resource type="Texture2D" uid="uid://3tkuvq8h8db" path="res://resource/icon/smallIcon/persion_icon_16.png" id="11"]
+[ext_resource type="Texture2D" uid="uid://b5w1vit2p3kgp" path="res://resource/icon/smallIcon/hero_icon_16.png" id="12"]
+[ext_resource type="PackedScene" uid="uid://ci1oq0bxy86lu" path="res://tscn/game/mw/team/LordBanner.tscn" id="13"]
+
+[node name="SaveItem02" type="Control"]
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 376.0
+offset_bottom = 120.0
+script = ExtResource("1")
+
+[node name="Button" parent="." instance=ExtResource("2")]
+layout_mode = 0
+offset_right = 376.0
+offset_bottom = 120.0
+
+[node name="TitleBackground" parent="Button" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 6.0
+offset_right = 328.0
+offset_bottom = 42.0
+texture = ExtResource("4")
+region_rect = Rect2(0, 0, 34, 34)
+patch_margin_left = 4
+patch_margin_top = 8
+patch_margin_right = 16
+patch_margin_bottom = 22
+
+[node name="Title" parent="Button" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 4.0
+offset_right = 368.0
+offset_bottom = 36.0
+theme_override_colors/font_color = Color(1, 0.792157, 0.156863, 1)
+theme_override_colors/font_outline_color = Color(1, 0.792157, 0.156863, 1)
+theme_override_constants/outline_size = 1
+horizontal_alignment = 1
+text_overrun_behavior = 3
+
+[node name="AvatarAni" parent="Button" instance=ExtResource("6")]
+position = Vector2(40, 102)
+
+[node name="UpdateTime" parent="Button" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 96.0
+offset_top = 48.0
+offset_right = 192.0
+offset_bottom = 72.0
+icon = ExtResource("8")
+key = "更新于"
+show_key = false
+is_mid_font = true
+
+[node name="HeroName" parent="Button" instance=ExtResource("7")]
+visible = false
+layout_mode = 0
+offset_left = 16.0
+offset_top = 48.0
+offset_right = 112.0
+offset_bottom = 72.0
+icon = ExtResource("9")
+key = "主角名"
+is_mid_font = true
+
+[node name="HeroLevel" parent="Button" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 104.0
+offset_top = 80.0
+offset_right = 200.0
+offset_bottom = 104.0
+icon = ExtResource("10")
+key = "等级:"
+is_mid_font = true
+
+[node name="Nop" parent="Button" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 208.0
+offset_top = 80.0
+offset_right = 304.0
+offset_bottom = 104.0
+icon = ExtResource("11")
+key = "部队人数:"
+is_mid_font = true
+
+[node name="HeroNop" parent="Button" instance=ExtResource("7")]
+visible = false
+layout_mode = 0
+offset_left = 128.0
+offset_top = 80.0
+offset_right = 224.0
+offset_bottom = 104.0
+icon = ExtResource("12")
+show_key = false
+is_mid_font = true
+
+[node name="LordBanner" parent="Button" instance=ExtResource("13")]
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 32.0
+offset_bottom = 42.0
+
+[connection signal="b_pressed" from="Button" to="." method="_on_button_b_pressed"]

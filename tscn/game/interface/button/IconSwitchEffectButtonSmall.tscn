@@ -1,0 +1,151 @@
+[gd_scene load_steps=23 format=3 uid="uid://b0t1vbj3gksm1"]
+
+[ext_resource type="PackedScene" uid="uid://hhckd0opeo4u" path="res://tscn/game/interface/button/IconSwitchButtonSmall.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/interface/button/IconSwitchEffectButtonSmall.gd" id="2"]
+[ext_resource type="Texture2D" uid="uid://dp17f4em3gogh" path="res://resource/effect/icon_switch_effect_button_select_effect.png" id="3"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_p5qpp"]
+atlas = ExtResource("3")
+region = Rect2(0, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_v4lrt"]
+atlas = ExtResource("3")
+region = Rect2(64, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_sgr7p"]
+atlas = ExtResource("3")
+region = Rect2(128, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mvqj3"]
+atlas = ExtResource("3")
+region = Rect2(192, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bgo2u"]
+atlas = ExtResource("3")
+region = Rect2(256, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jg4oj"]
+atlas = ExtResource("3")
+region = Rect2(320, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ije4w"]
+atlas = ExtResource("3")
+region = Rect2(384, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_iaugp"]
+atlas = ExtResource("3")
+region = Rect2(448, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_107sc"]
+atlas = ExtResource("3")
+region = Rect2(512, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ybjbp"]
+atlas = ExtResource("3")
+region = Rect2(576, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_u8v65"]
+atlas = ExtResource("3")
+region = Rect2(640, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_uy8nt"]
+atlas = ExtResource("3")
+region = Rect2(704, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7n0mh"]
+atlas = ExtResource("3")
+region = Rect2(768, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_l81qi"]
+atlas = ExtResource("3")
+region = Rect2(832, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jg6n5"]
+atlas = ExtResource("3")
+region = Rect2(896, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_q8nui"]
+atlas = ExtResource("3")
+region = Rect2(960, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mceg5"]
+atlas = ExtResource("3")
+region = Rect2(1024, 0, 64, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mkrof"]
+atlas = ExtResource("3")
+region = Rect2(1088, 0, 64, 64)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_jyqfb"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_p5qpp")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_v4lrt")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_sgr7p")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mvqj3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bgo2u")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jg4oj")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ije4w")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_iaugp")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_107sc")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ybjbp")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_u8v65")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_uy8nt")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7n0mh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_l81qi")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jg6n5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_q8nui")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mceg5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mkrof")
+}],
+"loop": true,
+"name": &"effect",
+"speed": 20.0
+}]
+
+[node name="IconSwitchEffectButtonSmall" instance=ExtResource("1")]
+script = ExtResource("2")
+
+[node name="SelectEffect" type="AnimatedSprite2D" parent="." index="2"]
+position = Vector2(36, 36)
+sprite_frames = SubResource("SpriteFrames_jyqfb")
+animation = &"effect"
+frame = 14
+frame_progress = 0.847577
+
+[connection signal="cpressed" from="." to="." method="_on_cpressed"]

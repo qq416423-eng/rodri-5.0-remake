@@ -1,0 +1,12 @@
+[gd_scene load_steps=2 format=3 uid="uid://nkrbps501mwa"]
+
+[ext_resource type="Texture2D" uid="uid://dofhae14b8d0l" path="res://resource/baseUI/background_0004.png" id="1"]
+
+[node name="BIBackground" type="NinePatchRect"]
+offset_right = 32.0
+offset_bottom = 32.0
+texture = ExtResource("1")
+patch_margin_left = 28
+patch_margin_top = 28
+patch_margin_right = 28
+patch_margin_bottom = 28

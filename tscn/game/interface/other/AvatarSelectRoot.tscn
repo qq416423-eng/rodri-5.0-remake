@@ -1,0 +1,12 @@
+[gd_scene load_steps=2 format=3 uid="uid://jeqq5sanqgkk"]
+
+[ext_resource type="Script" path="res://gd/game/interface/other/AvatarSelectRoot.gd" id="1"]
+
+[node name="AvatarSelectRoot" type="GridContainer"]
+offset_right = 352.0
+offset_bottom = 280.0
+mouse_filter = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 5
+script = ExtResource("1")

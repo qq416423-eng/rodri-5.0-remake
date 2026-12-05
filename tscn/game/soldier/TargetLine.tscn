@@ -1,0 +1,53 @@
+[gd_scene load_steps=5 format=3 uid="uid://dcl0puiwniinw"]
+
+[ext_resource type="Script" path="res://gd/game/soldier/TargetLine.gd" id="1"]
+
+[sub_resource type="Animation" id="Animation_kl6ex"]
+length = 0.001
+
+[sub_resource type="Animation" id="Animation_j06pl"]
+resource_name = "start"
+length = 1.5
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1.2, 1.5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0.392157), Color(1, 1, 1, 0.588235), Color(1, 1, 1, 0)]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(1.5),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"stop"
+}]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_egpm8"]
+_data = {
+"RESET": SubResource("Animation_kl6ex"),
+"start": SubResource("Animation_j06pl")
+}
+
+[node name="TargetLine" type="Line2D"]
+modulate = Color(1, 1, 1, 0.588235)
+points = PackedVector2Array(0, 0, 0, 0)
+width = 2.0
+script = ExtResource("1")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_egpm8")
+}

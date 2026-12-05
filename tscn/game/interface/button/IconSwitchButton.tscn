@@ -1,0 +1,41 @@
+[gd_scene load_steps=8 format=3 uid="uid://bfb0bevysxkeo"]
+
+[ext_resource type="Texture2D" uid="uid://briyaqtcfjh8v" path="res://resource/baseUI/button/menu_button_m_002.png" id="1"]
+[ext_resource type="Texture2D" uid="uid://b3n23tsg1qjqq" path="res://resource/baseUI/button/menu_button_m_002_p.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://crooxsgdx4t7j" path="res://resource/baseUI/button/menu_button_m_002_f.png" id="3"]
+[ext_resource type="Script" path="res://gd/game/interface/button/IconSwitchButton.gd" id="4"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="5"]
+[ext_resource type="Texture2D" uid="uid://d277iwjverwnj" path="res://resource/icon/stop_icon_30.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://bk0x3vqtt6fjo" path="res://resource/icon/run_icon_30.png" id="7"]
+
+[node name="IconSwitchButton" type="TextureButton"]
+offset_left = -8.0
+offset_top = -8.0
+offset_right = 80.0
+offset_bottom = 100.0
+texture_normal = ExtResource("1")
+texture_pressed = ExtResource("2")
+texture_hover = ExtResource("3")
+stretch_mode = 3
+script = ExtResource("4")
+
+[node name="Icon0" parent="." instance=ExtResource("5")]
+layout_mode = 1
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 80.0
+offset_bottom = 96.0
+texture = ExtResource("6")
+stretch_mode = 3
+
+[node name="Icon1" parent="." instance=ExtResource("5")]
+visible = false
+layout_mode = 1
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 80.0
+offset_bottom = 96.0
+texture = ExtResource("7")
+stretch_mode = 3
+
+[connection signal="pressed" from="." to="." method="_on_pressed"]

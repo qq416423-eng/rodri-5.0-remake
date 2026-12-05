@@ -1,0 +1,27 @@
+[gd_scene load_steps=5 format=3 uid="uid://dusxs3qbgret1"]
+
+[ext_resource type="Material" uid="uid://co84a4fx8oeyv" path="res://tres/LightNoEffect.tres" id="1"]
+[ext_resource type="Script" path="res://gd/game/common/ShadowDashedLine.gd" id="2"]
+[ext_resource type="Texture2D" uid="uid://clovsbvp21hm6" path="res://resource/baseUI/dashed_line_shadow.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://d1iyiyqnucom0" path="res://resource/baseUI/dashed_line.png" id="4"]
+
+[node name="ShadowDashedLine" type="Node2D"]
+material = ExtResource("1")
+script = ExtResource("2")
+
+[node name="LineShadow" type="Line2D" parent="."]
+use_parent_material = true
+points = PackedVector2Array(-256, -256, 256, -256, 256, 256, -256, 256)
+closed = true
+width = 6.0
+texture = ExtResource("3")
+texture_mode = 1
+
+[node name="Line" type="Line2D" parent="."]
+use_parent_material = true
+position = Vector2(0, -16)
+points = PackedVector2Array(-256, -256, 256, -256, 256, 256, -256, 256)
+closed = true
+width = 6.0
+texture = ExtResource("4")
+texture_mode = 1

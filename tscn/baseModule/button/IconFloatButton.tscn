@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3 uid="uid://df1jg4c6m6at1"]
+
+[ext_resource type="PackedScene" uid="uid://3umhi88e31qi" path="res://tscn/baseModule/button/CommonButton.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/baseModule/button/IconFloatButton.gd" id="2"]
+
+[node name="IconFloatButton" instance=ExtResource("1")]
+script = ExtResource("2")
+
+[node name="EffectRoot" type="Node2D" parent="." index="2"]
+position = Vector2(32, 32)

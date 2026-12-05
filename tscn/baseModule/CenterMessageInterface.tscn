@@ -1,0 +1,82 @@
+[gd_scene load_steps=7 format=3 uid="uid://47r6ayptm6yv"]
+
+[ext_resource type="PackedScene" uid="uid://dyloiu3nqgh4u" path="res://tscn/game/interface/base/BIMessageFrame.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/baseModule/CenterMessageInterface.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="3"]
+
+[sub_resource type="Animation" id="Animation_wkhbn"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_wd5yb"]
+resource_name = "disappear"
+length = 0.5
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0.5),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"hide2"
+}]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_8nw3a"]
+_data = {
+"RESET": SubResource("Animation_wkhbn"),
+"disappear": SubResource("Animation_wd5yb")
+}
+
+[node name="CenterMessageInterface" instance=ExtResource("1")]
+offset_right = 320.0
+script = ExtResource("2")
+
+[node name="Content" parent="." index="0" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = 16.0
+offset_right = 304.0
+offset_bottom = 128.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+theme_override_font_sizes/font_size = 20
+text = "TESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTEST"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="CenterMessageTimer" type="Timer" parent="." index="1"]
+one_shot = true
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." index="2"]
+libraries = {
+"": SubResource("AnimationLibrary_8nw3a")
+}
+
+[connection signal="timeout" from="CenterMessageTimer" to="." method="_on_center_message_timer_timeout"]

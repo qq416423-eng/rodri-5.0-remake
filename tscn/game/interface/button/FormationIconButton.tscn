@@ -1,0 +1,27 @@
+[gd_scene load_steps=6 format=3 uid="uid://b7hyto0a58i3"]
+
+[ext_resource type="PackedScene" uid="uid://b0rkfy5pygy0r" path="res://tscn/baseModule/button/SquareShadowSelectButton.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/interface/button/FormationIconButton.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="3"]
+[ext_resource type="Texture2D" uid="uid://bfslotrrg2ied" path="res://resource/bs/ui/scene/group_card_icon_background.png" id="4"]
+[ext_resource type="PackedScene" uid="uid://dqqqf2qcblv3g" path="res://tscn/game/soldier/GroupCardIcon.tscn" id="5"]
+
+[node name="FormationIconButton" instance=ExtResource("1")]
+custom_minimum_size = Vector2(64, 64)
+script = ExtResource("2")
+value = 1
+hide_group_num = true
+
+[node name="IconBackground" parent="." index="1" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 14.0
+offset_right = 14.0
+offset_bottom = 14.0
+texture = ExtResource("4")
+
+[node name="GroupCardIcon" parent="IconBackground" index="0" instance=ExtResource("5")]
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 2.0
+offset_bottom = 2.0

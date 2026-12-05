@@ -1,0 +1,48 @@
+[gd_resource type="Theme" load_steps=9 format=3 uid="uid://ctee7iawpgx8i"]
+
+[ext_resource type="Texture2D" uid="uid://dgtna08enovmh" path="res://resource/baseUI/select_button_0001_c.png" id="1"]
+[ext_resource type="Texture2D" uid="uid://cvos8vd0i61wl" path="res://resource/baseUI/select_button_0001_f.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://bpeh2hqs6fox3" path="res://resource/baseUI/select_button_0001_p.png" id="3"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_jc6n0"]
+texture = ExtResource("1")
+texture_margin_left = 8.0
+texture_margin_top = 8.0
+texture_margin_right = 10.0
+texture_margin_bottom = 8.0
+region_rect = Rect2(0, 0, 28, 18)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_xqsb3"]
+texture = ExtResource("1")
+texture_margin_left = 8.0
+texture_margin_top = 8.0
+texture_margin_right = 10.0
+texture_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_ocete"]
+texture = ExtResource("2")
+texture_margin_left = 8.0
+texture_margin_top = 8.0
+texture_margin_right = 10.0
+texture_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_eo20i"]
+texture = ExtResource("1")
+texture_margin_left = 8.0
+texture_margin_top = 8.0
+texture_margin_right = 10.0
+texture_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_xd1e0"]
+texture = ExtResource("3")
+texture_margin_left = 8.0
+texture_margin_top = 8.0
+texture_margin_right = 10.0
+texture_margin_bottom = 8.0
+
+[resource]
+Button/styles/disabled = SubResource("StyleBoxTexture_jc6n0")
+Button/styles/focus = SubResource("StyleBoxTexture_xqsb3")
+Button/styles/hover = SubResource("StyleBoxTexture_ocete")
+Button/styles/normal = SubResource("StyleBoxTexture_eo20i")
+Button/styles/pressed = SubResource("StyleBoxTexture_xd1e0")

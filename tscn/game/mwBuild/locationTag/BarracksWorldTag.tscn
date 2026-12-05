@@ -1,0 +1,33 @@
+[gd_scene load_steps=5 format=3 uid="uid://c1ftr7h3hos52"]
+
+[ext_resource type="Script" path="res://gd/game/mwBuild/locationTag/BarracksWorldTag.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://chcb6uv3hn76s" path="res://resource/icon/smallIcon/barracks_world_tag_icon_28.png" id="3"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="4"]
+
+[node name="BarracksWorldTag" type="Control"]
+use_parent_material = true
+custom_minimum_size = Vector2(32, 24)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 32.0
+offset_bottom = 24.0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Icon" parent="." instance=ExtResource("2")]
+use_parent_material = true
+layout_mode = 0
+offset_right = 32.0
+offset_bottom = 24.0
+texture = ExtResource("3")
+
+[node name="Count" parent="Icon" instance=ExtResource("4")]
+use_parent_material = true
+layout_mode = 0
+offset_top = 2.0
+offset_right = 32.0
+offset_bottom = 26.0
+text = "999"
+horizontal_alignment = 1
+vertical_alignment = 1

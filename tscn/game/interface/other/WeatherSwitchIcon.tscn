@@ -1,0 +1,7 @@
+[gd_scene load_steps=3 format=3 uid="uid://birtptw8wt5lq"]
+
+[ext_resource type="PackedScene" uid="uid://cwru0r68ok1qk" path="res://tscn/game/interface/other/SwitchIcon.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/interface/other/WeatherSwitchIcon.gd" id="2"]
+
+[node name="WeatherSwitchIcon" instance=ExtResource("1")]
+script = ExtResource("2")

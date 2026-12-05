@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://da086uqa0clpe"]
+
+[ext_resource type="Script" path="res://gd/global/GlobalCountryData.gd" id="1"]
+
+[node name="GlobalCountryData" type="Node"]
+script = ExtResource("1")

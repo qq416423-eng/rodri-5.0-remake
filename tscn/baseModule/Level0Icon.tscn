@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3 uid="uid://dy10ore6u60f4"]
+
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://cnearfb4pco7" path="res://resource/icon/skillIcon/level_0_icon.png" id="2"]
+
+[node name="Level0Icon" instance=ExtResource("1")]
+custom_minimum_size = Vector2(14, 20)
+offset_right = 8.0
+offset_bottom = 18.0
+texture = ExtResource("2")
+stretch_mode = 3

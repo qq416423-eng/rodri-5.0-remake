@@ -1,0 +1,28 @@
+[gd_scene load_steps=6 format=3 uid="uid://dtvsqw5oaekko"]
+
+[ext_resource type="PackedScene" uid="uid://b0o1gk3s3pta0" path="res://tscn/common/BubbleTip.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://oil4g4cxbfvl" path="res://resource/baseUI/bubble_tip_background7.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://c6mkjpanbsdg7" path="res://resource/baseUI/bubble_tip_background6.png" id="3"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_auqdn"]
+texture = ExtResource("2")
+texture_margin_left = 10.0
+texture_margin_top = 10.0
+texture_margin_right = 16.0
+texture_margin_bottom = 14.0
+region_rect = Rect2(0, 0, 32, 30)
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_ghryw"]
+texture = ExtResource("3")
+texture_margin_left = 16.0
+texture_margin_top = 10.0
+texture_margin_right = 10.0
+texture_margin_bottom = 14.0
+
+[node name="BubbleTip02" instance=ExtResource("1")]
+
+[node name="LeftContent" parent="." index="0"]
+theme_override_styles/normal = SubResource("StyleBoxTexture_auqdn")
+
+[node name="RightContent" parent="." index="1"]
+theme_override_styles/normal = SubResource("StyleBoxTexture_ghryw")

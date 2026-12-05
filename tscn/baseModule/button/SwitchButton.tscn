@@ -1,0 +1,124 @@
+[gd_scene load_steps=11 format=3 uid="uid://fu5egj0espat"]
+
+[ext_resource type="Script" path="res://gd/baseModule/button/SwitchButton.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://ba5ev8xqwy6mq" path="res://resource/baseUI/button/switch_button_holder.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://dxkiahoj7fwq8" path="res://resource/baseUI/button/switch_button.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://ch4p0wruaid5y" path="res://resource/baseUI/button/switch_button_icon_background.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://ckiod7gjo56jn" path="res://resource/icon/remote_icon_40.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://ces8gmmf7a848" path="res://resource/icon/remote_forbid_icon_40.png" id="7"]
+
+[sub_resource type="Animation" id="Animation_g2mys"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("SwitchRoot:scale")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_4twdu"]
+resource_name = "switch"
+length = 0.3
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("SwitchRoot:scale")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.15, 0.25, 0.3),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(1, 1), Vector2(0.9, 1), Vector2(2.08165e-12, 1), Vector2(0.9, 1), Vector2(1, 1)]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0.15, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"values": [{
+"args": [],
+"method": &"_change_style_value"
+}, {
+"args": [],
+"method": &"_animation_finish_check"
+}]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_01408"]
+_data = {
+"RESET": SubResource("Animation_g2mys"),
+"switch": SubResource("Animation_4twdu")
+}
+
+[node name="SwitchButton" type="TextureButton"]
+custom_minimum_size = Vector2(96, 100)
+offset_right = 72.0
+offset_bottom = 88.0
+script = ExtResource("1")
+
+[node name="Holder" parent="." instance=ExtResource("2")]
+visible = false
+layout_mode = 0
+offset_right = 84.0
+offset_bottom = 76.0
+texture = ExtResource("3")
+stretch_mode = 3
+
+[node name="SwitchRoot" type="Node2D" parent="."]
+position = Vector2(48, 48)
+
+[node name="SwitchButtonBackground" parent="SwitchRoot" instance=ExtResource("2")]
+offset_left = -32.0
+offset_top = -40.0
+offset_right = -32.0
+offset_bottom = -40.0
+texture = ExtResource("4")
+
+[node name="IconBackground" parent="SwitchRoot" instance=ExtResource("2")]
+self_modulate = Color(0.25, 0.74, 0.25, 1)
+offset_left = -32.0
+offset_top = -40.0
+offset_right = 32.0
+offset_bottom = 40.0
+texture = ExtResource("5")
+stretch_mode = 3
+
+[node name="Icon" parent="SwitchRoot" instance=ExtResource("2")]
+offset_left = -32.0
+offset_top = -40.0
+offset_right = 32.0
+offset_bottom = 40.0
+texture = ExtResource("6")
+stretch_mode = 3
+
+[node name="Icon2" parent="SwitchRoot" instance=ExtResource("2")]
+visible = false
+offset_left = -32.0
+offset_top = -40.0
+offset_right = 32.0
+offset_bottom = 40.0
+texture = ExtResource("7")
+stretch_mode = 3
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_01408")
+}
+
+[node name="TipRoot" type="Marker2D" parent="."]
+position = Vector2(108, 46)
+
+[connection signal="pressed" from="." to="." method="_on_pressed"]

@@ -1,0 +1,56 @@
+[gd_scene load_steps=16 format=3 uid="uid://dtvva8al6bhh0"]
+
+[ext_resource type="Texture2D" uid="uid://gf6fwek7ruyt" path="res://resource/map/rain/smallRainW/rain1.png" id="1"]
+[ext_resource type="Texture2D" uid="uid://ig1foxv2355i" path="res://resource/map/rain/smallRainW/rain2.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://cpldcukywv6yv" path="res://resource/map/rain/smallRainW/rain11.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://bsea5guw8xcej" path="res://resource/map/rain/smallRainW/rain12.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://fisecq60k5x5" path="res://resource/map/rain/smallRainW/rain13.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://dmc41uh0ydusf" path="res://resource/map/rain/smallRainW/rain14.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://dxt2kltfw3ley" path="res://resource/map/rain/smallRainW/rain3.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://ban1en1akrooc" path="res://resource/map/rain/smallRainW/rain4.png" id="8"]
+[ext_resource type="Texture2D" uid="uid://bpm26kqvoupte" path="res://resource/map/rain/smallRainW/rain5.png" id="9"]
+[ext_resource type="Texture2D" uid="uid://cr8ks2demeebw" path="res://resource/map/rain/smallRainW/rain6.png" id="10"]
+[ext_resource type="Texture2D" uid="uid://bi6lr7spw8qf" path="res://resource/map/rain/smallRainW/rain7.png" id="11"]
+[ext_resource type="Texture2D" uid="uid://ckjd51xri7j1c" path="res://resource/map/rain/smallRainW/rain8.png" id="12"]
+[ext_resource type="Texture2D" uid="uid://desbiajh1lo2s" path="res://resource/map/rain/smallRainW/rain9.png" id="13"]
+[ext_resource type="Texture2D" uid="uid://cqprnx1i70e05" path="res://resource/map/rain/smallRainW/rain10.png" id="14"]
+
+[sub_resource type="AnimatedTexture" id="AnimatedTexture_3d122"]
+frames = 14
+speed_scale = 45.0
+frame_0/texture = ExtResource("1")
+frame_1/texture = ExtResource("2")
+frame_1/duration = 1.0
+frame_2/texture = ExtResource("7")
+frame_2/duration = 1.0
+frame_3/texture = ExtResource("8")
+frame_3/duration = 1.0
+frame_4/texture = ExtResource("9")
+frame_4/duration = 1.0
+frame_5/texture = ExtResource("10")
+frame_5/duration = 1.0
+frame_6/texture = ExtResource("11")
+frame_6/duration = 1.0
+frame_7/texture = ExtResource("12")
+frame_7/duration = 1.0
+frame_8/texture = ExtResource("13")
+frame_8/duration = 1.0
+frame_9/texture = ExtResource("14")
+frame_9/duration = 1.0
+frame_10/texture = ExtResource("3")
+frame_10/duration = 1.0
+frame_11/texture = ExtResource("4")
+frame_11/duration = 1.0
+frame_12/texture = ExtResource("5")
+frame_12/duration = 1.0
+frame_13/texture = ExtResource("6")
+frame_13/duration = 1.0
+
+[node name="MWSRain" type="TextureRect"]
+self_modulate = Color(1, 1, 1, 0.7)
+offset_right = 3000.0
+offset_bottom = 1800.0
+scale = Vector2(2, 2)
+mouse_filter = 2
+texture = SubResource("AnimatedTexture_3d122")
+stretch_mode = 1

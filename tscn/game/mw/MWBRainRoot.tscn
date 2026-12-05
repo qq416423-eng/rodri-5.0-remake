@@ -1,0 +1,48 @@
+[gd_scene load_steps=7 format=3 uid="uid://d115onqtutrrb"]
+
+[ext_resource type="Script" path="res://gd/game/mw/MWBRainRoot.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://dtvva8al6bhh0" path="res://tscn/game/mw/MWSRain.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://bw2e2q6nmbxu4" path="res://tscn/game/mw/MWBRain.tscn" id="3"]
+[ext_resource type="Texture2D" uid="uid://bxnwuuqvmj1j5" path="res://resource/mw/localtion/location_light.png" id="4"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_ni3my"]
+blend_mode = 1
+light_mode = 2
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_m6cmw"]
+blend_mode = 1
+light_mode = 2
+
+[node name="MWBRainRoot" type="Node2D"]
+script = ExtResource("1")
+
+[node name="MWSRain" parent="." instance=ExtResource("2")]
+visible = false
+light_mask = 16
+material = SubResource("CanvasItemMaterial_ni3my")
+offset_left = -320.0
+offset_top = -128.0
+offset_right = 1680.0
+offset_bottom = 1872.0
+
+[node name="MWBRain" parent="." instance=ExtResource("3")]
+self_modulate = Color(1, 1, 1, 0)
+light_mask = 16
+material = SubResource("CanvasItemMaterial_m6cmw")
+offset_right = 2000.0
+offset_bottom = 2000.0
+
+[node name="MWBRain2" parent="." instance=ExtResource("3")]
+self_modulate = Color(1, 1, 1, 0)
+light_mask = 16
+material = SubResource("CanvasItemMaterial_m6cmw")
+offset_right = 2000.0
+offset_bottom = 2000.0
+
+[node name="PointLight2D" type="PointLight2D" parent="."]
+visible = false
+scale = Vector2(2, 2)
+energy = 0.5
+blend_mode = 2
+range_item_cull_mask = 16
+texture = ExtResource("4")

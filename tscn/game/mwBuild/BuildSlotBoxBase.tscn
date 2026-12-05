@@ -1,0 +1,207 @@
+[gd_scene load_steps=17 format=3 uid="uid://cli4afqvyxb8t"]
+
+[ext_resource type="Script" path="res://gd/game/mwBuild/BuildSlotBoxBase.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://p60mh3fj4rgm" path="res://tscn/baseModule/BaseTextureSelectButton.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://bfo1f0kgf72kk" path="res://resource/button/build_slot/build_slot_big_button.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://7g220oedu3do" path="res://resource/button/build_slot/build_slot_big_button_f.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://c5o1yk3ruy3oo" path="res://resource/button/build_slot/build_slot_button_s.png" id="5"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="6"]
+[ext_resource type="Texture2D" uid="uid://due6vhp3dwfhw" path="res://resource/button/build_slot/build_slot_free.png" id="7"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="8"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="9"]
+[ext_resource type="Texture2D" uid="uid://tlgbnwxig71d" path="res://resource/button/build_slot/build_slot_building.png" id="10"]
+[ext_resource type="Texture2D" uid="uid://xkx5wriw863t" path="res://resource/icon/buildIcon/build_barracks_big_icon.png" id="11"]
+[ext_resource type="PackedScene" uid="uid://cbdc3nefjvah1" path="res://tscn/game/interface/other/IconValueBox.tscn" id="12"]
+[ext_resource type="Texture2D" uid="uid://bp48kayn1g2b1" path="res://resource/icon/build_icon_18.png" id="13"]
+[ext_resource type="Texture2D" uid="uid://b4ak26cqgq8ua" path="res://resource/icon/star_icon_14_02.png" id="14"]
+[ext_resource type="Texture2D" uid="uid://dr07rhhe36qp5" path="res://resource/button/build_slot/build_slot_finish.png" id="15"]
+[ext_resource type="Texture2D" uid="uid://xxf6loi8giis" path="res://resource/button/build_slot/icon_slot_big_background.png" id="16"]
+
+[node name="BuildSlotBoxBase" type="Control"]
+custom_minimum_size = Vector2(180, 148)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 184.0
+offset_bottom = 152.0
+script = ExtResource("1")
+
+[node name="Button" parent="." instance=ExtResource("2")]
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 182.0
+offset_bottom = 150.0
+texture_normal = ExtResource("3")
+texture_pressed = ExtResource("4")
+texture_hover = ExtResource("4")
+need_reset_select_effect_size = false
+sound_type = 2
+is_open_sound = true
+
+[node name="SelectEffect" parent="Button" index="0"]
+offset_left = -2.0
+offset_top = -2.0
+offset_right = 182.0
+offset_bottom = 150.0
+texture = ExtResource("5")
+patch_margin_left = 14
+patch_margin_top = 12
+patch_margin_right = 14
+patch_margin_bottom = 14
+
+[node name="FreeStatusRoot" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 2.0
+offset_bottom = 2.0
+mouse_filter = 2
+
+[node name="StylePic" parent="FreeStatusRoot" instance=ExtResource("6")]
+layout_mode = 0
+texture = ExtResource("7")
+expand_mode = 0
+
+[node name="Content" parent="FreeStatusRoot" instance=ExtResource("8")]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 16.0
+offset_right = 162.0
+offset_bottom = 128.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "空闲栏位"
+horizontal_alignment = 1
+
+[node name="ContentSmall" parent="FreeStatusRoot" instance=ExtResource("9")]
+visible = false
+layout_mode = 0
+offset_left = 18.0
+offset_top = 16.0
+offset_right = 162.0
+offset_bottom = 128.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "空闲栏位"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BuildingStatusRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 0
+
+[node name="StylePic" parent="BuildingStatusRoot" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 182.0
+offset_bottom = 150.0
+texture = ExtResource("10")
+expand_mode = 0
+
+[node name="BuildIcon" parent="BuildingStatusRoot" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 48.0
+offset_top = 38.0
+offset_right = 136.0
+offset_bottom = 110.0
+texture = ExtResource("11")
+stretch_mode = 3
+
+[node name="BuildProgressValue" parent="BuildingStatusRoot" instance=ExtResource("12")]
+layout_mode = 0
+offset_left = 56.0
+offset_top = 106.0
+offset_right = 166.0
+offset_bottom = 138.0
+alignment = 2
+icon = ExtResource("13")
+value = "59%"
+font_color = Color(0.243137, 0.152941, 0.137255, 1)
+
+[node name="LevelIcon" parent="BuildingStatusRoot" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 140.0
+offset_top = 16.0
+offset_right = 154.0
+offset_bottom = 30.0
+texture = ExtResource("14")
+expand_mode = 0
+
+[node name="LevelValue" parent="BuildingStatusRoot/LevelIcon" instance=ExtResource("9")]
+layout_mode = 0
+offset_left = 18.0
+offset_top = -2.0
+offset_right = 50.0
+offset_bottom = 15.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "5"
+
+[node name="FinishStatusRoot" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 0
+
+[node name="StylePic" parent="FinishStatusRoot" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 182.0
+offset_bottom = 150.0
+texture = ExtResource("15")
+expand_mode = 0
+
+[node name="BuildIcon" parent="FinishStatusRoot" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 48.0
+offset_top = 38.0
+offset_right = 136.0
+offset_bottom = 110.0
+texture = ExtResource("11")
+stretch_mode = 3
+
+[node name="LevelIcon" parent="FinishStatusRoot" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 140.0
+offset_top = 16.0
+offset_right = 154.0
+offset_bottom = 30.0
+texture = ExtResource("14")
+expand_mode = 0
+
+[node name="LevelValue" parent="FinishStatusRoot/LevelIcon" instance=ExtResource("9")]
+layout_mode = 0
+offset_left = 18.0
+offset_top = -2.0
+offset_right = 50.0
+offset_bottom = 15.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+
+[node name="SlotBigSmallTypeIcon" parent="." instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 16.0
+offset_right = 42.0
+offset_bottom = 44.0
+texture = ExtResource("16")
+expand_mode = 0
+
+[node name="Text" parent="SlotBigSmallTypeIcon" instance=ExtResource("8")]
+visible = false
+layout_mode = 0
+offset_right = 24.0
+offset_bottom = 24.0
+text = "大"
+horizontal_alignment = 1
+
+[node name="Text2" parent="SlotBigSmallTypeIcon" instance=ExtResource("9")]
+layout_mode = 0
+offset_right = 24.0
+offset_bottom = 26.0
+text = "大"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[connection signal="b_pressed" from="Button" to="." method="_on_button_b_pressed"]
+
+[editable path="Button"]

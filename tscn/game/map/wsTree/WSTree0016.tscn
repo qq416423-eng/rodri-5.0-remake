@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3 uid="uid://dqqegwubm8dan"]
+
+[ext_resource type="PackedScene" uid="uid://byb8xd75dff7f" path="res://tscn/baseModule/object/WSTreeBase.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://dr0xkpapg11ib" path="res://resource/mw/tree/ws_tree16.png" id="2"]
+
+[node name="WSTree0016" instance=ExtResource("1")]
+
+[node name="Body" parent="." index="0"]
+texture = ExtResource("2")

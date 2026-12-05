@@ -1,0 +1,30 @@
+[gd_scene load_steps=6 format=3 uid="uid://bdk80lmchurxk"]
+
+[ext_resource type="PackedScene" uid="uid://bct6pqli2iyph" path="res://tscn/baseModule/BaseTextureButton.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://b03agf6qguw0j" path="res://resource/icon/locationButtonIcon/npc_icon_frame.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://cx0acp0s7reka" path="res://resource/icon/locationButtonIcon/npc_icon_frame_p.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://c485od0qgf2xi" path="res://resource/icon/locationButtonIcon/npc_icon_frame_f.png" id="4"]
+[ext_resource type="PackedScene" uid="uid://dg75mxem56ey1" path="res://tscn/game/soldier/Avatar.tscn" id="5"]
+
+[node name="CityPlanformNpcButton" instance=ExtResource("1")]
+offset_right = 36.0
+offset_bottom = 36.0
+texture_normal = ExtResource("2")
+texture_pressed = ExtResource("3")
+texture_hover = ExtResource("4")
+
+[node name="Icon" parent="." index="0"]
+visible = false
+
+[node name="Avatar" parent="." index="1" instance=ExtResource("5")]
+position = Vector2(26, 23)
+scale = Vector2(1.5, 1.5)
+
+[node name="Name" parent="." index="2"]
+offset_left = -24.0
+offset_top = 56.0
+offset_right = 76.0
+offset_bottom = 88.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+text = "村民"

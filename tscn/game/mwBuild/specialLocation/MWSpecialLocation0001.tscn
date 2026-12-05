@@ -1,0 +1,20 @@
+[gd_scene load_steps=3 format=3 uid="uid://cnu8xd3tn5wnq"]
+
+[ext_resource type="PackedScene" uid="uid://bs0djgxh5b020" path="res://tscn/game/mwBuild/MWLocationSpecialLocation.tscn" id="1"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_wwk8a"]
+resource_local_to_scene = true
+animations = [{
+"frames": [],
+"loop": true,
+"name": &"animation",
+"speed": 5.0
+}]
+
+[node name="MWSpecialLocation0001" instance=ExtResource("1")]
+
+[node name="AnimatedSprite" parent="Shape" index="6"]
+sprite_frames = SubResource("SpriteFrames_wwk8a")
+
+[node name="InfoRoot" parent="Shape" index="7"]
+position = Vector2(256, 248)

@@ -1,0 +1,43 @@
+[gd_scene load_steps=6 format=3 uid="uid://dm768v7ff0oqj"]
+
+[ext_resource type="Script" path="res://gd/game/interface/base/IconKeyValue.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://dsr54acn85x6s" path="res://resource/icon/smallIcon/money_icon_16.png" id="3"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="5"]
+
+[node name="IconKeyValue" type="HBoxContainer"]
+custom_minimum_size = Vector2(0, 24)
+offset_right = 72.0
+offset_bottom = 24.0
+theme_override_constants/separation = 4
+script = ExtResource("1")
+show_icon = false
+
+[node name="Icon" parent="." instance=ExtResource("2")]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+texture = ExtResource("3")
+stretch_mode = 3
+
+[node name="Key" parent="." instance=ExtResource("4")]
+custom_minimum_size = Vector2(2.08165e-12, 24)
+layout_mode = 2
+text = "Key"
+vertical_alignment = 1
+
+[node name="Value" parent="." instance=ExtResource("4")]
+custom_minimum_size = Vector2(2.08165e-12, 24)
+layout_mode = 2
+text = "Value"
+vertical_alignment = 1
+
+[node name="KeyMid" parent="." instance=ExtResource("5")]
+visible = false
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+
+[node name="ValueMid" parent="." instance=ExtResource("5")]
+visible = false
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2

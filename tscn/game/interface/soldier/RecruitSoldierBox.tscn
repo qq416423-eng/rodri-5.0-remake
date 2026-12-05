@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3 uid="uid://b68qk01idngdt"]
+
+[ext_resource type="PackedScene" uid="uid://bgyhm5wolbjl1" path="res://tscn/game/interface/soldier/SoldierBox.tscn" id="1"]
+
+[node name="RecruitSoldierBox" instance=ExtResource("1")]
+
+[node name="Button" parent="." index="0"]
+allow_repeat = true

@@ -1,0 +1,49 @@
+[gd_scene load_steps=11 format=3 uid="uid://bx7t0liqpp46b"]
+
+[ext_resource type="PackedScene" uid="uid://cm00p2d4otdxr" path="res://tscn/baseModule/BaseSelectButton.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://6ajdcbohxuy2" path="res://resource/baseUI/menu_button_d.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://bgkq5e61rmqwb" path="res://resource/baseUI/menu_button_f.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://bkuqh8pinc1ou" path="res://resource/baseUI/menu_button_p.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://8raxvjxahgc6" path="res://resource/baseUI/menu_button.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://cguu3amqoh4ac" path="res://resource/baseUI/menu_button_s.png" id="6"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_2ect7"]
+texture = ExtResource("2")
+texture_margin_left = 18.0
+texture_margin_top = 18.0
+texture_margin_right = 18.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_oin8l"]
+texture = ExtResource("3")
+texture_margin_left = 18.0
+texture_margin_top = 18.0
+texture_margin_right = 18.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_fyj54"]
+texture = ExtResource("4")
+texture_margin_left = 18.0
+texture_margin_top = 18.0
+texture_margin_right = 18.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_sw6h4"]
+texture = ExtResource("5")
+texture_margin_left = 18.0
+texture_margin_top = 18.0
+texture_margin_right = 18.0
+texture_margin_bottom = 20.0
+
+[node name="MenuListButton" instance=ExtResource("1")]
+theme_override_styles/disabled = SubResource("StyleBoxTexture_2ect7")
+theme_override_styles/hover = SubResource("StyleBoxTexture_oin8l")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_fyj54")
+theme_override_styles/normal = SubResource("StyleBoxTexture_sw6h4")
+
+[node name="SelectEffect" parent="." index="0"]
+texture = ExtResource("6")
+patch_margin_left = 20
+patch_margin_top = 18
+patch_margin_right = 20
+patch_margin_bottom = 20

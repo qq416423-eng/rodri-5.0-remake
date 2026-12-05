@@ -1,0 +1,70 @@
+[gd_scene load_steps=7 format=3 uid="uid://b3srf87juj0rd"]
+
+[ext_resource type="Script" path="res://gd/test/TestInterface.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://dl6cfjihw2jyu" path="res://resource/icon/locationButtonIcon/attack_icon.png" id="2"]
+[ext_resource type="PackedScene" uid="uid://d1to7atmij0n3" path="res://tscn/baseModule/LabelTitle.tscn" id="3"]
+[ext_resource type="Shader" path="res://gd/game/scene_transfer.gdshader" id="4"]
+
+[sub_resource type="Environment" id="Environment_5wetr"]
+background_mode = 3
+glow_enabled = true
+glow_blend_mode = 0
+adjustment_brightness = 0.44
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_etjkc"]
+shader = ExtResource("4")
+shader_parameter/use_sprite_alpha = true
+shader_parameter/use_transition_texture = false
+shader_parameter/transition_type = 2
+shader_parameter/transition_texture = null
+shader_parameter/position = Vector2(0.5, 0.5)
+shader_parameter/invert = true
+shader_parameter/grid_size = Vector2(0.5, 50)
+shader_parameter/rotation_angle = 0.0
+shader_parameter/stagger = Vector2(0, 0)
+shader_parameter/stagger_frequency = Vector2i(2, 2)
+shader_parameter/flip_frequency = Vector2i(1, 1)
+shader_parameter/basic_feather = 0.0
+shader_parameter/use_mask_size = false
+shader_parameter/mask_size = Vector2(100, 100)
+shader_parameter/mask_texture = null
+shader_parameter/edges = 3
+shader_parameter/shape_feather = 0.0
+shader_parameter/sectors = 1
+shader_parameter/clock_feather = 0.0
+shader_parameter/progress = 0.0
+shader_parameter/progress_bias = Vector2(0, 0)
+
+[node name="TestInterface" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_5wetr")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+visible = false
+modulate = Color(2, 2, 2, 1)
+position = Vector2(128, 64)
+texture = ExtResource("2")
+
+[node name="LabelTitle" parent="." instance=ExtResource("3")]
+layout_mode = 0
+theme_override_font_sizes/font_size = 200
+text = "10万粉"
+
+[node name="ColorRect" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_etjkc")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 1)

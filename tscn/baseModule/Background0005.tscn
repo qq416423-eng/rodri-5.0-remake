@@ -1,0 +1,21 @@
+[gd_scene load_steps=4 format=3 uid="uid://8ogio8kmwehy"]
+
+[ext_resource type="Texture2D" uid="uid://c1uxl3057o5y8" path="res://resource/baseUI/background_0005.png" id="1"]
+[ext_resource type="Script" path="res://gd/baseModule/Background0005.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="3"]
+
+[node name="Background0005" type="NinePatchRect"]
+offset_right = 128.0
+offset_bottom = 128.0
+texture = ExtResource("1")
+patch_margin_left = 8
+patch_margin_top = 56
+patch_margin_right = 8
+patch_margin_bottom = 30
+script = ExtResource("2")
+
+[node name="Title" parent="." instance=ExtResource("3")]
+layout_mode = 1
+offset_right = 128.0
+offset_bottom = 40.0
+horizontal_alignment = 1

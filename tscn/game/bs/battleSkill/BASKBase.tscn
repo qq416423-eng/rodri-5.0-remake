@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://cjhp8tu8u6mkc"]
+
+[ext_resource type="Script" path="res://gd/game/bs/battleSkill/BASKBase.gd" id="1"]
+
+[node name="BASKBase" type="Node2D"]
+script = ExtResource("1")

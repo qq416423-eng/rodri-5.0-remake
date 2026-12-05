@@ -1,0 +1,10 @@
+[gd_scene load_steps=4 format=3 uid="uid://ciq1juu2ftvba"]
+
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://vyf1gh62mdci" path="res://resource/icon/battlebuff/desert_buff_small.png" id="2"]
+[ext_resource type="Script" path="res://gd/game/bs/BSBuffIcon.gd" id="3"]
+
+[node name="BSBuffIcon" instance=ExtResource("1")]
+texture = ExtResource("2")
+expand_mode = 0
+script = ExtResource("3")

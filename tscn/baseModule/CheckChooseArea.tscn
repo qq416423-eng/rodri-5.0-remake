@@ -1,0 +1,17 @@
+[gd_scene load_steps=2 format=3 uid="uid://dnhlettmc5jgp"]
+
+[ext_resource type="Script" path="res://gd/baseModule/CheckChooseArea.gd" id="1"]
+
+[node name="CheckChooseArea" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_left = -120.0
+offset_top = -112.0
+offset_right = 136.0
+offset_bottom = 88.0
+mouse_force_pass_scroll_events = false
+script = ExtResource("1")
+
+[connection signal="gui_input" from="." to="." method="_on_gui_input"]
+[connection signal="mouse_entered" from="." to="." method="_on_mouse_entered"]
+[connection signal="mouse_exited" from="." to="." method="_on_mouse_exited"]

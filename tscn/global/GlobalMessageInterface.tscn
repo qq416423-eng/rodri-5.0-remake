@@ -1,0 +1,144 @@
+[gd_scene load_steps=11 format=3 uid="uid://007eyh0l5yep"]
+
+[ext_resource type="Script" path="res://gd/global/GlobalMessageInterface.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://47r6ayptm6yv" path="res://tscn/baseModule/CenterMessageInterface.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://d4imvea5kyreb" path="res://tscn/baseModule/button/MessageCloseButton.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="4"]
+[ext_resource type="Script" path="res://gd/baseModule/FPSRoot.gd" id="5"]
+[ext_resource type="PackedScene" uid="uid://dy7tukol4qhtn" path="res://tscn/game/interface/other/ConfirmBox.tscn" id="6"]
+[ext_resource type="PackedScene" uid="uid://dpe61hhmunop1" path="res://tscn/game/interface/system/ImportantMessageBox.tscn" id="7"]
+
+[sub_resource type="Animation" id="Animation_u4ijq"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_1hx1u"]
+resource_name = "disappear"
+length = 0.5
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_18tnd"]
+_data = {
+"RESET": SubResource("Animation_u4ijq"),
+"disappear": SubResource("Animation_1hx1u")
+}
+
+[node name="GlobalMessageInterface" type="CanvasLayer"]
+process_mode = 3
+layer = 100
+script = ExtResource("1")
+
+[node name="Control" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Mask" type="Control" parent="Control"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="CenterMessageInterface" parent="Control" instance=ExtResource("2")]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -160.0
+offset_top = -64.0
+offset_right = 160.0
+offset_bottom = 64.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MessageRoot" type="VBoxContainer" parent="Control"]
+layout_mode = 1
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 288.0
+offset_bottom = 688.0
+mouse_filter = 2
+
+[node name="RemoveAllButton" parent="Control/MessageRoot" instance=ExtResource("3")]
+visible = false
+layout_mode = 2
+
+[node name="RemoveAllButtonAnimationPlayer" type="AnimationPlayer" parent="Control/MessageRoot/RemoveAllButton"]
+libraries = {
+"": SubResource("AnimationLibrary_18tnd")
+}
+
+[node name="FPSRoot" parent="Control" instance=ExtResource("4")]
+visible = false
+layout_mode = 0
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 128.0
+offset_bottom = 56.0
+text = "FPS: "
+script = ExtResource("5")
+
+[node name="FPSValue" parent="Control/FPSRoot" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 40.0
+offset_right = 144.0
+offset_bottom = 32.0
+text = "100"
+
+[node name="ConfirmBox" parent="Control" instance=ExtResource("6")]
+visible = false
+layout_mode = 1
+show_background = true
+only_one_button = true
+
+[node name="ImportantMessageBox" parent="Control" instance=ExtResource("7")]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -256.0
+offset_top = -336.0
+offset_right = -256.0
+offset_bottom = -336.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[connection signal="show_timeout" from="Control/CenterMessageInterface" to="." method="_on_center_message_show_timeout"]
+[connection signal="pressed" from="Control/MessageRoot/RemoveAllButton" to="." method="_on_remove_all_button_pressed"]
+[connection signal="close_page_sign" from="Control/ImportantMessageBox" to="." method="_on_important_message_box_close_page_sign"]

@@ -1,0 +1,1 @@
+class_name InfantryRemoteAI extends RrmsSmallTypeEnumAI

@@ -1,0 +1,32 @@
+[gd_scene load_steps=7 format=3 uid="uid://bem7dnagkolv5"]
+
+[ext_resource type="PackedScene" uid="uid://bct6pqli2iyph" path="res://tscn/baseModule/BaseTextureButton.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://cs4pcuht7j1ay" path="res://resource/baseUI/button/city_button.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://0qtx6x4paqc3" path="res://resource/baseUI/button/city_button_p.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://cysgf3vtssdaq" path="res://resource/baseUI/button/city_button_f.png" id="4"]
+[ext_resource type="Script" path="res://gd/baseModule/button/CityPlanformButton.gd" id="5"]
+[ext_resource type="Texture2D" uid="uid://cflb2obvqsr1p" path="res://resource/icon/locationButtonIcon/weapon_shop_icon.png" id="6"]
+
+[node name="CityPlanformButton" instance=ExtResource("1")]
+texture_normal = ExtResource("2")
+texture_pressed = ExtResource("3")
+texture_hover = ExtResource("4")
+script = ExtResource("5")
+special_build_name = ""
+need_reset_icon_size = false
+sound_type = 2
+
+[node name="Icon" parent="." index="0"]
+offset_left = 2.0
+offset_top = 8.0
+offset_right = 66.0
+offset_bottom = 58.0
+texture = ExtResource("6")
+
+[node name="Name" parent="." index="1"]
+offset_left = 56.0
+offset_top = 16.0
+offset_right = 184.0
+offset_bottom = 50.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+theme_override_font_sizes/font_size = 18

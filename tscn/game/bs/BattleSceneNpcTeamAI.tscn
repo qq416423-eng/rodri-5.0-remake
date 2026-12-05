@@ -1,0 +1,30 @@
+[gd_scene load_steps=6 format=3 uid="uid://cdjn4ebri76lj"]
+
+[ext_resource type="Script" path="res://gd/game/bs/BattleSceneNpcTeamDefaultAI.gd" id="1"]
+[ext_resource type="Script" path="res://gd/game/bs/InfantryMeleeAI.gd" id="2"]
+[ext_resource type="Script" path="res://gd/game/bs/InfantryRemoteAI.gd" id="3"]
+[ext_resource type="Script" path="res://gd/game/bs/CavalryMeleeAI.gd" id="4"]
+[ext_resource type="Script" path="res://gd/game/bs/CavalryRemoteAI.gd" id="5"]
+
+[node name="BattleSceneNpcTeamDefaultAI" type="Node"]
+script = ExtResource("1")
+
+[node name="InfantryMeleeAI" type="Node" parent="."]
+script = ExtResource("2")
+offect_x = 40
+
+[node name="InfantryRemoteAI" type="Node" parent="."]
+script = ExtResource("3")
+offect_x = -40
+
+[node name="CavalryMeleeAI" type="Node" parent="."]
+script = ExtResource("4")
+offect_x = 0
+group_split_threshold = 20
+is_on_edge = true
+
+[node name="CavalryRemoteAI" type="Node" parent="."]
+script = ExtResource("5")
+offect_x = 0
+group_split_threshold = 20
+is_on_edge = true

@@ -1,0 +1,67 @@
+[gd_scene load_steps=11 format=3 uid="uid://bjnpk6k561yph"]
+
+[ext_resource type="Texture2D" uid="uid://bm7x1vgq6buuh" path="res://resource/map/bird/bird_shadow.png" id="1"]
+[ext_resource type="Script" path="res://gd/game/mw/mw_bird_shadow.gd" id="2"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_niy4d"]
+atlas = ExtResource("1")
+region = Rect2(0, 0, 40, 40)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_j5lq6"]
+atlas = ExtResource("1")
+region = Rect2(40, 0, 40, 40)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_l7eim"]
+atlas = ExtResource("1")
+region = Rect2(80, 0, 40, 40)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7hbeq"]
+atlas = ExtResource("1")
+region = Rect2(120, 0, 40, 40)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_w56bu"]
+atlas = ExtResource("1")
+region = Rect2(160, 0, 40, 40)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_6eyew"]
+atlas = ExtResource("1")
+region = Rect2(200, 0, 40, 40)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_wetfh"]
+atlas = ExtResource("1")
+region = Rect2(240, 0, 40, 40)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_hxiq8"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_niy4d")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_j5lq6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_l7eim")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7hbeq")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_w56bu")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_6eyew")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_wetfh")
+}],
+"loop": true,
+"name": &"run",
+"speed": 5.0
+}]
+
+[node name="BirdShadow" type="AnimatedSprite2D"]
+sprite_frames = SubResource("SpriteFrames_hxiq8")
+animation = &"run"
+autoplay = "run"
+script = ExtResource("2")

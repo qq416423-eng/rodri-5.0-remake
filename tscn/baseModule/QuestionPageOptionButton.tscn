@@ -1,0 +1,32 @@
+[gd_scene load_steps=7 format=3 uid="uid://kqqo34uovaju"]
+
+[ext_resource type="FontFile" uid="uid://m8a4b85y68dp" path="res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf" id="1"]
+[ext_resource type="Script" path="res://gd/baseModule/QuestionPageOptionButton.gd" id="2"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_v6bgo"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_5rcub"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_oi45g"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_4y0em"]
+
+[node name="QuestionPageOptionButton" type="Button"]
+custom_minimum_size = Vector2(256, 48)
+offset_right = 256.0
+offset_bottom = 48.0
+focus_mode = 0
+theme_override_colors/font_hover_color = Color(1, 1, 0.678431, 1)
+theme_override_colors/font_pressed_color = Color(0.933333, 0.870588, 0.309804, 1)
+theme_override_fonts/font = ExtResource("1")
+theme_override_font_sizes/font_size = 20
+theme_override_styles/focus = SubResource("StyleBoxTexture_v6bgo")
+theme_override_styles/hover = SubResource("StyleBoxTexture_5rcub")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_oi45g")
+theme_override_styles/normal = SubResource("StyleBoxTexture_4y0em")
+text = "QuestionPageOptionButton"
+autowrap_mode = 2
+script = ExtResource("2")
+sound_type = 2
+
+[connection signal="pressed" from="." to="." method="_on_pressed"]

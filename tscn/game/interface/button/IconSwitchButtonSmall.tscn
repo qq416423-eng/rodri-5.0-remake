@@ -1,0 +1,23 @@
+[gd_scene load_steps=6 format=3 uid="uid://hhckd0opeo4u"]
+
+[ext_resource type="PackedScene" uid="uid://bfb0bevysxkeo" path="res://tscn/game/interface/button/IconSwitchButton.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://w5falibuy73x" path="res://resource/baseUI/button/common_button.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://dldc1vt2rrghv" path="res://resource/baseUI/button/common_button_p.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://3frm5w2asnvj" path="res://resource/baseUI/button/common_button_f.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://b5l32watho20m" path="res://resource/baseUI/button/common_button_d.png" id="5"]
+
+[node name="IconSwitchButtonSmall" instance=ExtResource("1")]
+offset_right = 64.0
+offset_bottom = 64.0
+texture_normal = ExtResource("2")
+texture_pressed = ExtResource("3")
+texture_hover = ExtResource("4")
+texture_disabled = ExtResource("5")
+
+[node name="Icon0" parent="." index="0"]
+offset_right = 64.0
+offset_bottom = 64.0
+
+[node name="Icon1" parent="." index="1"]
+offset_right = 64.0
+offset_bottom = 64.0

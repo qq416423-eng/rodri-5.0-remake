@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3 uid="uid://ce2i0jutdnyn3"]
+
+[ext_resource type="Theme" uid="uid://xg7h20sjlacg" path="res://tres/fontTheme/font_2.tres" id="1"]
+
+[node name="BaseLabelCommon" type="Label"]
+theme = ExtResource("1")
+text = "TEST"

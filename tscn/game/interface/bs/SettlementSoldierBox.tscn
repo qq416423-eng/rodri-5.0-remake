@@ -1,0 +1,157 @@
+[gd_scene load_steps=11 format=3 uid="uid://c5hqxkpafd3en"]
+
+[ext_resource type="Script" path="res://gd/game/interface/bs/SettlementSoldierBox.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://dyloiu3nqgh4u" path="res://tscn/game/interface/base/BIMessageFrame.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://k2cutry5ttq2" path="res://tscn/game/soldier/AvatarWB.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="4"]
+[ext_resource type="Texture2D" uid="uid://c8717kd4n8fgl" path="res://resource/icon/soldier_tag2.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://cko3ja2ennjrs" path="res://resource/icon/hero_tag2.png" id="6"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="7"]
+[ext_resource type="Texture2D" uid="uid://b1607oys1j6jw" path="res://resource/icon/star_icon_16_16.png" id="8"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="9"]
+[ext_resource type="Texture2D" uid="uid://bo2xlnbw4of6w" path="res://resource/icon/level_16_16.png" id="10"]
+
+[node name="SettlementSoldierBox" type="Control"]
+custom_minimum_size = Vector2(376, 72)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 376.0
+offset_bottom = 72.0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Background" parent="." instance=ExtResource("2")]
+visible = false
+layout_mode = 0
+offset_right = 376.0
+offset_bottom = 72.0
+
+[node name="InfoRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 0
+
+[node name="AvatarWB" parent="InfoRoot" instance=ExtResource("3")]
+position = Vector2(52, 68)
+
+[node name="Horse" parent="InfoRoot/AvatarWB" index="0"]
+region_rect = Rect2(0, 44, 128, 64)
+
+[node name="Harmour" parent="InfoRoot/AvatarWB" index="1"]
+region_rect = Rect2(2.08165e-12, 44, 128, 64)
+
+[node name="BShield" parent="InfoRoot/AvatarWB" index="2"]
+region_rect = Rect2(2.08165e-12, 44, 128, 64)
+
+[node name="Body" parent="InfoRoot/AvatarWB" index="3"]
+region_rect = Rect2(0, 44, 128, 64)
+
+[node name="Hair" parent="InfoRoot/AvatarWB" index="4"]
+region_rect = Rect2(0, 44, 128, 64)
+
+[node name="Armour" parent="InfoRoot/AvatarWB" index="5"]
+region_rect = Rect2(0, 44, 128, 64)
+
+[node name="Helmet" parent="InfoRoot/AvatarWB" index="6"]
+region_rect = Rect2(0, 44, 128, 64)
+
+[node name="ViceWeapon" parent="InfoRoot/AvatarWB" index="7"]
+region_rect = Rect2(0, 44, 128, 64)
+
+[node name="MainWeapon" parent="InfoRoot/AvatarWB" index="8"]
+region_rect = Rect2(0, 44, 128, 64)
+
+[node name="SoldierTag" parent="InfoRoot" instance=ExtResource("4")]
+layout_mode = 1
+offset_left = 4.0
+offset_top = 32.0
+offset_right = 4.0
+offset_bottom = 32.0
+texture = ExtResource("5")
+
+[node name="HeroTag" parent="InfoRoot" instance=ExtResource("4")]
+visible = false
+layout_mode = 1
+offset_left = 4.0
+offset_top = 32.0
+offset_right = 4.0
+offset_bottom = 32.0
+texture = ExtResource("6")
+
+[node name="Name" parent="InfoRoot" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 96.0
+offset_right = 368.0
+offset_bottom = 32.0
+text = "英雄名称"
+
+[node name="StarBox" type="Node2D" parent="InfoRoot"]
+position = Vector2(224, 40)
+
+[node name="BasePic" parent="InfoRoot/StarBox" instance=ExtResource("4")]
+offset_right = 24.0
+offset_bottom = 24.0
+texture = ExtResource("8")
+stretch_mode = 3
+
+[node name="Key" parent="InfoRoot/StarBox" instance=ExtResource("9")]
+visible = false
+offset_left = 80.0
+offset_top = 56.0
+offset_right = 123.0
+offset_bottom = 80.0
+text = "LV
+"
+vertical_alignment = 1
+
+[node name="Value" parent="InfoRoot/StarBox" instance=ExtResource("9")]
+offset_left = 24.0
+offset_right = 67.0
+offset_bottom = 24.0
+text = "3"
+vertical_alignment = 1
+
+[node name="LevelBox" type="Node2D" parent="InfoRoot"]
+visible = false
+position = Vector2(224, 40)
+
+[node name="BasePic" parent="InfoRoot/LevelBox" instance=ExtResource("4")]
+offset_right = 24.0
+offset_bottom = 24.0
+texture = ExtResource("10")
+stretch_mode = 3
+
+[node name="Key" parent="InfoRoot/LevelBox" instance=ExtResource("9")]
+visible = false
+offset_left = 80.0
+offset_top = 56.0
+offset_right = 123.0
+offset_bottom = 80.0
+text = "LV
+"
+vertical_alignment = 1
+
+[node name="Value" parent="InfoRoot/LevelBox" instance=ExtResource("9")]
+offset_left = 24.0
+offset_right = 67.0
+offset_bottom = 24.0
+text = "11"
+vertical_alignment = 1
+
+[node name="CountRoot" parent="InfoRoot" instance=ExtResource("9")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = 40.0
+offset_right = 332.0
+offset_bottom = 64.0
+text = "重伤"
+vertical_alignment = 1
+
+[node name="Value" parent="InfoRoot/CountRoot" instance=ExtResource("9")]
+layout_mode = 0
+offset_left = 50.0
+offset_right = 98.0
+offset_bottom = 24.0
+text = "10"
+vertical_alignment = 1
+
+[editable path="InfoRoot/AvatarWB"]

@@ -1,0 +1,87 @@
+[gd_scene load_steps=10 format=3 uid="uid://bo814eljard4d"]
+
+[ext_resource type="Script" path="res://gd/game/interface/soldier/EquipmentInterface.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://dpox4hd4kq5sg" path="res://tscn/game/interface/soldier/EquipmentBox.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://xvn5mx7kobf6" path="res://resource/bs/soldierPart/default/helmet_default_cover.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://dqonpxswbr40w" path="res://resource/bs/soldierPart/default/shoulder_default_cover.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://c2w0epvofpulg" path="res://resource/bs/soldierPart/default/armour_default_cover.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://3v1ww8ut44k7" path="res://resource/bs/soldierPart/default/shoe_default_cover.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://djl2xxiapj7ud" path="res://resource/bs/soldierPart/default/horse_default_cover.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://bpjwgguq28myn" path="res://resource/bs/soldierPart/default/weapon_default_cover.png" id="8"]
+[ext_resource type="Texture2D" uid="uid://deywashobu6dq" path="res://resource/bs/soldierPart/default/harmour_default_cover.png" id="9"]
+
+[node name="EquipmentInterface" type="Node2D"]
+script = ExtResource("1")
+
+[node name="EBHelmet" parent="." instance=ExtResource("2")]
+type = "HELMET"
+default_icon = ExtResource("3")
+field = "helmet"
+
+[node name="EBShoulder" parent="." instance=ExtResource("2")]
+offset_left = 64.0
+offset_right = 128.0
+offset_bottom = 64.0
+type = "SHOULDER"
+default_icon = ExtResource("4")
+field = "shoulder"
+
+[node name="EBArmour" parent="." instance=ExtResource("2")]
+offset_left = 128.0
+offset_right = 192.0
+offset_bottom = 64.0
+type = "ARMOUR"
+default_icon = ExtResource("5")
+field = "armour"
+
+[node name="EBShoes" parent="." instance=ExtResource("2")]
+offset_left = 192.0
+offset_right = 256.0
+offset_bottom = 64.0
+type = "SHOE"
+default_icon = ExtResource("6")
+field = "shoe"
+
+[node name="EBHorse" parent="." instance=ExtResource("2")]
+offset_top = 64.0
+offset_right = 64.0
+offset_bottom = 128.0
+type = "HORSE"
+default_icon = ExtResource("7")
+field = "horse"
+
+[node name="EBWeapon1" parent="." instance=ExtResource("2")]
+offset_left = 64.0
+offset_top = 64.0
+offset_right = 128.0
+offset_bottom = 128.0
+type = "WEAPON"
+default_icon = ExtResource("8")
+field = "weapon1"
+
+[node name="EBWeapon2" parent="." instance=ExtResource("2")]
+offset_left = 128.0
+offset_top = 64.0
+offset_right = 192.0
+offset_bottom = 128.0
+type = "WEAPON"
+default_icon = ExtResource("8")
+field = "weapon2"
+
+[node name="EBWeapon3" parent="." instance=ExtResource("2")]
+offset_left = 192.0
+offset_top = 64.0
+offset_right = 256.0
+offset_bottom = 128.0
+type = "WEAPON"
+default_icon = ExtResource("8")
+field = "weapon3"
+
+[node name="EBHarmour" parent="." instance=ExtResource("2")]
+offset_left = 256.0
+offset_top = 64.0
+offset_right = 320.0
+offset_bottom = 128.0
+type = "HARMOUR"
+default_icon = ExtResource("9")
+field = "harmour"

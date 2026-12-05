@@ -1,0 +1,129 @@
+[gd_scene load_steps=13 format=3 uid="uid://c76twbg15o7m4"]
+
+[ext_resource type="Script" path="res://gd/game/interface/soldier/PropCard.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://0g5knvfdfh8p" path="res://resource/interface/prop_card_background.png" id="3"]
+[ext_resource type="PackedScene" uid="uid://df1jg4c6m6at1" path="res://tscn/baseModule/button/IconFloatButton.tscn" id="4"]
+[ext_resource type="Texture2D" uid="uid://e4mwdci8qlvb" path="res://resource/icon/plus_icon_32.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://pwacesab6rdj" path="res://resource/icon/plus_10_icon_32.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://ddeqmj8jww3k7" path="res://resource/icon/subtract_icon_32.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://ip6ysq1brskm" path="res://resource/icon/subtract_10_icon_32.png" id="8"]
+[ext_resource type="Texture2D" uid="uid://dqxnsr1uv7cmr" path="res://resource/icon/smallIcon/practise_icon.png" id="9"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="10"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="11"]
+[ext_resource type="PackedScene" uid="uid://d1to7atmij0n3" path="res://tscn/baseModule/LabelTitle.tscn" id="12"]
+
+[node name="PropCard" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Background" parent="." instance=ExtResource("2")]
+layout_mode = 0
+offset_left = -4.0
+offset_top = -4.0
+offset_right = 296.0
+offset_bottom = 160.0
+texture = ExtResource("3")
+
+[node name="ButtonRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+
+[node name="PlusButton" parent="ButtonRoot" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 72.0
+offset_bottom = 72.0
+icon = ExtResource("5")
+
+[node name="Plus10Button" parent="ButtonRoot" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 80.0
+offset_top = 8.0
+offset_right = 144.0
+offset_bottom = 72.0
+icon = ExtResource("6")
+
+[node name="SubtractButton" parent="ButtonRoot" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 80.0
+offset_right = 72.0
+offset_bottom = 144.0
+icon = ExtResource("7")
+
+[node name="Subtract10Button" parent="ButtonRoot" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 80.0
+offset_top = 80.0
+offset_right = 144.0
+offset_bottom = 144.0
+icon = ExtResource("8")
+
+[node name="ContentRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 140.0
+offset_right = 140.0
+mouse_filter = 2
+
+[node name="PropIcon" parent="ContentRoot" instance=ExtResource("2")]
+layout_mode = 0
+offset_left = 8.0
+offset_right = 32.0
+offset_bottom = 40.0
+texture = ExtResource("9")
+stretch_mode = 3
+
+[node name="PropTitle" parent="ContentRoot" instance=ExtResource("10")]
+layout_mode = 0
+offset_left = 36.0
+offset_right = 124.0
+offset_bottom = 40.0
+text = "力量"
+
+[node name="PropValue_bak" parent="ContentRoot/PropTitle" instance=ExtResource("11")]
+visible = false
+layout_mode = 0
+offset_left = 44.0
+offset_right = 88.0
+offset_bottom = 40.0
+text = "50"
+vertical_alignment = 1
+
+[node name="LabelMid" parent="ContentRoot/PropTitle" instance=ExtResource("10")]
+visible = false
+layout_mode = 0
+offset_left = 44.0
+offset_right = 116.0
+offset_bottom = 40.0
+text = "99"
+
+[node name="PropValue" parent="ContentRoot/PropTitle" instance=ExtResource("12")]
+layout_mode = 0
+offset_left = 44.0
+offset_top = 1.0
+offset_right = 116.0
+offset_bottom = 41.0
+text = "99"
+
+[node name="Remark" parent="ContentRoot" instance=ExtResource("11")]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 48.0
+offset_right = 176.0
+offset_bottom = 144.0
+text = "增加角色攻击力"
+vertical_alignment = 1
+autowrap_mode = 3
+
+[connection signal="c_pressed" from="ButtonRoot/PlusButton" to="." method="_on_plus_button_c_pressed"]
+[connection signal="c_pressed" from="ButtonRoot/Plus10Button" to="." method="_on_plus_10_button_c_pressed"]
+[connection signal="c_pressed" from="ButtonRoot/SubtractButton" to="." method="_on_subtract_button_c_pressed"]
+[connection signal="c_pressed" from="ButtonRoot/Subtract10Button" to="." method="_on_subtract_10_button_c_pressed"]

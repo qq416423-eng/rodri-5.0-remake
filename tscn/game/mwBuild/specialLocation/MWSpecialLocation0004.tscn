@@ -1,0 +1,48 @@
+[gd_scene load_steps=8 format=3 uid="uid://bu88863coaicw"]
+
+[ext_resource type="PackedScene" uid="uid://bs0djgxh5b020" path="res://tscn/game/mwBuild/MWLocationSpecialLocation.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://dbub4blehoged" path="res://resource/mw/localtion/specialLocation/special_location_0004.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://ctlmrq1gfns7n" path="res://resource/mw/localtion/specialLocation/special_location_0004_s.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://b644ujfsx1bwt" path="res://resource/mw/localtion/specialLocation/special_location_0004_v.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://d0rrb5hu6plf1" path="res://resource/mw/localtion/specialLocation/special_location_0002_f.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://ua5n3ko6cfl4" path="res://resource/mw/localtion/specialLocation/special_location_0002_v.png" id="6"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_tvqrb"]
+resource_local_to_scene = true
+animations = [{
+"frames": [],
+"loop": true,
+"name": &"animation",
+"speed": 5.0
+}]
+
+[node name="MWSpecialLocation0004" instance=ExtResource("1")]
+
+[node name="Base" parent="Shape" index="0"]
+texture = ExtResource("2")
+
+[node name="SelectEffect" parent="Shape" index="2"]
+texture = ExtResource("3")
+
+[node name="ViewSelectEffect" parent="Shape" index="3"]
+texture = ExtResource("4")
+
+[node name="FocusEffect" parent="Shape" index="4"]
+texture = ExtResource("5")
+
+[node name="ViewFocusEffect" parent="Shape" index="5"]
+texture = ExtResource("6")
+
+[node name="AnimatedSprite" parent="Shape" index="6"]
+sprite_frames = SubResource("SpriteFrames_tvqrb")
+
+[node name="InfoRoot" parent="Shape" index="7"]
+position = Vector2(256, 248)
+
+[node name="EntrancePosition" parent="EntranceRoot" index="0"]
+position = Vector2(-4, 10)
+
+[node name="CheckChooseArea" parent="." index="2"]
+offset_left = -40.0
+offset_right = 40.0
+offset_bottom = 24.0

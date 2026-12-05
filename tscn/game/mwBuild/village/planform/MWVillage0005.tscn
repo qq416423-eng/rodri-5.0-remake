@@ -1,0 +1,51 @@
+[gd_scene load_steps=5 format=3 uid="uid://xkf5gdrrx5s3"]
+
+[ext_resource type="PackedScene" uid="uid://kk6y54owbaqs" path="res://tscn/game/mwBuild/MWLocationPlanformBase.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://cayix3d2kccoo" path="res://resource/mw/localtion/village/planform/village_0005.png" id="2"]
+[ext_resource type="PackedScene" uid="uid://bem7dnagkolv5" path="res://tscn/baseModule/button/CityPlanformButton.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://bdk80lmchurxk" path="res://tscn/baseModule/button/CityPlanformNpcButton.tscn" id="4"]
+
+[node name="MWVillage0005" instance=ExtResource("1")]
+
+[node name="PlanformPic" parent="BackgroundRoot" index="0"]
+texture = ExtResource("2")
+
+[node name="HotelButton" parent="ButtonRoot/LocationButtonRoot" index="0" instance=ExtResource("3")]
+offset_left = 912.0
+offset_top = 408.0
+offset_right = 1104.0
+offset_bottom = 480.0
+
+[node name="GroceryButton" parent="ButtonRoot/LocationButtonRoot" index="1" instance=ExtResource("3")]
+offset_left = 808.0
+offset_top = 224.0
+offset_right = 1000.0
+offset_bottom = 296.0
+
+[node name="PiazzaButton" parent="ButtonRoot/LocationButtonRoot" index="2" instance=ExtResource("3")]
+offset_left = 536.0
+offset_top = 376.0
+offset_right = 734.0
+offset_bottom = 448.0
+content = "广场"
+
+[node name="CityPlanformNpcButton" parent="ButtonRoot/NpcButtonRoot" index="0" instance=ExtResource("4")]
+visible = false
+offset_left = 792.0
+offset_top = 328.0
+offset_right = 844.0
+offset_bottom = 384.0
+
+[node name="CityPlanformNpcButton2" parent="ButtonRoot/NpcButtonRoot" index="1" instance=ExtResource("4")]
+visible = false
+offset_left = 432.0
+offset_top = 328.0
+offset_right = 484.0
+offset_bottom = 384.0
+
+[node name="CityPlanformNpcButton3" parent="ButtonRoot/NpcButtonRoot" index="2" instance=ExtResource("4")]
+visible = false
+offset_left = 832.0
+offset_top = 496.0
+offset_right = 884.0
+offset_bottom = 552.0

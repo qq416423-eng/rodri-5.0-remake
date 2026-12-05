@@ -1,0 +1,9 @@
+class_name FocusFireCircle extends Node2D
+
+@onready var animation_player_node = $AnimationPlayer
+
+func start():
+    animation_player_node.play("show")
+
+func show_finish():
+    queue_free()

@@ -1,0 +1,12 @@
+[gd_scene load_steps=2 format=3 uid="uid://bf430nuvrrtvb"]
+
+[ext_resource type="Texture2D" uid="uid://clv0npatxhac0" path="res://resource/interface/box_line_02.png" id="1"]
+
+[node name="BoxLine" type="NinePatchRect"]
+offset_right = 320.0
+offset_bottom = 128.0
+texture = ExtResource("1")
+patch_margin_left = 8
+patch_margin_top = 8
+patch_margin_right = 8
+patch_margin_bottom = 8

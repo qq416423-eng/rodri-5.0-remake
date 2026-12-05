@@ -1,0 +1,69 @@
+[gd_scene load_steps=11 format=3 uid="uid://evj3547gvk4y"]
+
+[ext_resource type="PackedScene" uid="uid://o41cw3p5d3tl" path="res://tscn/game/interface/soldier/PrisonerBox.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/interface/soldier/PrisonerBoxHero.gd" id="2"]
+[ext_resource type="Texture2D" uid="uid://b6sfku6gpc6hc" path="res://resource/button/prisoner_drawer_02.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://hw42opdrruwd" path="res://resource/icon/hero_tag_02.png" id="4"]
+[ext_resource type="PackedScene" uid="uid://3umhi88e31qi" path="res://tscn/baseModule/button/CommonButton.tscn" id="5"]
+[ext_resource type="Texture2D" uid="uid://b414qvnnipf1f" path="res://resource/icon/locationButtonIcon/talk_icon.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://tly1g1tf7av1" path="res://resource/button/prisoner_button_02.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://cjvycknc3so0s" path="res://resource/button/prisoner_button_p_02.png" id="8"]
+[ext_resource type="Texture2D" uid="uid://cepdwishcxkby" path="res://resource/icon/prisoner_door_icon_45_02.png" id="9"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="10"]
+
+[node name="PrisonerBoxHero" instance=ExtResource("1")]
+script = ExtResource("2")
+
+[node name="DrawerRoot" parent="." index="0"]
+texture = ExtResource("3")
+
+[node name="SoldierTag" parent="DrawerRoot" index="0"]
+texture = ExtResource("4")
+
+[node name="PrisonerButton" parent="DrawerRoot/FuncButtonRoot" index="4"]
+visible = false
+
+[node name="PrisonerAllButton" parent="DrawerRoot/FuncButtonRoot" index="5"]
+visible = false
+
+[node name="SurrenderButton" parent="DrawerRoot/FuncButtonRoot" index="6"]
+visible = false
+
+[node name="SurrenderAllButton" parent="DrawerRoot/FuncButtonRoot" index="7"]
+visible = false
+
+[node name="TalkButton" parent="DrawerRoot/FuncButtonRoot" index="8" instance=ExtResource("5")]
+visible = false
+layout_mode = 2
+icon = ExtResource("6")
+
+[node name="Button" parent="." index="1"]
+texture_normal = ExtResource("7")
+texture_pressed = ExtResource("8")
+texture_hover = ExtResource("8")
+
+[node name="SoldierCountBackground" parent="Button" index="3"]
+texture = ExtResource("9")
+
+[node name="Count" parent="Button/SoldierCountBackground" index="0"]
+visible = false
+
+[node name="SurrenderRecruitmentCountBox" parent="Button/SoldierCountBackground" index="1"]
+visible = false
+
+[node name="Name" parent="." index="3"]
+visible = false
+
+[node name="NameHero" parent="." index="4" instance=ExtResource("10")]
+self_modulate = Color(0.941176, 0.901961, 1, 1)
+layout_mode = 0
+offset_left = 416.0
+offset_right = 616.0
+offset_bottom = 72.0
+
+[node name="StarBox" parent="InfoBox" index="0"]
+visible = false
+
+[connection signal="custom_pressed" from="DrawerRoot/FuncButtonRoot/TalkButton" to="." method="_on_talk_button_custom_pressed"]
+
+[editable path="AvatarWB"]

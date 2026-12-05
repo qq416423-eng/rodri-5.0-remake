@@ -1,0 +1,56 @@
+[gd_scene load_steps=8 format=3 uid="uid://c5261ht0cx33t"]
+
+[ext_resource type="PackedScene" uid="uid://du8torklukwfs" path="res://tscn/game/mwBuild/MWLocationBase.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/mwBuild/MWLocationCity.gd" id="2"]
+[ext_resource type="Texture2D" uid="uid://bckaqgrpwy4t7" path="res://resource/mw/localtion/city/city_0001_animation.png" id="3"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_svf30"]
+atlas = ExtResource("3")
+region = Rect2(0, 0, 512, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_yblma"]
+atlas = ExtResource("3")
+region = Rect2(512, 0, 512, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_x17ck"]
+atlas = ExtResource("3")
+region = Rect2(1024, 0, 512, 512)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_57k6b"]
+resource_local_to_scene = true
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_svf30")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_yblma")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_x17ck")
+}],
+"loop": true,
+"name": &"animation",
+"speed": 5.0
+}]
+
+[node name="MWLocationCity" instance=ExtResource("1")]
+script = ExtResource("2")
+trade_city_code_list = []
+adjacent_nodes = []
+location_type = "CITY"
+need_show_section = true
+is_detectable_by_player = true
+
+[node name="AnimatedSprite" parent="Shape" index="6"]
+sprite_frames = SubResource("SpriteFrames_57k6b")
+
+[node name="InfoRoot" parent="Shape" index="7"]
+position = Vector2(256, 136)
+
+[node name="Section" parent="Shape" index="8"]
+modulate = Color(1, 1, 1, 0)
+
+[node name="DebugInfo" parent="EconomicSystem" index="0"]
+offset_top = -96.0
+offset_bottom = 96.0

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://b1yg4l36vt4qv"]
+
+[ext_resource type="Script" path="res://gd/global/GlobalBsPart.gd" id="1"]
+
+[node name="GlobalBsPart" type="Node"]
+script = ExtResource("1")

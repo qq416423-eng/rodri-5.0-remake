@@ -1,0 +1,266 @@
+[gd_scene load_steps=19 format=3 uid="uid://d1x0fhcjlimeh"]
+
+[ext_resource type="Script" path="res://gd/game/soldier/GroupCard.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://bct6pqli2iyph" path="res://tscn/baseModule/BaseTextureButton.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="3"]
+[ext_resource type="Texture2D" uid="uid://ccdnsi2wt7aui" path="res://resource/bs/ui/scene/group_card_background.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://bwnt8l05vgwqd" path="res://resource/bs/ui/scene/group_card_choose_effect.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://dpw5da821ydb8" path="res://resource/bs/ui/scene/group_card_background_forbid.png" id="6"]
+[ext_resource type="PackedScene" uid="uid://oiwi2mo5mudd" path="res://tscn/game/soldier/GroupCardNopBar.tscn" id="7"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="8"]
+[ext_resource type="PackedScene" uid="uid://0llv1bpfnsa1" path="res://tscn/game/soldier/GroupCardHeroBox.tscn" id="9"]
+[ext_resource type="Texture2D" uid="uid://bfslotrrg2ied" path="res://resource/bs/ui/scene/group_card_icon_background.png" id="10"]
+[ext_resource type="PackedScene" uid="uid://dqqqf2qcblv3g" path="res://tscn/game/soldier/GroupCardIcon.tscn" id="11"]
+[ext_resource type="PackedScene" uid="uid://d1to7atmij0n3" path="res://tscn/baseModule/LabelTitle.tscn" id="12"]
+[ext_resource type="Texture2D" uid="uid://b8y5qos1rvbgg" path="res://resource/bs/ui/scene/group_card_all_background.png" id="13"]
+[ext_resource type="Texture2D" uid="uid://nclymn3qvjel" path="res://resource/bs/ui/scene/group_card_all_choose_effect.png" id="14"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="15"]
+
+[sub_resource type="Animation" id="Animation_dsl8h"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("ModuleRoot:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(0, 0)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("ModuleRoot/ButtonBackground/ChooseEffect:modulate")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("ModuleRoot/ButtonAllBackground/ChooseEffect:modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_6fuya"]
+resource_name = "choose"
+length = 0.15
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("ModuleRoot:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.15),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector2(0, 0), Vector2(2.08165e-12, -24)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("ModuleRoot/ButtonBackground/ChooseEffect:modulate")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.15),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("ModuleRoot/ButtonAllBackground/ChooseEffect:modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.15),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_rlgke"]
+_data = {
+"RESET": SubResource("Animation_dsl8h"),
+"choose": SubResource("Animation_6fuya")
+}
+
+[node name="GroupCard" type="Control"]
+custom_minimum_size = Vector2(164, 96)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 164.0
+offset_bottom = 96.0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="ModuleRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="Button" parent="ModuleRoot" instance=ExtResource("2")]
+layout_mode = 0
+offset_right = 164.0
+offset_bottom = 98.0
+content = " "
+
+[node name="IncrementalButton" parent="ModuleRoot" instance=ExtResource("2")]
+visible = false
+layout_mode = 0
+offset_right = 58.0
+offset_bottom = 98.0
+content = " "
+
+[node name="ButtonBackground" type="Control" parent="ModuleRoot"]
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="DefaultEffect" parent="ModuleRoot/ButtonBackground" instance=ExtResource("3")]
+layout_mode = 0
+offset_right = 0.0
+offset_bottom = 0.0
+texture = ExtResource("4")
+
+[node name="ChooseEffect" parent="ModuleRoot/ButtonBackground" instance=ExtResource("3")]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 2.0
+offset_bottom = 2.0
+texture = ExtResource("5")
+
+[node name="ForbidEffect" parent="ModuleRoot/ButtonBackground" instance=ExtResource("3")]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 0
+offset_right = 0.0
+offset_bottom = 0.0
+texture = ExtResource("6")
+
+[node name="CountRoot" type="Control" parent="ModuleRoot/ButtonBackground"]
+layout_mode = 1
+anchors_preset = 0
+offset_top = 2.0
+offset_bottom = 2.0
+mouse_filter = 2
+
+[node name="GroupCardNopBar" parent="ModuleRoot/ButtonBackground/CountRoot" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 62.0
+offset_top = 4.0
+offset_right = 150.0
+offset_bottom = 22.0
+
+[node name="Count" parent="ModuleRoot/ButtonBackground/CountRoot" instance=ExtResource("8")]
+layout_mode = 0
+offset_left = 128.0
+offset_top = 2.0
+offset_right = 154.0
+offset_bottom = 26.0
+text = "99"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HeroRoot" type="Control" parent="ModuleRoot/ButtonBackground"]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 68.0
+offset_top = 34.0
+offset_right = 68.0
+offset_bottom = 34.0
+mouse_filter = 2
+
+[node name="GroupCardHeroBox" parent="ModuleRoot/ButtonBackground/HeroRoot" instance=ExtResource("9")]
+visible = false
+
+[node name="GroupCardHeroBox2" parent="ModuleRoot/ButtonBackground/HeroRoot" instance=ExtResource("9")]
+visible = false
+offset_left = 44.0
+offset_right = 44.0
+
+[node name="GroupIconRoot" type="Control" parent="ModuleRoot/ButtonBackground"]
+anchors_preset = 0
+offset_left = 16.0
+offset_top = 34.0
+offset_right = 16.0
+offset_bottom = 34.0
+mouse_filter = 2
+
+[node name="Background" parent="ModuleRoot/ButtonBackground/GroupIconRoot" instance=ExtResource("3")]
+layout_mode = 0
+offset_right = 0.0
+offset_bottom = 0.0
+texture = ExtResource("10")
+
+[node name="GroupCardIcon" parent="ModuleRoot/ButtonBackground/GroupIconRoot" instance=ExtResource("11")]
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 2.0
+offset_bottom = 2.0
+hide_group_num = false
+
+[node name="GroupNum" parent="ModuleRoot/ButtonBackground/GroupIconRoot" instance=ExtResource("12")]
+visible = false
+layout_mode = 0
+offset_left = 8.0
+offset_top = 6.0
+offset_right = 44.0
+offset_bottom = 42.0
+theme_override_colors/font_outline_color = Color(0.290196, 0.290196, 0.290196, 1)
+theme_override_constants/outline_size = 6
+text = "1"
+horizontal_alignment = 1
+
+[node name="ButtonAllBackground" type="Control" parent="ModuleRoot"]
+visible = false
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="DefaultEffect" parent="ModuleRoot/ButtonAllBackground" instance=ExtResource("3")]
+layout_mode = 0
+offset_right = 0.0
+offset_bottom = 0.0
+texture = ExtResource("13")
+
+[node name="ChooseEffect" parent="ModuleRoot/ButtonAllBackground" instance=ExtResource("3")]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 2.0
+offset_bottom = 2.0
+texture = ExtResource("14")
+
+[node name="Content" parent="ModuleRoot/ButtonAllBackground" instance=ExtResource("15")]
+layout_mode = 0
+offset_top = 40.0
+offset_right = 164.0
+offset_bottom = 72.0
+text = "选择全部"
+horizontal_alignment = 1
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_rlgke")
+}
+
+[connection signal="pressed" from="ModuleRoot/Button" to="." method="_on_button_pressed"]
+[connection signal="pressed" from="ModuleRoot/IncrementalButton" to="." method="_on_incremental_button_pressed"]

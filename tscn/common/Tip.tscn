@@ -1,0 +1,76 @@
+[gd_scene load_steps=8 format=3 uid="uid://t4lswmf3rp6s"]
+
+[ext_resource type="FontFile" uid="uid://m8a4b85y68dp" path="res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf" id="1"]
+[ext_resource type="Script" path="res://gd/common/Tip.gd" id="2"]
+
+[sub_resource type="FontVariation" id="FontVariation_asyq5"]
+base_font = ExtResource("1")
+spacing_glyph = 8
+
+[sub_resource type="LabelSettings" id="LabelSettings_hdpc4"]
+line_spacing = 16.0
+font = SubResource("FontVariation_asyq5")
+font_size = 48
+font_color = Color(0.901961, 0.901961, 0.901961, 1)
+shadow_size = 0
+shadow_color = Color(0, 0, 0, 0.588235)
+shadow_offset = Vector2(1, 6)
+
+[sub_resource type="Animation" id="Animation_h0bhy"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:self_modulate:a")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+
+[sub_resource type="Animation" id="Animation_ljtad"]
+resource_name = "tip_effect"
+length = 1.3
+loop_mode = 1
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:self_modulate:a")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0.2, 0.5, 0.8, 1.1),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [1.0, 0.6, 0.6, 1.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_mo3t4"]
+_data = {
+"RESET": SubResource("Animation_h0bhy"),
+"tip_effect": SubResource("Animation_ljtad")
+}
+
+[node name="Tip" type="Label"]
+offset_right = 1408.0
+offset_bottom = 128.0
+text = "已暂停"
+label_settings = SubResource("LabelSettings_hdpc4")
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+script = ExtResource("2")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_mo3t4")
+}
+
+[node name="Timer" type="Timer" parent="."]
+one_shot = true
+
+[connection signal="timeout" from="Timer" to="." method="_on_timer_timeout"]

@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3 uid="uid://cug2alsij4ejx"]
+
+[ext_resource type="PackedScene" uid="uid://bug7us3r5lsyt" path="res://tscn/game/mw/MWObject.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://bkc0eg6x6up8c" path="res://resource/mw/mwObject/mw_lighthouse.png" id="2"]
+
+[node name="MWObjectLighthouse" instance=ExtResource("1")]
+
+[node name="Body" parent="." index="0"]
+position = Vector2(0, -24)
+texture = ExtResource("2")

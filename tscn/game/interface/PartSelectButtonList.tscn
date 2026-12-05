@@ -1,0 +1,12 @@
+[gd_scene load_steps=2 format=3 uid="uid://dajqsxjwji6lf"]
+
+[ext_resource type="Script" path="res://gd/game/interface/PartSelectButtonList.gd" id="1"]
+
+[node name="PartSelectButtonList" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("1")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="."]
+layout_mode = 0
+theme_override_constants/separation = 16

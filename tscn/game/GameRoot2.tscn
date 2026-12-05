@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3 uid="uid://5e1lbwbki245"]
+
+[ext_resource type="Script" path="res://tscn/game/GameRoot2.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://ba88ttigtlcjn" path="res://tscn/game/StartInterface.tscn" id="2"]
+
+[node name="GameRoot2" type="Node2D"]
+script = ExtResource("1")
+
+[node name="StartInterface" parent="." instance=ExtResource("2")]
+
+[connection signal="allow_load_world_sign" from="StartInterface" to="." method="_on_start_interface_allow_load_world_sign"]
+[connection signal="enter_new_world_sign" from="StartInterface" to="." method="_on_start_interface_enter_new_world_sign"]
+[connection signal="enter_save_world_sign" from="StartInterface" to="." method="_on_start_interface_enter_save_world_sign"]
+[connection signal="enter_world_ani_finish_sign" from="StartInterface" to="." method="_on_start_interface_enter_world_ani_finish_sign"]
+[connection signal="recover_animation_part01_finish_sign" from="StartInterface" to="." method="_on_start_interface_recover_animation_part_01_finish_sign"]

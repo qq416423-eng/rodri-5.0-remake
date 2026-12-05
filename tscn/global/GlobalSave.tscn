@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://43676emdq0sp"]
+
+[ext_resource type="Script" path="res://gd/global/GlobalSave.gd" id="1"]
+
+[node name="GlobalSave" type="Node"]
+script = ExtResource("1")

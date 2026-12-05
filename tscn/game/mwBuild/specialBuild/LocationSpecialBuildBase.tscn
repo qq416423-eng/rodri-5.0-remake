@@ -1,0 +1,19 @@
+[gd_scene load_steps=4 format=3 uid="uid://c7yuk5sovlskv"]
+
+[ext_resource type="Script" path="res://gd/game/mwBuild/specialBuild/LocationSpecialBuildBase.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://vlamt40y8fv2" path="res://resource/mw/localtion/specialBuild/special_build_city_0001_tavern.png" id="3"]
+
+[node name="LocationSpecialBuildBase" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="BuildPic" parent="." instance=ExtResource("2")]
+layout_mode = 0
+texture = ExtResource("3")
+expand_mode = 0

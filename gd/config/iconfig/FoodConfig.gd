@@ -1,0 +1,10 @@
+class_name FoodConfig extends Node
+
+
+const FOOD_CONSUME_WAY_1: = 3.5
+const FOOD_CONSUME_WAY_2: = 1.8
+const FOOD_CONSUME_WAY_3: = 1.1
+
+const CONSUME_RATIO_CONFIG = 30
+
+const NPC_FOOD_CONSUME_FACTOR: = CONSUME_RATIO_CONFIG * 0.005

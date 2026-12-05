@@ -1,0 +1,372 @@
+[gd_scene load_steps=23 format=3 uid="uid://bat4ik6ajibks"]
+
+[ext_resource type="Script" path="res://gd/game/interface/CreateCharacterInterface.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://dajqsxjwji6lf" path="res://tscn/game/interface/PartSelectButtonList.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://bx7t0liqpp46b" path="res://tscn/baseModule/button/MenuListButton.tscn" id="3"]
+[ext_resource type="FontFile" uid="uid://m8a4b85y68dp" path="res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf" id="4"]
+[ext_resource type="PackedScene" uid="uid://nkrbps501mwa" path="res://tscn/game/interface/base/BIBackground0002.tscn" id="5"]
+[ext_resource type="PackedScene" uid="uid://bing4kt6w2mbc" path="res://tscn/game/interface/base/BIMessageDarkFrame.tscn" id="6"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="7"]
+[ext_resource type="Theme" uid="uid://c626h8dxiy5nq" path="res://tres/fontTheme/font_title.tres" id="8"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="9"]
+[ext_resource type="Theme" uid="uid://rtxkhhfxwgbg" path="res://tres/theme/ScrollContainer.tres" id="10"]
+[ext_resource type="PackedScene" uid="uid://dm1kry7a37nbk" path="res://tscn/baseModule/button/DiceButton.tscn" id="11"]
+[ext_resource type="PackedScene" uid="uid://cm00p2d4otdxr" path="res://tscn/baseModule/BaseSelectButton.tscn" id="12"]
+[ext_resource type="Texture2D" uid="uid://bko8w0bebffdd" path="res://resource/icon/gender_male.png" id="13"]
+[ext_resource type="Texture2D" uid="uid://bj3t6iq3f7to5" path="res://resource/icon/gender_female.png" id="14"]
+[ext_resource type="PackedScene" uid="uid://c0txmjmctd6he" path="res://tscn/baseModule/BaseScrollContainer.tscn" id="15"]
+[ext_resource type="PackedScene" uid="uid://jeqq5sanqgkk" path="res://tscn/game/interface/other/AvatarSelectRoot.tscn" id="16"]
+[ext_resource type="PackedScene" uid="uid://ka5orx1nhwa3" path="res://tscn/baseModule/BaseButton02.tscn" id="17"]
+[ext_resource type="PackedScene" uid="uid://bbrelawhyx8v4" path="res://tscn/game/interface/other/QuestionPageRoot.tscn" id="18"]
+[ext_resource type="PackedScene" uid="uid://dqfrv0wu6jdlf" path="res://tscn/game/soldier/HeroPortrait.tscn" id="19"]
+[ext_resource type="PackedScene" uid="uid://bgwrxc7be1d6n" path="res://tscn/game/soldier/AvatarAni.tscn" id="20"]
+[ext_resource type="PackedScene" uid="uid://ckay82s4ysrer" path="res://tscn/baseModule/BorderButtonM.tscn" id="21"]
+[ext_resource type="PackedScene" uid="uid://dy7tukol4qhtn" path="res://tscn/game/interface/other/ConfirmBox.tscn" id="22"]
+
+[node name="CreateCharacterInterface" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="LeftRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -256.0
+offset_top = -336.0
+offset_right = -256.0
+offset_bottom = -336.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PartSelectButtonList" parent="LeftRoot" instance=ExtResource("2")]
+offset_left = -112.0
+offset_top = 48.0
+offset_right = -112.0
+offset_bottom = 48.0
+
+[node name="MenuListButton" parent="LeftRoot" instance=ExtResource("3")]
+visible = false
+layout_mode = 0
+offset_left = -144.0
+offset_top = 576.0
+offset_right = 16.0
+offset_bottom = 640.0
+theme_override_colors/font_hover_color = Color(0.243137, 0.145098, 0.137255, 1)
+theme_override_colors/font_pressed_color = Color(0.243137, 0.145098, 0.137255, 1)
+theme_override_colors/font_color = Color(0.243137, 0.145098, 0.137255, 1)
+theme_override_fonts/font = ExtResource("4")
+theme_override_font_sizes/font_size = 18
+text = "返回创建角色"
+allow_repeat = true
+select_effect = false
+
+[node name="Background" parent="LeftRoot" instance=ExtResource("5")]
+layout_mode = 0
+offset_right = 424.0
+offset_bottom = 672.0
+mouse_filter = 0
+
+[node name="TitleBackground" parent="LeftRoot/Background" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 84.0
+offset_top = 20.0
+offset_right = 340.0
+offset_bottom = 68.0
+
+[node name="CreateCharacterTitle" parent="LeftRoot/Background/TitleBackground" instance=ExtResource("7")]
+layout_mode = 0
+offset_right = 256.0
+offset_bottom = 48.0
+theme = ExtResource("8")
+text = "创建角色"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BackgroundChooseTitle" parent="LeftRoot/Background/TitleBackground" instance=ExtResource("7")]
+visible = false
+layout_mode = 0
+offset_right = 256.0
+offset_bottom = 48.0
+theme = ExtResource("8")
+text = "背景选择"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="EditCharacterRoot" type="Control" parent="LeftRoot/Background"]
+visible = false
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+
+[node name="BaseInfoRoot" type="Control" parent="LeftRoot/Background/EditCharacterRoot"]
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="NameRoot" type="Control" parent="LeftRoot/Background/EditCharacterRoot/BaseInfoRoot"]
+anchors_preset = 0
+offset_left = 40.0
+offset_top = 88.0
+offset_right = 40.0
+offset_bottom = 88.0
+mouse_filter = 2
+
+[node name="Key" parent="LeftRoot/Background/EditCharacterRoot/BaseInfoRoot/NameRoot" instance=ExtResource("9")]
+layout_mode = 0
+offset_right = 64.0
+offset_bottom = 48.0
+text = "名字"
+horizontal_alignment = 1
+
+[node name="NameEdit" type="LineEdit" parent="LeftRoot/Background/EditCharacterRoot/BaseInfoRoot/NameRoot"]
+layout_mode = 0
+offset_left = 72.0
+offset_right = 280.0
+offset_bottom = 48.0
+theme = ExtResource("10")
+placeholder_text = "请输入主角名字"
+max_length = 10
+context_menu_enabled = false
+shortcut_keys_enabled = false
+middle_mouse_paste_enabled = false
+
+[node name="DiceButton" parent="LeftRoot/Background/EditCharacterRoot/BaseInfoRoot/NameRoot" instance=ExtResource("11")]
+layout_mode = 0
+offset_left = 288.0
+offset_top = -8.0
+offset_right = 352.0
+offset_bottom = 56.0
+sound_type = 2
+
+[node name="GenderRoot" type="Control" parent="LeftRoot/Background/EditCharacterRoot/BaseInfoRoot"]
+anchors_preset = 0
+offset_left = 40.0
+offset_top = 88.0
+offset_right = 40.0
+offset_bottom = 88.0
+mouse_filter = 2
+
+[node name="Key" parent="LeftRoot/Background/EditCharacterRoot/BaseInfoRoot/GenderRoot" instance=ExtResource("9")]
+layout_mode = 0
+offset_top = 64.0
+offset_right = 64.0
+offset_bottom = 112.0
+text = "性别"
+horizontal_alignment = 1
+
+[node name="MaleButton" parent="LeftRoot/Background/EditCharacterRoot/BaseInfoRoot/GenderRoot" instance=ExtResource("12")]
+layout_mode = 0
+offset_left = 72.0
+offset_top = 72.0
+offset_right = 136.0
+offset_bottom = 136.0
+show_icon = true
+icon_texture = ExtResource("13")
+sound_type = 2
+
+[node name="FemaleButton" parent="LeftRoot/Background/EditCharacterRoot/BaseInfoRoot/GenderRoot" instance=ExtResource("12")]
+layout_mode = 0
+offset_left = 152.0
+offset_top = 72.0
+offset_right = 216.0
+offset_bottom = 136.0
+show_icon = true
+icon_texture = ExtResource("14")
+sound_type = 2
+
+[node name="HairRoot" type="Control" parent="LeftRoot/Background/EditCharacterRoot"]
+visible = false
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="StyleRoot" parent="LeftRoot/Background/EditCharacterRoot/HairRoot" instance=ExtResource("15")]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 80.0
+offset_right = 400.0
+offset_bottom = 312.0
+
+[node name="HairList" parent="LeftRoot/Background/EditCharacterRoot/HairRoot/StyleRoot" instance=ExtResource("16")]
+layout_mode = 2
+
+[node name="ColorRoot" parent="LeftRoot/Background/EditCharacterRoot/HairRoot" instance=ExtResource("15")]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 336.0
+offset_right = 400.0
+offset_bottom = 568.0
+
+[node name="HairColorList" parent="LeftRoot/Background/EditCharacterRoot/HairRoot/ColorRoot" instance=ExtResource("16")]
+layout_mode = 2
+
+[node name="SkinRoot" type="Control" parent="LeftRoot/Background/EditCharacterRoot"]
+visible = false
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="StyleRoot" parent="LeftRoot/Background/EditCharacterRoot/SkinRoot" instance=ExtResource("15")]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 80.0
+offset_right = 400.0
+offset_bottom = 328.0
+
+[node name="SkinList" parent="LeftRoot/Background/EditCharacterRoot/SkinRoot/StyleRoot" instance=ExtResource("16")]
+layout_mode = 2
+
+[node name="ColorRoot" parent="LeftRoot/Background/EditCharacterRoot/SkinRoot" instance=ExtResource("15")]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 368.0
+offset_right = 400.0
+offset_bottom = 576.0
+
+[node name="SkinColorList" parent="LeftRoot/Background/EditCharacterRoot/SkinRoot/ColorRoot" instance=ExtResource("16")]
+layout_mode = 2
+
+[node name="ToBackgroundButton" parent="LeftRoot/Background/EditCharacterRoot" instance=ExtResource("17")]
+layout_mode = 0
+offset_left = 112.0
+offset_top = 592.0
+offset_right = 312.0
+offset_bottom = 648.0
+text = "完成"
+
+[node name="BackgroundChooseRoot" type="Control" parent="LeftRoot/Background"]
+visible = false
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="QuestionPageRoot" parent="LeftRoot/Background/BackgroundChooseRoot" instance=ExtResource("18")]
+layout_mode = 1
+offset_left = 24.0
+offset_top = 88.0
+offset_right = 24.0
+offset_bottom = 88.0
+
+[node name="PreviousButton" parent="LeftRoot/Background/BackgroundChooseRoot" instance=ExtResource("17")]
+layout_mode = 0
+offset_left = 48.0
+offset_top = 592.0
+offset_right = 192.0
+offset_bottom = 648.0
+text = "上一步"
+
+[node name="NextButton" parent="LeftRoot/Background/BackgroundChooseRoot" instance=ExtResource("17")]
+layout_mode = 0
+offset_left = 232.0
+offset_top = 592.0
+offset_right = 376.0
+offset_bottom = 648.0
+text = "下一步"
+
+[node name="RightRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PortraitRoot" type="Control" parent="RightRoot"]
+anchors_preset = 0
+offset_left = 176.0
+offset_top = -336.0
+offset_right = 176.0
+offset_bottom = -336.0
+mouse_filter = 2
+
+[node name="Background" parent="RightRoot/PortraitRoot" instance=ExtResource("5")]
+layout_mode = 0
+offset_right = 424.0
+offset_bottom = 368.0
+
+[node name="TitleBackground" parent="RightRoot/PortraitRoot/Background" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 84.0
+offset_top = 20.0
+offset_right = 340.0
+offset_bottom = 68.0
+
+[node name="Title" parent="RightRoot/PortraitRoot/Background/TitleBackground" instance=ExtResource("7")]
+layout_mode = 0
+offset_right = 256.0
+offset_bottom = 48.0
+theme = ExtResource("8")
+text = "角色预览"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HeroPortrait" parent="RightRoot/PortraitRoot/Background" instance=ExtResource("19")]
+position = Vector2(212, 198)
+scale = Vector2(2, 2)
+
+[node name="LabelMid" parent="RightRoot/PortraitRoot/Background" instance=ExtResource("9")]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 80.0
+offset_right = 408.0
+offset_bottom = 112.0
+text = "捏脸系统未实装"
+horizontal_alignment = 1
+
+[node name="SoldierRoot" type="Control" parent="RightRoot"]
+anchors_preset = 0
+offset_left = 176.0
+offset_top = 40.0
+offset_right = 176.0
+offset_bottom = 40.0
+mouse_filter = 2
+
+[node name="Background" parent="RightRoot/SoldierRoot" instance=ExtResource("5")]
+layout_mode = 0
+offset_right = 424.0
+offset_bottom = 296.0
+
+[node name="SiblingsAvatarAni" parent="RightRoot/SoldierRoot/Background" instance=ExtResource("20")]
+modulate = Color(1, 1, 1, 0)
+position = Vector2(144, 248)
+scale = Vector2(2, 2)
+
+[node name="AvatarAni" parent="RightRoot/SoldierRoot/Background" instance=ExtResource("20")]
+position = Vector2(216, 248)
+scale = Vector2(2, 2)
+
+[node name="CloseButton" parent="RightRoot/SoldierRoot" instance=ExtResource("21")]
+layout_mode = 0
+offset_left = 420.0
+offset_top = 182.0
+offset_right = 496.0
+offset_bottom = 270.0
+
+[node name="ConfirmBox" parent="." instance=ExtResource("22")]
+visible = false
+layout_mode = 1
+content = "确定创建此角色?"
+show_background = true
+
+[connection signal="choose_sign" from="LeftRoot/PartSelectButtonList" to="." method="_on_part_select_button_list_choose_sign"]
+[connection signal="b_pressed" from="LeftRoot/MenuListButton" to="." method="_on_menu_list_button_b_pressed"]
+[connection signal="pressed_sign" from="LeftRoot/Background/EditCharacterRoot/BaseInfoRoot/NameRoot/DiceButton" to="." method="_on_dice_button_pressed_sign"]
+[connection signal="b_pressed" from="LeftRoot/Background/EditCharacterRoot/BaseInfoRoot/GenderRoot/MaleButton" to="." method="_on_male_button_b_pressed"]
+[connection signal="b_pressed" from="LeftRoot/Background/EditCharacterRoot/BaseInfoRoot/GenderRoot/FemaleButton" to="." method="_on_female_button_2_b_pressed"]
+[connection signal="choose_sign" from="LeftRoot/Background/EditCharacterRoot/HairRoot/StyleRoot/HairList" to="." method="_on_hair_list_choose_sign"]
+[connection signal="choose_sign" from="LeftRoot/Background/EditCharacterRoot/HairRoot/ColorRoot/HairColorList" to="." method="_on_hair_color_list_choose_sign"]
+[connection signal="choose_sign" from="LeftRoot/Background/EditCharacterRoot/SkinRoot/StyleRoot/SkinList" to="." method="_on_skin_list_choose_sign"]
+[connection signal="choose_sign" from="LeftRoot/Background/EditCharacterRoot/SkinRoot/ColorRoot/SkinColorList" to="." method="_on_skin_color_list_choose_sign"]
+[connection signal="pressed" from="LeftRoot/Background/EditCharacterRoot/ToBackgroundButton" to="." method="_on_to_background_button_pressed"]
+[connection signal="choose_option_sign" from="LeftRoot/Background/BackgroundChooseRoot/QuestionPageRoot" to="." method="_on_question_page_root_choose_option_sign"]
+[connection signal="pressed" from="LeftRoot/Background/BackgroundChooseRoot/PreviousButton" to="." method="_on_previous_button_pressed"]
+[connection signal="pressed" from="LeftRoot/Background/BackgroundChooseRoot/NextButton" to="." method="_on_next_button_pressed"]
+[connection signal="pressed" from="RightRoot/SoldierRoot/CloseButton" to="." method="_on_close_button_pressed"]
+[connection signal="confirm" from="ConfirmBox" to="." method="_on_confirm_box_confirm"]

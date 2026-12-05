@@ -1,0 +1,29 @@
+[gd_scene load_steps=7 format=3 uid="uid://bo0hqt7jmr1yc"]
+
+[ext_resource type="PackedScene" uid="uid://d3ds48u1dq04v" path="res://tscn/game/soldier/MWTeam.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamLord.gd" id="2"]
+[ext_resource type="Script" path="res://gd/game/mw/ai/LordDecisionAI.gd" id="3"]
+[ext_resource type="Script" path="res://gd/game/mw/ai/DecisionAILordReplenishTroops.gd" id="4"]
+[ext_resource type="Script" path="res://gd/game/mw/ai/DecisionAILordPatrol.gd" id="5"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_rfp1y"]
+resource_local_to_scene = true
+radius = 150.0
+
+[node name="MWTeamLord" instance=ExtResource("1")]
+script = ExtResource("2")
+
+[node name="CollisionShape2D" parent="AreaRoot/CheckArea" index="0"]
+shape = SubResource("CircleShape2D_rfp1y")
+
+[node name="LordBanner" parent="InfoRoot" index="7"]
+visible = true
+
+[node name="LordDecisionAI" type="Node" parent="." index="9"]
+script = ExtResource("3")
+
+[node name="DecisionAILordReplenishTroops" type="Node" parent="LordDecisionAI" index="0"]
+script = ExtResource("4")
+
+[node name="DecisionAILordPatrol" type="Node" parent="LordDecisionAI" index="1"]
+script = ExtResource("5")

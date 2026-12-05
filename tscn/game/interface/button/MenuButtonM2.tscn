@@ -1,0 +1,27 @@
+[gd_scene load_steps=6 format=3 uid="uid://cit4y8gg727bt"]
+
+[ext_resource type="PackedScene" uid="uid://bct6pqli2iyph" path="res://tscn/baseModule/BaseTextureButton.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://dh3b1kgxandlp" path="res://resource/button/main_menu_button.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://mn7kycegp1e0" path="res://resource/button/main_menu_button_p.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://dbrumxxhmitk7" path="res://resource/button/main_menu_button_f.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://l01oj2i6ue0b" path="res://resource/icon/main_menu_icon.png" id="5"]
+
+[node name="MenuButtonM2" instance=ExtResource("1")]
+offset_left = -8.0
+offset_top = -8.0
+offset_right = 80.0
+offset_bottom = 100.0
+texture_normal = ExtResource("2")
+texture_pressed = ExtResource("3")
+texture_hover = ExtResource("4")
+stretch_mode = 3
+
+[node name="Icon" parent="." index="0"]
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 80.0
+offset_bottom = 92.0
+texture = ExtResource("5")
+
+[node name="Name" parent="." index="1"]
+visible = false

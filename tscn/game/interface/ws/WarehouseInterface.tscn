@@ -1,0 +1,24 @@
+[gd_scene load_steps=3 format=3 uid="uid://8dq65k5pcxeh"]
+
+[ext_resource type="PackedScene" uid="uid://b7ej5t842ntv2" path="res://tscn/game/interface/ws/GoodsExchangeInterface.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/interface/ws/WarehouseInterface.gd" id="2"]
+
+[node name="WarehouseInterface" instance=ExtResource("1")]
+script = ExtResource("2")
+is_show_right_goods_flag_pic = false
+is_need_compute_price = false
+goods_exchange_type_enum = "WAREHOUSE"
+is_hide_equipment_detail_equip_button = true
+
+[node name="LeftGoodsListInterface" parent="." index="0"]
+consider_sell_etype = false
+
+[node name="HeroInfoRoot" parent="." index="1"]
+visible = false
+
+[node name="RightGoodsListInterface" parent="." index="2"]
+show_flag = false
+title = "仓库"
+
+[editable path="HeroInfoRoot/SoldierEquipmentInterface"]
+[editable path="HeroInfoRoot/SoldierEquipmentInterface/EquipmentInterface"]

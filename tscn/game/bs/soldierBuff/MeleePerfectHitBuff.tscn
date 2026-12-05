@@ -1,0 +1,10 @@
+[gd_scene load_steps=4 format=3 uid="uid://cas6etpdw8rt6"]
+
+[ext_resource type="PackedScene" uid="uid://ckq8ryg70vt5" path="res://tscn/game/bs/soldierBuff/BuffBase.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/bs/soldierBuff/MeleePerfectHitBuff.gd" id="2"]
+[ext_resource type="Texture2D" uid="uid://c3j3ta5k6uecq" path="res://resource/icon/buffIcon/melee_perfect_hit_buff_icon.png" id="3"]
+
+[node name="MeleePerfectHitBuff" instance=ExtResource("1")]
+script = ExtResource("2")
+buff_icon = ExtResource("3")
+is_boon = true

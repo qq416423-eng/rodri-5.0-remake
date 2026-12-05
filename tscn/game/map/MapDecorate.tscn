@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3 uid="uid://cab806pcji0bd"]
+
+[ext_resource type="Script" path="res://tscn/game/map/MapDecorate.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://by761ju052bkt" path="res://resource/map/decorate/cactus_0001.png" id="2"]
+
+[node name="MapDecorate" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Body" type="Sprite2D" parent="."]
+texture = ExtResource("2")

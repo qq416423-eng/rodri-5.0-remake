@@ -1,0 +1,28 @@
+[gd_scene load_steps=4 format=3 uid="uid://c1hyctjw2iygc"]
+
+[ext_resource type="Script" path="res://gd/game/interface/ExportSaveDataListItemBox.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://dqe8jpwi1p6r5" path="res://tscn/baseModule/BaseSelectButton03.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://d1to7atmij0n3" path="res://tscn/baseModule/LabelTitle.tscn" id="3"]
+
+[node name="ExportSaveDataListItemBox" type="Control"]
+custom_minimum_size = Vector2(376, 64)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 376.0
+offset_bottom = 64.0
+script = ExtResource("1")
+
+[node name="Button" parent="." instance=ExtResource("2")]
+layout_mode = 0
+offset_right = 376.0
+offset_bottom = 64.0
+
+[node name="Name" parent="Button" instance=ExtResource("3")]
+layout_mode = 0
+offset_right = 376.0
+offset_bottom = 64.0
+horizontal_alignment = 1
+autowrap_mode = 1
+text_overrun_behavior = 3
+
+[connection signal="b_pressed" from="Button" to="." method="_on_button_b_pressed"]

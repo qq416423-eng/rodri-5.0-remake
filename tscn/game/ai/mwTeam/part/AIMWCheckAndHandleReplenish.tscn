@@ -1,0 +1,20 @@
+[gd_scene load_steps=6 format=3 uid="uid://c3p6hmd40ypjj"]
+
+[ext_resource type="Script" path="res://addons/ambt/node/BTSequenceComposite.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://b7ucf2nqbs8dq" path="res://tscn/game/ai/mwTeam/part/AIMWCheckNeedReplenish.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://dsvf28huklj1" path="res://tscn/game/ai/mwTeam/part/AIMWFindReplenishLocation.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://dhc5t04iyc3xm" path="res://tscn/game/ai/mwTeam/part/AIMWMoveOrFleeOrPursueShow.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://d0qwbrjyd23y3" path="res://tscn/game/ai/mwTeam/part/AIMWReplenish.tscn" id="5"]
+
+[node name="AIMWCheckAndHandleReplenish" type="Node"]
+script = ExtResource("1")
+
+[node name="AIMWCheckNeedReplenish" parent="." instance=ExtResource("2")]
+
+[node name="AIMWFindReplenishLocation" parent="." instance=ExtResource("3")]
+
+[node name="AIMWMoveOrFleeOrPursueShow" parent="." instance=ExtResource("4")]
+status_remark = "前往补给地"
+allow_pursue = false
+
+[node name="AIMWReplenish" parent="." instance=ExtResource("5")]

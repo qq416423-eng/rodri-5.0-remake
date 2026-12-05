@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://bc4tku12ntav"]
+
+[ext_resource type="PackedScene" uid="uid://d1x0fhcjlimeh" path="res://tscn/game/soldier/GroupCard.tscn" id="1"]
+
+[node name="GroupCardAll" instance=ExtResource("1")]
+is_all = true

@@ -1,0 +1,196 @@
+[gd_scene load_steps=21 format=3 uid="uid://du8torklukwfs"]
+
+[ext_resource type="Script" path="res://gd/game/mwBuild/MWLocationBase.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://bl3tjyvkjjmqd" path="res://resource/mw/localtion/city/city_0001.png" id="3"]
+[ext_resource type="Material" uid="uid://co84a4fx8oeyv" path="res://tres/LightNoEffect.tres" id="4"]
+[ext_resource type="Texture2D" uid="uid://dwtdc773n5dml" path="res://resource/mw/localtion/city/city_0001_light.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://blkg0yhkthj8t" path="res://resource/mw/localtion/city/city_0001_s.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://buweuv3le5418" path="res://resource/mw/localtion/city/city_0001_v.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://bckaqgrpwy4t7" path="res://resource/mw/localtion/city/city_0001_animation.png" id="8"]
+[ext_resource type="PackedScene" uid="uid://b1rnp0widfc8k" path="res://tscn/game/map/LocationInfoTag.tscn" id="9"]
+[ext_resource type="PackedScene" uid="uid://dnhlettmc5jgp" path="res://tscn/baseModule/CheckChooseArea.tscn" id="10"]
+[ext_resource type="Script" path="res://gd/game/mwBuild/EconomicSystem.gd" id="11"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="12"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_svf30"]
+atlas = ExtResource("8")
+region = Rect2(0, 0, 512, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_yblma"]
+atlas = ExtResource("8")
+region = Rect2(512, 0, 512, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_x17ck"]
+atlas = ExtResource("8")
+region = Rect2(1024, 0, 512, 512)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_r7itj"]
+resource_local_to_scene = true
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_svf30")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_yblma")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_x17ck")
+}],
+"loop": true,
+"name": &"animation",
+"speed": 5.0
+}]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_sopxg"]
+radius = 24.0
+
+[sub_resource type="Animation" id="Animation_y32w4"]
+length = 0.001
+
+[sub_resource type="Animation" id="Animation_1xchj"]
+resource_name = "light"
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_k0p4t"]
+_data = {
+"RESET": SubResource("Animation_y32w4"),
+"light": SubResource("Animation_1xchj")
+}
+
+[node name="MWLocationBase" type="Node2D"]
+script = ExtResource("1")
+location_type = "VILLAGE"
+
+[node name="Shape" type="Node2D" parent="."]
+position = Vector2(-256, -288)
+
+[node name="Base" parent="Shape" instance=ExtResource("2")]
+offset_right = 512.0
+offset_bottom = 512.0
+texture = ExtResource("3")
+
+[node name="WindowLight2" type="Sprite2D" parent="Shape"]
+material = ExtResource("4")
+position = Vector2(256, 256)
+texture = ExtResource("5")
+
+[node name="SelectEffect" parent="Shape" instance=ExtResource("2")]
+visible = false
+z_index = -1
+offset_right = 512.0
+offset_bottom = 512.0
+texture = ExtResource("6")
+
+[node name="ViewSelectEffect" parent="Shape" instance=ExtResource("2")]
+visible = false
+z_index = -1
+offset_right = 512.0
+offset_bottom = 512.0
+texture = ExtResource("7")
+
+[node name="FocusEffect" parent="Shape" instance=ExtResource("2")]
+visible = false
+z_index = -1
+offset_right = 512.0
+offset_bottom = 512.0
+
+[node name="ViewFocusEffect" parent="Shape" instance=ExtResource("2")]
+visible = false
+z_index = -1
+offset_right = 512.0
+offset_bottom = 512.0
+
+[node name="AnimatedSprite" type="AnimatedSprite2D" parent="Shape"]
+process_mode = 3
+sprite_frames = SubResource("SpriteFrames_r7itj")
+animation = &"animation"
+autoplay = "animation"
+offset = Vector2(256, 256)
+
+[node name="InfoRoot" type="Node2D" parent="Shape"]
+z_index = 20
+material = ExtResource("4")
+position = Vector2(256, 128)
+
+[node name="HBoxRoot" type="HBoxContainer" parent="Shape/InfoRoot"]
+use_parent_material = true
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -256.0
+offset_top = -32.0
+offset_right = 256.0
+offset_bottom = 32.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="LocationInfoTag" parent="Shape/InfoRoot/HBoxRoot" instance=ExtResource("9")]
+layout_mode = 2
+
+[node name="LocationTagList" type="HBoxContainer" parent="Shape/InfoRoot/HBoxRoot"]
+z_index = 100
+use_parent_material = true
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="Section" type="Sprite2D" parent="Shape"]
+z_index = -1
+
+[node name="CheckedBox" type="Area2D" parent="Shape"]
+position = Vector2(256, 288)
+collision_layer = 2048
+collision_mask = 0
+monitoring = false
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Shape/CheckedBox"]
+shape = SubResource("CircleShape2D_sopxg")
+disabled = true
+
+[node name="EntranceRoot" type="Node2D" parent="."]
+
+[node name="EntrancePosition" type="Marker2D" parent="EntranceRoot"]
+position = Vector2(-2, 130)
+
+[node name="CheckChooseArea" parent="." instance=ExtResource("10")]
+process_mode = 3
+offset_left = -256.0
+offset_top = -288.0
+offset_right = 256.0
+offset_bottom = 192.0
+
+[node name="NavLinkRoot" type="Node2D" parent="."]
+
+[node name="EconomicSystem" type="Node2D" parent="."]
+script = ExtResource("11")
+
+[node name="DebugInfo" parent="EconomicSystem" instance=ExtResource("12")]
+visible = false
+offset_left = 160.0
+offset_top = -128.0
+offset_right = 352.0
+offset_bottom = 64.0
+
+[node name="Timer" type="Timer" parent="EconomicSystem"]
+wait_time = 2.0
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+process_mode = 3
+libraries = {
+"": SubResource("AnimationLibrary_k0p4t")
+}
+
+[connection signal="cancel_focus" from="CheckChooseArea" to="." method="_on_check_choose_area_cancel_focus"]
+[connection signal="click" from="CheckChooseArea" to="." method="_on_check_choose_area_click"]
+[connection signal="focus" from="CheckChooseArea" to="." method="_on_check_choose_area_focus"]
+[connection signal="mobile_drag_sign" from="CheckChooseArea" to="." method="_on_check_choose_area_mobile_drag_sign"]
+[connection signal="update_camera_zoom_sign" from="CheckChooseArea" to="." method="_on_check_choose_area_update_camera_zoom_sign"]
+[connection signal="one_turn_sign" from="EconomicSystem" to="." method="_on_economic_system_one_turn_sign"]
+[connection signal="timeout" from="EconomicSystem/Timer" to="EconomicSystem" method="_on_timer_timeout"]

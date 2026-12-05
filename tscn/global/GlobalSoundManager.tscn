@@ -1,0 +1,65 @@
+[gd_scene load_steps=10 format=3 uid="uid://c4oxg3cpeu66d"]
+
+[ext_resource type="Script" path="res://gd/global/GlobalSoundManager.gd" id="1"]
+[ext_resource type="AudioStream" uid="uid://cbgff8vecb00g" path="res://resource/sound/sfx/button_click_0001.mp3" id="2"]
+[ext_resource type="AudioStream" uid="uid://diudkesm4ohe" path="res://resource/sound/sfx/button_click_0002_switch.mp3" id="3"]
+[ext_resource type="AudioStream" uid="uid://b11jysabnpax" path="res://resource/sound/sfx/button_click_0003_list.mp3" id="4"]
+[ext_resource type="AudioStream" uid="uid://dyvav5vscisyj" path="res://resource/sound/sfx/button_click_0004_battle.mp3" id="5"]
+[ext_resource type="AudioStream" uid="uid://dh5faec1roqxu" path="res://resource/sound/sfx/button_click_0005_charge.wav" id="6"]
+[ext_resource type="AudioStream" uid="uid://8ax1ahf1wphg" path="res://resource/sound/sfx/click_left.mp3" id="7"]
+[ext_resource type="AudioStream" uid="uid://csoe4rrw6lry8" path="res://resource/sound/sfx/click_right.mp3" id="8"]
+[ext_resource type="AudioStream" uid="uid://dgc6qdrfo5jov" path="res://resource/sound/sfx/draw_sword.wav" id="9"]
+
+[node name="GlobalSoundManager" type="Node"]
+process_mode = 3
+script = ExtResource("1")
+
+[node name="SFX" type="Node" parent="."]
+
+[node name="ButtonClick0001" type="AudioStreamPlayer" parent="SFX"]
+stream = ExtResource("2")
+bus = &"SFX"
+
+[node name="ButtonClick0002" type="AudioStreamPlayer" parent="SFX"]
+stream = ExtResource("3")
+bus = &"SFX"
+
+[node name="ButtonClick0003" type="AudioStreamPlayer" parent="SFX"]
+stream = ExtResource("4")
+bus = &"SFX"
+
+[node name="ButtonClick0004" type="AudioStreamPlayer" parent="SFX"]
+stream = ExtResource("5")
+volume_db = -6.0
+bus = &"SFX"
+
+[node name="ButtonClick0005" type="AudioStreamPlayer" parent="SFX"]
+stream = ExtResource("6")
+volume_db = 6.0
+bus = &"SFX"
+
+[node name="ClickLeft" type="AudioStreamPlayer" parent="SFX"]
+stream = ExtResource("7")
+bus = &"SFX"
+
+[node name="ClickRight" type="AudioStreamPlayer" parent="SFX"]
+stream = ExtResource("8")
+bus = &"SFX"
+
+[node name="DrawSword" type="AudioStreamPlayer" parent="SFX"]
+stream = ExtResource("9")
+volume_db = -5.0
+bus = &"SFX"
+
+[node name="Environment" type="Node" parent="."]
+
+[node name="RainSFX" type="AudioStreamPlayer" parent="Environment"]
+volume_db = -80.0
+bus = &"SFX"
+
+[node name="MusicRoot" type="Node" parent="."]
+
+[node name="BGMusic" type="AudioStreamPlayer" parent="MusicRoot"]
+bus = &"BGM"
+
+[connection signal="finished" from="MusicRoot/BGMusic" to="." method="_on_bg_music_finished"]

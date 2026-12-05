@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://dlnyd07anhihc"]
+
+[ext_resource type="Script" path="res://gd/game/map/bCloud/BirdRoot.gd" id="1"]
+
+[node name="BirdRoot" type="Node2D"]
+script = ExtResource("1")

@@ -1,0 +1,20 @@
+[gd_scene load_steps=4 format=3 uid="uid://dh2aplb251njt"]
+
+[ext_resource type="PackedScene" uid="uid://daebs3sx84t54" path="res://tscn/game/soldier/BSSoldier.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/soldier/BSSoldierPlayer.gd" id="2"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_3b8mm"]
+resource_local_to_scene = true
+radius = 6.0
+
+[node name="BSSoldierPlayer" groups=["bs_player"] instance=ExtResource("1")]
+collision_layer = 17
+script = ExtResource("2")
+enemy_group_list = ["bs_enemy"]
+select_collision_mask = 32
+
+[node name="CollisionShape2D" parent="." index="0"]
+shape = SubResource("CircleShape2D_3b8mm")
+
+[node name="HorseCollisionArea" parent="ShapeBottom" index="6"]
+collision_mask = 32

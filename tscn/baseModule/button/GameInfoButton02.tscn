@@ -1,0 +1,22 @@
+[gd_scene load_steps=4 format=3 uid="uid://dr07effkjvbg3"]
+
+[ext_resource type="PackedScene" uid="uid://p60mh3fj4rgm" path="res://tscn/baseModule/BaseTextureSelectButton.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://dh4dim13r2a40" path="res://resource/button/game_info_button_c.png" id="2"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="3"]
+
+[node name="GameInfoButton02" instance=ExtResource("1")]
+offset_right = 160.0
+offset_bottom = 64.0
+texture_normal = ExtResource("2")
+
+[node name="SelectEffect" parent="." index="0"]
+offset_right = 160.0
+offset_bottom = 64.0
+
+[node name="Name" parent="." index="1" instance=ExtResource("3")]
+layout_mode = 0
+offset_right = 160.0
+offset_bottom = 62.0
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+text = "兵种树"
+horizontal_alignment = 1

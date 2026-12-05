@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://i2xj6r7v4d1v"]
+
+[ext_resource type="Script" path="res://gd/game/bs/BattleSFX.gd" id="1"]
+
+[node name="BattleSFX" type="Node"]
+script = ExtResource("1")

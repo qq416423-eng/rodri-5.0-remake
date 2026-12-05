@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3 uid="uid://3f0y41b7viu4"]
+
+[ext_resource type="PackedScene" uid="uid://dpox4hd4kq5sg" path="res://tscn/game/interface/soldier/EquipmentBox.tscn" id="1"]
+
+[node name="EquipmentBoxToggle" instance=ExtResource("1")]
+
+[node name="BIEquipmentBox" parent="." index="0"]
+is_toggle = true

@@ -1,0 +1,12 @@
+[gd_scene load_steps=8 format=3 uid="uid://ceadq16to1a6l"]
+
+[ext_resource type="PackedScene" uid="uid://cab806pcji0bd" path="res://tscn/game/map/MapDecorate.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://by761ju052bkt" path="res://resource/map/decorate/cactus_0001.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://c3mrto3f5liyn" path="res://resource/map/decorate/cactus_0002.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://cql047d3twc60" path="res://resource/map/decorate/cactus_0003.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://bsy5hj8mdpj7c" path="res://resource/map/decorate/cactus_0004.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://drlb0giwqlp75" path="res://resource/map/decorate/cactus_0005.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://b1vdlxk7tmos3" path="res://resource/map/decorate/cactus_0006.png" id="7"]
+
+[node name="MapDecorateCactus" instance=ExtResource("1")]
+body_png_list = [ExtResource("2"), ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7")]

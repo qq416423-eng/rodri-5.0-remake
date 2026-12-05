@@ -1,0 +1,52 @@
+[gd_scene load_steps=11 format=3 uid="uid://d4imvea5kyreb"]
+
+[ext_resource type="PackedScene" uid="uid://ka5orx1nhwa3" path="res://tscn/baseModule/BaseButton02.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://cst2kaikww60l" path="res://resource/button/message_close_button_f.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://dkahrl4a6sebh" path="res://resource/button/message_close_button_d.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://dmp3h6vujimra" path="res://resource/button/message_close_button_p.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://cq2dwp37myhgc" path="res://resource/button/message_close_button.png" id="5"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_04uqy"]
+texture = ExtResource("2")
+texture_margin_left = 8.0
+texture_margin_top = 10.0
+texture_margin_right = 10.0
+texture_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_cpvhm"]
+texture = ExtResource("3")
+texture_margin_left = 10.0
+texture_margin_top = 10.0
+texture_margin_right = 10.0
+texture_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_sw7fa"]
+texture = ExtResource("2")
+texture_margin_left = 10.0
+texture_margin_top = 10.0
+texture_margin_right = 10.0
+texture_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_e3n1r"]
+texture = ExtResource("4")
+texture_margin_left = 10.0
+texture_margin_top = 10.0
+texture_margin_right = 10.0
+texture_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_666bq"]
+texture = ExtResource("5")
+texture_margin_left = 10.0
+texture_margin_top = 10.0
+texture_margin_right = 10.0
+texture_margin_bottom = 12.0
+
+[node name="MessageCloseButton" instance=ExtResource("1")]
+custom_minimum_size = Vector2(272, 64)
+offset_right = 272.0
+theme_override_styles/focus = SubResource("StyleBoxTexture_04uqy")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_cpvhm")
+theme_override_styles/hover = SubResource("StyleBoxTexture_sw7fa")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_e3n1r")
+theme_override_styles/normal = SubResource("StyleBoxTexture_666bq")
+text = "关闭当前消息"

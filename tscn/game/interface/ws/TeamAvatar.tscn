@@ -1,0 +1,29 @@
+[gd_scene load_steps=7 format=3 uid="uid://ltucj5m2dp6d"]
+
+[ext_resource type="PackedScene" uid="uid://clbl3t61uswn1" path="res://tscn/baseModule/BaseControl.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/interface/ws/TeamAvatar.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="3"]
+[ext_resource type="Texture2D" uid="uid://c7nvseonk534o" path="res://resource/mw/mwTeam/mw_team_avatar_background.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://b062cx1dxbwqh" path="res://resource/mw/mwTeam/mw_team_avatar_frame.png" id="5"]
+[ext_resource type="PackedScene" uid="uid://dg75mxem56ey1" path="res://tscn/game/soldier/Avatar.tscn" id="6"]
+
+[node name="TeamAvatar" instance=ExtResource("1")]
+custom_minimum_size = Vector2(36, 36)
+script = ExtResource("2")
+
+[node name="Background" parent="." index="0" instance=ExtResource("3")]
+layout_mode = 0
+offset_right = 36.0
+offset_bottom = 36.0
+texture = ExtResource("4")
+
+[node name="AvatarFrame" parent="." index="1" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 2.0
+offset_right = 32.0
+offset_bottom = 32.0
+texture = ExtResource("5")
+
+[node name="Avatar" parent="AvatarFrame" index="0" instance=ExtResource("6")]
+position = Vector2(14, 14)

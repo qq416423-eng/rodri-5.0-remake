@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://bcaccb11sxkab"]
+
+[node name="BaseTextureProgress" type="TextureProgressBar"]
+offset_right = 1.0
+offset_bottom = 1.0
+mouse_filter = 2

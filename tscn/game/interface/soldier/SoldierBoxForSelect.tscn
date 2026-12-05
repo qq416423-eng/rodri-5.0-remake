@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3 uid="uid://cps4f7jueglhm"]
+
+[ext_resource type="PackedScene" uid="uid://bgyhm5wolbjl1" path="res://tscn/game/interface/soldier/SoldierBox.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/interface/soldier/SoldierBoxForSelect.gd" id="2"]
+
+[node name="SoldierBoxForSelect" instance=ExtResource("1")]
+script = ExtResource("2")
+
+[node name="Button" parent="." index="0"]
+allow_repeat = true
+select_effect = true
+is_toggle = true

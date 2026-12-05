@@ -1,0 +1,21 @@
+[gd_scene load_steps=5 format=3 uid="uid://cr56pc4ki0bnt"]
+
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://dqn4rpjnyhgc8" path="res://resource/icon/num_background.png" id="2"]
+[ext_resource type="Script" path="res://gd/baseModule/NumBackground.gd" id="3"]
+[ext_resource type="PackedScene" uid="uid://d1to7atmij0n3" path="res://tscn/baseModule/LabelTitle.tscn" id="4"]
+
+[node name="NumBackground" instance=ExtResource("1")]
+offset_right = 40.0
+offset_bottom = 44.0
+texture = ExtResource("2")
+script = ExtResource("3")
+
+[node name="EffectRoot" type="Node2D" parent="." index="0"]
+position = Vector2(20, 20)
+
+[node name="Num" parent="." index="1" instance=ExtResource("4")]
+layout_mode = 0
+offset_bottom = 40.0
+text = "99"
+horizontal_alignment = 1

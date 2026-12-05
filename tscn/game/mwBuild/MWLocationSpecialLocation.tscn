@@ -1,0 +1,91 @@
+[gd_scene load_steps=8 format=3 uid="uid://bs0djgxh5b020"]
+
+[ext_resource type="PackedScene" uid="uid://du8torklukwfs" path="res://tscn/game/mwBuild/MWLocationBase.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/mwBuild/MWLocationSpecialLocation.gd" id="2"]
+[ext_resource type="Texture2D" uid="uid://cewo4dwjxu8nb" path="res://resource/mw/localtion/specialLocation/special_location_0001.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://cpxx31mw8dm54" path="res://resource/mw/localtion/specialLocation/special_location_0001_s.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://ca7q4a0hpnbbp" path="res://resource/mw/localtion/specialLocation/special_location_0001_v.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://bpq54l8tm32xy" path="res://resource/mw/localtion/specialLocation/special_location_0001_f.png" id="6"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_tf7pu"]
+resource_local_to_scene = true
+animations = [{
+"frames": [],
+"loop": true,
+"name": &"animation",
+"speed": 5.0
+}]
+
+[node name="MWLocationSpecialLocation" instance=ExtResource("1")]
+script = ExtResource("2")
+location_type = "SPECIAL_LOCATION"
+need_refresh_goods = false
+open_light_effect = false
+open_economic_system = false
+is_belong_country = false
+
+[node name="Base" parent="Shape" index="0"]
+offset_left = 128.0
+offset_top = 160.0
+offset_right = 384.0
+offset_bottom = 416.0
+texture = ExtResource("3")
+expand_mode = 0
+
+[node name="WindowLight2" parent="Shape" index="1"]
+visible = false
+texture = null
+
+[node name="SelectEffect" parent="Shape" index="2"]
+offset_left = 128.0
+offset_top = 160.0
+offset_right = 384.0
+offset_bottom = 416.0
+texture = ExtResource("4")
+expand_mode = 0
+
+[node name="ViewSelectEffect" parent="Shape" index="3"]
+offset_left = 128.0
+offset_top = 160.0
+offset_right = 384.0
+offset_bottom = 416.0
+texture = ExtResource("5")
+expand_mode = 0
+
+[node name="FocusEffect" parent="Shape" index="4"]
+offset_left = 128.0
+offset_top = 160.0
+offset_right = 384.0
+offset_bottom = 416.0
+texture = ExtResource("6")
+expand_mode = 0
+
+[node name="ViewFocusEffect" parent="Shape" index="5"]
+offset_left = 128.0
+offset_top = 160.0
+offset_right = 384.0
+offset_bottom = 416.0
+texture = ExtResource("5")
+expand_mode = 0
+
+[node name="AnimatedSprite" parent="Shape" index="6"]
+visible = false
+sprite_frames = SubResource("SpriteFrames_tf7pu")
+
+[node name="LocationInfoTag" parent="Shape/InfoRoot/HBoxRoot" index="0"]
+visible = false
+
+[node name="Section" parent="Shape" index="8"]
+visible = false
+
+[node name="EntranceRoot" parent="." index="1"]
+visible = false
+
+[node name="EntrancePosition" parent="EntranceRoot" index="0"]
+position = Vector2(-28, 24)
+
+[node name="CheckChooseArea" parent="." index="2"]
+offset_left = -24.0
+offset_top = -24.0
+offset_right = 16.0
+offset_bottom = 16.0

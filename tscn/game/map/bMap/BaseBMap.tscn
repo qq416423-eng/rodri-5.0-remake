@@ -1,0 +1,74 @@
+[gd_scene load_steps=11 format=3 uid="uid://bneixqs6d61tf"]
+
+[ext_resource type="Script" path="res://gd/game/map/BaseBMap.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://wbmhdv1wmql7" path="res://resource/map/bmap_forest_0001.png" id="3"]
+[ext_resource type="Shader" path="res://gd/game/map/bMap/pixel_water.gdshader" id="4"]
+[ext_resource type="Texture2D" uid="uid://bon41yyjjuaqt" path="res://resource/map/bmap_shoal_0001_water.png" id="5"]
+[ext_resource type="PackedScene" uid="uid://cagqtv5jedham" path="res://tscn/game/bs/BSSSpray.tscn" id="6"]
+[ext_resource type="PackedScene" uid="uid://b5jbtqb5wm8j3" path="res://tscn/game/bs/BSBSpray.tscn" id="7"]
+[ext_resource type="PackedScene" uid="uid://c5flqgiesonmv" path="res://tscn/game/bs/BSSRain.tscn" id="8"]
+[ext_resource type="PackedScene" uid="uid://da82x7majegih" path="res://tscn/game/bs/BSBRain.tscn" id="9"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_qh04d"]
+shader = ExtResource("4")
+shader_parameter/WATER_COL = Color(0.012, 0.608, 0.898, 1)
+shader_parameter/WATER2_COL = Color(0.008, 0.58, 0.859, 1)
+shader_parameter/FOAM_COL = Color(0.021, 0.648, 0.956, 1)
+shader_parameter/distortion_speed = 1.5
+shader_parameter/tile = Vector2(1.2, 1.2)
+shader_parameter/offset = Vector2(0, 0)
+shader_parameter/pixel_size = Vector2(0.0333333, 0.0333333)
+
+[node name="BaseBMap" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 6000.0
+offset_bottom = 3600.0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Floor" parent="." instance=ExtResource("2")]
+z_index = -100
+layout_mode = 0
+offset_right = 3000.0
+offset_bottom = 1800.0
+scale = Vector2(2, 2)
+texture = ExtResource("3")
+
+[node name="Water" parent="." instance=ExtResource("2")]
+visible = false
+material = SubResource("ShaderMaterial_qh04d")
+layout_mode = 0
+offset_right = 3000.0
+offset_bottom = 1800.0
+scale = Vector2(2, 2)
+texture = ExtResource("5")
+expand_mode = 0
+
+[node name="BSSSpray" parent="." instance=ExtResource("6")]
+visible = false
+layout_mode = 0
+
+[node name="BSBSpray" parent="." instance=ExtResource("7")]
+visible = false
+layout_mode = 0
+
+[node name="TreeRoot" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="TerrainAreaRoot" type="Node2D" parent="."]
+
+[node name="ShoalAreaRoot" type="Node2D" parent="."]
+
+[node name="WallRoot" type="Node2D" parent="."]
+
+[node name="BSSRain" parent="." instance=ExtResource("8")]
+visible = false
+z_index = 1
+layout_mode = 0
+
+[node name="BSBRain" parent="." instance=ExtResource("9")]
+visible = false
+z_index = 1
+layout_mode = 0

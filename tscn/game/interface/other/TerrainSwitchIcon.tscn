@@ -1,0 +1,11 @@
+[gd_scene load_steps=4 format=3 uid="uid://cfcy4ih53salb"]
+
+[ext_resource type="PackedScene" uid="uid://cwru0r68ok1qk" path="res://tscn/game/interface/other/SwitchIcon.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/interface/other/TerrainSwitchIcon.gd" id="2"]
+[ext_resource type="Texture2D" uid="uid://bnfy3ofjwmqqd" path="res://resource/icon/terrainAndWeather/flatlands_icon.png" id="3"]
+
+[node name="TerrainSwitchIcon" instance=ExtResource("1")]
+script = ExtResource("2")
+
+[node name="Icon1" parent="." index="0"]
+texture = ExtResource("3")

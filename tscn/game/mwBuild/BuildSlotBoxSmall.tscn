@@ -1,0 +1,82 @@
+[gd_scene load_steps=8 format=3 uid="uid://vlml84mkrrxm"]
+
+[ext_resource type="PackedScene" uid="uid://cli4afqvyxb8t" path="res://tscn/game/mwBuild/BuildSlotBoxBase.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://w8q1fwbvga" path="res://resource/button/build_slot/build_slot_small_button.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://byktabmi1avn1" path="res://resource/button/build_slot/build_slot_small_button_f.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://wyyx65kyw5lq" path="res://resource/button/build_slot/build_slot_small_free.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://ccaucaepjsvds" path="res://resource/button/build_slot/build_slot_small_building.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://cjnvfdejbpymb" path="res://resource/button/build_slot/build_slot_small_finish.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://clpo2qawargpk" path="res://resource/button/build_slot/icon_slot_small_background.png" id="7"]
+
+[node name="BuildSlotBoxSmall" instance=ExtResource("1")]
+offset_right = 180.0
+offset_bottom = 132.0
+
+[node name="Button" parent="." index="0"]
+offset_right = 180.0
+offset_bottom = 132.0
+texture_normal = ExtResource("2")
+texture_pressed = ExtResource("3")
+texture_hover = ExtResource("3")
+
+[node name="StylePic" parent="FreeStatusRoot" index="0"]
+texture = ExtResource("4")
+
+[node name="Content" parent="FreeStatusRoot" index="1"]
+visible = false
+
+[node name="ContentSmall" parent="FreeStatusRoot" index="2"]
+visible = true
+offset_top = 18.0
+offset_bottom = 112.0
+
+[node name="StylePic" parent="BuildingStatusRoot" index="0"]
+texture = ExtResource("5")
+
+[node name="BuildIcon" parent="BuildingStatusRoot" index="1"]
+offset_top = 30.0
+offset_bottom = 102.0
+
+[node name="BuildProgressValue" parent="BuildingStatusRoot" index="2"]
+offset_left = 62.0
+offset_top = 112.0
+offset_right = 172.0
+offset_bottom = 144.0
+font_color = Color(1, 1, 1, 1)
+
+[node name="LevelIcon" parent="BuildingStatusRoot" index="3"]
+offset_left = 148.0
+offset_top = 12.0
+offset_right = 162.0
+offset_bottom = 26.0
+
+[node name="LevelValue" parent="BuildingStatusRoot/LevelIcon" index="0"]
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+
+[node name="StylePic" parent="FinishStatusRoot" index="0"]
+texture = ExtResource("6")
+
+[node name="BuildIcon" parent="FinishStatusRoot" index="1"]
+offset_top = 30.0
+offset_bottom = 102.0
+
+[node name="LevelIcon" parent="FinishStatusRoot" index="2"]
+offset_left = 148.0
+offset_top = 12.0
+offset_right = 162.0
+offset_bottom = 26.0
+
+[node name="LevelValue" parent="FinishStatusRoot/LevelIcon" index="0"]
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+
+[node name="SlotBigSmallTypeIcon" parent="." index="4"]
+offset_left = 10.0
+offset_top = 8.0
+offset_right = 34.0
+offset_bottom = 36.0
+texture = ExtResource("7")
+
+[node name="Text2" parent="SlotBigSmallTypeIcon" index="1"]
+text = "小"
+
+[editable path="Button"]

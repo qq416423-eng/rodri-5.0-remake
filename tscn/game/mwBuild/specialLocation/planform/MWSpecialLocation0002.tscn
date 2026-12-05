@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3 uid="uid://grqw17rhawe"]
+
+[ext_resource type="PackedScene" uid="uid://kk6y54owbaqs" path="res://tscn/game/mwBuild/MWLocationPlanformBase.tscn" id="1"]
+
+[node name="MWSpecialLocation0002" instance=ExtResource("1")]
+
+[node name="PlanformPic" parent="BackgroundRoot" index="0"]
+texture = null

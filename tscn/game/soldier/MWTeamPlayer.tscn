@@ -1,0 +1,39 @@
+[gd_scene load_steps=6 format=3 uid="uid://co4q6wa8x8foq"]
+
+[ext_resource type="PackedScene" uid="uid://d3ds48u1dq04v" path="res://tscn/game/soldier/MWTeam.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamPlayer.gd" id="2"]
+[ext_resource type="Texture2D" uid="uid://c7w53xfttunu4" path="res://resource/mw/light.png" id="3"]
+[ext_resource type="PackedScene" uid="uid://dwtuyeamq218h" path="res://tscn/game/common/DrawCircle.tscn" id="4"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_gyfa3"]
+resource_local_to_scene = true
+radius = 160.0
+
+[node name="MWTeamPlayer" instance=ExtResource("1")]
+script = ExtResource("2")
+
+[node name="CheckMeetArea" parent="AreaRoot" index="0"]
+visible = false
+
+[node name="CheckArea" parent="AreaRoot" index="1"]
+visible = false
+collision_mask = 2560
+
+[node name="CollisionShape2D" parent="AreaRoot/CheckArea" index="0"]
+shape = SubResource("CircleShape2D_gyfa3")
+
+[node name="RainLight2D" type="PointLight2D" parent="." index="9"]
+scale = Vector2(2, 2)
+blend_mode = 2
+range_item_cull_mask = 16
+texture = ExtResource("3")
+
+[node name="DrawCircle" parent="." index="10" instance=ExtResource("4")]
+z_index = -9
+z_as_relative = false
+
+[node name="DrawCircleBattleJoin" parent="." index="11" instance=ExtResource("4")]
+z_index = -9
+z_as_relative = false
+get_radius_func_name = "handle_and_get_battle_join_check_circle_radius"
+circle_color = Color(0.941176, 0.384314, 0.572549, 0.6)

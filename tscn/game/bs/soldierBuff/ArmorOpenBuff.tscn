@@ -1,0 +1,9 @@
+[gd_scene load_steps=4 format=3 uid="uid://c4iw4h5i2icvw"]
+
+[ext_resource type="PackedScene" uid="uid://bfmkbdhbjc3f8" path="res://tscn/game/bs/soldierBuff/PanicBuff.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/bs/soldierBuff/ArmorOpenBuff.gd" id="2"]
+[ext_resource type="Texture2D" uid="uid://cgd3gpetrh0vk" path="res://resource/icon/buffIcon/armor_pen_buff_icon.png" id="3"]
+
+[node name="ArmorOpenBuff" instance=ExtResource("1")]
+script = ExtResource("2")
+buff_icon = ExtResource("3")

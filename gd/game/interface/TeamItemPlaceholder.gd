@@ -1,0 +1,1 @@
+class_name TeamItemPlaceholder extends Control

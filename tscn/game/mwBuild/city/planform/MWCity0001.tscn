@@ -1,0 +1,87 @@
+[gd_scene load_steps=4 format=3 uid="uid://cljcdfwawu38m"]
+
+[ext_resource type="PackedScene" uid="uid://kk6y54owbaqs" path="res://tscn/game/mwBuild/MWLocationPlanformBase.tscn" id="1"]
+[ext_resource type="PackedScene" uid="uid://bem7dnagkolv5" path="res://tscn/baseModule/button/CityPlanformButton.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://bdk80lmchurxk" path="res://tscn/baseModule/button/CityPlanformNpcButton.tscn" id="3"]
+
+[node name="MWCity0001" instance=ExtResource("1")]
+
+[node name="CastleButton" parent="ButtonRoot/LocationButtonRoot" index="0" instance=ExtResource("2")]
+visible = false
+offset_left = 808.0
+offset_top = 232.0
+offset_right = 1006.0
+offset_bottom = 304.0
+
+[node name="SmithyButton" parent="ButtonRoot/LocationButtonRoot" index="1" instance=ExtResource("2")]
+offset_left = 216.0
+offset_top = 424.0
+offset_right = 414.0
+offset_bottom = 496.0
+content = "铁匠铺"
+
+[node name="ArmourButton" parent="ButtonRoot/LocationButtonRoot" index="2" instance=ExtResource("2")]
+offset_left = 1040.0
+offset_top = 240.0
+offset_right = 1238.0
+offset_bottom = 312.0
+
+[node name="HorseButton" parent="ButtonRoot/LocationButtonRoot" index="3" instance=ExtResource("2")]
+offset_left = 1024.0
+offset_top = 408.0
+offset_right = 1222.0
+offset_bottom = 480.0
+
+[node name="TavernButton" parent="ButtonRoot/LocationButtonRoot" index="4" instance=ExtResource("2")]
+offset_left = 480.0
+offset_top = 312.0
+offset_right = 678.0
+offset_bottom = 384.0
+special_build_name = "SpecialBuildCity0001Tavern"
+
+[node name="HotelButton" parent="ButtonRoot/LocationButtonRoot" index="5" instance=ExtResource("2")]
+offset_left = 1000.0
+offset_top = 544.0
+offset_right = 1198.0
+offset_bottom = 616.0
+content = "休息"
+
+[node name="PiazzaButton" parent="ButtonRoot/LocationButtonRoot" index="6" instance=ExtResource("2")]
+offset_left = 432.0
+offset_top = 496.0
+offset_right = 630.0
+offset_bottom = 568.0
+content = "广场"
+
+[node name="GroceryButton" parent="ButtonRoot/LocationButtonRoot" index="7" instance=ExtResource("2")]
+offset_left = 760.0
+offset_top = 520.0
+offset_right = 952.0
+offset_bottom = 592.0
+
+[node name="NpcButtonRoot" parent="ButtonRoot" index="1"]
+visible = false
+
+[node name="CityPlanformNpcButton" parent="ButtonRoot/NpcButtonRoot" index="0" instance=ExtResource("3")]
+offset_left = 848.0
+offset_top = 544.0
+offset_right = 900.0
+offset_bottom = 600.0
+
+[node name="CityPlanformNpcButton2" parent="ButtonRoot/NpcButtonRoot" index="1" instance=ExtResource("3")]
+offset_left = 1064.0
+offset_top = 320.0
+offset_right = 1116.0
+offset_bottom = 376.0
+
+[node name="CityPlanformNpcButton3" parent="ButtonRoot/NpcButtonRoot" index="2" instance=ExtResource("3")]
+offset_left = 416.0
+offset_top = 96.0
+offset_right = 468.0
+offset_bottom = 152.0
+
+[node name="CityPlanformNpcButton4" parent="ButtonRoot/NpcButtonRoot" index="3" instance=ExtResource("3")]
+offset_left = 184.0
+offset_top = 528.0
+offset_right = 236.0
+offset_bottom = 584.0

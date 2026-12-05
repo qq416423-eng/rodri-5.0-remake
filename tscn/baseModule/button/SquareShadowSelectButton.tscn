@@ -1,0 +1,29 @@
+[gd_scene load_steps=8 format=3 uid="uid://b0rkfy5pygy0r"]
+
+[ext_resource type="PackedScene" uid="uid://cm00p2d4otdxr" path="res://tscn/baseModule/BaseSelectButton.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://bp0tlpmjdr2t7" path="res://resource/baseUI/button/square_shadow_button_f.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://di00b6y33n561" path="res://resource/baseUI/button/square_shadow_button_p.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://i3jm10bj4wxh" path="res://resource/baseUI/button/square_shadow_button.png" id="4"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_enio0"]
+texture = ExtResource("2")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_goy77"]
+texture = ExtResource("3")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_c8rnq"]
+texture = ExtResource("4")
+
+[node name="SquareShadowSelectButton" instance=ExtResource("1")]
+offset_right = 64.0
+offset_bottom = 64.0
+theme_override_styles/hover = SubResource("StyleBoxTexture_enio0")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_goy77")
+theme_override_styles/normal = SubResource("StyleBoxTexture_c8rnq")
+shortcut_feedback = false
+shortcut_in_tooltip = false
+sound_type = 2
+
+[node name="SelectEffect" parent="." index="0"]
+offset_right = 64.0
+offset_bottom = 64.0

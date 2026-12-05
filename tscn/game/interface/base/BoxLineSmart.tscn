@@ -1,0 +1,18 @@
+[gd_scene load_steps=3 format=3 uid="uid://b0ikjjmg58bel"]
+
+[ext_resource type="Script" path="res://gd/game/interface/base/BoxLineSmart.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://b4opivsqx84qd" path="res://tscn/baseModule/button/BaseNinePic.tscn" id="2"]
+
+[node name="BoxLineSmart" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="BoxLineLeft" parent="." instance=ExtResource("2")]
+layout_mode = 0
+
+[node name="BoxLineRight" parent="." instance=ExtResource("2")]
+layout_mode = 0
+offset_right = 256.0
+offset_bottom = 256.0

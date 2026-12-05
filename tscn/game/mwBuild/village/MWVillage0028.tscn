@@ -1,0 +1,57 @@
+[gd_scene load_steps=7 format=3 uid="uid://cdgrgbxsenwhi"]
+
+[ext_resource type="PackedScene" uid="uid://b36vfwtromyhh" path="res://tscn/game/mwBuild/MWLocationVillage.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://cjt3wb40a3aax" path="res://resource/mw/localtion/village/village_0028.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://buadalfjfwby3" path="res://resource/mw/localtion/village/village_0028_light.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://dup36qd35kvwj" path="res://resource/mw/localtion/village/village_0028_s.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://bx7j6d3g3mn5f" path="res://resource/mw/localtion/village/village_0028_v.png" id="5"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_tyi4v"]
+resource_local_to_scene = true
+animations = [{
+"frames": [],
+"loop": false,
+"name": &"animation",
+"speed": 5.0
+}]
+
+[node name="MWVillage0028" instance=ExtResource("1")]
+master_location_name = "MWCity0006"
+
+[node name="Shape" parent="." index="0"]
+position = Vector2(-256, -248)
+
+[node name="Base" parent="Shape" index="0"]
+texture = ExtResource("2")
+
+[node name="WindowLight2" parent="Shape" index="1"]
+texture = ExtResource("3")
+
+[node name="SelectEffect" parent="Shape" index="2"]
+texture = ExtResource("4")
+
+[node name="ViewSelectEffect" parent="Shape" index="3"]
+texture = ExtResource("5")
+
+[node name="FocusEffect" parent="Shape" index="4"]
+texture = null
+
+[node name="AnimatedSprite" parent="Shape" index="6"]
+visible = false
+sprite_frames = SubResource("SpriteFrames_tyi4v")
+autoplay = ""
+frame_progress = 0.370158
+
+[node name="InfoRoot" parent="Shape" index="7"]
+position = Vector2(256, 168)
+
+[node name="EntrancePosition" parent="EntranceRoot" index="0"]
+position = Vector2(100, -38)
+
+[node name="CheckChooseArea" parent="." index="2"]
+offset_left = -64.0
+offset_top = -48.0
+offset_right = 72.0
+offset_bottom = 48.0
+
+[editable path="CheckChooseArea"]

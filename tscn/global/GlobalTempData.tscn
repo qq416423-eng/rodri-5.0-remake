@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://cv60b5w07t6dk"]
+
+[ext_resource type="Script" path="res://gd/global/GlobalTempData.gd" id="1"]
+
+[node name="GlobalTempData" type="Node"]
+script = ExtResource("1")

@@ -1,0 +1,1571 @@
+[gd_scene load_steps=15 format=3 uid="uid://bqjvcg7jw7owi"]
+
+[ext_resource type="PackedScene" uid="uid://bneixqs6d61tf" path="res://tscn/game/map/bMap/BaseBMap.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://cb8ol5yg7eopl" path="res://resource/map/bmap_forest_0002.png" id="2"]
+[ext_resource type="PackedScene" uid="uid://lfrij8x0b3s1" path="res://tscn/game/map/tree/BSTree09501.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://cacs04lru2ysd" path="res://tscn/game/map/tree/BSTree10001.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://cwi7avud0vjg2" path="res://tscn/game/map/tree/BSTree10101.tscn" id="5"]
+[ext_resource type="PackedScene" uid="uid://dc25yar6tajsp" path="res://tscn/game/map/tree/BSTree10301.tscn" id="6"]
+[ext_resource type="PackedScene" uid="uid://dvuahlg5vxiwq" path="res://tscn/game/map/tree/BSTree10401.tscn" id="7"]
+[ext_resource type="PackedScene" uid="uid://cx74shfbifnry" path="res://tscn/game/map/tree/BSTree10501.tscn" id="8"]
+[ext_resource type="PackedScene" uid="uid://ccytkcwle82lj" path="res://tscn/game/map/tree/BSTree10601.tscn" id="9"]
+[ext_resource type="PackedScene" uid="uid://byp74km55xcbg" path="res://tscn/game/map/tree/BSTree10701.tscn" id="10"]
+[ext_resource type="PackedScene" uid="uid://6fb4ccpr80nw" path="res://tscn/game/map/tree/BSTree10801.tscn" id="11"]
+[ext_resource type="PackedScene" uid="uid://do2jg0kipojqa" path="res://tscn/game/map/tree/BSTree10201.tscn" id="12"]
+[ext_resource type="PackedScene" uid="uid://bnx6l5tid7f5q" path="res://tscn/game/map/TerrainAreaForest.tscn" id="13"]
+[ext_resource type="PackedScene" uid="uid://bcjx1sijg0nnb" path="res://tscn/game/map/InvisibleWall.tscn" id="14"]
+
+[node name="BMapForest0002" instance=ExtResource("1")]
+y_sort_enabled = true
+terrain_type = 1
+
+[node name="Floor" parent="." index="0"]
+texture = ExtResource("2")
+
+[node name="BSTree09501" parent="TreeRoot" index="0" instance=ExtResource("3")]
+position = Vector2(3632, 1496)
+
+[node name="BSTree09503" parent="TreeRoot" index="1" instance=ExtResource("3")]
+position = Vector2(2840, 1176)
+
+[node name="BSTree09504" parent="TreeRoot" index="2" instance=ExtResource("3")]
+position = Vector2(4343, 2213)
+
+[node name="BSTree09505" parent="TreeRoot" index="3" instance=ExtResource("3")]
+position = Vector2(4863, 2357)
+
+[node name="BSTree09506" parent="TreeRoot" index="4" instance=ExtResource("3")]
+position = Vector2(3188, 2168)
+
+[node name="BSTree09508" parent="TreeRoot" index="5" instance=ExtResource("3")]
+position = Vector2(3432, 1256)
+
+[node name="BSTree09518" parent="TreeRoot" index="6" instance=ExtResource("3")]
+position = Vector2(3648, 1128)
+
+[node name="BSTree09519" parent="TreeRoot" index="7" instance=ExtResource("3")]
+position = Vector2(2456, 1392)
+
+[node name="BSTree09521" parent="TreeRoot" index="8" instance=ExtResource("3")]
+position = Vector2(2624, 1128)
+
+[node name="BSTree09522" parent="TreeRoot" index="9" instance=ExtResource("3")]
+position = Vector2(2880, 1744)
+
+[node name="BSTree09523" parent="TreeRoot" index="10" instance=ExtResource("3")]
+position = Vector2(3136, 1024)
+
+[node name="BSTree09524" parent="TreeRoot" index="11" instance=ExtResource("3")]
+position = Vector2(3008, 1760)
+
+[node name="BSTree09525" parent="TreeRoot" index="12" instance=ExtResource("3")]
+position = Vector2(3648, 1344)
+
+[node name="BSTree09526" parent="TreeRoot" index="13" instance=ExtResource("3")]
+position = Vector2(3328, 1136)
+
+[node name="BSTree09527" parent="TreeRoot" index="14" instance=ExtResource("3")]
+position = Vector2(3416, 1120)
+
+[node name="BSTree09528" parent="TreeRoot" index="15" instance=ExtResource("3")]
+position = Vector2(4631, 2197)
+
+[node name="BSTree09529" parent="TreeRoot" index="16" instance=ExtResource("3")]
+position = Vector2(4735, 2397)
+
+[node name="BSTree09531" parent="TreeRoot" index="17" instance=ExtResource("3")]
+position = Vector2(1592, 2102)
+
+[node name="BSTree09532" parent="TreeRoot" index="18" instance=ExtResource("3")]
+position = Vector2(1112, 2302)
+
+[node name="BSTree09533" parent="TreeRoot" index="19" instance=ExtResource("3")]
+position = Vector2(872, 2286)
+
+[node name="BSTree09534" parent="TreeRoot" index="20" instance=ExtResource("3")]
+position = Vector2(1176, 1528)
+
+[node name="BSTree09535" parent="TreeRoot" index="21" instance=ExtResource("3")]
+position = Vector2(392, 584)
+
+[node name="BSTree09536" parent="TreeRoot" index="22" instance=ExtResource("3")]
+position = Vector2(856, 1368)
+
+[node name="BSTree09537" parent="TreeRoot" index="23" instance=ExtResource("3")]
+position = Vector2(424, 272)
+
+[node name="BSTree09538" parent="TreeRoot" index="24" instance=ExtResource("3")]
+position = Vector2(80, 256)
+
+[node name="BSTree09539" parent="TreeRoot" index="25" instance=ExtResource("3")]
+position = Vector2(1880, 376)
+
+[node name="BSTree09540" parent="TreeRoot" index="26" instance=ExtResource("3")]
+position = Vector2(2024, 208)
+
+[node name="BSTree10001" parent="TreeRoot" index="27" instance=ExtResource("4")]
+position = Vector2(2472, 1216)
+
+[node name="BSTree10002" parent="TreeRoot" index="28" instance=ExtResource("4")]
+position = Vector2(3560, 1232)
+
+[node name="BSTree10003" parent="TreeRoot" index="29" instance=ExtResource("4")]
+position = Vector2(2864, 1488)
+
+[node name="BSTree10004" parent="TreeRoot" index="30" instance=ExtResource("4")]
+position = Vector2(2744, 1264)
+
+[node name="BSTree10005" parent="TreeRoot" index="31" instance=ExtResource("4")]
+position = Vector2(4455, 2253)
+
+[node name="BSTree10006" parent="TreeRoot" index="32" instance=ExtResource("4")]
+position = Vector2(4615, 2413)
+
+[node name="BSTree10007" parent="TreeRoot" index="33" instance=ExtResource("4")]
+position = Vector2(4823, 2157)
+
+[node name="BSTree10009" parent="TreeRoot" index="34" instance=ExtResource("4")]
+position = Vector2(3058, 2138)
+
+[node name="BSTree10010" parent="TreeRoot" index="35" instance=ExtResource("4")]
+position = Vector2(3929, 2520)
+
+[node name="BSTree10011" parent="TreeRoot" index="36" instance=ExtResource("4")]
+position = Vector2(3290, 2214)
+
+[node name="BSTree10012" parent="TreeRoot" index="37" instance=ExtResource("4")]
+position = Vector2(3862, 2429)
+
+[node name="BSTree10013" parent="TreeRoot" index="38" instance=ExtResource("4")]
+position = Vector2(4788, 2495)
+
+[node name="BSTree10019" parent="TreeRoot" index="39" instance=ExtResource("4")]
+position = Vector2(4508, 2532)
+
+[node name="BSTree10020" parent="TreeRoot" index="40" instance=ExtResource("4")]
+position = Vector2(4117, 2573)
+
+[node name="BSTree10021" parent="TreeRoot" index="41" instance=ExtResource("4")]
+position = Vector2(3914, 2589)
+
+[node name="BSTree10095" parent="TreeRoot" index="42" instance=ExtResource("4")]
+position = Vector2(4012, 2554)
+
+[node name="BSTree10096" parent="TreeRoot" index="43" instance=ExtResource("4")]
+position = Vector2(3982, 2072)
+
+[node name="BSTree10097" parent="TreeRoot" index="44" instance=ExtResource("4")]
+position = Vector2(3785, 1840)
+
+[node name="BSTree10098" parent="TreeRoot" index="45" instance=ExtResource("4")]
+position = Vector2(2191, 1974)
+
+[node name="BSTree10099" parent="TreeRoot" index="46" instance=ExtResource("4")]
+position = Vector2(2064, 1222)
+
+[node name="BSTree10100" parent="TreeRoot" index="47" instance=ExtResource("4")]
+position = Vector2(4575, 1021)
+
+[node name="BSTree10022" parent="TreeRoot" index="48" instance=ExtResource("4")]
+position = Vector2(4295, 2604)
+
+[node name="BSTree10023" parent="TreeRoot" index="49" instance=ExtResource("4")]
+position = Vector2(4423, 2591)
+
+[node name="BSTree10077" parent="TreeRoot" index="50" instance=ExtResource("4")]
+position = Vector2(4725, 2778)
+
+[node name="BSTree10078" parent="TreeRoot" index="51" instance=ExtResource("4")]
+position = Vector2(4123, 2849)
+
+[node name="BSTree10088" parent="TreeRoot" index="52" instance=ExtResource("4")]
+position = Vector2(4522, 3201)
+
+[node name="BSTree10089" parent="TreeRoot" index="53" instance=ExtResource("4")]
+position = Vector2(4637, 3170)
+
+[node name="BSTree10090" parent="TreeRoot" index="54" instance=ExtResource("4")]
+position = Vector2(4688, 3243)
+
+[node name="BSTree10091" parent="TreeRoot" index="55" instance=ExtResource("4")]
+position = Vector2(3674, 690)
+
+[node name="BSTree10092" parent="TreeRoot" index="56" instance=ExtResource("4")]
+position = Vector2(3871, 714)
+
+[node name="BSTree10093" parent="TreeRoot" index="57" instance=ExtResource("4")]
+position = Vector2(3759, 651)
+
+[node name="BSTree10094" parent="TreeRoot" index="58" instance=ExtResource("4")]
+position = Vector2(5008, 1153)
+
+[node name="BSTree10079" parent="TreeRoot" index="59" instance=ExtResource("4")]
+position = Vector2(4960, 2431)
+
+[node name="BSTree10080" parent="TreeRoot" index="60" instance=ExtResource("4")]
+position = Vector2(4699, 2508)
+
+[node name="BSTree10082" parent="TreeRoot" index="61" instance=ExtResource("4")]
+position = Vector2(5106, 2323)
+
+[node name="BSTree10014" parent="TreeRoot" index="62" instance=ExtResource("4")]
+position = Vector2(2983, 1640)
+
+[node name="BSTree10015" parent="TreeRoot" index="63" instance=ExtResource("4")]
+position = Vector2(3016, 1543)
+
+[node name="BSTree10017" parent="TreeRoot" index="64" instance=ExtResource("4")]
+position = Vector2(3088, 1376)
+
+[node name="BSTree10024" parent="TreeRoot" index="65" instance=ExtResource("4")]
+position = Vector2(4880, 1640)
+
+[node name="BSTree10025" parent="TreeRoot" index="66" instance=ExtResource("4")]
+position = Vector2(3454, 1996)
+
+[node name="BSTree10026" parent="TreeRoot" index="67" instance=ExtResource("4")]
+position = Vector2(3963, 2375)
+
+[node name="BSTree10027" parent="TreeRoot" index="68" instance=ExtResource("4")]
+position = Vector2(3496, 2120)
+
+[node name="BSTree10028" parent="TreeRoot" index="69" instance=ExtResource("4")]
+position = Vector2(3312, 2096)
+
+[node name="BSTree10029" parent="TreeRoot" index="70" instance=ExtResource("4")]
+position = Vector2(3562, 2009)
+
+[node name="BSTree10030" parent="TreeRoot" index="71" instance=ExtResource("4")]
+position = Vector2(4080, 2322)
+
+[node name="BSTree10031" parent="TreeRoot" index="72" instance=ExtResource("4")]
+position = Vector2(2760, 2848)
+
+[node name="BSTree10032" parent="TreeRoot" index="73" instance=ExtResource("4")]
+position = Vector2(2968, 3016)
+
+[node name="BSTree10033" parent="TreeRoot" index="74" instance=ExtResource("4")]
+position = Vector2(3184, 2824)
+
+[node name="BSTree10034" parent="TreeRoot" index="75" instance=ExtResource("4")]
+position = Vector2(2688, 3160)
+
+[node name="BSTree10035" parent="TreeRoot" index="76" instance=ExtResource("4")]
+position = Vector2(3408, 3048)
+
+[node name="BSTree10036" parent="TreeRoot" index="77" instance=ExtResource("4")]
+position = Vector2(3152, 3112)
+
+[node name="BSTree10037" parent="TreeRoot" index="78" instance=ExtResource("4")]
+position = Vector2(2600, 2944)
+
+[node name="BSTree10038" parent="TreeRoot" index="79" instance=ExtResource("4")]
+position = Vector2(2544, 3152)
+
+[node name="BSTree10039" parent="TreeRoot" index="80" instance=ExtResource("4")]
+position = Vector2(664, 3168)
+
+[node name="BSTree10040" parent="TreeRoot" index="81" instance=ExtResource("4")]
+position = Vector2(192, 3176)
+
+[node name="BSTree10041" parent="TreeRoot" index="82" instance=ExtResource("4")]
+position = Vector2(392, 3368)
+
+[node name="BSTree10042" parent="TreeRoot" index="83" instance=ExtResource("4")]
+position = Vector2(464, 3248)
+
+[node name="BSTree10043" parent="TreeRoot" index="84" instance=ExtResource("4")]
+position = Vector2(528, 3384)
+
+[node name="BSTree10044" parent="TreeRoot" index="85" instance=ExtResource("4")]
+position = Vector2(704, 3448)
+
+[node name="BSTree10045" parent="TreeRoot" index="86" instance=ExtResource("4")]
+position = Vector2(912, 3320)
+
+[node name="BSTree10046" parent="TreeRoot" index="87" instance=ExtResource("4")]
+position = Vector2(1096, 3184)
+
+[node name="BSTree10047" parent="TreeRoot" index="88" instance=ExtResource("4")]
+position = Vector2(112, 3424)
+
+[node name="BSTree10048" parent="TreeRoot" index="89" instance=ExtResource("4")]
+position = Vector2(144, 2648)
+
+[node name="BSTree10050" parent="TreeRoot" index="90" instance=ExtResource("4")]
+position = Vector2(224, 2816)
+
+[node name="BSTree10055" parent="TreeRoot" index="91" instance=ExtResource("4")]
+position = Vector2(288, 1784)
+
+[node name="BSTree10059" parent="TreeRoot" index="92" instance=ExtResource("4")]
+position = Vector2(3610, 205)
+
+[node name="BSTree10063" parent="TreeRoot" index="93" instance=ExtResource("4")]
+position = Vector2(4446, 230)
+
+[node name="BSTree10065" parent="TreeRoot" index="94" instance=ExtResource("4")]
+position = Vector2(3728, 208)
+
+[node name="BSTree10066" parent="TreeRoot" index="95" instance=ExtResource("4")]
+position = Vector2(2912, 176)
+
+[node name="BSTree10067" parent="TreeRoot" index="96" instance=ExtResource("4")]
+position = Vector2(2559, 622)
+
+[node name="BSTree10068" parent="TreeRoot" index="97" instance=ExtResource("4")]
+position = Vector2(2056, 440)
+
+[node name="BSTree10069" parent="TreeRoot" index="98" instance=ExtResource("4")]
+position = Vector2(1768, 368)
+
+[node name="BSTree10070" parent="TreeRoot" index="99" instance=ExtResource("4")]
+position = Vector2(1336, 304)
+
+[node name="BSTree10071" parent="TreeRoot" index="100" instance=ExtResource("4")]
+position = Vector2(2440, 680)
+
+[node name="BSTree10072" parent="TreeRoot" index="101" instance=ExtResource("4")]
+position = Vector2(2336, 184)
+
+[node name="BSTree10073" parent="TreeRoot" index="102" instance=ExtResource("4")]
+position = Vector2(1584, 184)
+
+[node name="BSTree10074" parent="TreeRoot" index="103" instance=ExtResource("4")]
+position = Vector2(536, 464)
+
+[node name="BSTree10075" parent="TreeRoot" index="104" instance=ExtResource("4")]
+position = Vector2(160, 408)
+
+[node name="BSTree10076" parent="TreeRoot" index="105" instance=ExtResource("4")]
+position = Vector2(576, 1344)
+
+[node name="BSTree10101" parent="TreeRoot" index="106" instance=ExtResource("5")]
+position = Vector2(2968, 1408)
+
+[node name="BSTree10102" parent="TreeRoot" index="107" instance=ExtResource("5")]
+position = Vector2(2600, 1320)
+
+[node name="BSTree10103" parent="TreeRoot" index="108" instance=ExtResource("5")]
+position = Vector2(2400, 1312)
+
+[node name="BSTree10104" parent="TreeRoot" index="109" instance=ExtResource("5")]
+position = Vector2(2520, 1560)
+
+[node name="BSTree10105" parent="TreeRoot" index="110" instance=ExtResource("5")]
+position = Vector2(2784, 1592)
+
+[node name="BSTree10106" parent="TreeRoot" index="111" instance=ExtResource("5")]
+position = Vector2(4551, 2189)
+
+[node name="BSTree10107" parent="TreeRoot" index="112" instance=ExtResource("5")]
+position = Vector2(4743, 2317)
+
+[node name="BSTree10108" parent="TreeRoot" index="113" instance=ExtResource("5")]
+position = Vector2(4431, 2421)
+
+[node name="BSTree10109" parent="TreeRoot" index="114" instance=ExtResource("5")]
+position = Vector2(2160, 2438)
+
+[node name="BSTree10111" parent="TreeRoot" index="115" instance=ExtResource("5")]
+position = Vector2(3504, 1360)
+
+[node name="BSTree10112" parent="TreeRoot" index="116" instance=ExtResource("5")]
+position = Vector2(3136, 1208)
+
+[node name="BSTree10113" parent="TreeRoot" index="117" instance=ExtResource("5")]
+position = Vector2(3016, 1208)
+
+[node name="BSTree10114" parent="TreeRoot" index="118" instance=ExtResource("5")]
+position = Vector2(4296, 1672)
+
+[node name="BSTree10115" parent="TreeRoot" index="119" instance=ExtResource("5")]
+position = Vector2(2709, 141)
+
+[node name="BSTree10164" parent="TreeRoot" index="120" instance=ExtResource("5")]
+position = Vector2(3070, 418)
+
+[node name="BSTree10165" parent="TreeRoot" index="121" instance=ExtResource("5")]
+position = Vector2(3262, 230)
+
+[node name="BSTree10116" parent="TreeRoot" index="122" instance=ExtResource("5")]
+position = Vector2(2655, 550)
+
+[node name="BSTree10117" parent="TreeRoot" index="123" instance=ExtResource("5")]
+position = Vector2(2256, 264)
+
+[node name="BSTree10118" parent="TreeRoot" index="124" instance=ExtResource("5")]
+position = Vector2(2200, 408)
+
+[node name="BSTree10119" parent="TreeRoot" index="125" instance=ExtResource("5")]
+position = Vector2(1840, 216)
+
+[node name="BSTree10120" parent="TreeRoot" index="126" instance=ExtResource("5")]
+position = Vector2(1696, 304)
+
+[node name="BSTree10121" parent="TreeRoot" index="127" instance=ExtResource("5")]
+position = Vector2(1512, 352)
+
+[node name="BSTree10122" parent="TreeRoot" index="128" instance=ExtResource("5")]
+position = Vector2(1168, 200)
+
+[node name="BSTree10123" parent="TreeRoot" index="129" instance=ExtResource("5")]
+position = Vector2(2791, 526)
+
+[node name="BSTree10124" parent="TreeRoot" index="130" instance=ExtResource("5")]
+position = Vector2(136, 736)
+
+[node name="BSTree10166" parent="TreeRoot" index="131" instance=ExtResource("5")]
+position = Vector2(136, 736)
+
+[node name="BSTree10125" parent="TreeRoot" index="132" instance=ExtResource("5")]
+position = Vector2(320, 344)
+
+[node name="BSTree10126" parent="TreeRoot" index="133" instance=ExtResource("5")]
+position = Vector2(558, 82)
+
+[node name="BSTree10172" parent="TreeRoot" index="134" instance=ExtResource("5")]
+position = Vector2(558, 82)
+
+[node name="BSTree10127" parent="TreeRoot" index="135" instance=ExtResource("5")]
+position = Vector2(704, 1504)
+
+[node name="BSTree10128" parent="TreeRoot" index="136" instance=ExtResource("5")]
+position = Vector2(248, 632)
+
+[node name="BSTree10129" parent="TreeRoot" index="137" instance=ExtResource("5")]
+position = Vector2(776, 1712)
+
+[node name="BSTree10130" parent="TreeRoot" index="138" instance=ExtResource("5")]
+position = Vector2(1128, 2134)
+
+[node name="BSTree10131" parent="TreeRoot" index="139" instance=ExtResource("5")]
+position = Vector2(1400, 2254)
+
+[node name="BSTree10132" parent="TreeRoot" index="140" instance=ExtResource("5")]
+position = Vector2(1344, 2102)
+
+[node name="BSTree10133" parent="TreeRoot" index="141" instance=ExtResource("5")]
+position = Vector2(912, 2006)
+
+[node name="BSTree10134" parent="TreeRoot" index="142" instance=ExtResource("5")]
+position = Vector2(680, 2118)
+
+[node name="BSTree10135" parent="TreeRoot" index="143" instance=ExtResource("5")]
+position = Vector2(1032, 1440)
+
+[node name="BSTree10136" parent="TreeRoot" index="144" instance=ExtResource("5")]
+position = Vector2(320, 3136)
+
+[node name="BSTree10137" parent="TreeRoot" index="145" instance=ExtResource("5")]
+position = Vector2(56, 3048)
+
+[node name="BSTree10138" parent="TreeRoot" index="146" instance=ExtResource("5")]
+position = Vector2(232, 3408)
+
+[node name="BSTree10139" parent="TreeRoot" index="147" instance=ExtResource("5")]
+position = Vector2(776, 3216)
+
+[node name="BSTree10140" parent="TreeRoot" index="148" instance=ExtResource("5")]
+position = Vector2(441, 3465)
+
+[node name="BSTree10141" parent="TreeRoot" index="149" instance=ExtResource("5")]
+position = Vector2(2872, 3000)
+
+[node name="BSTree10142" parent="TreeRoot" index="150" instance=ExtResource("5")]
+position = Vector2(3048, 2832)
+
+[node name="BSTree10143" parent="TreeRoot" index="151" instance=ExtResource("5")]
+position = Vector2(3232, 3008)
+
+[node name="BSTree10144" parent="TreeRoot" index="152" instance=ExtResource("5")]
+position = Vector2(3320, 2888)
+
+[node name="BSTree10145" parent="TreeRoot" index="153" instance=ExtResource("5")]
+position = Vector2(3536, 2992)
+
+[node name="BSTree10146" parent="TreeRoot" index="154" instance=ExtResource("5")]
+position = Vector2(2832, 3168)
+
+[node name="BSTree10147" parent="TreeRoot" index="155" instance=ExtResource("5")]
+position = Vector2(3625, 2123)
+
+[node name="BSTree10148" parent="TreeRoot" index="156" instance=ExtResource("5")]
+position = Vector2(4480, 1888)
+
+[node name="BSTree10149" parent="TreeRoot" index="157" instance=ExtResource("5")]
+position = Vector2(4344, 1832)
+
+[node name="BSTree10150" parent="TreeRoot" index="158" instance=ExtResource("5")]
+position = Vector2(4592, 1704)
+
+[node name="BSTree10151" parent="TreeRoot" index="159" instance=ExtResource("5")]
+position = Vector2(4704, 1920)
+
+[node name="BSTree10152" parent="TreeRoot" index="160" instance=ExtResource("5")]
+position = Vector2(4784, 1704)
+
+[node name="BSTree10153" parent="TreeRoot" index="161" instance=ExtResource("5")]
+position = Vector2(4912, 1872)
+
+[node name="BSTree10154" parent="TreeRoot" index="162" instance=ExtResource("5")]
+position = Vector2(5048, 1680)
+
+[node name="BSTree10155" parent="TreeRoot" index="163" instance=ExtResource("5")]
+position = Vector2(5088, 1808)
+
+[node name="BSTree10189" parent="TreeRoot" index="164" instance=ExtResource("5")]
+position = Vector2(5116, 1078)
+
+[node name="BSTree10190" parent="TreeRoot" index="165" instance=ExtResource("5")]
+position = Vector2(5257, 1047)
+
+[node name="BSTree10160" parent="TreeRoot" index="166" instance=ExtResource("5")]
+position = Vector2(1625, 1213)
+
+[node name="BSTree10183" parent="TreeRoot" index="167" instance=ExtResource("5")]
+position = Vector2(1397, 1168)
+
+[node name="BSTree10184" parent="TreeRoot" index="168" instance=ExtResource("5")]
+position = Vector2(1516, 1222)
+
+[node name="BSTree10185" parent="TreeRoot" index="169" instance=ExtResource("5")]
+position = Vector2(1545, 743)
+
+[node name="BSTree10186" parent="TreeRoot" index="170" instance=ExtResource("5")]
+position = Vector2(823, 802)
+
+[node name="BSTree10163" parent="TreeRoot" index="171" instance=ExtResource("5")]
+position = Vector2(4296, 2304)
+
+[node name="BSTree10167" parent="TreeRoot" index="172" instance=ExtResource("5")]
+position = Vector2(952, 1528)
+
+[node name="BSTree10168" parent="TreeRoot" index="173" instance=ExtResource("5")]
+position = Vector2(1968, 344)
+
+[node name="BSTree10169" parent="TreeRoot" index="174" instance=ExtResource("5")]
+position = Vector2(2922, 1249)
+
+[node name="BSTree10171" parent="TreeRoot" index="175" instance=ExtResource("5")]
+position = Vector2(3914, 1289)
+
+[node name="BSTree10301" parent="TreeRoot" index="176" instance=ExtResource("6")]
+position = Vector2(954, 2359)
+
+[node name="BSTree10358" parent="TreeRoot" index="177" instance=ExtResource("6")]
+position = Vector2(1057, 2077)
+
+[node name="BSTree10303" parent="TreeRoot" index="178" instance=ExtResource("6")]
+position = Vector2(2416, 1552)
+
+[node name="BSTree10304" parent="TreeRoot" index="179" instance=ExtResource("6")]
+position = Vector2(3472, 1488)
+
+[node name="BSTree10305" parent="TreeRoot" index="180" instance=ExtResource("6")]
+position = Vector2(2440, 1664)
+
+[node name="BSTree10306" parent="TreeRoot" index="181" instance=ExtResource("6")]
+position = Vector2(4049, 1554)
+
+[node name="BSTree10307" parent="TreeRoot" index="182" instance=ExtResource("6")]
+position = Vector2(2464, 160)
+
+[node name="BSTree10308" parent="TreeRoot" index="183" instance=ExtResource("6")]
+position = Vector2(2328, 360)
+
+[node name="BSTree10309" parent="TreeRoot" index="184" instance=ExtResource("6")]
+position = Vector2(1224, 2182)
+
+[node name="BSTree10310" parent="TreeRoot" index="185" instance=ExtResource("6")]
+position = Vector2(959, 2088)
+
+[node name="BSTree10359" parent="TreeRoot" index="186" instance=ExtResource("6")]
+position = Vector2(876, 1857)
+
+[node name="BSTree10311" parent="TreeRoot" index="187" instance=ExtResource("6")]
+position = Vector2(808, 3352)
+
+[node name="BSTree10312" parent="TreeRoot" index="188" instance=ExtResource("6")]
+position = Vector2(104, 3200)
+
+[node name="BSTree10313" parent="TreeRoot" index="189" instance=ExtResource("6")]
+position = Vector2(2703, 2989)
+
+[node name="BSTree10314" parent="TreeRoot" index="190" instance=ExtResource("6")]
+position = Vector2(3304, 3104)
+
+[node name="BSTree10315" parent="TreeRoot" index="191" instance=ExtResource("6")]
+position = Vector2(3096, 2952)
+
+[node name="BSTree10362" parent="TreeRoot" index="192" instance=ExtResource("6")]
+position = Vector2(2825, 2717)
+
+[node name="BSTree10363" parent="TreeRoot" index="193" instance=ExtResource("6")]
+position = Vector2(2674, 2781)
+
+[node name="BSTree10364" parent="TreeRoot" index="194" instance=ExtResource("6")]
+position = Vector2(2529, 2835)
+
+[node name="BSTree10365" parent="TreeRoot" index="195" instance=ExtResource("6")]
+position = Vector2(2919, 2802)
+
+[node name="BSTree10366" parent="TreeRoot" index="196" instance=ExtResource("6")]
+position = Vector2(3242, 2635)
+
+[node name="BSTree10367" parent="TreeRoot" index="197" instance=ExtResource("6")]
+position = Vector2(3275, 2755)
+
+[node name="BSTree10368" parent="TreeRoot" index="198" instance=ExtResource("6")]
+position = Vector2(3719, 2954)
+
+[node name="BSTree10369" parent="TreeRoot" index="199" instance=ExtResource("6")]
+position = Vector2(3653, 3026)
+
+[node name="BSTree10371" parent="TreeRoot" index="200" instance=ExtResource("6")]
+position = Vector2(3652, 3273)
+
+[node name="BSTree10372" parent="TreeRoot" index="201" instance=ExtResource("6")]
+position = Vector2(3888, 3556)
+
+[node name="BSTree10373" parent="TreeRoot" index="202" instance=ExtResource("6")]
+position = Vector2(3981, 3658)
+
+[node name="BSTree10374" parent="TreeRoot" index="203" instance=ExtResource("6")]
+position = Vector2(4063, 3574)
+
+[node name="BSTree10316" parent="TreeRoot" index="204" instance=ExtResource("6")]
+position = Vector2(3032, 3104)
+
+[node name="BSTree10317" parent="TreeRoot" index="205" instance=ExtResource("6")]
+position = Vector2(4058, 2442)
+
+[node name="BSTree10318" parent="TreeRoot" index="206" instance=ExtResource("6")]
+position = Vector2(4535, 2365)
+
+[node name="BSTree10319" parent="TreeRoot" index="207" instance=ExtResource("6")]
+position = Vector2(2752, 1744)
+
+[node name="BSTree10320" parent="TreeRoot" index="208" instance=ExtResource("6")]
+position = Vector2(2423, 1778)
+
+[node name="BSTree10397" parent="TreeRoot" index="209" instance=ExtResource("6")]
+position = Vector2(2507, 1836)
+
+[node name="BSTree10398" parent="TreeRoot" index="210" instance=ExtResource("6")]
+position = Vector2(2562, 1707)
+
+[node name="BSTree10399" parent="TreeRoot" index="211" instance=ExtResource("6")]
+position = Vector2(2649, 1863)
+
+[node name="BSTree10400" parent="TreeRoot" index="212" instance=ExtResource("6")]
+position = Vector2(2677, 1781)
+
+[node name="BSTree10513" parent="TreeRoot" index="213" instance=ExtResource("6")]
+position = Vector2(2785, 1824)
+
+[node name="BSTree10514" parent="TreeRoot" index="214" instance=ExtResource("6")]
+position = Vector2(2799, 1352)
+
+[node name="BSTree10515" parent="TreeRoot" index="215" instance=ExtResource("6")]
+position = Vector2(2588, 1413)
+
+[node name="BSTree10516" parent="TreeRoot" index="216" instance=ExtResource("6")]
+position = Vector2(2994, 1336)
+
+[node name="BSTree10517" parent="TreeRoot" index="217" instance=ExtResource("6")]
+position = Vector2(3241, 1491)
+
+[node name="BSTree10518" parent="TreeRoot" index="218" instance=ExtResource("6")]
+position = Vector2(3248, 1067)
+
+[node name="BSTree10519" parent="TreeRoot" index="219" instance=ExtResource("6")]
+position = Vector2(3216, 1162)
+
+[node name="BSTree10520" parent="TreeRoot" index="220" instance=ExtResource("6")]
+position = Vector2(3160, 1803)
+
+[node name="BSTree10321" parent="TreeRoot" index="221" instance=ExtResource("6")]
+position = Vector2(376, 40)
+
+[node name="BSTree10322" parent="TreeRoot" index="222" instance=ExtResource("6")]
+position = Vector2(504, 1480)
+
+[node name="BSTree10323" parent="TreeRoot" index="223" instance=ExtResource("6")]
+position = Vector2(616, 1576)
+
+[node name="BSTree10324" parent="TreeRoot" index="224" instance=ExtResource("6")]
+position = Vector2(544, 1696)
+
+[node name="BSTree10325" parent="TreeRoot" index="225" instance=ExtResource("6")]
+position = Vector2(1296, 1464)
+
+[node name="BSTree10326" parent="TreeRoot" index="226" instance=ExtResource("6")]
+position = Vector2(328, 200)
+
+[node name="BSTree10327" parent="TreeRoot" index="227" instance=ExtResource("6")]
+position = Vector2(456, 176)
+
+[node name="BSTree10328" parent="TreeRoot" index="228" instance=ExtResource("6")]
+position = Vector2(888, 1624)
+
+[node name="BSTree10329" parent="TreeRoot" index="229" instance=ExtResource("6")]
+position = Vector2(968, 1728)
+
+[node name="BSTree10330" parent="TreeRoot" index="230" instance=ExtResource("6")]
+position = Vector2(760, 2214)
+
+[node name="BSTree10331" parent="TreeRoot" index="231" instance=ExtResource("6")]
+position = Vector2(1128, 1752)
+
+[node name="BSTree10332" parent="TreeRoot" index="232" instance=ExtResource("6")]
+position = Vector2(568, 3144)
+
+[node name="BSTree10333" parent="TreeRoot" index="233" instance=ExtResource("6")]
+position = Vector2(632, 3288)
+
+[node name="BSTree10334" parent="TreeRoot" index="234" instance=ExtResource("6")]
+position = Vector2(1339, 2828)
+
+[node name="BSTree10335" parent="TreeRoot" index="235" instance=ExtResource("6")]
+position = Vector2(3409, 2188)
+
+[node name="BSTree10336" parent="TreeRoot" index="236" instance=ExtResource("6")]
+position = Vector2(4168, 1624)
+
+[node name="BSTree10337" parent="TreeRoot" index="237" instance=ExtResource("6")]
+position = Vector2(4448, 1616)
+
+[node name="BSTree10338" parent="TreeRoot" index="238" instance=ExtResource("6")]
+position = Vector2(4608, 1848)
+
+[node name="BSTree10339" parent="TreeRoot" index="239" instance=ExtResource("6")]
+position = Vector2(4688, 1600)
+
+[node name="BSTree10340" parent="TreeRoot" index="240" instance=ExtResource("6")]
+position = Vector2(2517, 265)
+
+[node name="BSTree10341" parent="TreeRoot" index="241" instance=ExtResource("6")]
+position = Vector2(2552, 534)
+
+[node name="BSTree10342" parent="TreeRoot" index="242" instance=ExtResource("6")]
+position = Vector2(2703, 622)
+
+[node name="BSTree10343" parent="TreeRoot" index="243" instance=ExtResource("6")]
+position = Vector2(3040, 168)
+
+[node name="BSTree10344" parent="TreeRoot" index="244" instance=ExtResource("6")]
+position = Vector2(4065, 288)
+
+[node name="BSTree10375" parent="TreeRoot" index="245" instance=ExtResource("6")]
+position = Vector2(3863, 239)
+
+[node name="BSTree10376" parent="TreeRoot" index="246" instance=ExtResource("6")]
+position = Vector2(4157, 379)
+
+[node name="BSTree10377" parent="TreeRoot" index="247" instance=ExtResource("6")]
+position = Vector2(4256, 304)
+
+[node name="BSTree10378" parent="TreeRoot" index="248" instance=ExtResource("6")]
+position = Vector2(4549, 306)
+
+[node name="BSTree10380" parent="TreeRoot" index="249" instance=ExtResource("6")]
+position = Vector2(4363, 377)
+
+[node name="BSTree10381" parent="TreeRoot" index="250" instance=ExtResource("6")]
+position = Vector2(4378, 281)
+
+[node name="BSTree10382" parent="TreeRoot" index="251" instance=ExtResource("6")]
+position = Vector2(5685, 878)
+
+[node name="BSTree10383" parent="TreeRoot" index="252" instance=ExtResource("6")]
+position = Vector2(5797, 1045)
+
+[node name="BSTree10384" parent="TreeRoot" index="253" instance=ExtResource("6")]
+position = Vector2(5724, 1300)
+
+[node name="BSTree10385" parent="TreeRoot" index="254" instance=ExtResource("6")]
+position = Vector2(5892, 1397)
+
+[node name="BSTree10386" parent="TreeRoot" index="255" instance=ExtResource("6")]
+position = Vector2(5945, 1498)
+
+[node name="BSTree10387" parent="TreeRoot" index="256" instance=ExtResource("6")]
+position = Vector2(5680, 1377)
+
+[node name="BSTree10388" parent="TreeRoot" index="257" instance=ExtResource("6")]
+position = Vector2(5422, 62)
+
+[node name="BSTree10389" parent="TreeRoot" index="258" instance=ExtResource("6")]
+position = Vector2(5164, 5)
+
+[node name="BSTree10390" parent="TreeRoot" index="259" instance=ExtResource("6")]
+position = Vector2(5539, 108)
+
+[node name="BSTree10391" parent="TreeRoot" index="260" instance=ExtResource("6")]
+position = Vector2(5854, 68)
+
+[node name="BSTree10392" parent="TreeRoot" index="261" instance=ExtResource("6")]
+position = Vector2(5915, 336)
+
+[node name="BSTree10393" parent="TreeRoot" index="262" instance=ExtResource("6")]
+position = Vector2(5815, 465)
+
+[node name="BSTree10394" parent="TreeRoot" index="263" instance=ExtResource("6")]
+position = Vector2(5923, 621)
+
+[node name="BSTree10395" parent="TreeRoot" index="264" instance=ExtResource("6")]
+position = Vector2(5980, 738)
+
+[node name="BSTree10396" parent="TreeRoot" index="265" instance=ExtResource("6")]
+position = Vector2(5980, 738)
+
+[node name="BSTree10348" parent="TreeRoot" index="266" instance=ExtResource("6")]
+position = Vector2(3768, 1584)
+
+[node name="BSTree10350" parent="TreeRoot" index="267" instance=ExtResource("6")]
+position = Vector2(184, 112)
+
+[node name="BSTree10351" parent="TreeRoot" index="268" instance=ExtResource("6")]
+position = Vector2(498, 2048)
+
+[node name="BSTree10352" parent="TreeRoot" index="269" instance=ExtResource("6")]
+position = Vector2(389, 1610)
+
+[node name="BSTree10353" parent="TreeRoot" index="270" instance=ExtResource("6")]
+position = Vector2(1182, 1887)
+
+[node name="BSTree10354" parent="TreeRoot" index="271" instance=ExtResource("6")]
+position = Vector2(1290, 1944)
+
+[node name="BSTree10355" parent="TreeRoot" index="272" instance=ExtResource("6")]
+position = Vector2(3177, 1646)
+
+[node name="BSTree10356" parent="TreeRoot" index="273" instance=ExtResource("6")]
+position = Vector2(2340, 1653)
+
+[node name="BSTree10357" parent="TreeRoot" index="274" instance=ExtResource("6")]
+position = Vector2(3282, 1276)
+
+[node name="BSTree10401" parent="TreeRoot" index="275" instance=ExtResource("7")]
+position = Vector2(1496, 2158)
+
+[node name="BSTree10402" parent="TreeRoot" index="276" instance=ExtResource("7")]
+position = Vector2(1280, 2318)
+
+[node name="BSTree10403" parent="TreeRoot" index="277" instance=ExtResource("7")]
+position = Vector2(4824, 1976)
+
+[node name="BSTree10462" parent="TreeRoot" index="278" instance=ExtResource("7")]
+position = Vector2(5215, 2093)
+
+[node name="BSTree10463" parent="TreeRoot" index="279" instance=ExtResource("7")]
+position = Vector2(5207, 2260)
+
+[node name="BSTree10464" parent="TreeRoot" index="280" instance=ExtResource("7")]
+position = Vector2(5290, 2295)
+
+[node name="BSTree10465" parent="TreeRoot" index="281" instance=ExtResource("7")]
+position = Vector2(5456, 2168)
+
+[node name="BSTree10466" parent="TreeRoot" index="282" instance=ExtResource("7")]
+position = Vector2(5331, 1987)
+
+[node name="BSTree10467" parent="TreeRoot" index="283" instance=ExtResource("7")]
+position = Vector2(5402, 1771)
+
+[node name="BSTree10468" parent="TreeRoot" index="284" instance=ExtResource("7")]
+position = Vector2(5321, 1648)
+
+[node name="BSTree10469" parent="TreeRoot" index="285" instance=ExtResource("7")]
+position = Vector2(5308, 1753)
+
+[node name="BSTree10470" parent="TreeRoot" index="286" instance=ExtResource("7")]
+position = Vector2(5290, 2084)
+
+[node name="BSTree10472" parent="TreeRoot" index="287" instance=ExtResource("7")]
+position = Vector2(5512, 2522)
+
+[node name="BSTree10473" parent="TreeRoot" index="288" instance=ExtResource("7")]
+position = Vector2(5849, 2953)
+
+[node name="BSTree10474" parent="TreeRoot" index="289" instance=ExtResource("7")]
+position = Vector2(5980, 2710)
+
+[node name="BSTree10475" parent="TreeRoot" index="290" instance=ExtResource("7")]
+position = Vector2(5942, 2819)
+
+[node name="BSTree10476" parent="TreeRoot" index="291" instance=ExtResource("7")]
+position = Vector2(5976, 2945)
+
+[node name="BSTree10404" parent="TreeRoot" index="292" instance=ExtResource("7")]
+position = Vector2(3664, 3584)
+
+[node name="BSTree10456" parent="TreeRoot" index="293" instance=ExtResource("7")]
+position = Vector2(4194, 3613)
+
+[node name="BSTree10457" parent="TreeRoot" index="294" instance=ExtResource("7")]
+position = Vector2(4331, 3582)
+
+[node name="BSTree10458" parent="TreeRoot" index="295" instance=ExtResource("7")]
+position = Vector2(4466, 3636)
+
+[node name="BSTree10459" parent="TreeRoot" index="296" instance=ExtResource("7")]
+position = Vector2(5088, 3450)
+
+[node name="BSTree10460" parent="TreeRoot" index="297" instance=ExtResource("7")]
+position = Vector2(5196, 3493)
+
+[node name="BSTree10454" parent="TreeRoot" index="298" instance=ExtResource("7")]
+position = Vector2(3165, 3342)
+
+[node name="BSTree10455" parent="TreeRoot" index="299" instance=ExtResource("7")]
+position = Vector2(3186, 3483)
+
+[node name="BSTree10405" parent="TreeRoot" index="300" instance=ExtResource("7")]
+position = Vector2(3687, 2001)
+
+[node name="BSTree10016" parent="TreeRoot" index="301" instance=ExtResource("4")]
+position = Vector2(4878, 317)
+
+[node name="BSTree10049" parent="TreeRoot" index="302" instance=ExtResource("4")]
+position = Vector2(4627, 329)
+
+[node name="BSTree10156" parent="TreeRoot" index="303" instance=ExtResource("5")]
+position = Vector2(4690, 443)
+
+[node name="BSTree10438" parent="TreeRoot" index="304" instance=ExtResource("7")]
+position = Vector2(4752, 321)
+
+[node name="BSTree10484" parent="TreeRoot" index="305" instance=ExtResource("7")]
+position = Vector2(4945, 612)
+
+[node name="BSTree10485" parent="TreeRoot" index="306" instance=ExtResource("7")]
+position = Vector2(5810, 1222)
+
+[node name="BSTree10486" parent="TreeRoot" index="307" instance=ExtResource("7")]
+position = Vector2(5967, 981)
+
+[node name="BSTree10487" parent="TreeRoot" index="308" instance=ExtResource("7")]
+position = Vector2(5669, 205)
+
+[node name="BSTree10488" parent="TreeRoot" index="309" instance=ExtResource("7")]
+position = Vector2(5639, 76)
+
+[node name="BSTree10489" parent="TreeRoot" index="310" instance=ExtResource("7")]
+position = Vector2(5753, 70)
+
+[node name="BSTree10490" parent="TreeRoot" index="311" instance=ExtResource("7")]
+position = Vector2(5808, 167)
+
+[node name="BSTree10491" parent="TreeRoot" index="312" instance=ExtResource("7")]
+position = Vector2(5968, 134)
+
+[node name="BSTree10492" parent="TreeRoot" index="313" instance=ExtResource("7")]
+position = Vector2(5989, 392)
+
+[node name="BSTree10493" parent="TreeRoot" index="314" instance=ExtResource("7")]
+position = Vector2(5883, 749)
+
+[node name="BSTree10494" parent="TreeRoot" index="315" instance=ExtResource("7")]
+position = Vector2(5988, 1124)
+
+[node name="BSTree10064" parent="TreeRoot" index="316" instance=ExtResource("4")]
+position = Vector2(4818, 450)
+
+[node name="BSTree10018" parent="TreeRoot" index="317" instance=ExtResource("4")]
+position = Vector2(5189, 365)
+
+[node name="BSTree10056" parent="TreeRoot" index="318" instance=ExtResource("4")]
+position = Vector2(4957, 443)
+
+[node name="BSTree10162" parent="TreeRoot" index="319" instance=ExtResource("5")]
+position = Vector2(5020, 557)
+
+[node name="BSTree10441" parent="TreeRoot" index="320" instance=ExtResource("7")]
+position = Vector2(5082, 435)
+
+[node name="BSTree10406" parent="TreeRoot" index="321" instance=ExtResource("7")]
+position = Vector2(2614, 3246)
+
+[node name="BSTree10407" parent="TreeRoot" index="322" instance=ExtResource("7")]
+position = Vector2(1046, 1809)
+
+[node name="BSTree10408" parent="TreeRoot" index="323" instance=ExtResource("7")]
+position = Vector2(814, 1972)
+
+[node name="BSTree10409" parent="TreeRoot" index="324" instance=ExtResource("7")]
+position = Vector2(1260, 1624)
+
+[node name="BSTree10410" parent="TreeRoot" index="325" instance=ExtResource("7")]
+position = Vector2(1432, 1496)
+
+[node name="BSTree10411" parent="TreeRoot" index="326" instance=ExtResource("7")]
+position = Vector2(444, 457)
+
+[node name="BSTree10477" parent="TreeRoot" index="327" instance=ExtResource("7")]
+position = Vector2(997, 655)
+
+[node name="BSTree10478" parent="TreeRoot" index="328" instance=ExtResource("7")]
+position = Vector2(926, 753)
+
+[node name="BSTree10495" parent="TreeRoot" index="329" instance=ExtResource("7")]
+position = Vector2(53, 453)
+
+[node name="BSTree10496" parent="TreeRoot" index="330" instance=ExtResource("7")]
+position = Vector2(18, 679)
+
+[node name="BSTree10497" parent="TreeRoot" index="331" instance=ExtResource("7")]
+position = Vector2(118, 580)
+
+[node name="BSTree10498" parent="TreeRoot" index="332" instance=ExtResource("7")]
+position = Vector2(276, 494)
+
+[node name="BSTree10499" parent="TreeRoot" index="333" instance=ExtResource("7")]
+position = Vector2(600, 303)
+
+[node name="BSTree10500" parent="TreeRoot" index="334" instance=ExtResource("7")]
+position = Vector2(539, 275)
+
+[node name="BSTree10507" parent="TreeRoot" index="335" instance=ExtResource("7")]
+position = Vector2(701, 620)
+
+[node name="BSTree10508" parent="TreeRoot" index="336" instance=ExtResource("7")]
+position = Vector2(1780, 562)
+
+[node name="BSTree10509" parent="TreeRoot" index="337" instance=ExtResource("7")]
+position = Vector2(1403, 2920)
+
+[node name="BSTree10510" parent="TreeRoot" index="338" instance=ExtResource("7")]
+position = Vector2(1502, 2844)
+
+[node name="BSTree10511" parent="TreeRoot" index="339" instance=ExtResource("7")]
+position = Vector2(1977, 3007)
+
+[node name="BSTree10512" parent="TreeRoot" index="340" instance=ExtResource("7")]
+position = Vector2(4770, 3195)
+
+[node name="BSTree10479" parent="TreeRoot" index="341" instance=ExtResource("7")]
+position = Vector2(1066, 753)
+
+[node name="BSTree10480" parent="TreeRoot" index="342" instance=ExtResource("7")]
+position = Vector2(172, 1303)
+
+[node name="BSTree10481" parent="TreeRoot" index="343" instance=ExtResource("7")]
+position = Vector2(85, 2208)
+
+[node name="BSTree10412" parent="TreeRoot" index="344" instance=ExtResource("7")]
+position = Vector2(443, 1835)
+
+[node name="BSTree10413" parent="TreeRoot" index="345" instance=ExtResource("7")]
+position = Vector2(366, 2028)
+
+[node name="BSTree10414" parent="TreeRoot" index="346" instance=ExtResource("7")]
+position = Vector2(620, 1856)
+
+[node name="BSTree10415" parent="TreeRoot" index="347" instance=ExtResource("7")]
+position = Vector2(1059, 1557)
+
+[node name="BSTree10416" parent="TreeRoot" index="348" instance=ExtResource("7")]
+position = Vector2(2697, 1636)
+
+[node name="BSTree10417" parent="TreeRoot" index="349" instance=ExtResource("7")]
+position = Vector2(3085, 1575)
+
+[node name="BSTree10418" parent="TreeRoot" index="350" instance=ExtResource("7")]
+position = Vector2(3788, 1264)
+
+[node name="BSTree10523" parent="TreeRoot" index="351" instance=ExtResource("7")]
+position = Vector2(3852, 1210)
+
+[node name="BSTree10524" parent="TreeRoot" index="352" instance=ExtResource("7")]
+position = Vector2(4547, 1970)
+
+[node name="BSTree10525" parent="TreeRoot" index="353" instance=ExtResource("7")]
+position = Vector2(4752, 2058)
+
+[node name="BSTree10526" parent="TreeRoot" index="354" instance=ExtResource("7")]
+position = Vector2(4742, 1832)
+
+[node name="BSTree10419" parent="TreeRoot" index="355" instance=ExtResource("7")]
+position = Vector2(3880, 1462)
+
+[node name="BSTree10420" parent="TreeRoot" index="356" instance=ExtResource("7")]
+position = Vector2(5006, 2068)
+
+[node name="BSTree10421" parent="TreeRoot" index="357" instance=ExtResource("7")]
+position = Vector2(5010, 2302)
+
+[node name="BSTree10422" parent="TreeRoot" index="358" instance=ExtResource("7")]
+position = Vector2(4173, 2389)
+
+[node name="BSTree10423" parent="TreeRoot" index="359" instance=ExtResource("7")]
+position = Vector2(3478, 3167)
+
+[node name="BSTree10424" parent="TreeRoot" index="360" instance=ExtResource("7")]
+position = Vector2(3056, 3262)
+
+[node name="BSTree10425" parent="TreeRoot" index="361" instance=ExtResource("7")]
+position = Vector2(2762, 3322)
+
+[node name="BSTree10426" parent="TreeRoot" index="362" instance=ExtResource("7")]
+position = Vector2(2490, 3326)
+
+[node name="BSTree10427" parent="TreeRoot" index="363" instance=ExtResource("7")]
+position = Vector2(2201, 2818)
+
+[node name="BSTree10428" parent="TreeRoot" index="364" instance=ExtResource("7")]
+position = Vector2(55, 3569)
+
+[node name="BSTree10429" parent="TreeRoot" index="365" instance=ExtResource("7")]
+position = Vector2(285, 3519)
+
+[node name="BSTree10433" parent="TreeRoot" index="366" instance=ExtResource("7")]
+position = Vector2(188, 3606)
+
+[node name="BSTree10434" parent="TreeRoot" index="367" instance=ExtResource("7")]
+position = Vector2(591, 3552)
+
+[node name="BSTree10442" parent="TreeRoot" index="368" instance=ExtResource("7")]
+position = Vector2(806, 3580)
+
+[node name="BSTree10443" parent="TreeRoot" index="369" instance=ExtResource("7")]
+position = Vector2(702, 3686)
+
+[node name="BSTree10444" parent="TreeRoot" index="370" instance=ExtResource("7")]
+position = Vector2(478, 3639)
+
+[node name="BSTree10445" parent="TreeRoot" index="371" instance=ExtResource("7")]
+position = Vector2(381, 3679)
+
+[node name="BSTree10446" parent="TreeRoot" index="372" instance=ExtResource("7")]
+position = Vector2(505, 2994)
+
+[node name="BSTree10447" parent="TreeRoot" index="373" instance=ExtResource("7")]
+position = Vector2(463, 2817)
+
+[node name="BSTree10448" parent="TreeRoot" index="374" instance=ExtResource("7")]
+position = Vector2(256, 3010)
+
+[node name="BSTree10435" parent="TreeRoot" index="375" instance=ExtResource("7")]
+position = Vector2(910, 3104)
+
+[node name="BSTree10436" parent="TreeRoot" index="376" instance=ExtResource("7")]
+position = Vector2(991, 3215)
+
+[node name="BSTree10437" parent="TreeRoot" index="377" instance=ExtResource("7")]
+position = Vector2(432, 3037)
+
+[node name="BSTree10430" parent="TreeRoot" index="378" instance=ExtResource("7")]
+position = Vector2(305, 2935)
+
+[node name="BSTree10431" parent="TreeRoot" index="379" instance=ExtResource("7")]
+position = Vector2(49, 2786)
+
+[node name="BSTree10432" parent="TreeRoot" index="380" instance=ExtResource("7")]
+position = Vector2(136, 2933)
+
+[node name="BSTree10502" parent="TreeRoot" index="381" instance=ExtResource("8")]
+position = Vector2(323, 2394)
+
+[node name="BSTree10503" parent="TreeRoot" index="382" instance=ExtResource("8")]
+position = Vector2(1936, 3342)
+
+[node name="BSTree10504" parent="TreeRoot" index="383" instance=ExtResource("8")]
+position = Vector2(5628, 2563)
+
+[node name="BSTree10505" parent="TreeRoot" index="384" instance=ExtResource("8")]
+position = Vector2(5365, 1388)
+
+[node name="BSTree10506" parent="TreeRoot" index="385" instance=ExtResource("8")]
+position = Vector2(1946, 2237)
+
+[node name="BSTree10601" parent="TreeRoot" index="386" instance=ExtResource("9")]
+position = Vector2(529, 2550)
+
+[node name="BSTree10602" parent="TreeRoot" index="387" instance=ExtResource("9")]
+position = Vector2(1753, 3131)
+
+[node name="BSTree10604" parent="TreeRoot" index="388" instance=ExtResource("9")]
+position = Vector2(5845, 2375)
+
+[node name="BSTree10701" parent="TreeRoot" index="389" instance=ExtResource("10")]
+position = Vector2(1936, 792)
+
+[node name="BSTree10702" parent="TreeRoot" index="390" instance=ExtResource("10")]
+position = Vector2(4134, 933)
+
+[node name="BSTree10703" parent="TreeRoot" index="391" instance=ExtResource("10")]
+position = Vector2(3408, 672)
+
+[node name="BSTree10705" parent="TreeRoot" index="392" instance=ExtResource("10")]
+position = Vector2(1376, 3704)
+
+[node name="BSTree10706" parent="TreeRoot" index="393" instance=ExtResource("10")]
+position = Vector2(4050, 3363)
+
+[node name="BSTree10801" parent="TreeRoot" index="394" instance=ExtResource("11")]
+position = Vector2(832, 216)
+
+[node name="BSTree10802" parent="TreeRoot" index="395" instance=ExtResource("11")]
+position = Vector2(415, 988)
+
+[node name="BSTree10803" parent="TreeRoot" index="396" instance=ExtResource("11")]
+position = Vector2(2772, 2286)
+
+[node name="BSTree10804" parent="TreeRoot" index="397" instance=ExtResource("11")]
+position = Vector2(5016, 3039)
+
+[node name="BSTree10805" parent="TreeRoot" index="398" instance=ExtResource("11")]
+position = Vector2(4224, 3253)
+
+[node name="BSTree10806" parent="TreeRoot" index="399" instance=ExtResource("11")]
+position = Vector2(4744, 648)
+
+[node name="BSTree10083" parent="TreeRoot" index="400" instance=ExtResource("4")]
+position = Vector2(5337, 574)
+
+[node name="BSTree10084" parent="TreeRoot" index="401" instance=ExtResource("4")]
+position = Vector2(5086, 586)
+
+[node name="BSTree10187" parent="TreeRoot" index="402" instance=ExtResource("5")]
+position = Vector2(5171, 640)
+
+[node name="BSTree10482" parent="TreeRoot" index="403" instance=ExtResource("7")]
+position = Vector2(5252, 497)
+
+[node name="BSTree10085" parent="TreeRoot" index="404" instance=ExtResource("4")]
+position = Vector2(5318, 711)
+
+[node name="BSTree10086" parent="TreeRoot" index="405" instance=ExtResource("4")]
+position = Vector2(5624, 652)
+
+[node name="BSTree10087" parent="TreeRoot" index="406" instance=ExtResource("4")]
+position = Vector2(5419, 637)
+
+[node name="BSTree10188" parent="TreeRoot" index="407" instance=ExtResource("5")]
+position = Vector2(5018, 678)
+
+[node name="BSTree10483" parent="TreeRoot" index="408" instance=ExtResource("7")]
+position = Vector2(5541, 692)
+
+[node name="BSTree10809" parent="TreeRoot" index="409" instance=ExtResource("11")]
+position = Vector2(4270, 1075)
+
+[node name="BSTree10811" parent="TreeRoot" index="410" instance=ExtResource("11")]
+position = Vector2(3184, 2480)
+
+[node name="BSTree10812" parent="TreeRoot" index="411" instance=ExtResource("11")]
+position = Vector2(2374, 2462)
+
+[node name="BSTree10813" parent="TreeRoot" index="412" instance=ExtResource("11")]
+position = Vector2(1952, 1656)
+
+[node name="BSTree10814" parent="TreeRoot" index="413" instance=ExtResource("11")]
+position = Vector2(1680, 872)
+
+[node name="BSTree10201" parent="TreeRoot" index="414" instance=ExtResource("12")]
+position = Vector2(3350, 1429)
+
+[node name="BSTree10202" parent="TreeRoot" index="415" instance=ExtResource("12")]
+position = Vector2(3297, 1618)
+
+[node name="BSTree10203" parent="TreeRoot" index="416" instance=ExtResource("12")]
+position = Vector2(3402, 1557)
+
+[node name="BSTree10204" parent="TreeRoot" index="417" instance=ExtResource("12")]
+position = Vector2(3531, 1559)
+
+[node name="BSTree10205" parent="TreeRoot" index="418" instance=ExtResource("12")]
+position = Vector2(4011, 1397)
+
+[node name="BSTree10246" parent="TreeRoot" index="419" instance=ExtResource("12")]
+position = Vector2(4075, 1272)
+
+[node name="BSTree10247" parent="TreeRoot" index="420" instance=ExtResource("12")]
+position = Vector2(3718, 1342)
+
+[node name="BSTree10248" parent="TreeRoot" index="421" instance=ExtResource("12")]
+position = Vector2(3689, 1630)
+
+[node name="BSTree10249" parent="TreeRoot" index="422" instance=ExtResource("12")]
+position = Vector2(4101, 1375)
+
+[node name="BSTree10250" parent="TreeRoot" index="423" instance=ExtResource("12")]
+position = Vector2(4219, 1357)
+
+[node name="BSTree10251" parent="TreeRoot" index="424" instance=ExtResource("12")]
+position = Vector2(4247, 1463)
+
+[node name="BSTree10252" parent="TreeRoot" index="425" instance=ExtResource("12")]
+position = Vector2(4369, 1578)
+
+[node name="BSTree10253" parent="TreeRoot" index="426" instance=ExtResource("12")]
+position = Vector2(4418, 1711)
+
+[node name="BSTree10254" parent="TreeRoot" index="427" instance=ExtResource("12")]
+position = Vector2(4506, 1617)
+
+[node name="BSTree10255" parent="TreeRoot" index="428" instance=ExtResource("12")]
+position = Vector2(4177, 193)
+
+[node name="BSTree10256" parent="TreeRoot" index="429" instance=ExtResource("12")]
+position = Vector2(4305, 168)
+
+[node name="BSTree10206" parent="TreeRoot" index="430" instance=ExtResource("12")]
+position = Vector2(4418, 1338)
+
+[node name="BSTree10207" parent="TreeRoot" index="431" instance=ExtResource("12")]
+position = Vector2(4302, 1319)
+
+[node name="BSTree10208" parent="TreeRoot" index="432" instance=ExtResource("12")]
+position = Vector2(3926, 1587)
+
+[node name="BSTree10209" parent="TreeRoot" index="433" instance=ExtResource("12")]
+position = Vector2(4228, 1867)
+
+[node name="BSTree10210" parent="TreeRoot" index="434" instance=ExtResource("12")]
+position = Vector2(4255, 1751)
+
+[node name="BSTree10211" parent="TreeRoot" index="435" instance=ExtResource("12")]
+position = Vector2(4440, 2010)
+
+[node name="BSTree10212" parent="TreeRoot" index="436" instance=ExtResource("12")]
+position = Vector2(5081, 1939)
+
+[node name="BSTree10213" parent="TreeRoot" index="437" instance=ExtResource("12")]
+position = Vector2(5187, 1696)
+
+[node name="BSTree10214" parent="TreeRoot" index="438" instance=ExtResource("12")]
+position = Vector2(5253, 1819)
+
+[node name="BSTree10215" parent="TreeRoot" index="439" instance=ExtResource("12")]
+position = Vector2(5179, 1917)
+
+[node name="BSTree10216" parent="TreeRoot" index="440" instance=ExtResource("12")]
+position = Vector2(5110, 2098)
+
+[node name="BSTree10217" parent="TreeRoot" index="441" instance=ExtResource("12")]
+position = Vector2(4957, 2182)
+
+[node name="BSTree10218" parent="TreeRoot" index="442" instance=ExtResource("12")]
+position = Vector2(4333, 2425)
+
+[node name="BSTree10219" parent="TreeRoot" index="443" instance=ExtResource("12")]
+position = Vector2(4266, 2466)
+
+[node name="BSTree10220" parent="TreeRoot" index="444" instance=ExtResource("12")]
+position = Vector2(4381, 2516)
+
+[node name="BSTree10221" parent="TreeRoot" index="445" instance=ExtResource("12")]
+position = Vector2(2312, 2741)
+
+[node name="BSTree10222" parent="TreeRoot" index="446" instance=ExtResource("12")]
+position = Vector2(2287, 2912)
+
+[node name="BSTree10223" parent="TreeRoot" index="447" instance=ExtResource("12")]
+position = Vector2(2363, 2872)
+
+[node name="BSTree10224" parent="TreeRoot" index="448" instance=ExtResource("12")]
+position = Vector2(2411, 2803)
+
+[node name="BSTree10225" parent="TreeRoot" index="449" instance=ExtResource("12")]
+position = Vector2(2425, 2957)
+
+[node name="BSTree10226" parent="TreeRoot" index="450" instance=ExtResource("12")]
+position = Vector2(2361, 3059)
+
+[node name="BSTree10227" parent="TreeRoot" index="451" instance=ExtResource("12")]
+position = Vector2(2500, 2700)
+
+[node name="BSTree10228" parent="TreeRoot" index="452" instance=ExtResource("12")]
+position = Vector2(2603, 2656)
+
+[node name="BSTree10229" parent="TreeRoot" index="453" instance=ExtResource("12")]
+position = Vector2(2572, 3423)
+
+[node name="BSTree10230" parent="TreeRoot" index="454" instance=ExtResource("12")]
+position = Vector2(2938, 3191)
+
+[node name="BSTree10231" parent="TreeRoot" index="455" instance=ExtResource("12")]
+position = Vector2(3265, 3212)
+
+[node name="BSTree10232" parent="TreeRoot" index="456" instance=ExtResource("12")]
+position = Vector2(3346, 3264)
+
+[node name="BSTree10234" parent="TreeRoot" index="457" instance=ExtResource("12")]
+position = Vector2(3525, 3294)
+
+[node name="BSTree10061" parent="TreeRoot" index="458" instance=ExtResource("4")]
+position = Vector2(2306, 3593)
+
+[node name="BSTree10058" parent="TreeRoot" index="459" instance=ExtResource("4")]
+position = Vector2(2918, 3474)
+
+[node name="BSTree10060" parent="TreeRoot" index="460" instance=ExtResource("4")]
+position = Vector2(2368, 3362)
+
+[node name="BSTree10173" parent="TreeRoot" index="461" instance=ExtResource("5")]
+position = Vector2(2598, 3530)
+
+[node name="BSTree10360" parent="TreeRoot" index="462" instance=ExtResource("6")]
+position = Vector2(3070, 3466)
+
+[node name="BSTree10361" parent="TreeRoot" index="463" instance=ExtResource("6")]
+position = Vector2(2798, 3466)
+
+[node name="BSTree10449" parent="TreeRoot" index="464" instance=ExtResource("7")]
+position = Vector2(2875, 3293)
+
+[node name="BSTree10450" parent="TreeRoot" index="465" instance=ExtResource("7")]
+position = Vector2(3244, 3529)
+
+[node name="BSTree10451" parent="TreeRoot" index="466" instance=ExtResource("7")]
+position = Vector2(2836, 3637)
+
+[node name="BSTree10452" parent="TreeRoot" index="467" instance=ExtResource("7")]
+position = Vector2(2932, 3716)
+
+[node name="BSTree10453" parent="TreeRoot" index="468" instance=ExtResource("7")]
+position = Vector2(2032, 3520)
+
+[node name="BSTree10239" parent="TreeRoot" index="469" instance=ExtResource("12")]
+position = Vector2(1925, 3480)
+
+[node name="BSTree10240" parent="TreeRoot" index="470" instance=ExtResource("12")]
+position = Vector2(2124, 3490)
+
+[node name="BSTree10241" parent="TreeRoot" index="471" instance=ExtResource("12")]
+position = Vector2(2704, 3553)
+
+[node name="BSTree10242" parent="TreeRoot" index="472" instance=ExtResource("12")]
+position = Vector2(3002, 3573)
+
+[node name="BSTree10243" parent="TreeRoot" index="473" instance=ExtResource("12")]
+position = Vector2(3099, 3634)
+
+[node name="BSTree10244" parent="TreeRoot" index="474" instance=ExtResource("12")]
+position = Vector2(3396, 3346)
+
+[node name="BSTree10245" parent="TreeRoot" index="475" instance=ExtResource("12")]
+position = Vector2(3291, 3656)
+
+[node name="BSTree10051" parent="TreeRoot" index="476" instance=ExtResource("4")]
+position = Vector2(5550, 3219)
+
+[node name="BSTree10052" parent="TreeRoot" index="477" instance=ExtResource("4")]
+position = Vector2(5766, 3027)
+
+[node name="BSTree10053" parent="TreeRoot" index="478" instance=ExtResource("4")]
+position = Vector2(5990, 3251)
+
+[node name="BSTree10054" parent="TreeRoot" index="479" instance=ExtResource("4")]
+position = Vector2(5734, 3315)
+
+[node name="BSTree10157" parent="TreeRoot" index="480" instance=ExtResource("5")]
+position = Vector2(5630, 3035)
+
+[node name="BSTree10158" parent="TreeRoot" index="481" instance=ExtResource("5")]
+position = Vector2(5814, 3211)
+
+[node name="BSTree10159" parent="TreeRoot" index="482" instance=ExtResource("5")]
+position = Vector2(5902, 3091)
+
+[node name="BSTree10161" parent="TreeRoot" index="483" instance=ExtResource("5")]
+position = Vector2(5445, 3277)
+
+[node name="BSTree10174" parent="TreeRoot" index="484" instance=ExtResource("5")]
+position = Vector2(5512, 3365)
+
+[node name="BSTree10175" parent="TreeRoot" index="485" instance=ExtResource("5")]
+position = Vector2(5477, 3488)
+
+[node name="BSTree10176" parent="TreeRoot" index="486" instance=ExtResource("5")]
+position = Vector2(5429, 3599)
+
+[node name="BSTree10177" parent="TreeRoot" index="487" instance=ExtResource("5")]
+position = Vector2(5245, 3638)
+
+[node name="BSTree10178" parent="TreeRoot" index="488" instance=ExtResource("5")]
+position = Vector2(5136, 3671)
+
+[node name="BSTree10179" parent="TreeRoot" index="489" instance=ExtResource("5")]
+position = Vector2(5568, 3554)
+
+[node name="BSTree10180" parent="TreeRoot" index="490" instance=ExtResource("5")]
+position = Vector2(5641, 3658)
+
+[node name="BSTree10181" parent="TreeRoot" index="491" instance=ExtResource("5")]
+position = Vector2(5749, 3557)
+
+[node name="BSTree10182" parent="TreeRoot" index="492" instance=ExtResource("5")]
+position = Vector2(5975, 3653)
+
+[node name="BSTree10345" parent="TreeRoot" index="493" instance=ExtResource("6")]
+position = Vector2(5886, 3307)
+
+[node name="BSTree10346" parent="TreeRoot" index="494" instance=ExtResource("6")]
+position = Vector2(5678, 3155)
+
+[node name="BSTree10347" parent="TreeRoot" index="495" instance=ExtResource("6")]
+position = Vector2(5614, 3307)
+
+[node name="BSTree10439" parent="TreeRoot" index="496" instance=ExtResource("7")]
+position = Vector2(5382, 3444)
+
+[node name="BSTree10440" parent="TreeRoot" index="497" instance=ExtResource("7")]
+position = Vector2(5652, 3478)
+
+[node name="BSTree10235" parent="TreeRoot" index="498" instance=ExtResource("12")]
+position = Vector2(5818, 3414)
+
+[node name="BSTree10236" parent="TreeRoot" index="499" instance=ExtResource("12")]
+position = Vector2(5928, 3467)
+
+[node name="BSTree10237" parent="TreeRoot" index="500" instance=ExtResource("12")]
+position = Vector2(5818, 3624)
+
+[node name="BSTree10238" parent="TreeRoot" index="501" instance=ExtResource("12")]
+position = Vector2(5285, 3339)
+
+[node name="TerrainAreaRoot" parent="." index="5"]
+visible = false
+
+[node name="TerrainAreaForest" parent="TerrainAreaRoot" index="0" instance=ExtResource("13")]
+position = Vector2(-64, -64)
+polygon = PackedVector2Array(160, 0, 704, 0, 624, 544, 0, 832, 0, 160)
+
+[node name="TerrainAreaForest2" parent="TerrainAreaRoot" index="1" instance=ExtResource("13")]
+position = Vector2(568, 1312)
+polygon = PackedVector2Array(0, 0, 904, 144, 536, 464, 1048, 792, 376, 1096, 152, 760, -176, 688, -280, 320)
+
+[node name="TerrainAreaForest3" parent="TerrainAreaRoot" index="2" instance=ExtResource("13")]
+position = Vector2(2656, 1112)
+polygon = PackedVector2Array(0, 96, 824, -64, 1760, 224, 1656, 360, 1912, 456, 2136, 344, 2744, 632, 2648, 848, 2832, 1064, 1880, 1448, 1248, 1472, 1200, 1304, 1696, 1120, 1760, 872, 1528, 520, 728, 464, 112, 712, -232, 696, -280, 320)
+
+[node name="TerrainAreaForest4" parent="TerrainAreaRoot" index="3" instance=ExtResource("13")]
+position = Vector2(8, 2576)
+polygon = PackedVector2Array(-72, -16, 488, 240, 680, 496, 1008, 464, 1088, 600, 776, 768, 824, 1072, -72, 1072)
+
+[node name="TerrainAreaForest5" parent="TerrainAreaRoot" index="4" instance=ExtResource("13")]
+position = Vector2(2584, 2592)
+polygon = PackedVector2Array(0, 0, 696, 152, 864, 360, 936, 664, 488, 1056, 232, 1056, -176, 688, -360, 216)
+
+[node name="TerrainAreaForest8" parent="TerrainAreaRoot" index="5" instance=ExtResource("13")]
+position = Vector2(3494, 1955)
+polygon = PackedVector2Array(18, -19, 234, 45, 154, 181, -206, 309, -390, 205)
+
+[node name="TerrainAreaForest6" parent="TerrainAreaRoot" index="6" instance=ExtResource("13")]
+position = Vector2(5568, 2832)
+polygon = PackedVector2Array(24, 160, 512, -24, 512, 816, -488, 816, -488, 624)
+
+[node name="TerrainAreaForest7" parent="TerrainAreaRoot" index="7" instance=ExtResource("13")]
+position = Vector2(1704, -688)
+polygon = PackedVector2Array(112, 1080, -488, 880, -488, 624, 4376, 624, 4376, 2160, 4064, 1912, 3928, 1400, 3280, 1288, 2840, 1008, 1008, 824, 624, 1048)
+
+[node name="WallRoot" parent="." index="7"]
+visible = false
+
+[node name="InvisibleWall" parent="WallRoot" index="0" instance=ExtResource("14")]
+position = Vector2(1112, -72)
+polygon = PackedVector2Array(2.08165e-12, 2.08165e-12, 4968, 8, 4968, 1512, 4888, 1512, 4832, 1368, 4824, 1296, 4792, 1256, 4784, 1224, 4792, 1184, 4728, 1128, 4632, 920, 4632, 856, 4568, 816, 4560, 720, 4464, 664, 4440, 608, 4464, 576, 4448, 552, 4288, 504, 4088, 392, 4072, 352, 3944, 344, 3832, 328, 3736, 272, 3440, 280, 3304, 208, 2384, 224, 1912, 224, 1552, 144, 1272, 232, 360, 240, 2.08165e-12, 100)

@@ -1,0 +1,147 @@
+[gd_scene load_steps=8 format=3 uid="uid://cjawskumoiunt"]
+
+[ext_resource type="Script" path="res://gd/game/interface/ws/MapWeatherSelectInterface.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://nkrbps501mwa" path="res://tscn/game/interface/base/BIBackground0002.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://d1to7atmij0n3" path="res://tscn/baseModule/LabelTitle.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://c0txmjmctd6he" path="res://tscn/baseModule/BaseScrollContainer.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://clofh75yrr124" path="res://tscn/baseModule/button/IconTextButton.tscn" id="5"]
+[ext_resource type="Texture2D" uid="uid://bqyx2lj34fvvc" path="res://resource/icon/smallIcon/cancel_icon_24.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://0nfhe0mjokks" path="res://resource/icon/smallIcon/battle_icon_30.png" id="7"]
+
+[node name="MapWeatherSelectInterface" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Mask" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0.196078)
+
+[node name="BIBackground" parent="." instance=ExtResource("2")]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -560.0
+offset_top = -296.0
+offset_right = 472.0
+offset_bottom = 296.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MapTitleRoot" type="HBoxContainer" parent="BIBackground"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 1008.0
+offset_bottom = 64.0
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="MapTitle" parent="BIBackground/MapTitleRoot" instance=ExtResource("3")]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "选择地图"
+horizontal_alignment = 1
+
+[node name="MapInfo" parent="BIBackground/MapTitleRoot" instance=ExtResource("3")]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+text = "(随机)"
+horizontal_alignment = 1
+vertical_alignment = 2
+
+[node name="MapRoot" parent="BIBackground" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 80.0
+offset_right = 1000.0
+offset_bottom = 224.0
+horizontal_scroll_mode = 3
+vertical_scroll_mode = 0
+
+[node name="HBoxContainer" type="HBoxContainer" parent="BIBackground/MapRoot"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="WeatherTitleRoot" type="HBoxContainer" parent="BIBackground"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 248.0
+offset_right = 1008.0
+offset_bottom = 288.0
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="WeatherTitle" parent="BIBackground/WeatherTitleRoot" instance=ExtResource("3")]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "选择天气"
+horizontal_alignment = 1
+
+[node name="WeatherInfo" parent="BIBackground/WeatherTitleRoot" instance=ExtResource("3")]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+text = "(随机)"
+horizontal_alignment = 1
+vertical_alignment = 2
+
+[node name="WeatherRoot" parent="BIBackground" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 304.0
+offset_right = 1000.0
+offset_bottom = 472.0
+horizontal_scroll_mode = 3
+vertical_scroll_mode = 0
+
+[node name="HBoxContainer" type="HBoxContainer" parent="BIBackground/WeatherRoot"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="ButtonRoot" type="Control" parent="BIBackground"]
+layout_mode = 1
+anchors_preset = 0
+offset_top = 32.0
+offset_bottom = 32.0
+mouse_filter = 2
+
+[node name="CancelButton" parent="BIBackground/ButtonRoot" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 240.0
+offset_top = 456.0
+offset_right = 456.0
+offset_bottom = 520.0
+cicon = ExtResource("6")
+ctext = "返 回"
+
+[node name="StartBattleButton" parent="BIBackground/ButtonRoot" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 560.0
+offset_top = 456.0
+offset_right = 776.0
+offset_bottom = 520.0
+cicon = ExtResource("7")
+ctext = "开 始 战 斗"
+
+[connection signal="custom_pressed" from="BIBackground/ButtonRoot/CancelButton" to="." method="_on_cancel_button_custom_pressed"]
+[connection signal="custom_pressed" from="BIBackground/ButtonRoot/StartBattleButton" to="." method="_on_start_battle_button_custom_pressed"]

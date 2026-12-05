@@ -1,0 +1,74 @@
+[gd_scene load_steps=11 format=3 uid="uid://b36vfwtromyhh"]
+
+[ext_resource type="PackedScene" uid="uid://du8torklukwfs" path="res://tscn/game/mwBuild/MWLocationBase.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/mwBuild/MWLocationVillage.gd" id="2"]
+[ext_resource type="Texture2D" uid="uid://dlvxp7flja0jd" path="res://resource/mw/localtion/village/village_0001.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://blfum786ttpl5" path="res://resource/mw/localtion/village/village_0001_s.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://cl40tcef4orjg" path="res://resource/mw/localtion/village/village_0001_f.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://ddsaywrpbpp35" path="res://resource/mw/localtion/village/village_0001_animation.png" id="6"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_otl6f"]
+atlas = ExtResource("6")
+region = Rect2(0, 0, 512, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jves8"]
+atlas = ExtResource("6")
+region = Rect2(512, 0, 512, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_fpgfc"]
+atlas = ExtResource("6")
+region = Rect2(1024, 0, 512, 512)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_chfvc"]
+resource_local_to_scene = true
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_otl6f")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_jves8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_fpgfc")
+}],
+"loop": true,
+"name": &"animation",
+"speed": 5.0
+}]
+
+[node name="MWLocationVillage" instance=ExtResource("1")]
+script = ExtResource("2")
+master_location_name = ""
+
+[node name="Base" parent="Shape" index="0"]
+texture = ExtResource("3")
+
+[node name="SelectEffect" parent="Shape" index="2"]
+texture = ExtResource("4")
+
+[node name="FocusEffect" parent="Shape" index="4"]
+texture = ExtResource("5")
+
+[node name="AnimatedSprite" parent="Shape" index="6"]
+sprite_frames = SubResource("SpriteFrames_chfvc")
+
+[node name="InfoRoot" parent="Shape" index="7"]
+position = Vector2(256, 176)
+
+[node name="LocationInfoTag" parent="Shape/InfoRoot/HBoxRoot" index="0"]
+type = "VILLAGE"
+
+[node name="CheckChooseArea" parent="." index="2"]
+offset_left = -48.0
+offset_top = -72.0
+offset_right = 56.0
+offset_bottom = 0.0
+
+[node name="DebugInfo" parent="EconomicSystem" index="0"]
+offset_left = 64.0
+offset_top = -64.0
+offset_right = 256.0
+offset_bottom = 128.0
+
+[editable path="CheckChooseArea"]

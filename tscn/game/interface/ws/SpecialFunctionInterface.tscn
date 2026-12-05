@@ -1,0 +1,29 @@
+[gd_scene load_steps=5 format=3 uid="uid://dlsko524fbe2t"]
+
+[ext_resource type="Script" path="res://gd/game/interface/ws/SpecialFunctionInterface.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://clofh75yrr124" path="res://tscn/baseModule/button/IconTextButton.tscn" id="3"]
+[ext_resource type="Texture2D" uid="uid://4dftllbyou1q" path="res://resource/icon/smallIcon/repair_icon.png" id="4"]
+
+[node name="SpecialFunctionInterface" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="RepairGoodsCountRoot" parent="." instance=ExtResource("2")]
+layout_mode = 0
+offset_right = 252.0
+offset_bottom = 64.0
+text = "修复数据: 删除数量大于1000的物品"
+
+[node name="ConfirmButton" parent="RepairGoodsCountRoot" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = 312.0
+offset_top = 4.0
+offset_right = 472.0
+offset_bottom = 60.0
+cicon = ExtResource("4")
+ctext = "修复"
+
+[connection signal="pressed" from="RepairGoodsCountRoot/ConfirmButton" to="." method="_on_confirm_button_pressed"]

@@ -1,0 +1,138 @@
+[gd_scene load_steps=13 format=3 uid="uid://dq1qc5yqmwb3r"]
+
+[ext_resource type="Script" path="res://gd/game/interface/ws/SkillBox.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cm00p2d4otdxr" path="res://tscn/baseModule/BaseSelectButton.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://cduw863ebf8pj" path="res://tscn/game/interface/ws/SkillIcon.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="5"]
+[ext_resource type="Texture2D" uid="uid://c4sscmarjbtk2" path="res://resource/icon/skillIcon/type_background_icon.png" id="6"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="7"]
+[ext_resource type="PackedScene" uid="uid://b4opivsqx84qd" path="res://tscn/baseModule/button/BaseNinePic.tscn" id="8"]
+[ext_resource type="Texture2D" uid="uid://b76tt5q6pglbp" path="res://resource/interface/skill/skill_box_part.png" id="9"]
+[ext_resource type="PackedScene" uid="uid://dga2yahh36sgi" path="res://tscn/game/interface/soldier/LevelImageBox.tscn" id="10"]
+[ext_resource type="Texture2D" uid="uid://cxrw1wpna3ebn" path="res://resource/icon/star_icon_14.png" id="11"]
+[ext_resource type="Texture2D" uid="uid://cl025kn0posu0" path="res://resource/icon/background/text_background.png" id="12"]
+
+[node name="SkillBox" type="Control"]
+custom_minimum_size = Vector2(192, 160)
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Button" parent="." instance=ExtResource("2")]
+layout_mode = 0
+offset_right = 192.0
+offset_bottom = 160.0
+mouse_filter = 1
+sound_type = 2
+
+[node name="SkillIcon" parent="." instance=ExtResource("3")]
+offset_left = 48.0
+offset_top = 40.0
+offset_right = 48.0
+offset_bottom = 40.0
+scale = Vector2(1.5, 1.5)
+
+[node name="SkillName" parent="." instance=ExtResource("4")]
+layout_mode = 0
+offset_top = 8.0
+offset_right = 192.0
+offset_bottom = 40.0
+text = "医疗"
+horizontal_alignment = 1
+
+[node name="TypeRoot" parent="." instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 72.0
+offset_right = 12.0
+offset_bottom = 72.0
+texture = ExtResource("6")
+
+[node name="TypeValue" parent="TypeRoot" instance=ExtResource("7")]
+layout_mode = 0
+offset_right = 44.0
+offset_bottom = 28.0
+text = "个人"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="AptitudeRoot" parent="." instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 134.0
+offset_top = 72.0
+offset_right = 174.0
+offset_bottom = 104.0
+text = "天赋:"
+vertical_alignment = 1
+
+[node name="AptitudeValue" parent="AptitudeRoot" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 42.0
+offset_right = 82.0
+offset_bottom = 32.0
+text = "A"
+
+[node name="LevelMaxRoot" parent="." instance=ExtResource("7")]
+visible = false
+layout_mode = 0
+offset_left = 8.0
+offset_top = 90.0
+offset_right = 48.0
+offset_bottom = 122.0
+text = "上限:"
+vertical_alignment = 1
+
+[node name="LevelMaxValue" parent="LevelMaxRoot" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 42.0
+offset_right = 82.0
+offset_bottom = 32.0
+text = "10"
+
+[node name="LevelBackground" parent="." instance=ExtResource("8")]
+visible = false
+layout_mode = 0
+offset_left = 16.0
+offset_top = 120.0
+offset_right = 176.0
+offset_bottom = 154.0
+texture = ExtResource("9")
+patch_margin_left = 6
+patch_margin_top = 6
+patch_margin_right = 6
+patch_margin_bottom = 6
+
+[node name="LevelImageBox" parent="." instance=ExtResource("10")]
+offset_top = 122.0
+offset_bottom = 154.0
+show_title = true
+
+[node name="SpecialSkillIcon" parent="." instance=ExtResource("5")]
+visible = false
+layout_mode = 0
+offset_left = 160.0
+offset_top = 18.0
+offset_right = 174.0
+offset_bottom = 32.0
+texture = ExtResource("11")
+expand_mode = 0
+
+[node name="IsIntelligenceRelatedIcon" parent="." instance=ExtResource("5")]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 12.0
+offset_bottom = 12.0
+texture = ExtResource("12")
+
+[node name="FlagText" parent="IsIntelligenceRelatedIcon" instance=ExtResource("7")]
+layout_mode = 0
+offset_right = 26.0
+offset_bottom = 24.0
+text = "智"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[connection signal="b_pressed" from="Button" to="." method="_on_button_b_pressed"]

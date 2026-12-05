@@ -1,0 +1,39 @@
+[gd_scene load_steps=7 format=3 uid="uid://blkesvuk0bsxp"]
+
+[ext_resource type="PackedScene" uid="uid://cmt6sp0x65n27" path="res://tscn/baseModule/BaseSelectButton02.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://be7eyj2ev0gvr" path="res://resource/baseUI/select_button_0003.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://drtcag85wc0ao" path="res://resource/baseUI/select_button_0003_s.png" id="3"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_xx5tu"]
+texture = ExtResource("2")
+texture_margin_left = 18.0
+texture_margin_top = 18.0
+texture_margin_right = 18.0
+texture_margin_bottom = 20.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_juawk"]
+texture = ExtResource("2")
+texture_margin_left = 18.0
+texture_margin_top = 18.0
+texture_margin_right = 18.0
+texture_margin_bottom = 18.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_cuyxv"]
+texture = ExtResource("2")
+texture_margin_left = 18.0
+texture_margin_top = 18.0
+texture_margin_right = 18.0
+texture_margin_bottom = 20.0
+
+[node name="SelectButton" instance=ExtResource("1")]
+theme_override_styles/hover = SubResource("StyleBoxTexture_xx5tu")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_juawk")
+theme_override_styles/normal = SubResource("StyleBoxTexture_cuyxv")
+
+[node name="SelectEffect" parent="." index="0"]
+offset_bottom = 38.0
+texture = ExtResource("3")
+patch_margin_left = 16
+patch_margin_top = 16
+patch_margin_right = 16
+patch_margin_bottom = 18

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://ch6irsu18ibhi"]
+
+[ext_resource type="Script" path="res://gd/game/bs/battleSkill/BASKAegisOath.gd" id="1"]
+
+[node name="BASKAegisOath" type="Node2D"]
+script = ExtResource("1")

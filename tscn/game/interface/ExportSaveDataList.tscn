@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3 uid="uid://bvda54lyfcgi7"]
+
+[ext_resource type="Script" path="res://gd/game/interface/ExportSaveDataList.gd" id="1"]
+
+[node name="ExportSaveDataList" type="VBoxContainer"]
+custom_minimum_size = Vector2(376, 0)
+offset_right = 40.0
+offset_bottom = 40.0
+theme_override_constants/separation = 8
+script = ExtResource("1")

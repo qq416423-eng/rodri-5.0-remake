@@ -1,0 +1,208 @@
+[gd_scene load_steps=15 format=3 uid="uid://byy1pqbbbbac2"]
+
+[ext_resource type="Script" path="res://gd/game/interface/CustomTeamInterface.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://bebpr8r0hi4f2" path="res://tscn/game/interface/TeamListInterface.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://hhckd0opeo4u" path="res://tscn/game/interface/button/IconSwitchButtonSmall.tscn" id="3"]
+[ext_resource type="Texture2D" uid="uid://bd2djv22swbfv" path="res://resource/icon/smallIcon/plus_icon_40.png" id="4"]
+[ext_resource type="PackedScene" uid="uid://bomlx0ueom5ji" path="res://tscn/game/interface/TeamListInterfaceForCustomTeamEnemy.tscn" id="5"]
+[ext_resource type="PackedScene" uid="uid://drkps1ymdhcdg" path="res://tscn/game/interface/soldier/SoldierEquipmentInfoForCustomTeam.tscn" id="6"]
+[ext_resource type="PackedScene" uid="uid://btjklk8dfmysk" path="res://tscn/baseModule/BorderButtonM02.tscn" id="7"]
+[ext_resource type="Texture2D" uid="uid://cmtds07omyo4d" path="res://resource/icon/refresh_enemy_icon.png" id="8"]
+[ext_resource type="PackedScene" uid="uid://clofh75yrr124" path="res://tscn/baseModule/button/IconTextButton.tscn" id="9"]
+[ext_resource type="Texture2D" uid="uid://0nfhe0mjokks" path="res://resource/icon/smallIcon/battle_icon_30.png" id="10"]
+[ext_resource type="PackedScene" uid="uid://v3xtxx3jjd2b" path="res://tscn/game/interface/SoldierSelectInterface.tscn" id="11"]
+[ext_resource type="PackedScene" uid="uid://b5foj5lgmrcko" path="res://tscn/game/mw/FormationSettingInterface.tscn" id="12"]
+[ext_resource type="PackedScene" uid="uid://b83n6lbrydicu" path="res://tscn/game/interface/ws/SplitGroupInterface.tscn" id="13"]
+[ext_resource type="PackedScene" uid="uid://cjawskumoiunt" path="res://tscn/game/interface/ws/MapWeatherSelectInterface.tscn" id="14"]
+
+[node name="CustomTeamInterface" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="LeftTeamListInterface" parent="." instance=ExtResource("2")]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -688.0
+offset_top = -336.0
+offset_right = -688.0
+offset_bottom = -336.0
+grow_horizontal = 2
+grow_vertical = 2
+is_show_unit_type_switch_button = false
+is_show_budget = true
+
+[node name="LeftAddTeamButton" parent="LeftTeamListInterface" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = 328.0
+offset_top = 576.0
+offset_right = 400.0
+offset_bottom = 648.0
+icon0 = ExtResource("4")
+open_switch = false
+
+[node name="RightTeamListInterface" parent="." instance=ExtResource("5")]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 176.0
+offset_top = -336.0
+offset_right = 176.0
+offset_bottom = -336.0
+grow_horizontal = 2
+grow_vertical = 2
+title = "敌方部队"
+is_show_unit_type_switch_button = false
+is_show_budget = true
+
+[node name="RightAddTeamButton" parent="RightTeamListInterface" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = 328.0
+offset_top = 576.0
+offset_right = 400.0
+offset_bottom = 648.0
+icon0 = ExtResource("4")
+open_switch = false
+
+[node name="SoldierEquipmentInfoForCustomTeam" parent="." instance=ExtResource("6")]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -256.0
+offset_top = -336.0
+offset_right = -256.0
+offset_bottom = -336.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ButtonRoot" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 596.0
+offset_top = -312.0
+offset_right = 670.0
+offset_bottom = 310.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="RefreshEnemyButton" parent="ButtonRoot" instance=ExtResource("7")]
+layout_mode = 2
+icon = ExtResource("8")
+
+[node name="CloseButton" parent="ButtonRoot" instance=ExtResource("7")]
+layout_mode = 2
+
+[node name="MidButtonRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="StartBattleButton" parent="MidButtonRoot" instance=ExtResource("9")]
+layout_mode = 0
+offset_left = -152.0
+offset_top = 244.0
+offset_right = 64.0
+offset_bottom = 308.0
+cicon = ExtResource("10")
+ctext = "开 始 战 斗"
+
+[node name="ChildPageRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="SoldierSelectInterface" parent="ChildPageRoot" instance=ExtResource("11")]
+visible = false
+layout_mode = 1
+
+[node name="FormationSettingInterface" parent="ChildPageRoot" instance=ExtResource("12")]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -240.0
+offset_top = 80.0
+offset_right = -240.0
+offset_bottom = 80.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SplitGroupInterfaceRoot" type="ColorRect" parent="ChildPageRoot"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.392157)
+
+[node name="SplitGroupInterface" parent="ChildPageRoot/SplitGroupInterfaceRoot" instance=ExtResource("13")]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -240.0
+offset_top = -224.0
+offset_right = -240.0
+offset_bottom = -224.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MapWeatherSelectInterface" parent="ChildPageRoot" instance=ExtResource("14")]
+visible = false
+layout_mode = 1
+
+[connection signal="bchoose" from="LeftTeamListInterface" to="." method="_on_left_team_list_interface_bchoose"]
+[connection signal="cpressed" from="LeftTeamListInterface/LeftAddTeamButton" to="." method="_on_left_add_team_button_cpressed"]
+[connection signal="bchoose" from="RightTeamListInterface" to="." method="_on_right_team_list_interface_bchoose"]
+[connection signal="cpressed" from="RightTeamListInterface/RightAddTeamButton" to="." method="_on_right_add_team_button_cpressed"]
+[connection signal="formation_set_sign" from="SoldierEquipmentInfoForCustomTeam" to="." method="_on_soldier_equipment_info_for_custom_team_formation_set_sign"]
+[connection signal="plus_soldier_count" from="SoldierEquipmentInfoForCustomTeam" to="." method="_on_soldier_equipment_info_for_custom_team_plus_soldier_count"]
+[connection signal="split_group_sign" from="SoldierEquipmentInfoForCustomTeam" to="." method="_on_soldier_equipment_info_for_custom_team_split_group_sign"]
+[connection signal="custom_pressed" from="ButtonRoot/RefreshEnemyButton" to="." method="_on_refresh_enemy_button_custom_pressed"]
+[connection signal="custom_pressed" from="ButtonRoot/CloseButton" to="." method="_on_close_button_custom_pressed"]
+[connection signal="custom_pressed" from="MidButtonRoot/StartBattleButton" to="." method="_on_start_battle_button_custom_pressed"]
+[connection signal="save_sign" from="ChildPageRoot/SoldierSelectInterface" to="." method="_on_soldier_select_interface_save_sign"]
+[connection signal="close_sign" from="ChildPageRoot/FormationSettingInterface" to="." method="_on_formation_setting_interface_close_sign"]
+[connection signal="need_refresh_sign" from="ChildPageRoot/FormationSettingInterface" to="." method="_on_formation_setting_interface_need_refresh_sign"]
+[connection signal="close_sign" from="ChildPageRoot/SplitGroupInterfaceRoot/SplitGroupInterface" to="." method="_on_split_group_interface_close_sign"]
+[connection signal="save_sign" from="ChildPageRoot/SplitGroupInterfaceRoot/SplitGroupInterface" to="." method="_on_split_group_interface_save_sign"]
+[connection signal="close_sign" from="ChildPageRoot/MapWeatherSelectInterface" to="." method="_on_map_weather_select_interface_close_sign"]
+[connection signal="confirm_start_battle_sign" from="ChildPageRoot/MapWeatherSelectInterface" to="." method="_on_map_weather_select_interface_confirm_start_battle_sign"]

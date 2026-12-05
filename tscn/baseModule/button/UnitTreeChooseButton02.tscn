@@ -1,0 +1,93 @@
+[gd_scene load_steps=10 format=3 uid="uid://jwc18issxqqr"]
+
+[ext_resource type="PackedScene" uid="uid://cm00p2d4otdxr" path="res://tscn/baseModule/BaseSelectButton.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/baseModule/button/UnitTreeChooseButton02.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="4"]
+[ext_resource type="Texture2D" uid="uid://cq5d7nr8tmjdo" path="res://resource/icon/smallIcon/success_icon.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://tm620ecd755c" path="res://resource/icon/smallIcon/forbid_icon.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://cw80bxqbfixqa" path="res://resource/icon/num_background_18.png" id="7"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="8"]
+[ext_resource type="Texture2D" uid="uid://bj67vqibirr8d" path="res://resource/icon/num_background_18_02.png" id="9"]
+
+[node name="UnitTreeChooseButton02" instance=ExtResource("1")]
+custom_minimum_size = Vector2(192, 80)
+offset_right = 192.0
+offset_bottom = 80.0
+mouse_filter = 1
+script = ExtResource("2")
+
+[node name="Name" parent="." index="1" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = 16.0
+offset_right = 176.0
+offset_bottom = 64.0
+theme_override_font_sizes/font_size = 16
+text = "爱丽丝战斗女仆骑士团"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="TagRoot" type="Control" parent="." index="2"]
+layout_mode = 1
+anchors_preset = 0
+
+[node name="UnlockIcon" parent="TagRoot" index="0" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 160.0
+offset_top = 48.0
+offset_right = 192.0
+offset_bottom = 80.0
+texture = ExtResource("5")
+stretch_mode = 3
+
+[node name="LockIcon" parent="TagRoot" index="1" instance=ExtResource("4")]
+visible = false
+layout_mode = 0
+offset_left = 160.0
+offset_top = 48.0
+offset_right = 192.0
+offset_bottom = 80.0
+texture = ExtResource("6")
+stretch_mode = 3
+
+[node name="Control" type="Control" parent="." index="3"]
+anchors_preset = 0
+offset_left = 4.0
+offset_top = 52.0
+offset_right = 4.0
+offset_bottom = 52.0
+mouse_filter = 2
+
+[node name="StarRoot" parent="Control" index="0" instance=ExtResource("4")]
+layout_mode = 0
+offset_right = 24.0
+offset_bottom = 24.0
+texture = ExtResource("7")
+stretch_mode = 3
+
+[node name="Value" parent="Control/StarRoot" index="0" instance=ExtResource("8")]
+layout_mode = 0
+offset_top = 1.0
+offset_right = 24.0
+offset_bottom = 25.0
+text = "5"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="StarRoot02" parent="Control" index="1" instance=ExtResource("4")]
+visible = false
+layout_mode = 0
+offset_right = 24.0
+offset_bottom = 24.0
+texture = ExtResource("9")
+stretch_mode = 3
+
+[node name="Value" parent="Control/StarRoot02" index="0" instance=ExtResource("8")]
+modulate = Color(0.243137, 0.152941, 0.137255, 1)
+layout_mode = 0
+offset_top = 1.0
+offset_right = 24.0
+offset_bottom = 25.0
+text = "5"
+horizontal_alignment = 1
+vertical_alignment = 1

@@ -1,0 +1,122 @@
+[gd_scene load_steps=8 format=3 uid="uid://bk8nh7mgx30b6"]
+
+[ext_resource type="PackedScene" uid="uid://bneixqs6d61tf" path="res://tscn/game/map/bMap/BaseBMap.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://mm46dkjqjlj3" path="res://resource/map/bmap_shoal_0001.png" id="2"]
+[ext_resource type="PackedScene" uid="uid://cx74shfbifnry" path="res://tscn/game/map/tree/BSTree10501.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://ccytkcwle82lj" path="res://tscn/game/map/tree/BSTree10601.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://byp74km55xcbg" path="res://tscn/game/map/tree/BSTree10701.tscn" id="5"]
+[ext_resource type="PackedScene" uid="uid://6fb4ccpr80nw" path="res://tscn/game/map/tree/BSTree10801.tscn" id="6"]
+[ext_resource type="PackedScene" uid="uid://cgt72vdn7l8qv" path="res://tscn/game/map/ShoalTerrainArea.tscn" id="7"]
+
+[node name="BMapShoal0001" instance=ExtResource("1")]
+y_sort_enabled = true
+terrain_type = 3
+
+[node name="Floor" parent="." index="0"]
+texture = ExtResource("2")
+
+[node name="Water" parent="." index="1"]
+visible = true
+
+[node name="Tree10501Root" type="Node2D" parent="TreeRoot" index="0"]
+y_sort_enabled = true
+
+[node name="BSTree10501" parent="TreeRoot/Tree10501Root" index="0" instance=ExtResource("3")]
+position = Vector2(736, 688)
+
+[node name="BSTree10502" parent="TreeRoot/Tree10501Root" index="1" instance=ExtResource("3")]
+position = Vector2(1720, 1608)
+
+[node name="BSTree10503" parent="TreeRoot/Tree10501Root" index="2" instance=ExtResource("3")]
+position = Vector2(2192, 2096)
+
+[node name="BSTree10504" parent="TreeRoot/Tree10501Root" index="3" instance=ExtResource("3")]
+position = Vector2(4112, 728)
+
+[node name="BSTree10505" parent="TreeRoot/Tree10501Root" index="4" instance=ExtResource("3")]
+position = Vector2(4928, 2200)
+
+[node name="BSTree10506" parent="TreeRoot/Tree10501Root" index="5" instance=ExtResource("3")]
+position = Vector2(4048, 1448)
+
+[node name="BSTree10507" parent="TreeRoot/Tree10501Root" index="6" instance=ExtResource("3")]
+position = Vector2(2536, 1688)
+
+[node name="BSTree10508" parent="TreeRoot/Tree10501Root" index="7" instance=ExtResource("3")]
+position = Vector2(5120, 1064)
+
+[node name="BSTree10509" parent="TreeRoot/Tree10501Root" index="8" instance=ExtResource("3")]
+position = Vector2(4432, 3144)
+
+[node name="BSTree10510" parent="TreeRoot/Tree10501Root" index="9" instance=ExtResource("3")]
+position = Vector2(4432, 3144)
+
+[node name="Tree10601Root" type="Node2D" parent="TreeRoot" index="1"]
+y_sort_enabled = true
+
+[node name="BSTree10601" parent="TreeRoot/Tree10601Root" index="0" instance=ExtResource("4")]
+position = Vector2(768, 2072)
+
+[node name="BSTree10602" parent="TreeRoot/Tree10601Root" index="1" instance=ExtResource("4")]
+position = Vector2(944, 2392)
+
+[node name="BSTree10603" parent="TreeRoot/Tree10601Root" index="2" instance=ExtResource("4")]
+position = Vector2(424, 3120)
+
+[node name="BSTree10604" parent="TreeRoot/Tree10601Root" index="3" instance=ExtResource("4")]
+position = Vector2(4800, 2376)
+
+[node name="Tree10701Root" type="Node2D" parent="TreeRoot" index="2"]
+y_sort_enabled = true
+
+[node name="BSTree10701" parent="TreeRoot/Tree10701Root" index="0" instance=ExtResource("5")]
+position = Vector2(2072, 704)
+
+[node name="BSTree10702" parent="TreeRoot/Tree10701Root" index="1" instance=ExtResource("5")]
+position = Vector2(904, 928)
+
+[node name="BSTree10703" parent="TreeRoot/Tree10701Root" index="2" instance=ExtResource("5")]
+position = Vector2(4528, 2192)
+
+[node name="BSTree10704" parent="TreeRoot/Tree10701Root" index="3" instance=ExtResource("5")]
+position = Vector2(3800, 3376)
+
+[node name="Tree10801Root" type="Node2D" parent="TreeRoot" index="3"]
+y_sort_enabled = true
+
+[node name="BSTree10801" parent="TreeRoot/Tree10801Root" index="0" instance=ExtResource("6")]
+position = Vector2(2520, 408)
+
+[node name="BSTree10802" parent="TreeRoot/Tree10801Root" index="1" instance=ExtResource("6")]
+position = Vector2(3904, 872)
+
+[node name="BSTree10803" parent="TreeRoot/Tree10801Root" index="2" instance=ExtResource("6")]
+position = Vector2(3384, 3032)
+
+[node name="BSTree10804" parent="TreeRoot/Tree10801Root" index="3" instance=ExtResource("6")]
+position = Vector2(5496, 3128)
+
+[node name="BSTree10805" parent="TreeRoot/Tree10801Root" index="4" instance=ExtResource("6")]
+position = Vector2(5832, 2064)
+
+[node name="BSTree10806" parent="TreeRoot/Tree10801Root" index="5" instance=ExtResource("6")]
+position = Vector2(1056, 3504)
+
+[node name="BSTree10807" parent="TreeRoot/Tree10801Root" index="6" instance=ExtResource("6")]
+position = Vector2(136, 1408)
+
+[node name="BSTree10808" parent="TreeRoot/Tree10801Root" index="7" instance=ExtResource("6")]
+position = Vector2(184, 128)
+
+[node name="TerrainAreaRoot" parent="." index="5"]
+visible = false
+
+[node name="ShoalAreaRoot" parent="." index="6"]
+visible = false
+
+[node name="ShoalTerrainArea" parent="ShoalAreaRoot" index="0" instance=ExtResource("7")]
+position = Vector2(2704, 536)
+polygon = PackedVector2Array(72, -24, 32, -280, -32, -408, -128, -544, 232, -544, 288, -480, 384, -400, 488, -272, 568, -176, 592, -64, 656, 88, 728, 168, 776, 264, 848, 480, 848, 536, 816, 632, 856, 728, 864, 808, 896, 872, 912, 936, 936, 1000, 936, 1192, 944, 1296, 896, 1408, 824, 1480, 792, 1584, 728, 1680, 664, 1784, 616, 1816, 472, 1936, 368, 1992, 328, 2056, 152, 2224, 96, 2368, 96, 2432, 112, 2528, 16, 2688, -16, 2816, -120, 2984, -224, 3072, -840, 3072, -744, 2960, -576, 2680, -464, 2632, -464, 2472, -400, 2288, -168, 2184, 16, 1928, 32, 1784, 184, 1592, 184, 1456, 216, 1352, 224, 1128, 192, 984, 192, 680, 144, 488, 128, 48)
+
+[node name="WallRoot" parent="." index="7"]
+visible = false

@@ -1,0 +1,1 @@
+class_name SoldierBoxForSelect extends SoldierBox

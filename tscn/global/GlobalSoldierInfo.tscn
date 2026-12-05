@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://t3ad04achjpk"]
+
+[ext_resource type="Script" path="res://gd/global/GlobalSoldierInfo.gd" id="1"]
+
+[node name="GlobalSoldierInfo" type="Node"]
+script = ExtResource("1")

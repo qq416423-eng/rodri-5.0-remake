@@ -1,0 +1,257 @@
+[gd_scene load_steps=12 format=3 uid="uid://dq56e3jf0ggar"]
+
+[ext_resource type="Script" path="res://gd/game/mw/MWorldMainMenu.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://dymnnqf52ron8" path="res://resource/illustration/main_menu_background.png" id="3"]
+[ext_resource type="PackedScene" uid="uid://cux0kegkjnnfo" path="res://tscn/baseModule/button/StartInterfaceButton.tscn" id="4"]
+[ext_resource type="Texture2D" uid="uid://ekk31k71p6yy" path="res://resource/illustration/main_menu_background_defeat.png" id="5"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="6"]
+[ext_resource type="PackedScene" uid="uid://d1to7atmij0n3" path="res://tscn/baseModule/LabelTitle.tscn" id="7"]
+
+[sub_resource type="Animation" id="Animation_38i5p"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Background:position:y")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [-574.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("BackgroundDefeat:position:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [-574.0]
+}
+
+[sub_resource type="Animation" id="Animation_lxe65"]
+resource_name = "hide"
+length = 0.3
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Background:position:y")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.3),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-56.0, -80.0, -574.0]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"values": [{
+"args": [false],
+"method": &"button_enable"
+}, {
+"args": [],
+"method": &"hide"
+}]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("BackgroundDefeat:position:y")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.05, 0.3),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-56.0, -80.0, -574.0]
+}
+
+[sub_resource type="Animation" id="Animation_mon7m"]
+resource_name = "show"
+length = 0.4
+step = 0.05
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Background:position:y")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.4),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-574.0, -36.0, -56.0]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0.4),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [true],
+"method": &"button_enable"
+}]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("BackgroundDefeat:position:y")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.3, 0.4),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-574.0, -36.0, -56.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_hnx43"]
+_data = {
+"RESET": SubResource("Animation_38i5p"),
+"hide": SubResource("Animation_lxe65"),
+"show": SubResource("Animation_mon7m")
+}
+
+[node name="MWorldMainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Background" parent="." instance=ExtResource("2")]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -132.0
+offset_top = -574.0
+offset_right = 132.0
+offset_bottom = 0.0
+grow_horizontal = 2
+texture = ExtResource("3")
+expand_mode = 0
+
+[node name="ButtonRoot" type="Control" parent="Background"]
+layout_mode = 1
+anchors_preset = 0
+
+[node name="BackButton" parent="Background/ButtonRoot" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 238.0
+offset_right = 260.0
+offset_bottom = 294.0
+content = "返回游戏"
+
+[node name="QuickSaveButton" parent="Background/ButtonRoot" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 328.0
+offset_right = 260.0
+offset_bottom = 384.0
+content = "保存游戏"
+
+[node name="SettingsButton" parent="Background/ButtonRoot" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 418.0
+offset_right = 260.0
+offset_bottom = 474.0
+content = "游戏设置"
+
+[node name="BackMainMenuButton" parent="Background/ButtonRoot" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 508.0
+offset_right = 260.0
+offset_bottom = 564.0
+content = "返回主菜单"
+
+[node name="BackgroundDefeat" parent="." instance=ExtResource("2")]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -132.0
+offset_top = -574.0
+offset_right = 132.0
+offset_bottom = 0.0
+grow_horizontal = 2
+texture = ExtResource("5")
+expand_mode = 0
+
+[node name="DefeatTip" parent="BackgroundDefeat" instance=ExtResource("6")]
+visible = false
+self_modulate = Color(0.243137, 0.152941, 0.137255, 1)
+layout_mode = 0
+offset_left = 20.0
+offset_top = 246.0
+offset_right = 244.0
+offset_bottom = 278.0
+text = "你的部队已全军覆没"
+horizontal_alignment = 1
+
+[node name="DefeatTip2" parent="BackgroundDefeat" instance=ExtResource("7")]
+self_modulate = Color(0.243137, 0.152941, 0.137255, 1)
+layout_mode = 0
+offset_left = 28.0
+offset_top = 238.0
+offset_right = 236.0
+offset_bottom = 286.0
+text = "你的部队已全军覆没"
+horizontal_alignment = 1
+
+[node name="ButtonRoot" type="Control" parent="BackgroundDefeat"]
+layout_mode = 1
+anchors_preset = 0
+
+[node name="QuickLoadButton" parent="BackgroundDefeat/ButtonRoot" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 328.0
+offset_right = 260.0
+offset_bottom = 384.0
+content = "读取最近存档"
+
+[node name="BackMainMenuButton" parent="BackgroundDefeat/ButtonRoot" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 418.0
+offset_right = 260.0
+offset_bottom = 474.0
+content = "返回主菜单"
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_hnx43")
+}
+
+[connection signal="pressed" from="Background/ButtonRoot/BackButton" to="." method="_on_back_button_pressed"]
+[connection signal="pressed" from="Background/ButtonRoot/QuickSaveButton" to="." method="_on_quick_save_button_pressed"]
+[connection signal="pressed" from="Background/ButtonRoot/SettingsButton" to="." method="_on_settings_button_pressed"]
+[connection signal="pressed" from="Background/ButtonRoot/BackMainMenuButton" to="." method="_on_back_main_menu_button_pressed"]
+[connection signal="pressed" from="BackgroundDefeat/ButtonRoot/QuickLoadButton" to="." method="_on_quick_load_button_pressed"]
+[connection signal="pressed" from="BackgroundDefeat/ButtonRoot/BackMainMenuButton" to="." method="_on_back_main_menu_button_pressed"]

@@ -1,0 +1,208 @@
+[gd_scene load_steps=20 format=3 uid="uid://d4lqhovgjfbwh"]
+
+[ext_resource type="Script" path="res://gd/game/interface/soldier/EquipmentInfoAndTransferFuncInterface.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://nkrbps501mwa" path="res://tscn/game/interface/base/BIBackground0002.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://d4b0wryk62hos" path="res://tscn/game/interface/soldier/SoldierEquipmentAdjustedInterface.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://cr56pc4ki0bnt" path="res://tscn/baseModule/NumBackground.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="5"]
+[ext_resource type="Texture2D" uid="uid://nrs2nb7g0hcg" path="res://resource/interface/button_background.png" id="6"]
+[ext_resource type="PackedScene" uid="uid://bd1rvknq7srtu" path="res://tscn/game/interface/base/BoxLine.tscn" id="7"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="8"]
+[ext_resource type="PackedScene" uid="uid://clofh75yrr124" path="res://tscn/baseModule/button/IconTextButton.tscn" id="9"]
+[ext_resource type="Texture2D" uid="uid://brs3rfrnvjbnv" path="res://resource/icon/smallIcon/to_right_icon_n.png" id="10"]
+[ext_resource type="PackedScene" uid="uid://ds7eayj2komvf" path="res://tscn/game/interface/ws/SplitTool.tscn" id="11"]
+[ext_resource type="PackedScene" uid="uid://3umhi88e31qi" path="res://tscn/baseModule/button/CommonButton.tscn" id="12"]
+[ext_resource type="Texture2D" uid="uid://dtcg7xvvauhkx" path="res://resource/icon/smallIcon/to_right_icon_26.png" id="13"]
+[ext_resource type="Texture2D" uid="uid://s5we65ljsbp5" path="res://resource/icon/smallIcon/to_right_icon_10.png" id="14"]
+[ext_resource type="Texture2D" uid="uid://bntrtedne0ckk" path="res://resource/icon/smallIcon/to_right_icon_all.png" id="15"]
+[ext_resource type="Texture2D" uid="uid://dvr8vtw7o50jf" path="res://resource/icon/smallIcon/to_left_icon_n.png" id="16"]
+[ext_resource type="Texture2D" uid="uid://bdbbn3mc3nvih" path="res://resource/icon/smallIcon/to_left_icon_26.png" id="17"]
+[ext_resource type="Texture2D" uid="uid://d38n8wdy21unu" path="res://resource/icon/smallIcon/to_left_icon_10.png" id="18"]
+[ext_resource type="Texture2D" uid="uid://cl175d07dxc7n" path="res://resource/icon/smallIcon/to_left_icon_all.png" id="19"]
+
+[node name="EquipmentInfoAndTransferFuncInterface" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Background" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="BIBackground" parent="Background" instance=ExtResource("2")]
+layout_mode = 0
+offset_right = 424.0
+offset_bottom = 672.0
+
+[node name="SoldierEquipmentAdjustedInterface" parent="." instance=ExtResource("3")]
+offset_left = 32.0
+offset_top = 32.0
+offset_right = 32.0
+offset_bottom = 32.0
+
+[node name="SoliderCount" parent="SoldierEquipmentAdjustedInterface" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 248.0
+offset_top = 228.0
+offset_right = 288.0
+offset_bottom = 272.0
+
+[node name="FuncArea" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 32.0
+offset_top = 328.0
+offset_right = 32.0
+offset_bottom = 328.0
+mouse_filter = 2
+
+[node name="Background" parent="FuncArea" instance=ExtResource("5")]
+layout_mode = 0
+offset_right = 360.0
+offset_bottom = 72.0
+texture = ExtResource("6")
+
+[node name="ToRightRoot" type="Control" parent="FuncArea"]
+visible = false
+layout_mode = 1
+anchors_preset = 0
+
+[node name="SplitToolRoot" parent="FuncArea/ToRightRoot" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = -8.0
+offset_top = 104.0
+offset_right = 368.0
+offset_bottom = 304.0
+mid_width = 200
+
+[node name="Title" parent="FuncArea/ToRightRoot/SplitToolRoot" instance=ExtResource("8")]
+layout_mode = 0
+offset_top = -16.0
+offset_right = 376.0
+offset_bottom = 16.0
+text = "自定义转移数量"
+horizontal_alignment = 1
+
+[node name="ToRightNButton" parent="FuncArea/ToRightRoot/SplitToolRoot" instance=ExtResource("9")]
+layout_mode = 1
+offset_left = 80.0
+offset_top = 112.0
+offset_right = 296.0
+offset_bottom = 184.0
+cicon = ExtResource("10")
+ctext = "转移100个士兵"
+
+[node name="ToRightSplitTool" parent="FuncArea/ToRightRoot/SplitToolRoot" instance=ExtResource("11")]
+offset_left = 16.0
+offset_top = 32.0
+offset_right = 16.0
+offset_bottom = 32.0
+length = 344
+is_show_connect_line = false
+allow_zero = true
+bar1_color = Color(0.27451, 0.607843, 0.470588, 1)
+bar2_color = Color(0.741176, 0.741176, 0.741176, 0)
+
+[node name="HBoxContainer" type="HBoxContainer" parent="FuncArea/ToRightRoot"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 4.0
+offset_right = 224.0
+offset_bottom = 68.0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="ToRight1Button" parent="FuncArea/ToRightRoot/HBoxContainer" instance=ExtResource("12")]
+layout_mode = 2
+icon = ExtResource("13")
+tip = "转移1个"
+custom_tip_position = true
+tip_positon = Vector2(32, 70)
+
+[node name="ToRight10Button" parent="FuncArea/ToRightRoot/HBoxContainer" instance=ExtResource("12")]
+layout_mode = 2
+icon = ExtResource("14")
+tip = "转移10个"
+custom_tip_position = true
+tip_positon = Vector2(32, 70)
+
+[node name="ToRightAllButton" parent="FuncArea/ToRightRoot/HBoxContainer" instance=ExtResource("12")]
+layout_mode = 2
+icon = ExtResource("15")
+tip = "转移所有"
+custom_tip_position = true
+tip_positon = Vector2(32, 70)
+
+[node name="ToLeftRoot" type="Control" parent="FuncArea"]
+layout_mode = 1
+anchors_preset = 0
+
+[node name="SplitToolRoot" parent="FuncArea/ToLeftRoot" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = -8.0
+offset_top = 104.0
+offset_right = 368.0
+offset_bottom = 304.0
+mid_width = 200
+
+[node name="Title" parent="FuncArea/ToLeftRoot/SplitToolRoot" instance=ExtResource("8")]
+layout_mode = 0
+offset_top = -16.0
+offset_right = 376.0
+offset_bottom = 16.0
+text = "自定义转移数量"
+horizontal_alignment = 1
+
+[node name="ToLeftNButton" parent="FuncArea/ToLeftRoot/SplitToolRoot" instance=ExtResource("9")]
+layout_mode = 1
+offset_left = 80.0
+offset_top = 112.0
+offset_right = 296.0
+offset_bottom = 184.0
+cicon = ExtResource("16")
+ctext = "转移100个士兵"
+
+[node name="ToLeftSplitTool" parent="FuncArea/ToLeftRoot/SplitToolRoot" instance=ExtResource("11")]
+offset_left = 16.0
+offset_top = 32.0
+offset_right = 16.0
+offset_bottom = 32.0
+length = 344
+is_show_connect_line = false
+allow_zero = true
+bar1_color = Color(0.27451, 0.607843, 0.470588, 1)
+bar2_color = Color(0.741176, 0.741176, 0.741176, 0)
+
+[node name="HBoxContainer" type="HBoxContainer" parent="FuncArea/ToLeftRoot"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 4.0
+offset_right = 352.0
+offset_bottom = 68.0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="ToLeft1Button" parent="FuncArea/ToLeftRoot/HBoxContainer" instance=ExtResource("12")]
+layout_mode = 2
+icon = ExtResource("17")
+
+[node name="ToLeft10Button" parent="FuncArea/ToLeftRoot/HBoxContainer" instance=ExtResource("12")]
+layout_mode = 2
+icon = ExtResource("18")
+
+[node name="ToLeftAllButton" parent="FuncArea/ToLeftRoot/HBoxContainer" instance=ExtResource("12")]
+layout_mode = 2
+icon = ExtResource("19")
+
+[connection signal="custom_pressed" from="FuncArea/ToRightRoot/SplitToolRoot/ToRightNButton" to="." method="_on_to_right_n_button_custom_pressed"]
+[connection signal="first_num_change_sign" from="FuncArea/ToRightRoot/SplitToolRoot/ToRightSplitTool" to="." method="_on_to_right_split_tool_first_num_change_sign"]
+[connection signal="custom_pressed" from="FuncArea/ToRightRoot/HBoxContainer/ToRight1Button" to="." method="_on_to_right_1_button_custom_pressed"]
+[connection signal="custom_pressed" from="FuncArea/ToRightRoot/HBoxContainer/ToRight10Button" to="." method="_on_to_right_10_button_custom_pressed"]
+[connection signal="custom_pressed" from="FuncArea/ToRightRoot/HBoxContainer/ToRightAllButton" to="." method="_on_to_right_all_button_custom_pressed"]
+[connection signal="custom_pressed" from="FuncArea/ToLeftRoot/SplitToolRoot/ToLeftNButton" to="." method="_on_to_left_n_button_custom_pressed"]
+[connection signal="first_num_change_sign" from="FuncArea/ToLeftRoot/SplitToolRoot/ToLeftSplitTool" to="." method="_on_to_left_split_tool_first_num_change_sign"]
+[connection signal="custom_pressed" from="FuncArea/ToLeftRoot/HBoxContainer/ToLeft1Button" to="." method="_on_to_left_1_button_custom_pressed"]
+[connection signal="custom_pressed" from="FuncArea/ToLeftRoot/HBoxContainer/ToLeft10Button" to="." method="_on_to_left_10_button_custom_pressed"]
+[connection signal="custom_pressed" from="FuncArea/ToLeftRoot/HBoxContainer/ToLeftAllButton" to="." method="_on_to_left_all_button_custom_pressed"]

@@ -1,0 +1,15 @@
+[gd_scene load_steps=4 format=3 uid="uid://cmet0i880mlgf"]
+
+[ext_resource type="PackedScene" uid="uid://d3ds48u1dq04v" path="res://tscn/game/soldier/MWTeam.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamMerchantConvoy.gd" id="2"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_1cev2"]
+resource_local_to_scene = true
+radius = 150.0
+
+[node name="MWTeamMerchantConvoy" instance=ExtResource("1")]
+script = ExtResource("2")
+is_danger = false
+
+[node name="CollisionShape2D" parent="AreaRoot/CheckArea" index="0"]
+shape = SubResource("CircleShape2D_1cev2")

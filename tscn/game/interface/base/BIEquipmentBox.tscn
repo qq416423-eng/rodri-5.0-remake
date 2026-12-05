@@ -1,0 +1,25 @@
+[gd_scene load_steps=7 format=3 uid="uid://cn76rsn15ac2a"]
+
+[ext_resource type="PackedScene" uid="uid://cm00p2d4otdxr" path="res://tscn/baseModule/BaseSelectButton.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://bransgm25pn0s" path="res://resource/baseUI/equipment_box_f.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://dbrqggu2qtmgd" path="res://resource/baseUI/equipment_box_c.png" id="3"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_42cfq"]
+texture = ExtResource("2")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_y0wh2"]
+texture = ExtResource("2")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_bsrex"]
+texture = ExtResource("3")
+
+[node name="BIEquipmentBox" instance=ExtResource("1")]
+offset_right = 64.0
+offset_bottom = 64.0
+theme_override_styles/hover = SubResource("StyleBoxTexture_42cfq")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_y0wh2")
+theme_override_styles/normal = SubResource("StyleBoxTexture_bsrex")
+
+[node name="SelectEffect" parent="." index="0"]
+offset_right = 64.0
+offset_bottom = 64.0

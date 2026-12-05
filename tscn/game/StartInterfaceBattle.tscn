@@ -1,0 +1,27 @@
+[gd_scene load_steps=3 format=3 uid="uid://ce0512bofgibv"]
+
+[ext_resource type="Script" path="res://gd/game/StartInterfaceBattle.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://xyav4h1wjslv" path="res://tscn/game/BattleScene.tscn" id="2"]
+
+[node name="StartInterfaceBattle" type="Node2D"]
+script = ExtResource("1")
+team_money = 8500
+
+[node name="BattleScene" parent="." instance=ExtResource("2")]
+is_test = true
+init_army_distance = 1600
+hide_module = true
+init_camera_offset_x = -64
+init_allow_control = false
+init_camera_slow_move = true
+player_charge_wait_time = 7
+hide_soldier_choose_effect = true
+init_zoom = 0.7
+random_day_or_night = true
+play_draw_sword_sound = false
+scene_mode = 1
+scene_mode_use_player_config = false
+is_show_back_to_main_menu_button = true
+is_battle_unit_limit = false
+
+[connection signal="back_to_main_menu_sign" from="BattleScene" to="." method="_on_battle_scene_back_to_main_menu_sign"]

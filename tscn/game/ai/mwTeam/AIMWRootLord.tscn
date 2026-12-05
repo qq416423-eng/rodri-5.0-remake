@@ -1,0 +1,16 @@
+[gd_scene load_steps=5 format=3 uid="uid://l3f1ng1oid6"]
+
+[ext_resource type="Script" path="res://gd/game/ai/mwTeam/AIMWRootLord.gd" id="1"]
+[ext_resource type="Script" path="res://addons/ambt/node/BTSelectorComposite.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://c3p6hmd40ypjj" path="res://tscn/game/ai/mwTeam/part/AIMWCheckAndHandleReplenish.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://wgmmu1g8xeoj" path="res://tscn/game/ai/mwTeam/part/AIMWPatrol.tscn" id="4"]
+
+[node name="AIMWRootLord" type="Node"]
+script = ExtResource("1")
+
+[node name="BTSelectorComposite" type="Node" parent="."]
+script = ExtResource("2")
+
+[node name="AIMWCheckAndHandleReplenishFood" parent="BTSelectorComposite" instance=ExtResource("3")]
+
+[node name="AIMWPatrol" parent="BTSelectorComposite" instance=ExtResource("4")]

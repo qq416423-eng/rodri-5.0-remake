@@ -1,0 +1,315 @@
+[gd_scene load_steps=12 format=3 uid="uid://buy861eqa5imb"]
+
+[ext_resource type="Script" path="res://gd/game/interface/ws/BattleSceneTransition.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://c0uf5b62olvnh" path="res://tscn/game/interface/ws/SceneTransitionAni.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://e05o1g2xhy5u" path="res://tscn/game/interface/ws/BattleInfoBox.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://clbl3t61uswn1" path="res://tscn/baseModule/BaseControl.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://t4lswmf3rp6s" path="res://tscn/common/Tip.tscn" id="5"]
+
+[sub_resource type="Animation" id="Animation_jmqyi"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Title2:modulate:a")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Title:modulate:a")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [1.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Title2:position")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector2(-384, 0)]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Title2:position:x")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [-384.0]
+}
+
+[sub_resource type="Animation" id="Animation_eliec"]
+resource_name = "title_ani"
+length = 1.2
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Title2:modulate:a")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.7, 1),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.0, 0.0, 1.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Title:modulate:a")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.7, 1),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [1.0, 1.0, 0.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Title2:position:x")
+tracks/2/interp = 2
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.7, 1.2),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [-448.0, -448.0, -704.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_03huq"]
+_data = {
+"RESET": SubResource("Animation_jmqyi"),
+"title_ani": SubResource("Animation_eliec")
+}
+
+[sub_resource type="Animation" id="Animation_k3uvk"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("BattleInfoBox:modulate:a")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [1.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("TitleRoot:modulate:a")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [1.0]
+}
+
+[sub_resource type="Animation" id="Animation_wypy5"]
+resource_name = "show_info"
+length = 3.2
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("BattleInfoBox:modulate:a")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5, 2.7, 3.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.0, 1.0, 1.0, 0.0]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(2.7),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"play_fade_in"
+}]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("TitleRoot:modulate:a")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.5, 2.7, 3.2),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [0.0, 1.0, 1.0, 0.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_sl7ij"]
+_data = {
+"RESET": SubResource("Animation_k3uvk"),
+"show_info": SubResource("Animation_wypy5")
+}
+
+[node name="BattleSceneTransition" type="CanvasLayer"]
+script = ExtResource("1")
+
+[node name="SceneTransitionAni" parent="." instance=ExtResource("2")]
+
+[node name="BattleInfoBox" parent="." instance=ExtResource("3")]
+offset_top = 48.0
+offset_bottom = 48.0
+
+[node name="TitleRoot" parent="." instance=ExtResource("4")]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_top = -320.0
+offset_bottom = -320.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SingleRoundInfoRoot" parent="TitleRoot" instance=ExtResource("4")]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+grow_horizontal = 2
+
+[node name="Title" parent="TitleRoot/SingleRoundInfoRoot" instance=ExtResource("5")]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -704.0
+offset_right = 704.0
+grow_horizontal = 2
+text = "准备战斗"
+
+[node name="TotalNopInfo" parent="TitleRoot/SingleRoundInfoRoot" instance=ExtResource("5")]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -704.0
+offset_top = 104.0
+offset_right = 1643.0
+offset_bottom = 211.0
+grow_horizontal = 2
+scale = Vector2(0.6, 0.6)
+text = "XX 总人数 XX"
+
+[node name="MultRoundInfoRoot" parent="TitleRoot" instance=ExtResource("4")]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+grow_horizontal = 2
+
+[node name="Title" parent="TitleRoot/MultRoundInfoRoot" instance=ExtResource("5")]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -704.0
+offset_right = 704.0
+grow_horizontal = 2
+text = "准备战斗"
+
+[node name="Title2" parent="TitleRoot/MultRoundInfoRoot" instance=ExtResource("5")]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -384.0
+offset_right = 1024.0
+grow_horizontal = 2
+text = "第 1 回合"
+
+[node name="TotalNopInfo" parent="TitleRoot/MultRoundInfoRoot" instance=ExtResource("5")]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -704.0
+offset_top = 104.0
+offset_right = 1643.0
+offset_bottom = 211.0
+grow_horizontal = 2
+scale = Vector2(0.6, 0.6)
+text = "XX 总人数 XX"
+
+[node name="RoundNopInfo" parent="TitleRoot/MultRoundInfoRoot" instance=ExtResource("5")]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -704.0
+offset_top = 152.0
+offset_right = 1643.0
+offset_bottom = 259.0
+grow_horizontal = 2
+scale = Vector2(0.6, 0.6)
+text = "XX 本回合人数 XX"
+
+[node name="TotalAndRoundNopInfo" parent="TitleRoot/MultRoundInfoRoot" instance=ExtResource("5")]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -704.0
+offset_top = 104.0
+offset_right = 1643.0
+offset_bottom = 211.0
+grow_horizontal = 2
+scale = Vector2(0.6, 0.6)
+text = "XX 本回合人数/总人数 XX"
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="TitleRoot/MultRoundInfoRoot"]
+libraries = {
+"": SubResource("AnimationLibrary_03huq")
+}
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+process_mode = 3
+libraries = {
+"": SubResource("AnimationLibrary_sl7ij")
+}
+
+[connection signal="fade_in_ani_finish_sign" from="SceneTransitionAni" to="." method="_on_scene_transition_ani_fade_in_ani_finish_sign"]
+[connection signal="fade_out_ani_finish_sign" from="SceneTransitionAni" to="." method="_on_scene_transition_ani_fade_out_ani_finish_sign"]

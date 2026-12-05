@@ -1,0 +1,17 @@
+[gd_scene load_steps=5 format=3 uid="uid://he06c582eeuc"]
+
+[ext_resource type="Shader" path="res://gd/game/common/PathLine.gdshader" id="1"]
+[ext_resource type="Texture2D" uid="uid://cxml47740ii0j" path="res://resource/other/path_line.png" id="2"]
+[ext_resource type="Script" path="res://gd/game/common/PathLine.gd" id="3"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_m7gvs"]
+shader = ExtResource("1")
+shader_parameter/scrolling_speed = 1.0
+
+[node name="PathLine" type="Line2D"]
+material = SubResource("ShaderMaterial_m7gvs")
+points = PackedVector2Array(0, 0, 192, 0, 192, 192)
+texture = ExtResource("2")
+texture_mode = 1
+joint_mode = 2
+script = ExtResource("3")

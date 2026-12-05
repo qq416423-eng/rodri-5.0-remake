@@ -1,0 +1,10 @@
+[gd_resource type="Theme" load_steps=3 format=3 uid="uid://lkpvpjnml427"]
+
+[ext_resource type="FontFile" uid="uid://m8a4b85y68dp" path="res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf" id="1"]
+
+[sub_resource type="StyleBoxLine" id="StyleBoxLine_wdku2"]
+
+[resource]
+default_font = ExtResource("1")
+default_font_size = 18
+VScrollBar/styles/scroll = SubResource("StyleBoxLine_wdku2")

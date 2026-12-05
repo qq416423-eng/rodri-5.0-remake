@@ -1,0 +1,28 @@
+[gd_scene load_steps=7 format=3 uid="uid://bq1kg7vj2ddwk"]
+
+[ext_resource type="Script" path="res://gd/game/ai/mwTeam/AIMWRootTrade.gd" id="1"]
+[ext_resource type="Script" path="res://addons/ambt/node/BTSequenceComposite.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://dhc5t04iyc3xm" path="res://tscn/game/ai/mwTeam/part/AIMWMoveOrFleeOrPursueShow.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://bb5b6gjiw357v" path="res://tscn/game/ai/mwTeam/part/AIMWTrade.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://dqo4grf1wphks" path="res://tscn/game/ai/mwTeam/part/AIMWTradeRecycle.tscn" id="5"]
+[ext_resource type="PackedScene" uid="uid://d0ew61iwj4taq" path="res://tscn/game/ai/mwTeam/part/AIMWDisappear.tscn" id="6"]
+
+[node name="AIMWRootTrade" type="Node"]
+script = ExtResource("1")
+
+[node name="BTSequenceComposite" type="Node" parent="."]
+script = ExtResource("2")
+
+[node name="AIMWMoveAndDetect" parent="BTSequenceComposite" instance=ExtResource("3")]
+status_remark = "前往交易地"
+allow_pursue = false
+
+[node name="AIMWTrade" parent="BTSequenceComposite" instance=ExtResource("4")]
+
+[node name="AIMWMoveAndDetect2" parent="BTSequenceComposite" instance=ExtResource("3")]
+status_remark = "返回始发地"
+allow_pursue = false
+
+[node name="AIMWTradeRecycle" parent="BTSequenceComposite" instance=ExtResource("5")]
+
+[node name="AIMWDisappear" parent="BTSequenceComposite" instance=ExtResource("6")]

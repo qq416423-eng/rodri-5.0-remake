@@ -1,0 +1,69 @@
+[gd_scene load_steps=15 format=3 uid="uid://clofh75yrr124"]
+
+[ext_resource type="PackedScene" uid="uid://dua55mk5w5g34" path="res://tscn/baseModule/BaseButton.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://by6tfpfcnqpk4" path="res://resource/baseUI/button_0001_d.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://l5672bsfr41g" path="res://resource/baseUI/button_0001_f.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://8q8ktemdfghy" path="res://resource/baseUI/button_0001_p.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://tqgkgrtcvoyu" path="res://resource/baseUI/button_0001.png" id="5"]
+[ext_resource type="Script" path="res://gd/baseModule/button/IconTextButton.gd" id="6"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="7"]
+[ext_resource type="Texture2D" uid="uid://bmu80dpmpct7d" path="res://resource/icon/smallIcon/message_success_icon_24.png" id="8"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="9"]
+[ext_resource type="Theme" uid="uid://lkpvpjnml427" path="res://tres/fontTheme/font_3.tres" id="10"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_h1vf2"]
+texture = ExtResource("2")
+texture_margin_left = 14.0
+texture_margin_top = 14.0
+texture_margin_right = 14.0
+texture_margin_bottom = 16.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_v7dpx"]
+texture = ExtResource("3")
+texture_margin_left = 14.0
+texture_margin_top = 14.0
+texture_margin_right = 14.0
+texture_margin_bottom = 16.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_ng7wt"]
+texture = ExtResource("4")
+texture_margin_left = 14.0
+texture_margin_top = 14.0
+texture_margin_right = 14.0
+texture_margin_bottom = 16.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_dx6hq"]
+texture = ExtResource("5")
+texture_margin_left = 14.0
+texture_margin_top = 14.0
+texture_margin_right = 14.0
+texture_margin_bottom = 16.0
+
+[node name="IconTextButton" instance=ExtResource("1")]
+offset_bottom = 56.0
+focus_mode = 0
+theme_override_styles/disabled = SubResource("StyleBoxTexture_h1vf2")
+theme_override_styles/hover = SubResource("StyleBoxTexture_v7dpx")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_ng7wt")
+theme_override_styles/normal = SubResource("StyleBoxTexture_dx6hq")
+script = ExtResource("6")
+
+[node name="Icon" parent="." index="0" instance=ExtResource("7")]
+layout_mode = 2
+offset_left = 10.0
+offset_right = 50.0
+offset_bottom = 56.0
+texture = ExtResource("8")
+stretch_mode = 3
+
+[node name="Text" parent="." index="1" instance=ExtResource("9")]
+layout_mode = 2
+offset_left = 24.0
+offset_right = 136.0
+offset_bottom = 56.0
+theme = ExtResource("10")
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[connection signal="pressed" from="." to="." method="_on_pressed"]

@@ -1,0 +1,122 @@
+[gd_scene load_steps=9 format=3 uid="uid://dytcepij14ujw"]
+
+[ext_resource type="Script" path="res://gd/game/interface/ws/LocationEnterInterface.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://nkrbps501mwa" path="res://tscn/game/interface/base/BIBackground0002.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://ckay82s4ysrer" path="res://tscn/baseModule/BorderButtonM.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://co4txpfx6l0xb" path="res://tscn/game/mwBuild/LocationInfoPanel.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://bc46atgcukb6p" path="res://tscn/game/mwBuild/LocationBuildSummaryList.tscn" id="5"]
+[ext_resource type="PackedScene" uid="uid://baebc6gddampb" path="res://tscn/game/interface/button/MenuButtonM.tscn" id="6"]
+[ext_resource type="Texture2D" uid="uid://df4sudntb8rl" path="res://resource/icon/build_icon_40.png" id="7"]
+[ext_resource type="PackedScene" uid="uid://ejowu8sh3jlk" path="res://tscn/game/mwBuild/LocationBuildInterface.tscn" id="8"]
+
+[node name="LocationEnterInterface" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Background" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="BIBackground" parent="Background" instance=ExtResource("2")]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -688.0
+offset_top = -336.0
+offset_right = 600.0
+offset_bottom = 336.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ButtonRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 600.0
+offset_top = 24.0
+offset_right = 600.0
+offset_bottom = 24.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="CloseButton" parent="ButtonRoot" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = -4.0
+offset_top = 198.0
+offset_right = 72.0
+offset_bottom = 286.0
+
+[node name="PlatformRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="InfoRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="LocationInfoPanel" parent="InfoRoot" instance=ExtResource("4")]
+offset_left = -680.0
+offset_top = -344.0
+offset_right = -680.0
+offset_bottom = -344.0
+
+[node name="LocationBuildSummaryList" parent="InfoRoot" instance=ExtResource("5")]
+offset_left = -580.0
+offset_top = 62.0
+offset_right = -580.0
+offset_bottom = 62.0
+
+[node name="BuildButton" parent="InfoRoot" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = -664.0
+offset_top = 48.0
+offset_right = -576.0
+offset_bottom = 156.0
+icon = ExtResource("7")
+
+[node name="FullScreenInterfaceRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="LocationBuildInterface" parent="FullScreenInterfaceRoot" instance=ExtResource("8")]
+visible = false
+layout_mode = 1
+
+[connection signal="pressed" from="ButtonRoot/CloseButton" to="." method="_on_close_button_pressed"]
+[connection signal="pressed" from="InfoRoot/BuildButton" to="." method="_on_build_button_pressed"]
+[connection signal="close_page_sign" from="FullScreenInterfaceRoot/LocationBuildInterface" to="." method="_on_location_build_interface_close_page_sign"]

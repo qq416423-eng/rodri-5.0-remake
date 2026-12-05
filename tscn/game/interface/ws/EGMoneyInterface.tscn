@@ -1,0 +1,47 @@
+[gd_scene load_steps=7 format=3 uid="uid://d1fwni3qttdf1"]
+
+[ext_resource type="Script" path="res://gd/game/interface/ws/EGMoneyInterface.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://bing4kt6w2mbc" path="res://tscn/game/interface/base/BIMessageDarkFrame.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="3"]
+[ext_resource type="Texture2D" uid="uid://dsr54acn85x6s" path="res://resource/icon/smallIcon/money_icon_16.png" id="4"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="5"]
+[ext_resource type="Theme" uid="uid://lkpvpjnml427" path="res://tres/fontTheme/font_3.tres" id="6"]
+
+[node name="EGMoneyInterface" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="BIMessageDarkFrame" parent="." instance=ExtResource("2")]
+layout_mode = 0
+offset_right = 224.0
+offset_bottom = 48.0
+
+[node name="HBoxContainer" type="HBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 8.0
+offset_right = 216.0
+offset_bottom = 48.0
+mouse_filter = 2
+alignment = 1
+
+[node name="MoneyIcon" parent="HBoxContainer" instance=ExtResource("3")]
+custom_minimum_size = Vector2(20, 16)
+layout_mode = 2
+texture = ExtResource("4")
+stretch_mode = 3
+
+[node name="BaseMoney" parent="HBoxContainer" instance=ExtResource("5")]
+layout_mode = 2
+theme = ExtResource("6")
+text = "0"
+vertical_alignment = 1
+
+[node name="ChangeMoney" parent="HBoxContainer" instance=ExtResource("5")]
+visible = false
+modulate = Color(0.258824, 0.741176, 0.254902, 1)
+layout_mode = 2
+theme = ExtResource("6")
+text = "(+500)"
+vertical_alignment = 1

@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3 uid="uid://bug7us3r5lsyt"]
+
+[ext_resource type="Texture2D" uid="uid://b2yjro1atkpp4" path="res://resource/mw/mwObject/mw_windmill.png" id="1"]
+
+[node name="MWObject" type="Node2D"]
+
+[node name="Body" type="Sprite2D" parent="."]
+position = Vector2(0, -32)
+texture = ExtResource("1")

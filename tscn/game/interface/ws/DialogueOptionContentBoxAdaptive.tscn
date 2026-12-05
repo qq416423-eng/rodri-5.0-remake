@@ -1,0 +1,33 @@
+[gd_scene load_steps=5 format=3 uid="uid://cghvum8fgabew"]
+
+[ext_resource type="Texture2D" uid="uid://1hf003jx23c5" path="res://resource/background/dialogue_option_content_background.png" id="1"]
+[ext_resource type="Script" path="res://gd/game/interface/ws/DialogueOptionContentBoxAdaptive.gd" id="2"]
+[ext_resource type="Theme" uid="uid://lkpvpjnml427" path="res://tres/fontTheme/font_3.tres" id="3"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_2n8sw"]
+texture = ExtResource("1")
+texture_margin_left = 24.0
+texture_margin_top = 20.0
+texture_margin_right = 22.0
+texture_margin_bottom = 24.0
+region_rect = Rect2(0, 0, 54, 46)
+
+[node name="DialogueOptionContentBoxAdaptive" type="PanelContainer"]
+offset_right = 320.0
+offset_bottom = 73.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxTexture_2n8sw")
+script = ExtResource("2")
+
+[node name="RichContent" type="RichTextLabel" parent="."]
+custom_minimum_size = Vector2(272, 0)
+layout_mode = 2
+theme = ExtResource("3")
+theme_override_colors/default_color = Color(0.243137, 0.152941, 0.137255, 1)
+theme_override_constants/line_separation = 8
+theme_override_font_sizes/normal_font_size = 20
+bbcode_enabled = true
+text = "[center][color=#ff9900]Dialogue Option[/color][/center]"
+fit_content = true
+scroll_active = false
+autowrap_mode = 1

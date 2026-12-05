@@ -1,0 +1,425 @@
+[gd_scene load_steps=50 format=3 uid="uid://cce1lg0rhs4i8"]
+
+[ext_resource type="Script" path="res://gd/game/interface/soldier/GoodsBox.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cm00p2d4otdxr" path="res://tscn/baseModule/BaseSelectButton.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://bmxa5l52emotq" path="res://resource/baseUI/button/common_button3_f.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://xbole5mxf6w1" path="res://resource/baseUI/button/common_button3_p.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://mx333npe5tif" path="res://resource/baseUI/button/common_button3.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://bjtwwoc7h4mas" path="res://resource/effect/goods_box_effect.png" id="6"]
+[ext_resource type="PackedScene" uid="uid://b4opivsqx84qd" path="res://tscn/baseModule/button/BaseNinePic.tscn" id="7"]
+[ext_resource type="Texture2D" uid="uid://b8ur23yky8nmb" path="res://resource/interface/goods_box_qulity_effect.png" id="8"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="9"]
+[ext_resource type="Texture2D" uid="uid://ciug33qo4poay" path="res://resource/bs/soldierPart/armour/cover/armour_0001.png" id="10"]
+[ext_resource type="Texture2D" uid="uid://du0f6rmgp8w8e" path="res://resource/icon/smallIcon/quality_icon_10.png" id="11"]
+[ext_resource type="Texture2D" uid="uid://cjq3wkh81l2n" path="res://resource/icon/smallIcon/new_goods_tag_icon_12.png" id="12"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="13"]
+[ext_resource type="Texture2D" uid="uid://d1vdr8123180c" path="res://resource/icon/smallIcon/money_icon_10_10.png" id="14"]
+[ext_resource type="Texture2D" uid="uid://bpvhq0og4lopx" path="res://resource/icon/smallIcon/count_icon_10_10.png" id="15"]
+[ext_resource type="Texture2D" uid="uid://p0ydem85c6ij" path="res://resource/baseUI/button/common_button3_s.png" id="16"]
+[ext_resource type="PackedScene" uid="uid://dpc7mu0u5tgct" path="res://tscn/baseModule/BaseTextureButtonIcon.tscn" id="17"]
+[ext_resource type="Texture2D" uid="uid://b3fq4wt2y3v7r" path="res://resource/button/to_right_button.png" id="18"]
+[ext_resource type="Texture2D" uid="uid://g1htdp3gqkrs" path="res://resource/button/to_right_button_p.png" id="19"]
+[ext_resource type="Texture2D" uid="uid://8drkoox5n4m5" path="res://resource/button/to_right_button_f.png" id="20"]
+[ext_resource type="Texture2D" uid="uid://blntjhxd4owfl" path="res://resource/icon/smallIcon/to_right_icon_16.png" id="21"]
+[ext_resource type="Texture2D" uid="uid://gqvtc70txpvp" path="res://resource/interface/goods_box_qulity_effect_0002.png" id="22"]
+[ext_resource type="Texture2D" uid="uid://cb8rnyt7smax3" path="res://resource/icon/smallIcon/lock_icon_20.png" id="23"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_12ksv"]
+texture = ExtResource("3")
+texture_margin_left = 6.0
+texture_margin_top = 6.0
+texture_margin_right = 6.0
+texture_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_sxmdy"]
+texture = ExtResource("4")
+texture_margin_left = 6.0
+texture_margin_top = 8.0
+texture_margin_right = 6.0
+texture_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_p8dp8"]
+texture = ExtResource("5")
+texture_margin_left = 6.0
+texture_margin_top = 6.0
+texture_margin_right = 6.0
+texture_margin_bottom = 8.0
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_y0vnn"]
+atlas = ExtResource("6")
+region = Rect2(0, 0, 180, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_a444i"]
+atlas = ExtResource("6")
+region = Rect2(180, 0, 180, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_r8sak"]
+atlas = ExtResource("6")
+region = Rect2(360, 0, 180, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_0jwuw"]
+atlas = ExtResource("6")
+region = Rect2(540, 0, 180, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_x7egh"]
+atlas = ExtResource("6")
+region = Rect2(720, 0, 180, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ybwi1"]
+atlas = ExtResource("6")
+region = Rect2(900, 0, 180, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2na5k"]
+atlas = ExtResource("6")
+region = Rect2(1080, 0, 180, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5b561"]
+atlas = ExtResource("6")
+region = Rect2(1260, 0, 180, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_f1mot"]
+atlas = ExtResource("6")
+region = Rect2(1440, 0, 180, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_q1unv"]
+atlas = ExtResource("6")
+region = Rect2(1620, 0, 180, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_lfbh8"]
+atlas = ExtResource("6")
+region = Rect2(1800, 0, 180, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_b77yh"]
+atlas = ExtResource("6")
+region = Rect2(1980, 0, 180, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_weo2l"]
+atlas = ExtResource("6")
+region = Rect2(2160, 0, 180, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qvbc0"]
+atlas = ExtResource("6")
+region = Rect2(2340, 0, 180, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_l125p"]
+atlas = ExtResource("6")
+region = Rect2(2520, 0, 180, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_unsy3"]
+atlas = ExtResource("6")
+region = Rect2(2700, 0, 180, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ftlkw"]
+atlas = ExtResource("6")
+region = Rect2(2880, 0, 180, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ttpv5"]
+atlas = ExtResource("6")
+region = Rect2(3060, 0, 180, 64)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_om4sn"]
+atlas = ExtResource("6")
+region = Rect2(3240, 0, 180, 64)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_r35c7"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_y0vnn")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_a444i")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r8sak")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_0jwuw")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_x7egh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ybwi1")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2na5k")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_5b561")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_f1mot")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_q1unv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_lfbh8")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_b77yh")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_weo2l")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qvbc0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_l125p")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_unsy3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ftlkw")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ttpv5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_om4sn")
+}],
+"loop": true,
+"name": &"show",
+"speed": 15.0
+}]
+
+[sub_resource type="Animation" id="Animation_pf45t"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Button:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_dueis"]
+resource_name = "new_tag"
+length = 0.3
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Button:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.2, 0.3),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(0.588235, 0.588235, 0.588235, 1), Color(0.784314, 0.784314, 0.784314, 1), Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_pg8ih"]
+_data = {
+"RESET": SubResource("Animation_pf45t"),
+"new_tag": SubResource("Animation_dueis")
+}
+
+[node name="GoodsRightBox" type="Control"]
+custom_minimum_size = Vector2(188, 72)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 188.0
+offset_bottom = 72.0
+mouse_filter = 2
+script = ExtResource("1")
+is_right = true
+
+[node name="Button" parent="." instance=ExtResource("2")]
+self_modulate = Color(0.329412, 0.431373, 0.478431, 1)
+layout_mode = 0
+offset_top = 2.0
+offset_right = 188.0
+offset_bottom = 74.0
+mouse_filter = 1
+theme_override_styles/hover = SubResource("StyleBoxTexture_12ksv")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_sxmdy")
+theme_override_styles/normal = SubResource("StyleBoxTexture_p8dp8")
+allow_repeat = true
+sound_type = 2
+
+[node name="Effect" type="AnimatedSprite2D" parent="."]
+visible = false
+position = Vector2(94, 36)
+sprite_frames = SubResource("SpriteFrames_r35c7")
+animation = &"show"
+autoplay = "show"
+
+[node name="Effect3" parent="." instance=ExtResource("7")]
+visible = false
+layout_mode = 0
+offset_left = 2.0
+offset_top = 12.0
+offset_right = 186.0
+offset_bottom = 60.0
+texture = ExtResource("8")
+patch_margin_left = 12
+patch_margin_top = 6
+patch_margin_right = 12
+patch_margin_bottom = 6
+
+[node name="CoverRoot" type="Control" parent="."]
+anchors_preset = 0
+offset_left = 26.0
+offset_top = 2.0
+offset_right = 26.0
+offset_bottom = 2.0
+mouse_filter = 2
+
+[node name="Cover" parent="CoverRoot" instance=ExtResource("9")]
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 58.0
+offset_bottom = 66.0
+texture = ExtResource("10")
+stretch_mode = 3
+
+[node name="QualityTag" parent="CoverRoot" instance=ExtResource("9")]
+visible = false
+layout_mode = 0
+offset_left = 10.0
+offset_top = 8.0
+offset_bottom = 8.0
+texture = ExtResource("11")
+
+[node name="NewTag" parent="CoverRoot" instance=ExtResource("9")]
+visible = false
+layout_mode = 0
+offset_left = 10.0
+offset_top = 50.0
+offset_bottom = 50.0
+texture = ExtResource("12")
+
+[node name="InfoRoot" type="Control" parent="."]
+anchors_preset = 0
+offset_left = 28.0
+offset_top = 2.0
+offset_right = 28.0
+offset_bottom = 2.0
+mouse_filter = 2
+
+[node name="Name" parent="InfoRoot" instance=ExtResource("13")]
+layout_mode = 0
+offset_left = 52.0
+offset_right = 156.0
+offset_bottom = 48.0
+theme_override_constants/line_spacing = 0
+text = "测试装备测试装备测试装备"
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="MoneyRoot" type="Control" parent="InfoRoot"]
+anchors_preset = 0
+offset_left = 56.0
+offset_top = 48.0
+offset_right = 56.0
+offset_bottom = 48.0
+mouse_filter = 2
+
+[node name="Icon" parent="InfoRoot/MoneyRoot" instance=ExtResource("9")]
+layout_mode = 0
+offset_top = -9.0
+offset_bottom = 23.0
+texture = ExtResource("14")
+stretch_mode = 3
+
+[node name="Value" parent="InfoRoot/MoneyRoot" instance=ExtResource("13")]
+layout_mode = 0
+offset_left = 12.0
+offset_top = -8.0
+offset_right = 70.0
+offset_bottom = 24.0
+theme_override_font_sizes/font_size = 14
+text = "20000"
+vertical_alignment = 1
+
+[node name="CountRoot" type="Control" parent="InfoRoot"]
+anchors_preset = 0
+offset_left = 112.0
+offset_top = 48.0
+offset_right = 112.0
+offset_bottom = 48.0
+mouse_filter = 2
+
+[node name="Icon" parent="InfoRoot/CountRoot" instance=ExtResource("9")]
+layout_mode = 0
+offset_top = -8.0
+offset_bottom = 24.0
+texture = ExtResource("15")
+stretch_mode = 3
+
+[node name="Value" parent="InfoRoot/CountRoot" instance=ExtResource("13")]
+layout_mode = 0
+offset_left = 12.0
+offset_top = -8.0
+offset_right = 70.0
+offset_bottom = 24.0
+theme_override_font_sizes/font_size = 15
+text = "999"
+vertical_alignment = 1
+
+[node name="SelectEffect" type="NinePatchRect" parent="."]
+visible = false
+layout_mode = 0
+offset_top = 2.0
+offset_right = 188.0
+offset_bottom = 74.0
+texture = ExtResource("16")
+region_rect = Rect2(0, 0, 26, 16)
+patch_margin_left = 8
+patch_margin_top = 6
+patch_margin_right = 8
+patch_margin_bottom = 10
+
+[node name="ExchangeButton" parent="." instance=ExtResource("17")]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 8.0
+scale = Vector2(-1, 1)
+mouse_filter = 1
+texture_normal = ExtResource("18")
+texture_pressed = ExtResource("19")
+texture_hover = ExtResource("20")
+icon = ExtResource("21")
+
+[node name="Effect4" parent="." instance=ExtResource("9")]
+layout_mode = 0
+offset_left = 186.0
+offset_top = -2.0
+offset_right = 202.0
+offset_bottom = 18.0
+scale = Vector2(-1, 1)
+texture = ExtResource("22")
+expand_mode = 0
+
+[node name="LockIcon" parent="." instance=ExtResource("9")]
+visible = false
+layout_mode = 0
+offset_left = 158.0
+offset_top = 6.0
+offset_right = 182.0
+offset_bottom = 62.0
+texture = ExtResource("23")
+stretch_mode = 3
+
+[node name="DetailShowPosition" type="Marker2D" parent="."]
+position = Vector2(188, 0)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_pg8ih")
+}
+
+[connection signal="b_pressed" from="Button" to="." method="_on_button_b_pressed"]
+[connection signal="custom_pressed" from="ExchangeButton" to="." method="_on_exchange_button_custom_pressed"]
+
+[editable path="Button"]

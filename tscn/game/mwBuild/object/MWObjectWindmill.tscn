@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3 uid="uid://ccol2l40vexeq"]
+
+[ext_resource type="PackedScene" uid="uid://bug7us3r5lsyt" path="res://tscn/game/mw/MWObject.tscn" id="1"]
+
+[node name="MWObjectWindmill" instance=ExtResource("1")]
+
+[node name="Body" parent="." index="0"]
+position = Vector2(0, -24)

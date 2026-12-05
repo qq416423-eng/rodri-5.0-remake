@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3 uid="uid://kpder4v55q6i"]
+
+[ext_resource type="PackedScene" uid="uid://dajqsxjwji6lf" path="res://tscn/game/interface/PartSelectButtonList.tscn" id="1"]
+
+[node name="PartSelectButtonListForScroll" instance=ExtResource("1")]
+mouse_filter = 2
+
+[node name="VBoxContainer" parent="." index="0"]
+offset_left = 64.0
+offset_right = 64.0
+mouse_filter = 2

@@ -1,0 +1,277 @@
+[gd_scene load_steps=13 format=3 uid="uid://cs5dbxpfrlvq6"]
+
+[ext_resource type="Script" path="res://gd/game/interface/button/UnitTypeSwitchButton.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://cqnaonhc8piwe" path="res://resource/button/unit_type_switch_button_background.png" id="3"]
+[ext_resource type="PackedScene" uid="uid://bct6pqli2iyph" path="res://tscn/baseModule/BaseTextureButton.tscn" id="4"]
+[ext_resource type="Texture2D" uid="uid://bi747ef4uwp4t" path="res://resource/button/unit_type_switch_button_icon1.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://dtle2ngswqk1d" path="res://resource/button/unit_type_switch_button_icon2.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://bkg3yvkjq2oxp" path="res://resource/button/unit_type_switch_button_icon3.png" id="7"]
+
+[sub_resource type="Animation" id="Animation_r7fl7"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Mask/Icon1:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [-6.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Mask/Icon2:position:x")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [52.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Mask/Icon3:position:x")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [110.0]
+}
+
+[sub_resource type="Animation" id="Animation_501b6"]
+resource_name = "change01"
+length = 0.3
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Mask/Icon1:position:x")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [-6.0, -64.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Mask/Icon2:position:x")
+tracks/1/interp = 2
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [52.0, -6.0]
+}
+tracks/2/type = "method"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath(".")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0.3),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [1],
+"method": &"_style_value_change_to"
+}]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Mask/Icon3:position:x")
+tracks/3/interp = 2
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [110.0, 110.0]
+}
+
+[sub_resource type="Animation" id="Animation_qp1g1"]
+resource_name = "change02"
+length = 0.3
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Mask/Icon1:position:x")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [110.0, 110.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Mask/Icon2:position:x")
+tracks/1/interp = 2
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [-6.0, -64.0]
+}
+tracks/2/type = "method"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath(".")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0.3),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [2],
+"method": &"_style_value_change_to"
+}]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Mask/Icon3:position:x")
+tracks/3/interp = 2
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [52.0, -6.0]
+}
+
+[sub_resource type="Animation" id="Animation_1n3ff"]
+resource_name = "change03"
+length = 0.3
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Mask/Icon1:position:x")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [52.0, -6.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Mask/Icon2:position:x")
+tracks/1/interp = 2
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [110.0, 110.0]
+}
+tracks/2/type = "method"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath(".")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0.3),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [0],
+"method": &"_style_value_change_to"
+}]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Mask/Icon3:position:x")
+tracks/3/interp = 2
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [-6.0, -64.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_8s1ep"]
+_data = {
+"RESET": SubResource("Animation_r7fl7"),
+"change01": SubResource("Animation_501b6"),
+"change02": SubResource("Animation_qp1g1"),
+"change03": SubResource("Animation_1n3ff")
+}
+
+[node name="UnitTypeSwitchButton" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Background" parent="." instance=ExtResource("2")]
+layout_mode = 0
+texture = ExtResource("3")
+expand_mode = 0
+
+[node name="Button" parent="." instance=ExtResource("4")]
+layout_mode = 0
+
+[node name="Mask" parent="." instance=ExtResource("2")]
+clip_contents = true
+layout_mode = 0
+offset_left = 2.0
+offset_right = 54.0
+offset_bottom = 46.0
+expand_mode = 0
+
+[node name="Icon1" parent="Mask" instance=ExtResource("2")]
+layout_mode = 0
+offset_left = 52.0
+offset_top = 8.0
+offset_right = 120.0
+offset_bottom = 36.0
+texture = ExtResource("5")
+expand_mode = 0
+
+[node name="Icon2" parent="Mask" instance=ExtResource("2")]
+layout_mode = 0
+offset_left = 110.0
+offset_top = 8.0
+offset_right = 178.0
+offset_bottom = 36.0
+texture = ExtResource("6")
+expand_mode = 0
+
+[node name="Icon3" parent="Mask" instance=ExtResource("2")]
+layout_mode = 0
+offset_left = -6.0
+offset_top = 8.0
+offset_right = 62.0
+offset_bottom = 36.0
+texture = ExtResource("7")
+expand_mode = 0
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_8s1ep")
+}
+
+[connection signal="pressed" from="Button" to="." method="_on_button_pressed"]

@@ -1,0 +1,25 @@
+[gd_scene load_steps=5 format=3 uid="uid://d1uy5p6ga8kec"]
+
+[ext_resource type="PackedScene" uid="uid://clbl3t61uswn1" path="res://tscn/baseModule/BaseControl.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/interface/ws/JoinBattleTeamDetailInfoBox.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://nkrbps501mwa" path="res://tscn/game/interface/base/BIBackground0002.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://c0txmjmctd6he" path="res://tscn/baseModule/BaseScrollContainer.tscn" id="4"]
+
+[node name="JoinBattleTeamDetailInfoBox" instance=ExtResource("1")]
+script = ExtResource("2")
+
+[node name="BIBackground" parent="." index="0" instance=ExtResource("3")]
+layout_mode = 0
+offset_right = 408.0
+offset_bottom = 384.0
+
+[node name="BaseScrollContainer" parent="BIBackground" index="0" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 392.0
+offset_bottom = 360.0
+
+[node name="VBoxContainer" type="VBoxContainer" parent="BIBackground/BaseScrollContainer" index="0"]
+layout_mode = 2
+mouse_filter = 2

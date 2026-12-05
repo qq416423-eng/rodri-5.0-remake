@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://d0qwbrjyd23y3"]
+
+[ext_resource type="Script" path="res://gd/game/ai/mwTeam/part/AIMWReplenish.gd" id="1"]
+
+[node name="AIMWReplenish" type="Node"]
+script = ExtResource("1")

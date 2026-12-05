@@ -1,0 +1,59 @@
+[gd_scene load_steps=7 format=3 uid="uid://dcc4eejnrrk7t"]
+
+[ext_resource type="Texture2D" uid="uid://c3opm8njkna18" path="res://resource/interface/skill_upgrade_bar_background.png" id="1"]
+[ext_resource type="Texture2D" uid="uid://c4fatv36v71en" path="res://resource/interface/skill_upgrade_bar.png" id="2"]
+[ext_resource type="Script" path="res://gd/game/soldier/SkillUpgradeBar.gd" id="3"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="5"]
+[ext_resource type="Texture2D" uid="uid://ck87l5lg77x3h" path="res://resource/interface/skill_upgrade_bar_background_max_level.png" id="6"]
+
+[node name="SkillUpgradeBar" type="TextureProgressBar"]
+offset_right = 4.0
+offset_bottom = 27.0
+value = 100.0
+texture_under = ExtResource("1")
+texture_progress = ExtResource("2")
+texture_progress_offset = Vector2(64, 10)
+script = ExtResource("3")
+
+[node name="NextLevelValue" parent="." instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 180.0
+offset_right = 244.0
+offset_bottom = 32.0
+text = "LV 1"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ProgressValue" parent="." instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 2.0
+offset_right = 180.0
+offset_bottom = 34.0
+text = "65%"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="MaxLevelEffect" parent="." instance=ExtResource("5")]
+visible = false
+layout_mode = 0
+texture = ExtResource("6")
+expand_mode = 0
+
+[node name="MaxLevelTip" parent="MaxLevelEffect" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 64.0
+offset_right = 180.0
+offset_bottom = 32.0
+text = "已达上限"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CurrentLevelValue" parent="." instance=ExtResource("4")]
+layout_mode = 0
+offset_right = 64.0
+offset_bottom = 32.0
+text = "LV 1"
+horizontal_alignment = 1
+vertical_alignment = 1

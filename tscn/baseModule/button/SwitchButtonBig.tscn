@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3 uid="uid://cu6hqadxgdm0b"]
+
+[ext_resource type="PackedScene" uid="uid://fu5egj0espat" path="res://tscn/baseModule/button/SwitchButton.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://bka3x0xa436lr" path="res://resource/baseUI/button/switch_button_big.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://dh1txq4gtq1m0" path="res://resource/baseUI/button/switch_button_icon_background_big.png" id="3"]
+
+[node name="SwitchButtonBig" instance=ExtResource("1")]
+custom_minimum_size = Vector2(104, 112)
+offset_right = 88.0
+offset_bottom = 104.0
+
+[node name="SwitchRoot" parent="." index="1"]
+position = Vector2(52, 56)
+
+[node name="SwitchButtonBackground" parent="SwitchRoot" index="0"]
+offset_left = -40.0
+offset_top = -48.0
+offset_right = -40.0
+offset_bottom = -48.0
+texture = ExtResource("2")
+
+[node name="IconBackground" parent="SwitchRoot" index="1"]
+texture = ExtResource("3")

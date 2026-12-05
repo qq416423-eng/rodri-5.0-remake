@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://xt7fsku7cisl"]
+
+[ext_resource type="Script" path="res://gd/game/mw/WeatherExecutor.gd" id="1"]
+
+[node name="WeatherExecutor" type="Node"]
+script = ExtResource("1")

@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3 uid="uid://bnx6l5tid7f5q"]
+
+[ext_resource type="PackedScene" uid="uid://dhtm16pxywm57" path="res://tscn/game/map/TerrainArea.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/map/TerrainAreaForest.gd" id="2"]
+
+[node name="TerrainAreaForest" instance=ExtResource("1")]
+script = ExtResource("2")
+cavalry_deceleration_ratio = 0.4
+infantry_deceleration_ratio = 0.2

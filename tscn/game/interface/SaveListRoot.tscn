@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3 uid="uid://dqedg44gxauen"]
+
+[ext_resource type="Script" path="res://gd/game/interface/SaveListRoot.gd" id="1"]
+
+[node name="SaveListRoot" type="VBoxContainer"]
+offset_right = 344.0
+offset_bottom = 524.0
+mouse_filter = 2
+theme_override_constants/separation = 8
+script = ExtResource("1")

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://1ey7v3cwnetd"]
+
+[ext_resource type="Script" path="res://gd/global/GlobalEventData.gd" id="1"]
+
+[node name="GlobalEventData" type="Node"]
+script = ExtResource("1")

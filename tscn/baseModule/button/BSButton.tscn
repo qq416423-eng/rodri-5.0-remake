@@ -1,0 +1,128 @@
+[gd_scene load_steps=11 format=3 uid="uid://tofh6t02okrr"]
+
+[ext_resource type="Script" path="res://gd/baseModule/button/BSButton.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://bct6pqli2iyph" path="res://tscn/baseModule/BaseTextureButton.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://dp5qdu1lasyww" path="res://resource/baseUI/button/battle_scene_button.png" id="3"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="4"]
+[ext_resource type="Texture2D" uid="uid://copryn38gksmc" path="res://resource/baseUI/button/battle_scene_button_background.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://31ara8rokm83" path="res://resource/icon/charge_icon.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://86q0pidfj67u" path="res://resource/icon/charge_icon02.png" id="7"]
+
+[sub_resource type="Animation" id="Animation_ijujs"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Icon:visible")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [true]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Icon2:visible")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [false]
+}
+
+[sub_resource type="Animation" id="Animation_33qej"]
+resource_name = "icon_change"
+length = 0.5
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Icon:visible")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [false, true]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Icon2:visible")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_2sohe"]
+_data = {
+"RESET": SubResource("Animation_ijujs"),
+"icon_change": SubResource("Animation_33qej")
+}
+
+[node name="BSButton" type="Control"]
+custom_minimum_size = Vector2(72, 88)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 64.0
+offset_bottom = 84.0
+script = ExtResource("1")
+
+[node name="Button" parent="." instance=ExtResource("2")]
+layout_mode = 0
+offset_right = 72.0
+offset_bottom = 88.0
+texture_normal = ExtResource("3")
+texture_pressed = ExtResource("3")
+texture_hover = ExtResource("3")
+stretch_mode = 3
+
+[node name="Background" parent="." instance=ExtResource("4")]
+modulate = Color(1, 0.439216, 0.262745, 1)
+layout_mode = 0
+offset_left = 12.0
+offset_top = 10.0
+offset_right = 12.0
+texture = ExtResource("5")
+
+[node name="AnimationEffectRoot" type="Node2D" parent="."]
+position = Vector2(36, 42)
+
+[node name="Icon" parent="." instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 34.0
+offset_right = 44.0
+offset_bottom = 72.0
+texture = ExtResource("6")
+expand_mode = 0
+stretch_mode = 3
+
+[node name="Icon2" parent="." instance=ExtResource("4")]
+visible = false
+layout_mode = 0
+offset_left = 10.0
+offset_top = 14.0
+offset_right = 56.0
+offset_bottom = 72.0
+texture = ExtResource("7")
+expand_mode = 0
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_2sohe")
+}
+
+[node name="TipRoot" type="Marker2D" parent="."]
+
+[connection signal="pressed" from="Button" to="." method="_on_button_pressed"]

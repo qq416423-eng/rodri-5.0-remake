@@ -1,0 +1,515 @@
+[gd_scene load_steps=49 format=3 uid="uid://d3ds48u1dq04v"]
+
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeam.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="2"]
+[ext_resource type="Material" uid="uid://co84a4fx8oeyv" path="res://tres/LightNoEffect.tres" id="3"]
+[ext_resource type="Texture2D" uid="uid://bnf6epbc2h3m3" path="res://resource/mw/mwTeam/mw_team_focus_effect.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://gow6274i7luj" path="res://resource/mw/mwTeam/mw_team_select_effect.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://cmo08t78mqpa2" path="res://resource/mw/mwTeam/mw_team_select_effect_origin.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://c7nvseonk534o" path="res://resource/mw/mwTeam/mw_team_avatar_background.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://b062cx1dxbwqh" path="res://resource/mw/mwTeam/mw_team_avatar_frame.png" id="8"]
+[ext_resource type="PackedScene" uid="uid://dg75mxem56ey1" path="res://tscn/game/soldier/Avatar.tscn" id="9"]
+[ext_resource type="Texture2D" uid="uid://dtd83rar205i" path="res://resource/icon/teamRoleTypeIcon/villager.png" id="10"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="11"]
+[ext_resource type="Texture2D" uid="uid://nrlmnlwb3ywy" path="res://resource/icon/smallIcon/danger_tag.png" id="12"]
+[ext_resource type="Texture2D" uid="uid://c2ue4ieka54jf" path="res://resource/icon/smallIcon/idle_icon_24.png" id="13"]
+[ext_resource type="Script" path="res://gd/baseModule/MWTeamStatusIcon.gd" id="14"]
+[ext_resource type="PackedScene" uid="uid://ci1oq0bxy86lu" path="res://tscn/game/mw/team/LordBanner.tscn" id="15"]
+[ext_resource type="PackedScene" uid="uid://dnhlettmc5jgp" path="res://tscn/baseModule/CheckChooseArea.tscn" id="16"]
+[ext_resource type="Script" path="res://gd/game/soldier/StatusMachineRoot.gd" id="17"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineThinking.gd" id="18"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineIdle.gd" id="19"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineTrain.gd" id="20"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineMove.gd" id="21"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineMoveToPoint.gd" id="22"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineMoveToLocation.gd" id="23"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineMoveToMWTeam.gd" id="24"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineFlee.gd" id="25"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachinePursue.gd" id="26"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineLocationStay.gd" id="27"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineLocationEnter.gd" id="28"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineLocationThinking.gd" id="29"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineLocationIn.gd" id="30"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineLocationTrade.gd" id="31"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineLocationTradeSettlement.gd" id="32"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineLocationDelete.gd" id="33"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineLocationExit.gd" id="34"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineLocationReplenish.gd" id="35"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineAttack.gd" id="36"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineDelete.gd" id="37"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineAcrossGate.gd" id="38"]
+[ext_resource type="Script" path="res://gd/game/soldier/MWTeamStatusMachineLocationOutsideReplenish.gd" id="39"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_me655"]
+radius = 16.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_yhacr"]
+radius = 16.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_r40if"]
+resource_local_to_scene = true
+radius = 150.0
+
+[sub_resource type="Animation" id="Animation_rf11s"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Shape:modulate")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("InfoRoot:modulate")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_2ucn4"]
+resource_name = "appear"
+length = 0.3
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1)]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"show"
+}]
+}
+
+[sub_resource type="Animation" id="Animation_xgn3c"]
+resource_name = "appear_for_player"
+length = 0.3
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Shape:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("InfoRoot:modulate")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_80xuf"]
+resource_name = "diappear"
+length = 0.3
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0.3),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"hide"
+}]
+}
+
+[sub_resource type="Animation" id="Animation_ic862"]
+resource_name = "diappear_for_player"
+length = 0.3
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Shape:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("InfoRoot:modulate")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_eq3g2"]
+_data = {
+"RESET": SubResource("Animation_rf11s"),
+"appear": SubResource("Animation_2ucn4"),
+"appear_for_player": SubResource("Animation_xgn3c"),
+"diappear": SubResource("Animation_80xuf"),
+"diappear_for_player": SubResource("Animation_ic862")
+}
+
+[node name="MWTeam" type="CharacterBody2D"]
+collision_layer = 512
+collision_mask = 0
+motion_mode = 1
+script = ExtResource("1")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, 2)
+shape = SubResource("CircleShape2D_me655")
+
+[node name="Shape" type="Node2D" parent="."]
+
+[node name="FocusEffect" parent="Shape" instance=ExtResource("2")]
+visible = false
+material = ExtResource("3")
+offset_left = -22.0
+offset_top = -20.0
+offset_right = 22.0
+offset_bottom = 24.0
+texture = ExtResource("4")
+
+[node name="SelectEffect" parent="Shape" instance=ExtResource("2")]
+visible = false
+material = ExtResource("3")
+offset_left = -22.0
+offset_top = -20.0
+offset_right = 22.0
+offset_bottom = 24.0
+texture = ExtResource("5")
+
+[node name="ViewFocusEffect" parent="Shape" instance=ExtResource("2")]
+visible = false
+material = ExtResource("3")
+offset_left = -22.0
+offset_top = -20.0
+offset_right = 22.0
+offset_bottom = 24.0
+texture = ExtResource("6")
+
+[node name="ViewSelectEffect" parent="Shape" instance=ExtResource("2")]
+visible = false
+material = ExtResource("3")
+offset_left = -22.0
+offset_top = -20.0
+offset_right = 22.0
+offset_bottom = 24.0
+texture = ExtResource("6")
+
+[node name="Background" parent="Shape" instance=ExtResource("2")]
+offset_left = -18.0
+offset_top = -16.0
+offset_right = 18.0
+offset_bottom = 20.0
+texture = ExtResource("7")
+
+[node name="AvatarFrame" parent="Shape" instance=ExtResource("2")]
+offset_left = -14.0
+offset_top = -14.0
+offset_right = 14.0
+offset_bottom = 16.0
+texture = ExtResource("8")
+
+[node name="Avatar" parent="Shape/AvatarFrame" instance=ExtResource("9")]
+position = Vector2(14, 14)
+
+[node name="NavigationAgent2D" type="NavigationAgent2D" parent="."]
+path_desired_distance = 4.0
+target_desired_distance = 4.0
+path_max_distance = 1000.0
+
+[node name="AreaRoot" type="Node2D" parent="."]
+visible = false
+
+[node name="CheckMeetArea" type="Area2D" parent="AreaRoot"]
+position = Vector2(0, 2)
+collision_layer = 1024
+collision_mask = 1024
+input_pickable = false
+monitoring = false
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="AreaRoot/CheckMeetArea"]
+shape = SubResource("CircleShape2D_yhacr")
+disabled = true
+
+[node name="CheckArea" type="Area2D" parent="AreaRoot"]
+collision_layer = 0
+collision_mask = 512
+input_pickable = false
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="AreaRoot/CheckArea"]
+shape = SubResource("CircleShape2D_r40if")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+process_mode = 3
+libraries = {
+"": SubResource("AnimationLibrary_eq3g2")
+}
+
+[node name="InfoRoot" type="Node2D" parent="."]
+z_index = 10
+material = ExtResource("3")
+position = Vector2(0, 2)
+
+[node name="TopInfoRoot" type="HBoxContainer" parent="InfoRoot"]
+use_parent_material = true
+offset_left = -128.0
+offset_top = -38.0
+offset_right = 112.0
+offset_bottom = -18.0
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="RoleTypeIcon" parent="InfoRoot/TopInfoRoot" instance=ExtResource("2")]
+use_parent_material = true
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+texture = ExtResource("10")
+stretch_mode = 3
+
+[node name="Name" parent="InfoRoot/TopInfoRoot" instance=ExtResource("11")]
+use_parent_material = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.196078, 0.196078, 0.196078, 1)
+theme_override_constants/outline_size = 4
+text = "Name"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Name" parent="InfoRoot" instance=ExtResource("11")]
+visible = false
+use_parent_material = true
+offset_left = -64.0
+offset_top = -38.0
+offset_right = 64.0
+offset_bottom = -18.0
+theme_override_colors/font_outline_color = Color(0.196078, 0.196078, 0.196078, 1)
+theme_override_constants/outline_size = 4
+text = "Name"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Count" parent="InfoRoot" instance=ExtResource("11")]
+use_parent_material = true
+offset_left = -32.0
+offset_top = 18.0
+offset_right = 32.0
+offset_bottom = 38.0
+theme_override_colors/font_outline_color = Color(0.196078, 0.196078, 0.196078, 1)
+theme_override_constants/outline_size = 4
+text = "10"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="DebugInfoStatus" parent="InfoRoot" instance=ExtResource("11")]
+visible = false
+use_parent_material = true
+offset_left = -128.0
+offset_top = 30.0
+offset_right = 128.0
+offset_bottom = 62.0
+text = ""
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="DebugInfo" parent="InfoRoot" instance=ExtResource("11")]
+visible = false
+use_parent_material = true
+offset_left = 24.0
+offset_top = -18.0
+offset_right = 128.0
+offset_bottom = 30.0
+text = "Test"
+vertical_alignment = 1
+
+[node name="DangerTag" parent="InfoRoot" instance=ExtResource("2")]
+modulate = Color(1, 1, 1, 0)
+z_index = -10
+use_parent_material = true
+offset_left = 24.0
+offset_top = -6.0
+offset_right = 36.0
+offset_bottom = 8.0
+texture = ExtResource("12")
+expand_mode = 0
+
+[node name="StatusIcon" parent="InfoRoot" instance=ExtResource("2")]
+visible = false
+use_parent_material = true
+offset_left = 22.0
+offset_top = -12.0
+offset_right = 46.0
+offset_bottom = 12.0
+texture = ExtResource("13")
+script = ExtResource("14")
+
+[node name="LordBanner" parent="InfoRoot" instance=ExtResource("15")]
+visible = false
+use_parent_material = true
+offset_left = -46.0
+offset_top = -16.0
+offset_right = -46.0
+offset_bottom = -16.0
+
+[node name="CheckChooseArea" parent="." instance=ExtResource("16")]
+process_mode = 3
+offset_left = -24.0
+offset_top = -24.0
+offset_right = 24.0
+offset_bottom = 24.0
+
+[node name="StatusMachine" type="Node" parent="."]
+script = ExtResource("17")
+
+[node name="Thinking" type="Node" parent="StatusMachine"]
+script = ExtResource("18")
+
+[node name="Idle" type="Node" parent="StatusMachine"]
+script = ExtResource("19")
+
+[node name="Train" type="Node" parent="StatusMachine"]
+script = ExtResource("20")
+
+[node name="Move" type="Node" parent="StatusMachine"]
+script = ExtResource("21")
+
+[node name="MoveToPoint" type="Node" parent="StatusMachine/Move"]
+script = ExtResource("22")
+
+[node name="MoveToLocation" type="Node" parent="StatusMachine/Move"]
+script = ExtResource("23")
+
+[node name="MoveToMWTeam" type="Node" parent="StatusMachine/Move"]
+script = ExtResource("24")
+
+[node name="Flee" type="Node" parent="StatusMachine/Move"]
+script = ExtResource("25")
+
+[node name="Pursue" type="Node" parent="StatusMachine/Move"]
+script = ExtResource("26")
+
+[node name="LocationStay" type="Node" parent="StatusMachine"]
+script = ExtResource("27")
+
+[node name="LocationEnter" type="Node" parent="StatusMachine/LocationStay"]
+script = ExtResource("28")
+
+[node name="LocationThinking" type="Node" parent="StatusMachine/LocationStay"]
+script = ExtResource("29")
+
+[node name="LocationIn" type="Node" parent="StatusMachine/LocationStay"]
+script = ExtResource("30")
+
+[node name="LocationTrade" type="Node" parent="StatusMachine/LocationStay"]
+script = ExtResource("31")
+
+[node name="LocationTradeSettlement" type="Node" parent="StatusMachine/LocationStay"]
+script = ExtResource("32")
+
+[node name="LocationDelete" type="Node" parent="StatusMachine/LocationStay"]
+script = ExtResource("33")
+
+[node name="LocationExit" type="Node" parent="StatusMachine/LocationStay"]
+script = ExtResource("34")
+
+[node name="LocationReplenish" type="Node" parent="StatusMachine/LocationStay"]
+script = ExtResource("35")
+
+[node name="Attack" type="Node" parent="StatusMachine"]
+script = ExtResource("36")
+
+[node name="Delete" type="Node" parent="StatusMachine"]
+script = ExtResource("37")
+
+[node name="AcrossGate" type="Node" parent="StatusMachine"]
+script = ExtResource("38")
+
+[node name="LocationOutsideReplenish" type="Node" parent="StatusMachine"]
+script = ExtResource("39")
+
+[node name="Timer" type="Timer" parent="."]
+wait_time = 6.0
+
+[connection signal="link_reached" from="NavigationAgent2D" to="." method="_on_navigation_agent_2d_link_reached"]
+[connection signal="area_entered" from="AreaRoot/CheckArea" to="." method="_on_check_area_area_entered"]
+[connection signal="area_exited" from="AreaRoot/CheckArea" to="." method="_on_check_area_area_exited"]
+[connection signal="body_entered" from="AreaRoot/CheckArea" to="." method="_on_check_area_body_entered"]
+[connection signal="body_exited" from="AreaRoot/CheckArea" to="." method="_on_check_area_body_exited"]
+[connection signal="cancel_focus" from="CheckChooseArea" to="." method="_on_check_choose_area_cancel_focus"]
+[connection signal="click" from="CheckChooseArea" to="." method="_on_check_choose_area_click"]
+[connection signal="focus" from="CheckChooseArea" to="." method="_on_check_choose_area_focus"]
+[connection signal="right_click_sign" from="CheckChooseArea" to="." method="_on_check_choose_area_right_click_sign"]
+[connection signal="timeout" from="Timer" to="." method="_on_timer_timeout"]

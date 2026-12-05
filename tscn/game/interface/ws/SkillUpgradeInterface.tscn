@@ -1,0 +1,197 @@
+[gd_scene load_steps=12 format=3 uid="uid://b015821y44ebs"]
+
+[ext_resource type="Script" path="res://gd/game/interface/ws/SkillUpgradeInterface.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://nkrbps501mwa" path="res://tscn/game/interface/base/BIBackground0002.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://bing4kt6w2mbc" path="res://tscn/game/interface/base/BIMessageDarkFrame.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="4"]
+[ext_resource type="Theme" uid="uid://c626h8dxiy5nq" path="res://tres/fontTheme/font_title.tres" id="5"]
+[ext_resource type="PackedScene" uid="uid://b4eyjkwkoyu0g" path="res://tscn/game/interface/ws/SkillBookBox.tscn" id="6"]
+[ext_resource type="PackedScene" uid="uid://b6yvs02mtgapg" path="res://tscn/game/interface/soldier/HeroSelectInterface.tscn" id="7"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="8"]
+[ext_resource type="PackedScene" uid="uid://dyloiu3nqgh4u" path="res://tscn/game/interface/base/BIMessageFrame.tscn" id="9"]
+[ext_resource type="PackedScene" uid="uid://c0txmjmctd6he" path="res://tscn/baseModule/BaseScrollContainer.tscn" id="10"]
+[ext_resource type="PackedScene" uid="uid://ckay82s4ysrer" path="res://tscn/baseModule/BorderButtonM.tscn" id="11"]
+
+[node name="SkillUpgradeInterface" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="LeftBox" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -688.0
+offset_top = -336.0
+offset_right = -688.0
+offset_bottom = -336.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Background" type="Control" parent="LeftBox"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="BIBackground" parent="LeftBox/Background" instance=ExtResource("2")]
+layout_mode = 0
+offset_right = 424.0
+offset_bottom = 672.0
+
+[node name="TitleBackground" parent="LeftBox/Background" instance=ExtResource("3")]
+visible = false
+layout_mode = 0
+offset_left = 84.0
+offset_top = 20.0
+offset_right = 340.0
+offset_bottom = 68.0
+
+[node name="Title" parent="LeftBox/Background/TitleBackground" instance=ExtResource("4")]
+layout_mode = 0
+offset_right = 256.0
+offset_bottom = 48.0
+theme = ExtResource("5")
+text = "技能学习"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SkillBookBox" parent="LeftBox" instance=ExtResource("6")]
+offset_left = 26.0
+offset_top = 132.0
+offset_right = 26.0
+offset_bottom = 132.0
+
+[node name="HeroSelectInterface" parent="LeftBox" instance=ExtResource("7")]
+offset_left = 68.0
+offset_top = 24.0
+offset_right = 68.0
+offset_bottom = 24.0
+
+[node name="RightBox" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -20.0
+offset_top = -20.0
+offset_right = -20.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Background" type="Control" parent="RightBox"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -668.0
+offset_top = -316.0
+offset_right = -668.0
+offset_bottom = -316.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Background" parent="RightBox/Background" instance=ExtResource("2")]
+layout_mode = 0
+offset_left = 432.0
+offset_right = 1288.0
+offset_bottom = 672.0
+
+[node name="TitleBackground" parent="RightBox/Background" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = 728.0
+offset_top = 24.0
+offset_right = 984.0
+offset_bottom = 72.0
+
+[node name="Title" parent="RightBox/Background/TitleBackground" instance=ExtResource("4")]
+layout_mode = 0
+offset_right = 256.0
+offset_bottom = 48.0
+theme = ExtResource("5")
+text = "军事技能学习"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Remark" parent="RightBox/Background/TitleBackground" instance=ExtResource("8")]
+visible = false
+layout_mode = 0
+offset_left = 264.0
+offset_right = 536.0
+offset_bottom = 48.0
+text = "注: 士气为0时无法学习军事技能"
+
+[node name="Remark2" parent="RightBox/Background/TitleBackground" instance=ExtResource("9")]
+layout_mode = 0
+offset_left = 264.0
+offset_right = 536.0
+offset_bottom = 56.0
+
+[node name="Content" parent="RightBox/Background/TitleBackground/Remark2" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 264.0
+offset_bottom = 48.0
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+text = "士气为0时, 英雄没心情学习技能!"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 1
+
+[node name="BaseScrollContainer" parent="RightBox" instance=ExtResource("10")]
+layout_mode = 0
+offset_left = -212.0
+offset_top = -228.0
+offset_right = 596.0
+offset_bottom = 332.0
+
+[node name="GridContainer" type="GridContainer" parent="RightBox/BaseScrollContainer"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 12
+columns = 4
+
+[node name="ButtonRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 600.0
+offset_top = 22.0
+offset_right = 600.0
+offset_bottom = 22.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="CloseButton" parent="ButtonRoot" instance=ExtResource("11")]
+layout_mode = 0
+offset_left = -4.0
+offset_top = 200.0
+offset_right = 72.0
+offset_bottom = 288.0
+
+[connection signal="choose" from="LeftBox/HeroSelectInterface" to="." method="_on_hero_select_interface_choose"]
+[connection signal="pressed" from="ButtonRoot/CloseButton" to="." method="_on_close_button_pressed"]

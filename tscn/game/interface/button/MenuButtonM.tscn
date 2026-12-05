@@ -1,0 +1,29 @@
+[gd_scene load_steps=6 format=3 uid="uid://baebc6gddampb"]
+
+[ext_resource type="PackedScene" uid="uid://bct6pqli2iyph" path="res://tscn/baseModule/BaseTextureButton.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://dfaax0fhr6b76" path="res://resource/baseUI/button/menu_button_m.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://bvtiigcv8ng38" path="res://resource/baseUI/button/menu_button_m_p.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://cuxgv1xhutdcm" path="res://resource/baseUI/button/menu_button_m_f.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://c8ov4dr4x8tix" path="res://resource/icon/team_icon_36_54.png" id="5"]
+
+[node name="MenuButtonM" instance=ExtResource("1")]
+custom_minimum_size = Vector2(88, 108)
+offset_left = -8.0
+offset_top = -8.0
+offset_right = 80.0
+offset_bottom = 100.0
+texture_normal = ExtResource("2")
+texture_pressed = ExtResource("3")
+texture_hover = ExtResource("4")
+stretch_mode = 3
+need_reset_icon_size = false
+
+[node name="Icon" parent="." index="0"]
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 80.0
+offset_bottom = 92.0
+texture = ExtResource("5")
+
+[node name="Name" parent="." index="1"]
+visible = false

@@ -1,0 +1,26 @@
+[gd_scene load_steps=3 format=3 uid="uid://xto3rbqlfxmq"]
+
+[ext_resource type="PackedScene" uid="uid://cmt6sp0x65n27" path="res://tscn/baseModule/BaseSelectButton02.tscn" id="1"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="2"]
+
+[node name="UnitTreeChooseButton" type="Control"]
+custom_minimum_size = Vector2(2.08165e-12, 80)
+layout_mode = 3
+anchors_preset = 0
+offset_bottom = 80.0
+mouse_filter = 2
+
+[node name="Button" parent="." instance=ExtResource("1")]
+layout_mode = 0
+offset_right = 192.0
+offset_bottom = 80.0
+
+[node name="Name" parent="." instance=ExtResource("2")]
+layout_mode = 0
+offset_left = 16.0
+offset_right = 176.0
+offset_bottom = 80.0
+theme_override_font_sizes/font_size = 16
+text = "爱丽丝战斗女仆骑士团"
+horizontal_alignment = 1
+autowrap_mode = 3

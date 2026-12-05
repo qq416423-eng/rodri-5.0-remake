@@ -1,0 +1,179 @@
+[gd_scene load_steps=16 format=3 uid="uid://bupa7bijvpasa"]
+
+[ext_resource type="Script" path="res://gd/game/GameAnnouncement.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://ckjjn2r17tcok" path="res://resource/illustration/custom_team_button_frame.png" id="3"]
+[ext_resource type="PackedScene" uid="uid://cux0kegkjnnfo" path="res://tscn/baseModule/button/StartInterfaceButton.tscn" id="4"]
+[ext_resource type="Texture2D" uid="uid://16pw0w5swy4w" path="res://resource/baseUI/button/custom_team_button.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://bkeiedtpnf5dd" path="res://resource/baseUI/button/custom_team_button_p.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://idgyoxhlp2fe" path="res://resource/baseUI/button/custom_team_button_f.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://cucacmld1seqa" path="res://resource/illustration/wooden_signboard.png" id="8"]
+[ext_resource type="PackedScene" uid="uid://d1to7atmij0n3" path="res://tscn/baseModule/LabelTitle.tscn" id="9"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="10"]
+[ext_resource type="FontFile" uid="uid://m8a4b85y68dp" path="res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf" id="11"]
+[ext_resource type="PackedScene" uid="uid://bct6pqli2iyph" path="res://tscn/baseModule/BaseTextureButton.tscn" id="12"]
+[ext_resource type="Texture2D" uid="uid://ht1j0j278vbe" path="res://resource/button/sponsor_button.png" id="13"]
+[ext_resource type="Texture2D" uid="uid://c0yenwma3aaj0" path="res://resource/button/sponsor_button_p.png" id="14"]
+[ext_resource type="Texture2D" uid="uid://dsy4kasksregk" path="res://resource/button/sponsor_button_f.png" id="15"]
+
+[node name="GameAnnouncement" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="CustomTeamButtonRoot" parent="." instance=ExtResource("2")]
+layout_mode = 0
+offset_left = 36.0
+offset_top = 264.0
+offset_right = 300.0
+offset_bottom = 368.0
+texture = ExtResource("3")
+expand_mode = 0
+
+[node name="CustomTeamButton" parent="CustomTeamButtonRoot" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 42.0
+offset_right = 260.0
+offset_bottom = 98.0
+texture_normal = ExtResource("5")
+texture_pressed = ExtResource("6")
+texture_hover = ExtResource("7")
+content = "自 定 义 战 斗"
+font_color = Color(1, 0.878431, 0.541176, 1)
+
+[node name="ControlBattleButton" parent="CustomTeamButtonRoot" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 132.0
+offset_right = 260.0
+offset_bottom = 188.0
+texture_normal = ExtResource("5")
+texture_pressed = ExtResource("6")
+texture_hover = ExtResource("7")
+content = "接 管 战 斗"
+font_color = Color(1, 0.878431, 0.541176, 1)
+
+[node name="Background" parent="." instance=ExtResource("2")]
+layout_mode = 0
+texture = ExtResource("8")
+expand_mode = 0
+
+[node name="Title" parent="Background" instance=ExtResource("9")]
+layout_mode = 0
+offset_left = 96.0
+offset_top = 42.0
+offset_right = 240.0
+offset_bottom = 82.0
+text = "开发者的话"
+horizontal_alignment = 1
+
+[node name="TitleMid" parent="Background" instance=ExtResource("10")]
+visible = false
+layout_mode = 0
+offset_left = 72.0
+offset_top = 40.0
+offset_right = 272.0
+offset_bottom = 72.0
+text = "开发者的话"
+horizontal_alignment = 1
+
+[node name="ContentVBox" type="VBoxContainer" parent="Background"]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 86.0
+offset_right = 296.0
+offset_bottom = 310.0
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Label1" parent="Background/ContentVBox" instance=ExtResource("10")]
+custom_minimum_size = Vector2(0, 68)
+layout_mode = 2
+text = "开发免费游戏离不开大家的支持和赞助, 如果您喜欢这款游戏, 欢迎在这里赞助我:"
+vertical_alignment = 0
+autowrap_mode = 1
+
+[node name="Label2" parent="Background/ContentVBox" instance=ExtResource("10")]
+visible = false
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+text = "支持作者方式："
+vertical_alignment = 0
+autowrap_mode = 3
+
+[node name="Label3" parent="Background/ContentVBox" instance=ExtResource("10")]
+visible = false
+layout_mode = 2
+text = "方式一. 为我的bilibili账号(阿牟AMFIG)下的视频点赞."
+autowrap_mode = 3
+
+[node name="LinkButton" type="LinkButton" parent="Background/ContentVBox"]
+visible = false
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.933333, 0.870588, 0.309804, 1)
+theme_override_colors/font_focus_color = Color(0.933333, 0.870588, 0.309804, 1)
+theme_override_colors/font_pressed_color = Color(0.933333, 0.870588, 0.309804, 1)
+theme_override_colors/font_hover_color = Color(0.933333, 0.870588, 0.309804, 1)
+theme_override_fonts/font = ExtResource("11")
+theme_override_font_sizes/font_size = 18
+uri = "https://space.bilibili.com/32867152"
+
+[node name="Content" parent="Background/ContentVBox/LinkButton" instance=ExtResource("10")]
+layout_mode = 0
+offset_right = 248.0
+offset_bottom = 44.0
+theme_override_colors/font_color = Color(0.933333, 0.870588, 0.309804, 1)
+text = "https://space.bilibili.com/32867152 (点击进入)"
+autowrap_mode = 3
+
+[node name="Label4" parent="Background/ContentVBox" instance=ExtResource("10")]
+visible = false
+layout_mode = 2
+text = "如果您喜欢这款游戏, 欢迎在这里赞助我:"
+autowrap_mode = 3
+
+[node name="LinkButton3" type="LinkButton" parent="Background/ContentVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.933333, 0.870588, 0.309804, 1)
+theme_override_colors/font_focus_color = Color(0.933333, 0.870588, 0.309804, 1)
+theme_override_colors/font_pressed_color = Color(0.933333, 0.870588, 0.309804, 1)
+theme_override_colors/font_hover_color = Color(0.933333, 0.870588, 0.309804, 1)
+theme_override_fonts/font = ExtResource("11")
+theme_override_font_sizes/font_size = 18
+uri = "https://www.ifdian.net/a/AMFIG"
+
+[node name="Content" parent="Background/ContentVBox/LinkButton3" instance=ExtResource("10")]
+layout_mode = 0
+offset_right = 248.0
+offset_bottom = 44.0
+theme_override_colors/font_color = Color(0.933333, 0.870588, 0.309804, 1)
+text = "https://www.ifdian.net/a/AMFIG (点击进入)"
+autowrap_mode = 3
+
+[node name="SponsorButton" parent="Background" instance=ExtResource("12")]
+layout_mode = 0
+offset_left = 80.0
+offset_top = 220.0
+offset_right = 256.0
+offset_bottom = 262.0
+texture_normal = ExtResource("13")
+texture_pressed = ExtResource("14")
+texture_hover = ExtResource("15")
+need_reset_icon_size = false
+show_icon = false
+
+[node name="ButtonName" parent="Background/SponsorButton" instance=ExtResource("10")]
+layout_mode = 0
+offset_right = 176.0
+offset_bottom = 42.0
+theme_override_colors/font_color = Color(1, 0.878431, 0.541176, 1)
+text = "赞助者名单"
+horizontal_alignment = 1
+
+[connection signal="custom_pressed" from="CustomTeamButtonRoot/CustomTeamButton" to="." method="_on_custom_team_button_custom_pressed"]
+[connection signal="custom_pressed" from="CustomTeamButtonRoot/ControlBattleButton" to="." method="_on_control_battle_button_custom_pressed"]
+[connection signal="custom_pressed" from="Background/SponsorButton" to="." method="_on_sponsor_button_custom_pressed"]

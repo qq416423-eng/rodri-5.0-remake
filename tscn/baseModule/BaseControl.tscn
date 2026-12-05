@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://clbl3t61uswn1"]
+
+[node name="BaseControl" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2

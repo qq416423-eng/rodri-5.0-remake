@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3 uid="uid://b07gsn76d8bgj"]
+
+[ext_resource type="Script" path="res://gd/game/interface/TeamItemPlaceholder.gd" id="1"]
+
+[node name="TeamItemPlaceholder" type="Control"]
+custom_minimum_size = Vector2(2.08165e-12, 72)
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("1")

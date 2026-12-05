@@ -1,0 +1,54 @@
+[gd_scene load_steps=11 format=3 uid="uid://b2ia4astuvbrt"]
+
+[ext_resource type="PackedScene" uid="uid://dua55mk5w5g34" path="res://tscn/baseModule/BaseButton.tscn" id="1"]
+[ext_resource type="FontFile" uid="uid://m8a4b85y68dp" path="res://resource/font/fusion-pixel-12px-monospaced-zh_hans.ttf" id="2"]
+[ext_resource type="Texture2D" uid="uid://brrf7hpdwi8x3" path="res://resource/baseUI/white_background.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://bgnrourfyo2op" path="res://resource/icon/exit_view_mode_icon.png" id="4"]
+[ext_resource type="Script" path="res://gd/baseModule/button/exit_view_mode_button.gd" id="5"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_xcdoe"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_lxc5c"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_oeeas"]
+texture = ExtResource("3")
+texture_margin_left = 10.0
+texture_margin_top = 10.0
+texture_margin_right = 10.0
+texture_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_fyoqd"]
+texture = ExtResource("3")
+texture_margin_left = 10.0
+texture_margin_top = 10.0
+texture_margin_right = 10.0
+texture_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_ha3e4"]
+texture = ExtResource("3")
+texture_margin_left = 10.0
+texture_margin_top = 10.0
+texture_margin_right = 10.0
+texture_margin_bottom = 10.0
+
+[node name="ExitViewModeButton" instance=ExtResource("1")]
+offset_right = 232.0
+offset_bottom = 68.0
+focus_mode = 0
+theme_override_colors/font_hover_color = Color(0.964706, 0.941176, 0.741176, 1)
+theme_override_colors/font_pressed_color = Color(0.933333, 0.870588, 0.309804, 1)
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/icon_pressed_color = Color(0.933333, 0.870588, 0.309804, 1)
+theme_override_colors/icon_hover_color = Color(0.964706, 0.941176, 0.741176, 1)
+theme_override_fonts/font = ExtResource("2")
+theme_override_font_sizes/font_size = 20
+theme_override_styles/focus = SubResource("StyleBoxTexture_xcdoe")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_lxc5c")
+theme_override_styles/hover = SubResource("StyleBoxTexture_oeeas")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_fyoqd")
+theme_override_styles/normal = SubResource("StyleBoxTexture_ha3e4")
+text = "退出查看模式"
+icon = ExtResource("4")
+script = ExtResource("5")
+
+[connection signal="pressed" from="." to="." method="_on_pressed"]

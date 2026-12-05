@@ -1,0 +1,242 @@
+[gd_scene load_steps=27 format=3 uid="uid://cl1ug6r0y203x"]
+
+[ext_resource type="Script" path="res://gd/game/soldier/MoraleBox.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://b7gvs3xxh8kfh" path="res://resource/mw/mwTeam/morale_fire_animation.png" id="2"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="3"]
+[ext_resource type="Texture2D" uid="uid://d4aqnvvthdth8" path="res://resource/bs/ui/scene/morale/morale_box_blood.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://dde2qdqd0l6hq" path="res://resource/bs/ui/scene/morale/morale_box_base.png" id="5"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="6"]
+[ext_resource type="Texture2D" uid="uid://cqtjwyxt7wj2p" path="res://resource/bs/ui/scene/morale/morale_up.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://60kuj5wpgbh8" path="res://resource/bs/ui/scene/morale/morale_down.png" id="8"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_kv43x"]
+atlas = ExtResource("2")
+region = Rect2(0, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_m6tsy"]
+atlas = ExtResource("2")
+region = Rect2(128, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5ofab"]
+atlas = ExtResource("2")
+region = Rect2(256, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1b8gj"]
+atlas = ExtResource("2")
+region = Rect2(384, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mvsf3"]
+atlas = ExtResource("2")
+region = Rect2(512, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7c0ly"]
+atlas = ExtResource("2")
+region = Rect2(640, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xolci"]
+atlas = ExtResource("2")
+region = Rect2(768, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_pd0v6"]
+atlas = ExtResource("2")
+region = Rect2(896, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_6wwnl"]
+atlas = ExtResource("2")
+region = Rect2(1024, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_msjl3"]
+atlas = ExtResource("2")
+region = Rect2(1152, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ylj0y"]
+atlas = ExtResource("2")
+region = Rect2(1280, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3oyas"]
+atlas = ExtResource("2")
+region = Rect2(1408, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_h76u4"]
+atlas = ExtResource("2")
+region = Rect2(1536, 0, 128, 128)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_eqm35"]
+atlas = ExtResource("2")
+region = Rect2(1664, 0, 128, 128)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_8bqnf"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_kv43x")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_m6tsy")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_5ofab")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1b8gj")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mvsf3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7c0ly")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_xolci")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_pd0v6")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_6wwnl")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_msjl3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ylj0y")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_3oyas")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_h76u4")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_eqm35")
+}],
+"loop": true,
+"name": &"show",
+"speed": 15.0
+}]
+
+[sub_resource type="Animation" id="Animation_cu7cr"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_0oqyy"]
+resource_name = "show"
+length = 0.6
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.4, 0.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("../..")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.6),
+"transitions": PackedFloat32Array(1, 1),
+"values": [{
+"args": [],
+"method": &"_start_show_arrow"
+}, {
+"args": [],
+"method": &"_end_show_arrow"
+}]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_asgcq"]
+_data = {
+"RESET": SubResource("Animation_cu7cr"),
+"show": SubResource("Animation_0oqyy")
+}
+
+[node name="MoraleBox" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("1")
+start_color = Color(0.823529, 0.733333, 0.415686, 1)
+end_color = Color(1, 0.411765, 0.513726, 1)
+
+[node name="Shape" type="Control" parent="."]
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="Shape"]
+modulate = Color(1, 1, 1, 0)
+position = Vector2(22, 20)
+sprite_frames = SubResource("SpriteFrames_8bqnf")
+animation = &"show"
+autoplay = "show"
+frame_progress = 0.284176
+
+[node name="Color" parent="Shape" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 4.0
+offset_bottom = 4.0
+texture = ExtResource("4")
+
+[node name="Frame" parent="Shape" instance=ExtResource("3")]
+layout_mode = 0
+offset_right = 0.0
+offset_bottom = 0.0
+texture = ExtResource("5")
+
+[node name="HeroUpDownAnimationRoot" type="Node2D" parent="Shape"]
+position = Vector2(22, 20)
+
+[node name="Value" parent="Shape" instance=ExtResource("6")]
+layout_mode = 0
+offset_right = 44.0
+offset_bottom = 40.0
+text = "100"
+horizontal_alignment = 1
+
+[node name="ArrowRoot" type="Control" parent="Shape"]
+modulate = Color(1, 1, 1, 0)
+anchors_preset = 0
+offset_left = -18.0
+offset_right = -18.0
+mouse_filter = 2
+
+[node name="UpArrow" parent="Shape/ArrowRoot" instance=ExtResource("3")]
+visible = false
+layout_mode = 0
+offset_top = 4.0
+offset_right = 0.0
+offset_bottom = 4.0
+texture = ExtResource("7")
+
+[node name="DownArrow" parent="Shape/ArrowRoot" instance=ExtResource("3")]
+visible = false
+layout_mode = 0
+offset_top = 4.0
+offset_right = 0.0
+offset_bottom = 4.0
+texture = ExtResource("8")
+
+[node name="ArrowAnimationPlayer" type="AnimationPlayer" parent="Shape/ArrowRoot"]
+libraries = {
+"": SubResource("AnimationLibrary_asgcq")
+}

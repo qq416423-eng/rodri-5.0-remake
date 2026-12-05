@@ -1,0 +1,22 @@
+[gd_scene load_steps=3 format=3 uid="uid://p60mh3fj4rgm"]
+
+[ext_resource type="Script" path="res://gd/baseModule/BaseTextureSelectButton.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://bbkbiq5fg77y5" path="res://resource/baseUI/select_button_s.png" id="2"]
+
+[node name="BaseTextureSelectButton" type="TextureButton"]
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("1")
+
+[node name="SelectEffect" type="NinePatchRect" parent="."]
+visible = false
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+texture = ExtResource("2")
+patch_margin_left = 12
+patch_margin_top = 10
+patch_margin_right = 10
+patch_margin_bottom = 10
+
+[connection signal="pressed" from="." to="." method="_on_pressed"]

@@ -1,0 +1,7 @@
+[gd_scene load_steps=3 format=3 uid="uid://ccl6wa0ik7ywu"]
+
+[ext_resource type="PackedScene" uid="uid://clbl3t61uswn1" path="res://tscn/baseModule/BaseControl.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/interface/ws/JoinBattleAvatarList.gd" id="2"]
+
+[node name="JoinBattleAvatarList" instance=ExtResource("1")]
+script = ExtResource("2")

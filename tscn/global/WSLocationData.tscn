@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://b4xg5obno2iph"]
+
+[ext_resource type="Script" path="res://gd/global/WSLocationData.gd" id="1"]
+
+[node name="WsLocationData" type="Node"]
+script = ExtResource("1")

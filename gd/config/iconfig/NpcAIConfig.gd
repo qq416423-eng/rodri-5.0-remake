@@ -1,0 +1,6 @@
+class_name NpcAIConfig
+
+
+const NPC_FOOD_SUPPLY_THRESHOLD_DAYS: = 5
+
+const CHECK_REPLENISH_INTERVAL: = 60

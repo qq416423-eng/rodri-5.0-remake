@@ -1,0 +1,81 @@
+[gd_scene load_steps=11 format=3 uid="uid://k2cutry5ttq2"]
+
+[ext_resource type="Script" path="res://gd/game/soldier/AvatarWB.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://dbqi1vu4ew7d" path="res://resource/bs/soldierPart/horse/horse_0001.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://l3aiw8yjf1rr" path="res://resource/bs/soldierPart/harmour/horse/harmour_0001.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://c8g04vmi118qi" path="res://resource/bs/soldierPart/weapon/oh_shield/b_shield/oh_shield_0001.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://dl5rsb1pms4cw" path="res://resource/bs/soldierPart/body/body_0001.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://b4krequ7qkrhc" path="res://resource/bs/soldierPart/hair/hair_0001.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://c7iyca5e8e1nu" path="res://resource/bs/soldierPart/armour/armour_0001.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://pojjx6888wkh" path="res://resource/bs/soldierPart/helmet/helmet_0001.png" id="8"]
+[ext_resource type="Texture2D" uid="uid://dbm4g8h30jelu" path="res://resource/bs/soldierPart/weapon/oh_shield/oh_shield_0001.png" id="9"]
+[ext_resource type="Texture2D" uid="uid://0ios16k6ijgr" path="res://resource/bs/soldierPart/weapon/th_bow/th_bow_0001.png" id="10"]
+
+[node name="AvatarWB" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Horse" type="Sprite2D" parent="."]
+visible = false
+use_parent_material = true
+position = Vector2(16, -32)
+texture = ExtResource("2")
+region_enabled = true
+region_rect = Rect2(0, 0, 128, 128)
+
+[node name="Harmour" type="Sprite2D" parent="."]
+visible = false
+use_parent_material = true
+position = Vector2(16, -32)
+texture = ExtResource("3")
+region_enabled = true
+region_rect = Rect2(0, 0, 128, 128)
+
+[node name="BShield" type="Sprite2D" parent="."]
+visible = false
+use_parent_material = true
+position = Vector2(16, -32)
+texture = ExtResource("4")
+region_enabled = true
+region_rect = Rect2(2.08165e-12, 2.08165e-12, 128, 128)
+
+[node name="Body" type="Sprite2D" parent="."]
+use_parent_material = true
+position = Vector2(16, -32)
+texture = ExtResource("5")
+region_enabled = true
+region_rect = Rect2(0, 0, 128, 128)
+
+[node name="Hair" type="Sprite2D" parent="."]
+use_parent_material = true
+position = Vector2(16, -32)
+texture = ExtResource("6")
+region_enabled = true
+region_rect = Rect2(0, 0, 128, 128)
+
+[node name="Armour" type="Sprite2D" parent="."]
+use_parent_material = true
+position = Vector2(16, -32)
+texture = ExtResource("7")
+region_enabled = true
+region_rect = Rect2(0, 0, 128, 128)
+
+[node name="Helmet" type="Sprite2D" parent="."]
+use_parent_material = true
+position = Vector2(16, -32)
+texture = ExtResource("8")
+region_enabled = true
+region_rect = Rect2(0, 0, 128, 128)
+
+[node name="ViceWeapon" type="Sprite2D" parent="."]
+use_parent_material = true
+position = Vector2(16, -32)
+texture = ExtResource("9")
+region_enabled = true
+region_rect = Rect2(0, 0, 128, 128)
+
+[node name="MainWeapon" type="Sprite2D" parent="."]
+use_parent_material = true
+position = Vector2(16, -32)
+texture = ExtResource("10")
+region_enabled = true
+region_rect = Rect2(0, 0, 128, 128)

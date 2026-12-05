@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://bb5b6gjiw357v"]
+
+[ext_resource type="Script" path="res://gd/game/ai/mwTeam/part/AIMWTrade.gd" id="1"]
+
+[node name="AIMWTrade" type="Node"]
+script = ExtResource("1")

@@ -1,0 +1,148 @@
+[gd_scene load_steps=11 format=3 uid="uid://ds7eayj2komvf"]
+
+[ext_resource type="Script" path="res://gd/game/interface/ws/SplitTool.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://b4opivsqx84qd" path="res://tscn/baseModule/button/BaseNinePic.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://cvv24m0fv3bur" path="res://resource/button/split_tool_background.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://bljdj7n1b6su8" path="res://resource/button/split_tool_bar.png" id="4"]
+[ext_resource type="PackedScene" uid="uid://3ur58cn80j4s" path="res://tscn/game/interface/button/SliderButton0002.tscn" id="5"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="6"]
+[ext_resource type="Texture2D" uid="uid://dw4h7cvjrp43l" path="res://resource/button/slider_button_line_0002.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://cncrqqep52dfy" path="res://resource/button/slider_button_0002.png" id="8"]
+[ext_resource type="Texture2D" uid="uid://kvkutb2l0g6m" path="res://resource/button/slider_button_line.png" id="9"]
+[ext_resource type="PackedScene" uid="uid://cvtfvs7en78nu" path="res://tscn/game/interface/ws/SplitToolTag.tscn" id="10"]
+
+[node name="SplitTool" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Background" parent="." instance=ExtResource("2")]
+layout_mode = 0
+offset_right = 576.0
+offset_bottom = 60.0
+texture = ExtResource("3")
+region_rect = Rect2(0, 0, 66, 60)
+patch_margin_left = 18
+patch_margin_top = 30
+patch_margin_right = 18
+patch_margin_bottom = 30
+
+[node name="BarRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="Bar3" parent="BarRoot" instance=ExtResource("2")]
+visible = false
+modulate = Color(0.611765, 0.152941, 0.690196, 1)
+layout_mode = 0
+offset_left = 244.0
+offset_top = 18.0
+offset_right = 436.0
+offset_bottom = 38.0
+texture = ExtResource("4")
+patch_margin_left = 6
+patch_margin_top = 10
+patch_margin_right = 6
+patch_margin_bottom = 10
+
+[node name="Bar2" parent="BarRoot" instance=ExtResource("2")]
+visible = false
+modulate = Color(0.0117647, 0.607843, 0.898039, 1)
+layout_mode = 0
+offset_left = 96.0
+offset_top = 18.0
+offset_right = 232.0
+offset_bottom = 38.0
+texture = ExtResource("4")
+patch_margin_left = 6
+patch_margin_top = 10
+patch_margin_right = 6
+patch_margin_bottom = 10
+
+[node name="Bar1" parent="BarRoot" instance=ExtResource("2")]
+modulate = Color(0.878431, 0.878431, 0.878431, 1)
+layout_mode = 0
+offset_left = 12.0
+offset_top = 18.0
+offset_right = 96.0
+offset_bottom = 38.0
+texture = ExtResource("4")
+patch_margin_left = 6
+patch_margin_top = 10
+patch_margin_right = 6
+patch_margin_bottom = 10
+
+[node name="SliderRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="SliderButton1" parent="SliderRoot" instance=ExtResource("5")]
+visible = false
+offset_left = 28.0
+offset_top = 28.0
+offset_right = 28.0
+offset_bottom = 28.0
+
+[node name="Line" parent="SliderRoot/SliderButton1" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = -2.0
+offset_top = -60.0
+offset_right = 2.0
+offset_bottom = -36.0
+texture = ExtResource("7")
+expand_mode = 0
+
+[node name="SliderButton2" parent="SliderRoot" instance=ExtResource("5")]
+visible = false
+offset_left = 104.0
+offset_top = 28.0
+offset_right = 104.0
+offset_bottom = 28.0
+icon = ExtResource("8")
+
+[node name="Line" parent="SliderRoot/SliderButton2" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = -2.0
+offset_top = -60.0
+offset_right = 2.0
+offset_bottom = -36.0
+texture = ExtResource("7")
+expand_mode = 0
+
+[node name="ConnectLineRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="ConnectLine" parent="ConnectLineRoot" instance=ExtResource("2")]
+layout_mode = 0
+offset_left = 10.0
+offset_top = -32.0
+offset_right = 566.0
+offset_bottom = -8.0
+texture = ExtResource("9")
+region_rect = Rect2(0, 0, 30, 22)
+patch_margin_left = 6
+patch_margin_top = 6
+patch_margin_right = 6
+patch_margin_bottom = 6
+
+[node name="TagRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 0
+offset_top = -28.0
+offset_bottom = -28.0
+
+[node name="SplitToolTag1" parent="TagRoot" instance=ExtResource("10")]
+
+[node name="SplitToolTag2" parent="TagRoot" instance=ExtResource("10")]
+_group_num = 2
+
+[node name="SplitToolTag3" parent="TagRoot" instance=ExtResource("10")]
+_group_num = 3
+
+[connection signal="update_position_x" from="SliderRoot/SliderButton1" to="." method="_on_slider_button_1_update_position_x"]
+[connection signal="update_position_x" from="SliderRoot/SliderButton2" to="." method="_on_slider_button_2_update_position_x"]

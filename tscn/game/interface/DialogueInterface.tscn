@@ -1,0 +1,759 @@
+[gd_scene load_steps=29 format=3 uid="uid://bg4anrg11ghtu"]
+
+[ext_resource type="Script" path="res://gd/game/interface/DialogueInterface.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://dqfrv0wu6jdlf" path="res://tscn/game/soldier/HeroPortrait.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="3"]
+[ext_resource type="Texture2D" uid="uid://cocetigap1mmi" path="res://resource/interface/dialogue_name_frame.png" id="4"]
+[ext_resource type="PackedScene" uid="uid://d1to7atmij0n3" path="res://tscn/baseModule/LabelTitle.tscn" id="5"]
+[ext_resource type="PackedScene" uid="uid://bgurh25ksmu3i" path="res://tscn/game/mw/RelationEmoji.tscn" id="6"]
+[ext_resource type="PackedScene" uid="uid://b4opivsqx84qd" path="res://tscn/baseModule/button/BaseNinePic.tscn" id="7"]
+[ext_resource type="Texture2D" uid="uid://c4d88tfyrfl1l" path="res://resource/interface/dialogue_frame.png" id="8"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="9"]
+[ext_resource type="Theme" uid="uid://lkpvpjnml427" path="res://tres/fontTheme/font_3.tres" id="10"]
+[ext_resource type="PackedScene" uid="uid://c8fakq6bygx8g" path="res://tscn/game/interface/DialogueOptionInterface.tscn" id="11"]
+[ext_resource type="PackedScene" uid="uid://bw0fmgnixhcyn" path="res://tscn/game/interface/ws/JoinBattleTeamInfoBox.tscn" id="12"]
+[ext_resource type="PackedScene" uid="uid://7ar3516kohr7" path="res://tscn/game/interface/ws/ExchangeSmallInterface.tscn" id="13"]
+[ext_resource type="PackedScene" uid="uid://bv41htx1pq53e" path="res://tscn/game/mw/PrisonerExchangeInterface.tscn" id="14"]
+
+[sub_resource type="Animation" id="Animation_bd4t6"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Root/DialogueNameFrameLeft:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Root/DialogueNameFrameRightWithEmoji:modulate")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Root/LeftPortrait:position:x")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [-536.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Root/RightPortrait:position:x")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [536.0]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Root/LeftPortrait:modulate:r")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [1.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Root/LeftPortrait:modulate:g")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [1.0]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Root/LeftPortrait:modulate:b")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [1.0]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Root/RightPortrait:modulate:r")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [1.0]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Root/RightPortrait:modulate:g")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [1.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Root/RightPortrait:modulate:b")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [1.0]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Root/DialogueNameFrameRight:modulate")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_rjiku"]
+resource_name = "left_show"
+length = 0.4
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Root/LeftPortrait:position:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [-576.0, -544.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Root/RightPortrait:position:x")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [544.0, 576.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Root/RightPortrait:modulate:r")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [1.0, 0.3]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Root/LeftPortrait:modulate:r")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.3, 1.0]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Root/DialogueNameFrameLeft:modulate")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Root/DialogueNameFrameRightWithEmoji:modulate")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Root/LeftPortrait:modulate:g")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.3, 1.0]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Root/LeftPortrait:modulate:b")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.3, 1.0]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Root/RightPortrait:modulate:g")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [1.0, 0.3]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Root/RightPortrait:modulate:b")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [1.0, 0.3]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Root/DialogueNameFrameRight:modulate")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 0.4),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_0sin3"]
+_data = {
+"RESET": SubResource("Animation_bd4t6"),
+"left_show": SubResource("Animation_rjiku")
+}
+
+[sub_resource type="Animation" id="Animation_6u0e0"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Root/LeftPortrait:modulate:a")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [1.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Root/RightPortrait:modulate:a")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [1.0]
+}
+
+[sub_resource type="Animation" id="Animation_nxefp"]
+resource_name = "change_left"
+length = 0.3
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Root/LeftPortrait:modulate:a")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.3),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [1.0, 0.0, 1.0]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0.1),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"_load_left_portrait2"
+}]
+}
+
+[sub_resource type="Animation" id="Animation_3vt2f"]
+resource_name = "change_right"
+length = 0.3
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Root/RightPortrait:modulate:a")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.1, 0.3),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [1.0, 0.0, 1.0]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0.1),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"_load_right_portrait2"
+}]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_akrdt"]
+_data = {
+"RESET": SubResource("Animation_6u0e0"),
+"change_left": SubResource("Animation_nxefp"),
+"change_right": SubResource("Animation_3vt2f")
+}
+
+[sub_resource type="Animation" id="Animation_26gpv"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = false
+tracks/0/path = NodePath("Root/DialogueFrame/Content:visible_ratio")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Root/DialogueFrame/RichContent:visible_ratio")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+
+[sub_resource type="Animation" id="Animation_o4oof"]
+resource_name = "show_content"
+length = 0.5
+step = 0.1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = false
+tracks/0/path = NodePath("Root/DialogueFrame/Content:visible_ratio")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.0, 1.0]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0.5),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"_content_show_finish"
+}]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Root/DialogueFrame/RichContent:visible_ratio")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.0, 1.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_kmqun"]
+_data = {
+"RESET": SubResource("Animation_26gpv"),
+"show_content": SubResource("Animation_o4oof")
+}
+
+[sub_resource type="Animation" id="Animation_yqw63"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_3m2vr"]
+resource_name = "hide"
+length = 0.3
+step = 0.01
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0.29),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"hide"
+}]
+}
+
+[sub_resource type="Animation" id="Animation_nymm8"]
+resource_name = "show"
+length = 0.3
+step = 0.01
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1)]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0.01),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"show"
+}]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_6qk5j"]
+_data = {
+"RESET": SubResource("Animation_yqw63"),
+"hide": SubResource("Animation_3m2vr"),
+"show": SubResource("Animation_nymm8")
+}
+
+[node name="DialogueInterface" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0.588235)
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="LeftPortrait" parent="Root" instance=ExtResource("2")]
+position = Vector2(-536, -256)
+scale = Vector2(3.2, 3.2)
+
+[node name="RightPortrait" parent="Root" instance=ExtResource("2")]
+position = Vector2(536, -256)
+scale = Vector2(-3.2, 3.2)
+
+[node name="DialogueNameFrameLeft" parent="Root" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = -368.0
+offset_top = -256.0
+offset_right = -88.0
+offset_bottom = -206.0
+texture = ExtResource("4")
+
+[node name="Name" parent="Root/DialogueNameFrameLeft" instance=ExtResource("5")]
+layout_mode = 0
+offset_top = 8.0
+offset_right = 280.0
+offset_bottom = 48.0
+text = "HERO NAME"
+horizontal_alignment = 1
+
+[node name="DialogueNameFrameRightWithEmoji" parent="Root" instance=ExtResource("3")]
+visible = false
+layout_mode = 0
+offset_left = 60.0
+offset_top = -256.0
+offset_right = 340.0
+offset_bottom = -206.0
+texture = ExtResource("4")
+
+[node name="Name" parent="Root/DialogueNameFrameRightWithEmoji" instance=ExtResource("5")]
+layout_mode = 0
+offset_top = 8.0
+offset_right = 280.0
+offset_bottom = 48.0
+text = "HERO NAME"
+horizontal_alignment = 1
+
+[node name="RelationEmoji" parent="Root/DialogueNameFrameRightWithEmoji" instance=ExtResource("6")]
+offset_left = 272.0
+offset_top = -8.0
+offset_right = 272.0
+offset_bottom = -8.0
+tip_direction = 0
+
+[node name="DialogueNameFrameRight" parent="Root" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = 88.0
+offset_top = -256.0
+offset_right = 368.0
+offset_bottom = -206.0
+texture = ExtResource("4")
+
+[node name="Name" parent="Root/DialogueNameFrameRight" instance=ExtResource("5")]
+layout_mode = 0
+offset_top = 8.0
+offset_right = 280.0
+offset_bottom = 48.0
+text = "HERO NAME"
+horizontal_alignment = 1
+
+[node name="DialogueFrame" parent="Root" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = -384.0
+offset_top = -208.0
+offset_right = 384.0
+offset_bottom = -16.0
+texture = ExtResource("8")
+patch_margin_left = 28
+patch_margin_top = 26
+patch_margin_right = 28
+patch_margin_bottom = 30
+
+[node name="Content" parent="Root/DialogueFrame" instance=ExtResource("9")]
+visible = false
+layout_mode = 0
+offset_left = 40.0
+offset_top = 40.0
+offset_right = 728.0
+offset_bottom = 136.0
+theme_override_constants/line_spacing = 8
+theme_override_font_sizes/font_size = 20
+text = "content content content content content contentcontent content contentcontent content contentcontent content contentcontent content contentcontent content contentcontent content content"
+vertical_alignment = 0
+autowrap_mode = 3
+
+[node name="RichContent" type="RichTextLabel" parent="Root/DialogueFrame"]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 40.0
+offset_right = 728.0
+offset_bottom = 136.0
+mouse_filter = 2
+theme = ExtResource("10")
+theme_override_constants/line_separation = 8
+theme_override_font_sizes/normal_font_size = 20
+bbcode_enabled = true
+text = "content [color=#ff9900]哈斯卡尔王国[/color] content content content contentcontent content contentcontent content contentcontent content contentcontent content contentcontent content contentcontent content content"
+scroll_active = false
+autowrap_mode = 1
+shortcut_keys_enabled = false
+visible_characters = 0
+visible_characters_behavior = 1
+visible_ratio = 0.0
+
+[node name="Tip" parent="Root/DialogueFrame" instance=ExtResource("9")]
+layout_mode = 0
+offset_left = 512.0
+offset_top = 128.0
+offset_right = 728.0
+offset_bottom = 160.0
+theme_override_font_sizes/font_size = 20
+text = "对话中..."
+horizontal_alignment = 2
+
+[node name="DialogueOptionInterface" parent="." instance=ExtResource("11")]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -312.0
+offset_top = 16.0
+offset_right = -312.0
+offset_bottom = 16.0
+grow_horizontal = 0
+
+[node name="JoinBattleTeamInfoBox" parent="." instance=ExtResource("12")]
+visible = false
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 24.0
+offset_bottom = 24.0
+
+[node name="SubPageRoot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ExchangeSmallInterface" parent="SubPageRoot" instance=ExtResource("13")]
+visible = false
+layout_mode = 1
+
+[node name="PrisonerExchangeInterface" parent="SubPageRoot" instance=ExtResource("14")]
+visible = false
+layout_mode = 1
+
+[node name="SwitchAnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_0sin3")
+}
+
+[node name="ChangePersionAnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_akrdt")
+}
+
+[node name="ContentAnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_kmqun")
+}
+
+[node name="InterfaceAnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_6qk5j")
+}
+
+[connection signal="gui_input" from="." to="." method="_on_gui_input"]
+[connection signal="choose" from="DialogueOptionInterface" to="." method="_on_dialogue_option_interface_choose"]
+[connection signal="cancel_sign" from="SubPageRoot/ExchangeSmallInterface" to="." method="_on_exchange_small_interface_cancel_sign"]
+[connection signal="submit_sign" from="SubPageRoot/ExchangeSmallInterface" to="." method="_on_exchange_small_interface_submit_sign"]
+[connection signal="close_sign" from="SubPageRoot/PrisonerExchangeInterface" to="." method="_on_prisoner_exchange_interface_close_sign"]

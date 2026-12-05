@@ -1,0 +1,1904 @@
+[gd_scene load_steps=13 format=3 uid="uid://brth3rfb8yu67"]
+
+[ext_resource type="Script" path="res://gd/game/SettingsInterface.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://dajqsxjwji6lf" path="res://tscn/game/interface/PartSelectButtonList.tscn" id="2"]
+[ext_resource type="PackedScene" uid="uid://nkrbps501mwa" path="res://tscn/game/interface/base/BIBackground0002.tscn" id="3"]
+[ext_resource type="PackedScene" uid="uid://ckay82s4ysrer" path="res://tscn/baseModule/BorderButtonM.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://c0txmjmctd6he" path="res://tscn/baseModule/BaseScrollContainer.tscn" id="5"]
+[ext_resource type="PackedScene" uid="uid://cjjf6pw3hef2v" path="res://tscn/baseModule/Line.tscn" id="6"]
+[ext_resource type="PackedScene" uid="uid://d1to7atmij0n3" path="res://tscn/baseModule/LabelTitle.tscn" id="7"]
+[ext_resource type="PackedScene" uid="uid://c1ckldijg1xs5" path="res://tscn/baseModule/button/SliderButton.tscn" id="8"]
+[ext_resource type="PackedScene" uid="uid://b0d8nfpqhyc38" path="res://tscn/game/common/SettingSwitch.tscn" id="9"]
+[ext_resource type="PackedScene" uid="uid://dlsko524fbe2t" path="res://tscn/game/interface/ws/SpecialFunctionInterface.tscn" id="10"]
+[ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="11"]
+[ext_resource type="PackedScene" uid="uid://dy7tukol4qhtn" path="res://tscn/game/interface/other/ConfirmBox.tscn" id="12"]
+
+[node name="SettingsInterface" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="PartSelectButtonList" parent="." instance=ExtResource("2")]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -368.0
+offset_top = -288.0
+offset_right = -368.0
+offset_bottom = -288.0
+grow_horizontal = 2
+grow_vertical = 2
+config = [{
+"name": "游戏设置",
+"value": "settings"
+}, {
+"name": "特殊功能",
+"value": "specialFunction"
+}, {
+"name": "更新日志",
+"value": "dLog"
+}, {
+"name": "操作手册",
+"value": "instructions"
+}]
+
+[node name="Background" parent="." instance=ExtResource("3")]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -256.0
+offset_top = -336.0
+offset_right = 600.0
+offset_bottom = 336.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="ButtonRoot" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 596.0
+offset_top = -312.0
+offset_right = 670.0
+offset_bottom = 310.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="CloseButton" parent="ButtonRoot" instance=ExtResource("4")]
+layout_mode = 2
+
+[node name="SettingsPage" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="BaseScrollContainer" parent="SettingsPage" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = -232.0
+offset_top = -312.0
+offset_right = 576.0
+offset_bottom = 312.0
+
+[node name="VBoxContainer" type="VBoxContainer" parent="SettingsPage/BaseScrollContainer"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="CommonSettingsRoot" type="Control" parent="SettingsPage/BaseScrollContainer/VBoxContainer"]
+custom_minimum_size = Vector2(808, 600)
+layout_mode = 2
+mouse_filter = 1
+
+[node name="Line" parent="SettingsPage/BaseScrollContainer/VBoxContainer/CommonSettingsRoot" instance=ExtResource("6")]
+layout_mode = 2
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Line02" parent="SettingsPage/BaseScrollContainer/VBoxContainer/CommonSettingsRoot/Line" instance=ExtResource("6")]
+visible = false
+layout_mode = 0
+offset_left = 384.0
+offset_top = 2.0
+offset_right = 600.0
+offset_bottom = 6.0
+
+[node name="Title" parent="SettingsPage/BaseScrollContainer/VBoxContainer/CommonSettingsRoot" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 288.0
+offset_top = 6.0
+offset_right = 456.0
+offset_bottom = 30.0
+text = "通用设置"
+
+[node name="VBoxContainer" type="VBoxContainer" parent="SettingsPage/BaseScrollContainer/VBoxContainer/CommonSettingsRoot"]
+layout_mode = 1
+offset_left = 8.0
+offset_top = 58.0
+offset_right = 8.0
+offset_bottom = 346.0
+mouse_filter = 2
+theme_override_constants/separation = 24
+
+[node name="SFXButton" parent="SettingsPage/BaseScrollContainer/VBoxContainer/CommonSettingsRoot/VBoxContainer" instance=ExtResource("8")]
+layout_mode = 2
+setting_field = "sfx_value"
+
+[node name="MusicVolumeButton" parent="SettingsPage/BaseScrollContainer/VBoxContainer/CommonSettingsRoot/VBoxContainer" instance=ExtResource("8")]
+layout_mode = 2
+setting_field = "bg_music_value"
+title = "音乐音量"
+
+[node name="AutoSaveButton" parent="SettingsPage/BaseScrollContainer/VBoxContainer/CommonSettingsRoot/VBoxContainer" instance=ExtResource("9")]
+layout_mode = 2
+content = "是否开启自动保存"
+setting_field = "is_auto_save"
+
+[node name="FPSShowButton" parent="SettingsPage/BaseScrollContainer/VBoxContainer/CommonSettingsRoot/VBoxContainer" instance=ExtResource("9")]
+layout_mode = 2
+content = "是否显示FPS"
+ture_tip = "显示"
+false_tip = "隐藏"
+setting_field = "is_show_fps"
+
+[node name="OpenTipButton" parent="SettingsPage/BaseScrollContainer/VBoxContainer/CommonSettingsRoot/VBoxContainer" instance=ExtResource("9")]
+layout_mode = 2
+content = "是否显示按钮提示"
+ture_tip = "显示"
+false_tip = "隐藏"
+setting_field = "is_show_button_tip"
+
+[node name="ViewMoveDirectionButton" parent="SettingsPage/BaseScrollContainer/VBoxContainer/CommonSettingsRoot/VBoxContainer" instance=ExtResource("9")]
+layout_mode = 2
+content = "是否启用镜头移动方向反转"
+ture_tip = "启用"
+false_tip = "不启用"
+setting_field = "is_view_move_reversal"
+
+[node name="EnableScreenRotationButton" parent="SettingsPage/BaseScrollContainer/VBoxContainer/CommonSettingsRoot/VBoxContainer" instance=ExtResource("9")]
+layout_mode = 2
+content = "跟随系统屏幕旋转(确保手机设置中已启用屏幕旋转)"
+ture_tip = "启用"
+false_tip = "不启用"
+setting_field = "enable_screen_rotation"
+
+[node name="AutoDiscardExpiredFoodButton" parent="SettingsPage/BaseScrollContainer/VBoxContainer/CommonSettingsRoot/VBoxContainer" instance=ExtResource("9")]
+visible = false
+layout_mode = 2
+content = "是否自动丢弃过期食物"
+ture_tip = "启用"
+false_tip = "不启用"
+setting_field = "is_auto_discard_expired_food"
+
+[node name="BattleSettingsRoot" type="Control" parent="SettingsPage/BaseScrollContainer/VBoxContainer"]
+custom_minimum_size = Vector2(808, 768)
+layout_mode = 2
+mouse_filter = 1
+
+[node name="Line" parent="SettingsPage/BaseScrollContainer/VBoxContainer/BattleSettingsRoot" instance=ExtResource("6")]
+layout_mode = 2
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 264.0
+offset_bottom = 20.0
+
+[node name="Line02" parent="SettingsPage/BaseScrollContainer/VBoxContainer/BattleSettingsRoot/Line" instance=ExtResource("6")]
+visible = false
+layout_mode = 0
+offset_left = 384.0
+offset_top = 2.0
+offset_right = 600.0
+offset_bottom = 6.0
+
+[node name="Title" parent="SettingsPage/BaseScrollContainer/VBoxContainer/BattleSettingsRoot" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = 6.0
+offset_right = 448.0
+offset_bottom = 30.0
+text = "战斗场景设置"
+
+[node name="VBoxContainer" type="VBoxContainer" parent="SettingsPage/BaseScrollContainer/VBoxContainer/BattleSettingsRoot"]
+layout_mode = 1
+offset_left = 8.0
+offset_top = 58.0
+offset_right = 8.0
+offset_bottom = 646.0
+mouse_filter = 2
+theme_override_constants/separation = 24
+
+[node name="BattleUnitNopLimit" parent="SettingsPage/BaseScrollContainer/VBoxContainer/BattleSettingsRoot/VBoxContainer" instance=ExtResource("8")]
+layout_mode = 2
+setting_field = "battle_unit_limit_percent"
+title = "战场最大人数"
+length_px = 400
+value_get_method_name = "_get_battle_unit_limit_num"
+
+[node name="DefaultMoveModeButton" parent="SettingsPage/BaseScrollContainer/VBoxContainer/BattleSettingsRoot/VBoxContainer" instance=ExtResource("9")]
+layout_mode = 2
+content = "默认移动模式"
+ture_tip = "强制移动"
+false_tip = "移动攻击"
+setting_field = "is_default_forced_move"
+
+[node name="EnablePreBattleDeployment" parent="SettingsPage/BaseScrollContainer/VBoxContainer/BattleSettingsRoot/VBoxContainer" instance=ExtResource("9")]
+layout_mode = 2
+content = "是否启用战前部署"
+ture_tip = "启用"
+false_tip = "不启用"
+setting_field = "enable_pre_battle_deployment"
+
+[node name="ShowDamageTextButton" parent="SettingsPage/BaseScrollContainer/VBoxContainer/BattleSettingsRoot/VBoxContainer" instance=ExtResource("9")]
+layout_mode = 2
+content = "是否显示伤害字体"
+ture_tip = "显示"
+false_tip = "隐藏"
+setting_field = "is_show_damage_text"
+
+[node name="ShowTimeControlButton" parent="SettingsPage/BaseScrollContainer/VBoxContainer/BattleSettingsRoot/VBoxContainer" instance=ExtResource("9")]
+layout_mode = 2
+content = "是否显示时间流速切换按钮"
+ture_tip = "显示"
+false_tip = "隐藏"
+setting_field = "is_show_time_control_button"
+
+[node name="ShowMoveModeButton" parent="SettingsPage/BaseScrollContainer/VBoxContainer/BattleSettingsRoot/VBoxContainer" instance=ExtResource("9")]
+layout_mode = 2
+content = "是否显示移动模式切换按钮"
+ture_tip = "显示"
+false_tip = "隐藏"
+setting_field = "is_show_move_mode_button"
+
+[node name="ShowBoxSelectButton" parent="SettingsPage/BaseScrollContainer/VBoxContainer/BattleSettingsRoot/VBoxContainer" instance=ExtResource("9")]
+layout_mode = 2
+content = "是否显示框选士兵按钮"
+ture_tip = "显示"
+false_tip = "隐藏"
+setting_field = "is_show_box_select_button"
+
+[node name="ShowBattleChatButton" parent="SettingsPage/BaseScrollContainer/VBoxContainer/BattleSettingsRoot/VBoxContainer" instance=ExtResource("9")]
+layout_mode = 2
+content = "是否显示英雄战斗台词"
+ture_tip = "显示"
+false_tip = "隐藏"
+setting_field = "battle_enable_chat_bubble"
+
+[node name="ShowHeroHelmetButton2" parent="SettingsPage/BaseScrollContainer/VBoxContainer/BattleSettingsRoot/VBoxContainer" instance=ExtResource("9")]
+layout_mode = 2
+content = "英雄是否显示头盔"
+ture_tip = "显示"
+false_tip = "隐藏"
+setting_field = "is_show_hero_helmet_in_battle_scene"
+
+[node name="SpecialFunctionPage" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="BaseScrollContainer" parent="SpecialFunctionPage" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = -224.0
+offset_top = -312.0
+offset_right = 576.0
+offset_bottom = 312.0
+
+[node name="SpecialFunctionInterface" parent="SpecialFunctionPage/BaseScrollContainer" instance=ExtResource("10")]
+layout_mode = 2
+
+[node name="DLogPage" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="BaseScrollContainer" parent="DLogPage" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = -232.0
+offset_top = -312.0
+offset_right = 576.0
+offset_bottom = 312.0
+
+[node name="VBoxContainer" type="VBoxContainer" parent="DLogPage/BaseScrollContainer"]
+custom_minimum_size = Vector2(808, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 32
+
+[node name="2_2_12_40" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 国家之间的停战/宣战
+... 国家之间可能会停战/宣战
+... 支持查看其他国家的阵营关系(阵营关系界面)
+... 支持查看停战/宣战记录 (阵营关系界面)
+... 国家旗下的国王/领主的好战程度决定停战/宣战概率
+... 两国停战后, 正在相互战斗的两国领主会立即停战
+... 开战后, 至少60天之后, 才可能停战
+... 停战后, 至少30天之后, 才可能开战
+... A国正在和B国开战, 则没有意愿再和其他国家开战
+... 两国之间无领土接壤, 则不会开战 (玩家部队主动挑事另算)
+
+. 增加更多的领主台词(玩家帮助领主战斗后, 玩家贡献中等时的领主台词, 之前只区分贡献低和贡献高)
+. 游戏调整: 非好人领主不会攻击恶势力队伍
+. 游戏调整: 玩家帮助领主战斗后, 增加的好感度值更大
+. 游戏调整: 降低领主追击村民的概率
+. 游戏调整: 世界地图 - 士气为0时, 降低士兵逃跑概率"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_12_40" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_12_40/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.2.12 (2026-06-29)"
+
+[node name="2_2_11_39" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 哈斯卡尔王国新领主: 冥蝎 - 法赫德
+... 对应形象, 台词以及装备
+... 杀敌后有攻击力加成buff的武器 - 冥蝎战镰
+... 新的骆驼铠 - 冥蝎骆驼铠
+
+. 新兵种: 冥途死卫 (双手镰刀(斧)步兵)
+... 冥蝎 - 法赫德专属亲卫队
+
+游戏调整: 投掷武器爆伤由400% -> 200%"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_11_39" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_11_39/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.2.11 (2026-06-12)"
+
+[node name="2_2_10_38" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 多尔达尔王国新领主: 血翎神鹰 - 乌仁图娅
+... 对应形象, 台词以及装备
+... 附带眩晕效果的弓箭 - 血翎神鹰
+... 副手不持有盾牌则加成攻速的单手剑 - 血翎神鹰之剑
+... 新的马铠 - 血翎神鹰马铠
+
+. 新兵种: 海曜捍卫者 (盾斧骑兵)
+... 乔安娜专属亲卫队
+... 新的马铠 - 海曜捍卫者马铠
+
+. 游戏调整: 艾德拉斯王国部分领主配备兵种 - 赛娜风暴弩手(4星)
+. 游戏调整: 补充苍穹御鹰眉心坠模型
+. 游戏调整: 修改蔷薇礼盔模型 (弗洛里安的头盔)
+. 游戏调整: 设置页面 - 战场人数最大值由400变更为600
+. 修复bug: 黑山羊之枪无法装备"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_10_38" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_10_38/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.2.10 (2026-06-05)"
+
+[node name="2_2_9_37" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 艾德拉斯王国新领主: 暗星之刃 - 薇诺娜
+... 对应形象, 台词以及装备
+... 击杀敌人后, 一段时间近战命中率变为100%的骑枪 - 黑山羊之枪
+... 增加自身增益类buff的持续时间的套装 - 黑山羊护甲套装
+... 新的马铠 - 黑山羊马铠
+
+. 新兵种: 叶尼塞里禁卫亲军 (刀盾步兵)
+... 阿尔坦专属亲卫队
+
+. 游戏调整: 降低所有盾牌格挡概率
+. 修复bug: 阿尔坦武器熟练度异常"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_9_37" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_9_37/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.2.9 (2026-05-29)"
+
+[node name="2_2_8_36" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新领主: 繁花公爵 - 弗洛里安
+... 对应形象, 台词以及装备
+... 无视部分防御值的单手剑 - 血蔷薇细剑
+... 增加单手武器熟练度的护肩 - 蔷薇护肩
+... 适合骑射的手弩 - 白银手弩
+... 新的马铠 - 蔷薇马铠
+
+. 新兵种: 马梅里诺誓约者 (枪骑兵)
+... 堂吉诃德专属亲卫队
+... 新的马铠 - 马梅里诺誓约者马凯
+
+. 游戏调整: 幽影骑士团装备全升5星
+. 游戏调整: 爱丽丝战斗女仆骑士装备全升5星
+. 游戏调整: 星轨审判骑士 装备全升5星
+. 游戏调整: 伽王裁决者升级为5星兵种 (原4星)
+. 游戏调整: 金弩护卫升级为5星兵种 (原4星)
+. 游戏调整: 领主四维平衡性调整
+. 游戏调整: 领主部队配置平衡性调整
+. 游戏调整: 部分兵种属性调整"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_8_36" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_8_36/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.2.8 (2026-05-22)"
+
+[node name="2_2_7_35" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 补齐领主马铠(新增8个马铠/骆驼铠), 现在领主都有自己的专属马铠/骆驼铠了
+. 自由对战模式支持选择英雄(领主/boss)加入对战
+. 编队图标添加骆驼图标
+. 游戏调整: 盾牌熟练度作用改版, 减少格挡率加成, 但是大幅度加成盾牌hp
+. 游戏调整: 星辰护肩由5星升级至6星
+. 游戏调整: 星辰战靴由5星升级至6星"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_7_35" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_7_35/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.2.7 (2026-05-15)"
+
+[node name="2_2_6_34" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新领主: 绞弦秃鹫 - 萨仁 (就职于多尔达尔王国, 来自卡兰特)
+... 对应形象, 台词以及装备
+... 装备超远攻击距离的武器: 萨仁的狙击弩
+... 部队携带卡兰特火枪手和卡兰特铁壁弩手
+
+. 新领主: 铁律 - 莫尔德 (哈斯卡尔王国)
+... 对应形象, 台词以及装备
+... 装备双手钝器 - 铁律惩戒, 具有破甲效果 (新属性)
+... 配备专属骆驼铠
+
+. 游戏调整: 铁木尔可汗不再携带卡兰特火枪手
+. 游戏调整: 骆驼削弱, 恐慌效果攻击力-15% -> -10%, hp加成降低
+. 游戏调整: 领主部队配置平衡性调整
+. 游戏调整: 幽暗骑士弓加强
+. 游戏调整: 马梅里诺战靴由5星升级为6星
+. 游戏调整: 黯金肩甲由5星升级为6星
+. 游戏调整: 黯金战靴由5星升级为6星"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_6_34" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_6_34/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.2.6 (2026-05-09)"
+
+[node name="2_2_5_33" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新领主: 荆棘女爵 - 塞琳娜 (罗奥, 露西安纳王国)
+... 对应形象, 台词以及装备
+... 新装备特性: 使用弓箭命中敌人时, 有概率对敌人造成5000点伤害
+... 新装备特性: 击杀敌人后, 30秒内攻击力增加(可叠加)
+
+. 新领主: 审判之眼 - 埃里克 (赛娜, 艾德拉斯王国)
+... 对应形象, 台词以及装备
+... 新装备特性: 近战武器击晕时间延长
+... 新装备特性: 近战武器击晕概率增加
+... 新装备特性: 近战武器对眩晕敌人伤害增加"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_5_33" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_5_33/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.2.5 (2026-04-30)"
+
+[node name="2_2_4_32" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 存档导入导出功能(受限于手机权限, 部分功能无法使用)
+. 新的游戏启动图标
+. 存档列表页面UI重置
+. 存档重命名功能
+. 平衡调整: 提高声望获取速度
+. 修复bug: 领主消失bug
+. 修复bug: 村庄属性全部为0的bug
+. 修复bug: 部分领主男女死亡音效错误
+. 修复bug: 部队移速计算没有统计重伤士兵"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_4_32" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_4_32/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.2.4 (2026-04-15)"
+
+[node name="2_2_3_31" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 领主/boss俘虏功能
+... 领主/boss 俘虏概率为0.3(多英雄队伍, 每个英雄的俘虏概率下降)
+... 允许索要赎金
+... 概率性允许索要装备(概率为0.2)
+... 索要装备品级为普通级和良好级随机(概率分别为0.75, 0.25)
+... 允许直接释放领主(关系+10)
+... 英雄被俘虏期间, 其部队无法复活
+... 多英雄队伍(双头鲨), 所有英雄必须都是非俘虏状态, 部队才会复活
+... 英雄会在俘虏后的10-60天中的某一天逃跑
+... 被俘虏士兵也会概率性逃跑, 每天的逃跑概率 = 0.005 * 俘虏总人数 / 我方部队总人数(非重伤)
+... 出售俘虏时, 不允许出售领主/boss(奴隶商人不敢收)
+... 新增大量俘虏功能相关台词
+. 功能调整: 降低4星士兵升级到5星所需经验
+. 修复bug: 世界地图 - npc部队无限发起进攻(例如邪恶雄鹰劫掠者部队)"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_3_31" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_3_31/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.2.3 (2026-04-03)"
+
+[node name="2_2_2_30" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 退出国家功能
+... 退出国家需交还领地, 锁定国家高级兵种树, 并大幅度降低国王和正直派系领主的关系
+... 100天内无法再次加入此国家
+. 玩家加入国家, 会增加国王和正直派系领主的关系
+. 新增两个新兵种以及对应的装备
+... 1. 苍穹御鹰卫, 只有铁木尔可汗的部队才会携带, 且配备固定的几款发型和战纹(眼周黑色涂装)
+... 2. 阿舒兰之影, 只有阿舒兰帝王的部队才会携带
+. 马匹/骆驼新属性: 近战武器攻击范围 +10 (骑兵使用近战武器能增加攻击范围)
+. 功能调整: 领主征兵时会大幅度降低地点的预备役属性, 导致地点的预备役等级为0, 已调整(但是消耗也很大)
+. 功能调整: 士兵军饷降低20%
+. 功能调整: 赛娜飓风骑兵近战武器升级为4星单手剑 (新产出的士兵才会生效)
+. 功能调整: 提高艾德拉斯亲卫队装备骑枪概率(50% -> 66%)
+. 修复bug: 进入战斗后, 敌方英雄空血bug (尝试修复)
+. 修复bug: 协同npc作战, 战斗结束后对话异常bug (尝试修复)
+. 修复bug: 沙鲁克雇佣轻骑兵骑术熟练度为0
+. 修复bug: 马梅里诺护肩属性异常bug"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_2_30" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_2_30/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.2.2 (2026-03-20)"
+
+[node name="2_2_1_29" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 修复bug: 进攻领主/商队概率性卡主
+. 修复bug: 两个亲卫队配置错误(国王征兵之后才会恢复正常)
+. 修复bug: 世界地图 - 非暂停状态也显示\"暂停中\"
+. 修复bug: 军饷详情显示错误(驻军军饷数显示错误, 实际扣除是正确的)
+. 修复bug: 世界地图 - 领主可能卡在某个角落动不了
+. 修复bug: 俘虏数量只统计最后一个回合(应该要统计所有回合)
+. 修复bug: 进入地点读条期间, 还能被敌人追到
+. 修复bug: 从商店直接替换装备会有异常/空装备栏显示装备详情时异常
+. 修复bug: 部分头盔价格异常"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_1_29" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_1_29/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.2.1 (2026-03-12)"
+
+[node name="2_2_0_28" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增8个领主, 每个领主有专属的装备/台词/性格/肖像/旗帜
+. 新增基础版国家系统 (加入国家/领主关系等内容)
+.. 声望过低时, 领主不予接见
+.. 允许加入国家 (和国王关系差则无法加入)
+.. 每个国家有对应的高阶兵种树, 加入国家后自动解锁
+.. 加入国家国王会分配领地给玩家, 且领地能带来税收(部队信息界面查看详情)
+.. 攻击非敌对国家关系的领主相当于宣战
+. 每10天需要付给部队工资, 可在部队信息界面查看详情
+. 支持查看阵营关系
+. 新增贵族旗帜编辑功能
+. 新增属性: 声望值/荣誉值 (荣誉值目前没有实质作用, 只影响部分台词)
+. 新增属性: 地点关系值(玩家在某个地点的受欢迎程度)
+. 帮助村民/商队战斗, 会增加对应地点的关系值和对应管辖领主的关系
+. 打劫村民/商队会降低对应地点的关系值和对应管辖领主的关系
+. 支持向商队收取保护费
+. 声望/地点关系越高, 能招募到的士兵数量/质量越高
+. 新增3个邪恶势力, 会在地图游荡(邪恶雄鹰雇佣兵, 烙魂教, 卡兰特流放者)
+. 物品栏界面支持查看英雄/士兵详细属性, 且更换装备后, 会提示具体属性的变化值(装备对比功能)
+. 新增训练功能(站桩增加士兵经验值, 适合低级士兵升级)
+. 小范围内的敌人会同时参战
+. 进入城镇/城堡会消耗时间, 但是可从任意一个门口离开
+. 一些新的装备属性(力量加成/技巧加成等)
+. 大部分4星级以上装备有特殊属性, 且享受装备品质的加成
+. 队伍管理界面 - 可直接看到英雄正在学习的技能信息
+. 进入地点页面UI优化
+. 狂战士新增士兵特性: 无畏(不会有恐惧状态)
+. 设置界面支持隐藏英雄头盔(之前是只有战斗场景生效, 现在所有场景都会生效)
+. 战斗场景 - 战斗时英雄会说话(气泡台词), 且每个npc有专属的台词 (设置页面支持关闭)
+. 战斗场景 - 有英雄带队的npc部队, 不再是只会直接冲锋, 会根据敌我战力决定使用防守/稳步前进/直接冲锋等策略(且和性格相关)
+. 战斗场景 - 支持设置最大战场人数, 战斗时可能进行多轮战斗(如果游戏卡建议设置低人数)
+. 战斗场景 - 新增转场效果和一些信息显示
+. 战斗场景 - 骑兵(马/骆驼)对步兵有恐慌效果, 骑兵(骆驼)对骑兵(马)有恐慌效果
+. 战斗场景 - 长矛对骑兵有恐慌效果
+. 功能调整: 删除人数越多士气越低的设定, 改为部队有人数上限(部队信息界面可查看详情)
+. 功能调整: 驻军点有人数上限
+. 功能调整: 普通品质以上的马才能增加大地图移速(之前是无视品质)
+. 功能调整: 玩家部队移速增加
+. 功能调整: 升级士兵费用大大降低/招募价格减小
+. 功能调整: 弩不享受力量加成
+. 功能调整: 部分装备属性调整
+. 功能调整: 每1点力量/技巧带来的增益由0.005降为0.004
+. 功能调整: 每1点体力增加的hp量由18 -> 22
+. 功能调整: 恶势力boss属性/部分装备调整
+. 功能调整: 部分图标重置
+. 功能调整: 斧头的破盾概率属性改为对盾牌的伤害加成
+. 功能调整: 投掷武器增加属性 - 破盾概率(概率性直接使盾牌无法使用, 参考重矛直接插入盾牌导致盾牌无法使用)
+. 功能调整: 英雄重伤, 管理/手术技能依然能生效"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_0_28" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_2_0_28/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.2.0 (2026-03-10)"
+
+[node name="2_1_11_27" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 自由配置兵种对战功能(赞助特供版功能)
+.. 支持自由选择兵种/配置数量进行对战
+.. 自由对战模式支持编队/分组
+.. 支持选择天气/地图
+.. 支持随机敌方部队配置
+.. 支持接管首页战斗
+.. 自动保存自由战斗兵种配置
+.. 赞助特供版尽供本人使用, 勿将其传播/修改/上传, 感谢您对作者的尊重和支持
+. 修复bug: 战斗开始前可能误触暂停按钮"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_11_27" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_11_27/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.1.11 (2025-06-13)"
+
+[node name="2_1_10_26" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 战斗支持暂停
+. 新增特性: 增加赞助者鸣谢名单
+. 功能调整: 更人性化的升级逻辑
+.. 同类型兵种不再平均分配经验值, 而是优先使同批次排在前面的士兵升级
+.. 表现为士兵升级更敏感, 不再是同批次士兵一起升级
+. 功能调整: 骑枪冲刺不再无视盾牌, 改为有破盾概率
+. 修复bug: 尝试修复使用鼠标连点器导致的数据问题"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_10_26" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_10_26/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.1.10 (2025-06-01)"
+
+[node name="2_1_9_25" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 新增英雄洗点功能
+.. 新的NPC - 阿尔杰斯, 出售洗点水 - 遗忘之水
+.. 阿尔杰斯会随机出现在每个城镇, 待上几天后会重新刷新出现地
+.. 杜克处可以打听阿尔杰斯位置, 但是关系必须好感以上(卖100个奴隶)
+.. 取得杜克信任后, 才能与阿尔杰斯正常对话, 否则不会理你
+.. 遗忘之水可用卡姆拉宝石头饰或16000德里交换
+.. 背包里有遗忘之水, 则会在队伍管理界面出现洗点按钮
+.. NPC洗点, 无法返回系统根据天赋自动分配的属性点
+.. 主角洗点, 四维统一还原成30, 剩下所有属性点可自由分配
+. 新增特性: 英雄加点支持一次加10点属性
+. 新增特性: 编队图标新增钝器和火枪图标
+. 功能调整: 火枪不会打在己方巨盾上"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_9_25" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_9_25/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.1.9 (2025-05-26)"
+
+[node name="2_1_8" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 新的武器类型 - 火绳枪, 以及对应兵种
+.. 火枪攻击视觉效果(弹道 + 烟雾)以及音效
+.. 命中率浮动大(根据距离计算)
+.. 雨天大概率哑火
+.. 弹道概率性会被树挡住, 会被巨盾防御
+.. 力量不加成火枪攻击力"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_8" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_8/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.1.8 (2025-05-15)"
+
+[node name="2_1_7" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 加入背景音乐(10首)(大部分由@驼贰赞助)
+. 新增特性: 加入大量音效
+.. 箭, 弩, 利器, 钝器, 投掷武器, 长矛, 骑枪命中音效
+.. 步兵脚步声, 马/骆驼脚步声, 马/骆驼待命声
+.. 男性/女性死亡音效, 下雨音效
+. 新增特性: 支持背景音乐音量调节
+. 功能调整: 镜头移动逻辑重写, 解决游戏卡顿时镜头剧烈抖动问题
+. 功能调整: 降低食物价格(-40%)
+. 功能调整: 巨盾有放置在水里的效果
+. 修复bug: 修复战斗时概率性士气上升异常的bug"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_7" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_7/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.1.7 (2025-05-08)"
+
+[node name="2_1_6" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 新增6个雇佣兵系列兵种以及对应装备
+.. 钝器步兵 - 烙魂教
+.. 雄鹰士兵复出 - 雄鹰佣兵团
+.. 巨盾弩手回归 - 卡兰特雇佣兵
+. 功能调整: 增加酒店遇到雇佣兵概率"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_6" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_6/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.1.6 (2025-04-30)"
+
+[node name="2_1_5" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 雇佣兵系统
+.. 不同城镇, 雇佣兵出现概率不同
+.. 不同城镇, 雇佣兵种类可能不同
+.. 目前只有少量雇佣兵种类, 接下来会制作新的雇佣兵兵种
+. 新增特性: 兵种树页面支持查看士兵属性
+. 功能调整: 雇佣兵系列兵种价格上升
+. 功能调整: 人物对话字体加大
+. 功能调整: 钝器默认俘虏概率由50%调整为40%
+. 修复bug: 修复海寇精英没有投掷熟练度的bug
+. 修复bug: 修复\"关闭当前消息\"按钮没有及时消失的bug"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_5" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_5/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.1.5 (2025-04-25)"
+
+[node name="2_1_4" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 新增2个boss: 草原boss + 沙漠boss (立绘由玩家贡献, 感谢)
+. 新增特性: 新增2个4星兵种(boss护卫队)
+. 新增特性: 新增大量装备
+. 新增特性: 一款男士新发型
+. 功能调整: 士兵属性全面调整, 加大不同星级之间的差异
+. 功能调整: 机动技能变更为智力技能
+. 功能调整: 提高所有盾牌防御力
+. 功能调整: 兽王铠甲防御力少量降低
+. 功能调整: 骆驼属性hp由600修改为500 
+. 功能调整: 提高少许单手钝器伤害, 降低少许双手钝器伤害
+. 功能调整: 每点体力增加20hp修改为18
+. 功能调整: 商队兵种更名为雇佣兵
+. 修复bug: 修复沙鲁克弓箭手没有弓箭熟练度的bug"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_4" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_4/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.1.4 (2025-04-18)"
+
+[node name="2_1_3" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 仓库系统
+. 新增特性: 支持关闭所有消息
+. 功能调整: 解决游戏玩久了就疯狂掉帧的问题
+. 功能调整: 英雄重伤后会有受伤标志(蓝色小人头绑绑带)
+. 功能调整: 村庄不能休息
+. 功能调整: 增加军事技能学习所需经验值
+. 修复bug: 建造时选择负责人窗口无法下滑"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_3" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_3/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.1.3 (2025-04-10)"
+
+[node name="2_1_2" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 支持快速切换城镇商店
+. 新增特性: 新增两个据点
+. 新增特性: 游戏支持屏幕翻转
+. 修复bug: 尝试修复驻军点页面复制士兵bug"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_2" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_2/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.1.2 (2025-04-03)"
+
+[node name="2_1_1" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 功能调整: 世界地图的游戏性能优化
+. 功能调整: 重做了游戏启动logo
+. 功能调整: 士气为0时, 不再增加技能学习经验值
+. 修复bug: 修复其他英雄面板也显示\"井井有条\"技能的bug
+. 修复bug: 修复智力加成技能未到技能等级上限, 也无法增加经验值的bug
+. 修复bug: 修复智力加成技能等级未起到实际作用的bug
+. 修复bug: 修复赤那旅和沙漠强盗概率性混入海寇头目的bug"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_1" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_1/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.1.1 (2025-03-30)"
+
+[node name="2_1_0" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 新增草原地形国家和沙漠地形国家
+.. 草原地形国家正规军兵种树, 沙漠地形国家正规军兵种树
+.. 新的特产, 新的地图, 新的城镇村庄, 新的装备
+.. 新的坐骑: 骆驼
+.. 沙漠地形debuff: 持续掉血, 新增装备的\"沙漠适应\"属性
+.. 沙漠永不下雨
+. 新增特性: 新的兵种树 - 赤那旅(草原强盗)
+. 新增特性: 新的兵种树 - 沙漠强盗
+. 新增特性: 新的兵种树 - 沙漠商队
+. 新增特性: 近战骑兵不再是站桩输出, 而是边跑边砍
+. 新增特性: 智力能加成智力型技能等级
+. 新增特性: 战斗地图加入边缘空气墙
+. 新增特性: 出售物品直到商店余额为0后, 会提示商店无法全额支付
+. 新增特性: 战利品页面 - 关闭页面时, 如果战利品有剩余则会提示玩家
+. 新增特性: 马匹新特性: 轻量装备加移速(区分轻骑重骑)
+. 新增特性: 新增一个黑色的爱丽丝马凯
+. 功能调整: 更智能化的索敌逻辑(防风筝)
+. 功能调整: 去掉食物过期设定
+. 功能调整: 所有装备数据调整, 新增部分新属性
+. 功能调整: 城镇贸易商品数据全部修改(需要规划新的跑商路线)
+. 功能调整: 地点面板去掉目前没有实装作用的属性(幸福度, 卫生等级等)
+. 功能调整: 士气为0时, 不再增加训练经验值
+. 功能调整: 士气为0时, 攻击力下降50%, (1-60士气, 攻击力是76.4% - 100%)
+. 功能调整: 调整士兵价格(弓箭弩手/枪骑兵/投掷手涨价)
+. 功能调整: 重伤状态下的英雄不会加成队伍技能等级
+. 功能调整: 战斗中杀敌获得的士气值减小
+. 功能调整: 大大增强双手长矛架枪反骑的伤害, 降低普攻对骑兵的伤害(60% -> 40%)
+. 功能调整: 食物的食用总量 + 100%
+. 功能调整: 减少强盗生成数量, 提高少许质量
+. 功能调整: 强盗boss不再追击商队(需要对其AI优化后再添加此功能)
+. 功能调整: 降低装备出售价格
+. 功能调整: 城镇/村庄属性动态变化更加合理
+. 功能调整: 一天时间由22秒改为30秒
+. 功能调整: 4星级以上装备爆率降低少许
+. 功能调整: 提高英雄, 3星级以上士兵升级所需经验值
+. 功能调整: 降低1-2星级兵种的价格
+. 功能调整: 降低npc队伍移动速度
+. 功能调整: 加快切武器速度
+. 功能调整: 伤害数字样式调整
+. 修复bug: 修复骑兵移动射击概率性移动停止bug
+. 修复bug: 修复城镇属性概率性溢出或者小于0的bug
+. 修复bug: 修复双手长矛兵战斗时不会切换近战武器的bug
+. 修复bug: 尝试修复boss穿过关隘并战斗时, 概率性会复制军队的bug
+. 修复bug: 尝试修复驻军点页面复制士兵bug
+. 修复bug: 修复驻军点页面查看装备详情时的窗口显示bug
+. 修复bug: 修复有食物时士气可能为负数的bug"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_0" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_1_0/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.1.0 (2025-03-27)"
+
+[node name="2_0_15" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 支持一键招降全部俘虏
+. 新增特性: 强盗对话优化
+. 新增特性: 兵种树查看界面会显示兵种价格
+. 新增特性: npc相遇后, 过一小段时间(1-2秒)才会开始交战
+. 数据平衡: 降低强盗/森林强盗/海寇部队生成数量
+. 修复bug: 升级海寇狂战士费用为负数
+. 修复bug: 物品栏保存之后, 筛选功能栏消失
+. 修复bug: 在地点休息时点击隐匿点, 到达之后出现的地点背景图不正确
+. 修复bug: 新建角色选择皮肤时, 头盔挡住了头部"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_15" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_15/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.0.15 (2024-12-19)"
+
+[node name="2_0_14" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 海寇兄妹boss登场
+. 新增特性: 新兵种(4星) - 海寇狂战士
+. 新增特性: 物品栏支持分类筛选查看
+. 新增特性: 世界地图 - 队伍头像会显示头盔
+. 新增特性: 世界地图 - 强盗会攻击商队
+. 新增特性: 盾牌品质会影响防御力/暴击防御力
+. 新增特性: 战斗场景 - boss初始位置调整为站在队伍中后位置
+. 新增特性: 战斗场景 - 进入战斗如果敌方数量为0, 开始战斗后会立即结算
+. 修复bug: 修复了年度最佳bug - 机~(改口)村民/商队概率性卡住不动(修复只针对于新产生的队伍)
+. 修复bug: 世界地图 - 在城市里休息会失去二倍速效果
+. 修复bug: 战斗场景 - 冲锋状态, 步兵可能会返回
+. 修复bug: 格洛菲斯的面罩没加攻速
+. 修复bug: 部分装备的属性(重量影响攻速惩罚翻倍)失效
+. 修复bug: 在商店先选中一个商品后保存, 再移动到自己背包会闪退"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_14" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_14/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.0.14 (2024-12-16)"
+
+[node name="2_0_13" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 加入恶势力boss(2个)
+.. 加入2个恶势力boss: 强盗boss, 森林强盗boss
+.. boss生成逻辑: 能量值到达一定值会生成boss, 击杀强盗, 时间流逝都能增加能量值
+.. 击败boss能量值归0(可再次生成boss)
+.. 加入boss专属装备, 可概率性爆出boss装备
+.. 有做防sl大法刷boss装备处理
+. 新增特性: 战利品会根据出售价倒叙排序
+. 新增特性: 强盗头目, 森林强盗头目星级由3升级为4, 以及对应装备升级处理
+. 新增特性: 全军冲锋/禁用远程有文字提示
+. 修复bug: 建造时选择负责人无法向下滑
+. 修复bug: 新建账号概率性无法触发隐匿矿洞事件"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_13" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_13/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.0.13 (2024-12-07)"
+
+[node name="2_0_12" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 建造系统
+.. 建筑栏位有大小栏位区分
+.. 设施有等级区分(1-5级), 等级越高, 效果越好
+.. 新增设施: 驻军点(屯兵点)
+.. 支持建造/升级/拆除设施, 支持选择负责人
+.. 英雄忙碌状态: 忙碌状态无法升级和出战
+.. 英雄工作完毕后自动归队逻辑
+
+. 新增特性: 屯兵点功能
+.. 建造了驻军点的地点支持屯兵
+
+. 新增特性: 两个隐匿点
+. 新增特性: 新增隐匿矿洞事件
+
+. 新增特性: 新英雄 - 赫尔加
+.. 新增武器分类: 双手钝器
+.. 新武器(双手钝器): 赫尔加的工程锤
+.. 新增特殊技能: 钝器大师 + 畏惧骑马
+.. 新增两个新发型(创建人物时可选)
+
+. 修复bug: 队伍管理界面 -> 修复新招聘的士兵排最前面bug
+. 修复bug: 战斗场景 -> 分组卡片数字显示问题(分堆后可能为负数的bug)
+. 修复bug: 战斗场景 -> 战前布阵设置阵型方向后概率性所有士兵聚在一个点
+. 修复bug: 世界地图 -> 银矿在左下角城镇出售价格复原bug"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_12" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_12/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.0.12 (2024-11-28)"
+
+[node name="2_0_11" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 战前部署功能
+.. 可自由设置编队组士兵的位置和方向 (只能在虚线框中设置)
+.. 设置好之后会自动保存并应用于下一场战斗
+.. 游戏设置页面支持关闭此功能
+. 修复bug: 战斗场景 -> 点击全军冲锋, 士兵中途概率性返回 (不冲锋)(尝试修复)
+. 修复bug: 世界地图 -> 进入城镇加载阶段, 依然可以点击其他建筑或部队
+. 修复bug: 合并分组后再使用排序功能, 排序概率性失效
+. 修复bug: 打开英雄技能学习界面, 排序按钮依然存在
+. 修复bug: 追击部队时频繁点击加速按钮, 进入战斗场景也是加速状态
+. 修复bug: 排序后进入战斗场景, 概率性部队排序失效 (兵种前后顺序)"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_11" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_11/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.0.11 (2024-10-25)"
+
+[node name="2_0_10" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 分堆功能 (游戏设置界面,可将同类型士兵分为多组, 最多支持3组, 可独立编队)
+. 新增特性: 支持士兵排序 (队伍管理界面)
+.. 列表中排在上方的士兵, 会出现在阵型的前方
+. 新增特性: 队伍管理界面 -> 分类查询按钮支持3种查询类型 (全部/英雄/普通士兵)
+. 新增特性: 支持设置音效音量 (游戏设置界面)
+. 新增特性: 支持隐藏战斗场景的伤害数字 (游戏设置界面)
+. 新增特性: 解雇士兵界面优化
+. 新增特性: 编队界面优化
+. 修复bug: 物品管理界面 -> 点击物品出现物品详情 -> 点击复原 -> 点击锁定会导致卡死"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_10" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_10/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.0.10 (2024-10-18)"
+
+[node name="2_0_9" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 新增特殊奴隶贩子npc(高价收俘虏)
+. 新增特性: 新增一个可招聘英雄
+. 新增特性: 新增一款男士发型皮肤
+. 新增特性: 开始界面\"罗德里\"字体样式更换(id:天奇 提供)
+. 新增特性: 俘虏会消耗食物(普通士兵的1/2)
+. 新增特性: 携带过多的俘虏会降低部队移速(计算方式: 一个俘虏相当于一个步兵)
+. 新增特性: 招降俘虏会降低士气(随着时间流逝会恢复到基础士气)
+. 新增特性: 当前士气向基础士气值靠拢时, 上升速度比下降速度慢(0.3倍)
+. 修复bug: 进入战斗后会显示招降士兵的头像和血条(之后招降不会出现)
+. 修复bug: 战败后还能看到俘虏界面
+. 修复bug: 点击\"扣押全部俘虏\"按钮, 提示扣押了0个XXX
+. 数据平衡: 海寇头目增加投掷熟练度
+. 数据平衡: 海寇头目只穿鱼鳞甲(之前是3,4星重甲随机穿)
+. 数据平衡: 英雄升级速度加快"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_9" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_9/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.0.9 (2024-10-10)"
+
+[node name="2_0_8" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 俘虏系统
+.. 战斗结束后, 重伤状态的敌军会变为俘虏, 概率性愿意招降
+.. 士兵星级越高, 招降概率越低
+.. 团队魅力技能影响招降概率
+.. 招降后的士兵初始hp = 1 (空血)
+.. 队伍管理界面, 右下角有按钮可以进入俘虏管理界面
+.. 随着时间流逝, 俘虏可能转为可招降状态
+.. 世界地图左下角面板新增显示: 可招降人数/俘虏数
+.. 每个城镇的酒馆内有奴隶贩子可以卖出奴隶
+.. 卖出俘虏价格受\"团队交易\"技能影响
+.. 补充强盗, 森林强盗, 海寇升级树
+. 新增特性: 老板娘埃拉拉 立绘(id:影月夜 提供)
+. 修复bug: 进入城镇 -> 双击广场卡片, 可招聘士兵翻倍
+. 修复bug: 和老板娘谈话, 可能进入敌方数量为0的战斗
+. 数据平衡: 装备卖出价格降低"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_8" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_8/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.0.8 (2024-10-06)"
+
+[node name="2_0_7" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 新的英雄和新的酒馆场景
+. 新增特性: 新英雄附带特有技能: 井井有条
+. 新增特性: 我的队伍界面 -> 支持只查看士兵
+. 新增特性: 游戏设置界面 -> 新增特殊功能: 删除数量大于1000的物品
+. 新增特性: 城镇功能卡片图标优化, 物品显示星级特效优化
+. 修复bug: 商品交易页面 -> 按\"复原按钮\"导致商品价格异常
+. 数据平衡: 英雄升级所需经验值更少"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_7" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_7/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.0.7 (2024-09-25)"
+
+[node name="2_0_6" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 城镇界面改造(按钮变成卡片的形式)
+. 新增特性: 新增一个英雄
+. 新增特性: 新增酒馆场景
+. 数据平衡: 英雄等级上限为100, 每级所需经验值减少
+. 数据平衡: 减少训练技能获得的经验值"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_6" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_6/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.0.6 (2024-09-16)"
+
+[node name="2_0_5" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 两个英雄(两位发小)有了肖像
+. 新增特性: 装备武器时支持取消
+. 新增特性: npc英雄技能等级有上限, 且上限不同(英雄差异化)
+. 新增特性: 英雄面板会显示技能等级上限, 格式为(1/8, 代表当前等级是1, 上限是8)
+. 新增特性: 技能天赋用\"FDCBAS\"代替\"低中高\", 技能满级后, 技能卡片显示为紫色
+. 新增特性: 普通士兵隐藏技能面板
+. 修复bug: 战斗结束后小概率爆出大量物品的bug(尝试修复)
+. 修复bug: 战斗结束后概率性npc部队人数显示为0
+. 修复bug: 双手长矛不切近战武器的bug(被近战攻击时应该要切短兵器)
+. 修复bug: 装备相同的装备, 该装备消失
+. 修复bug: 商店金额错误问题(被还原/为负数)
+. 数据平衡: 增加技能天赋学习速度(差异化更大), 减少智力对技能学习速度的加成"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_5" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_5/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.0.5 (2024-09-07)"
+
+[node name="2_0_4" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 世界地图 - 新增移速详情查看界面(和士气信息在同一个界面)
+. 新增特性: 世界地图 - 背包里放置马匹增加部队移速
+. 新增特性: 世界地图 - 背包货物太重会减部队移速, 购买物品\"马车\"抵消此debuff
+. 新增特性: 世界地图 - 支持在地点休息 (村庄/城堡/城镇均支持, hp恢复速度 * 2.5)
+. 修复bug: 世界地图 - 地点交易物资为负数
+. 修复bug: 战斗场景 - 爆伤加成错误
+. 修复bug: 战斗场景 - 战斗结束后多次循环结算
+. 修复bug: 战斗场景 - 战斗结束后, 本场战斗依然会有士兵逃跑(修改为不会逃跑)
+. 数据平衡: 增加食物保质期和食用总量, 降低食物价格
+. 数据平衡: 降低战利品爆率(-15%)
+. 数据平衡: 增加强盗/森林强盗金币掉落数量
+. 数据平衡: 增加贸易收益
+. 数据平衡: 地点经济系统数据平衡
+. 数据平衡: 加强品级为\"精良\", \"传说\"的装备属性
+. 数据平衡: 降低训练技能加成的经验值"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_4" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_4/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.0.4 (2024-09-01)"
+
+[node name="2_0_3" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 支持自动丢弃过期食物(游戏设置页面内设置)
+. 新增特性: 支持解散指定部队(队伍管理界面)
+. 新增特性: 支持查看版本更新日志(游戏设置 -> 更新日志)
+. 新增特性: 世界地图 - 士气为0时, 低于4星级的士兵会概率性逃跑(之前不会逃跑)
+. 新增特性: 世界地图 - 新增士气增加方式: 食物丰富性(背包有多少种食物, 则额外增加多少士气值)
+. 新增特性: 战斗场景 - 新增拔剑音效(没有加入鞘音效, 因为没有找到免费的不错的入鞘声音)
+. 新增特性: 战斗场景 - 逃跑概率降低, 且4星级以上士兵不会逃跑
+. 新增特性: 商店 - 商店余额不足会提示\"商店无余额\"
+. 修复bug: 世界地图 - 远程穿越进城(尝试修复)
+. 修复bug: 世界地图 - 打商队必掉前两件物品
+. 修复bug: 世界地图 - 城镇部分属性溢出
+. 修复bug: 世界地图 - 村民逃跑后直接消失
+. 修复bug: 世界地图 - 奢侈消耗食物增加的士气值反而比节俭消耗更低
+. 修复bug: 商店 - 直接装备马凯不要钱
+. 修复bug: 商店 - 重复点击保存按钮刷物品数量
+. 修复bug: 商店 - 物品数量过多导致价格为负数
+. 修复bug: 商店 - 装备详情部分属性显示很多的小数位
+. 修复bug: 商店 - 装备栏和我的物品同一件物品显示价格不一致
+. 修复bug: 商店 - 马匹等装备刷钱bug(装备马后再售出触发)
+. 修复bug: 战斗场景 - 减速模式下箭矢没有减速
+. 修复bug: 战斗场景 - 幽灵兵(尝试修复)
+. 修复bug: 战斗场景 - 士气无限高(已限制为上限200)
+. 修复bug: 主菜单 - 存档信息四维显示错误
+. 数据平衡: 降低训练技能获得的经验值(修改为人数越多分配到每个士兵的经验值越少)
+. 数据平衡: 提高食物保质期和可食用总量
+. 数据平衡: 降低战利品掉落概率(-20%)
+. 数据平衡: 降低商队携带金币"
+autowrap_mode = 3
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_3" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_3/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.0.3 (2024-08-27)"
+
+[node name="2_0_2" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 新增特性: 世界地图支持时间倍速流动
+. 新增特性: 遇到强盗逃跑后, 该强盗在一小段时间内不会再追击玩家
+. 新增特性: 英雄骑马 + 手持远程武器, 可以增加骑射熟练度
+. 修复bug: warning - this device does not meet the requirements for Vulkan support
+. 修复bug: 经过关隘城堡概率性穿越到海里的bug
+. 修复bug: 出现百人以上强盗/海寇bug
+. 修复bug: 锁定再解锁后, 能出售任意类型的物品
+. 修复bug: 读档后时钟和世界地图白天黑夜对应不上
+. 修复bug: 商店刷钱bug
+. 修复bug: 金币出现小数
+. 数据平衡: 提高食物容量20%, 增加保质期时长20%
+. 数据平衡: 增加城镇/村庄杂货店物品数量30%
+. 数据平衡: 一天时长增加20%
+. 数据平衡: 降低下雨概率20%
+. 数据平衡: 商队人数增加25%
+. 数据平衡: 提升npc队伍士气
+. 数据平衡: 战斗场景适当增加两队初始位置距离
+. 数据平衡: 增加四星级士兵升级难度"
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_2" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_2/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.0.2 (2024-08-22)"
+
+[node name="2_0_1" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 修复bug: 队伍列表无法下拉
+. 修复bug: 后期会生成超过百人的强盗/海寇(不应该出现, 不确定有没有修复)
+. 修复bug: 复制装备bug"
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_1" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_1/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.0.1 (2024-08-20)"
+
+[node name="2_0_0" parent="DLogPage/BaseScrollContainer/VBoxContainer" instance=ExtResource("11")]
+layout_mode = 2
+theme_override_constants/line_spacing = 10
+text = "
+
+. 第一个沙盒模式版本发布"
+
+[node name="Line" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_0" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="DLogPage/BaseScrollContainer/VBoxContainer/2_0_0/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "2.0.0 (2024-08-20)"
+
+[node name="InstructionsPage" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="BaseScrollContainer" parent="InstructionsPage" instance=ExtResource("5")]
+layout_mode = 0
+offset_left = -232.0
+offset_top = -312.0
+offset_right = 582.0
+offset_bottom = 312.0
+
+[node name="ContentRoot" type="Control" parent="InstructionsPage/BaseScrollContainer"]
+custom_minimum_size = Vector2(808, 760)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Line" parent="InstructionsPage/BaseScrollContainer/ContentRoot" instance=ExtResource("6")]
+layout_mode = 2
+offset_left = 8.0
+offset_top = 16.0
+offset_right = 273.0
+offset_bottom = 20.0
+
+[node name="Title" parent="InstructionsPage/BaseScrollContainer/ContentRoot/Line" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "世界地图场景"
+
+[node name="Content1" parent="InstructionsPage/BaseScrollContainer/ContentRoot" instance=ExtResource("11")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 40.0
+offset_right = 395.0
+offset_bottom = 80.0
+text = "部队移动: 点击屏幕移动, 可点击地点和NPC队伍"
+
+[node name="Content3" parent="InstructionsPage/BaseScrollContainer/ContentRoot" instance=ExtResource("11")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 80.0
+offset_right = 746.0
+offset_bottom = 120.0
+text = "镜头移动: 单指滑动屏幕, 支持设置移动方向是否反转 (游戏设置界面)"
+
+[node name="Content2" parent="InstructionsPage/BaseScrollContainer/ContentRoot" instance=ExtResource("11")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 120.0
+offset_right = 746.0
+offset_bottom = 160.0
+text = "地图缩放: 双指滑动缩放, 使用两个手指在屏幕上相对方向滑动，可以放大或缩小界面"
+
+[node name="Line2" parent="InstructionsPage/BaseScrollContainer/ContentRoot" instance=ExtResource("6")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 192.0
+offset_right = 273.0
+offset_bottom = 196.0
+
+[node name="Title" parent="InstructionsPage/BaseScrollContainer/ContentRoot/Line2" instance=ExtResource("7")]
+layout_mode = 0
+offset_left = 280.0
+offset_top = -10.0
+offset_right = 360.0
+offset_bottom = 14.0
+text = "战斗场景"
+
+[node name="Content4" parent="InstructionsPage/BaseScrollContainer/ContentRoot" instance=ExtResource("11")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 224.0
+offset_right = 359.0
+offset_bottom = 264.0
+text = "镜头移动和地图缩放的操作同上"
+
+[node name="Content5" parent="InstructionsPage/BaseScrollContainer/ContentRoot" instance=ExtResource("11")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 264.0
+offset_right = 808.0
+offset_bottom = 416.0
+theme_override_constants/line_spacing = 10
+text = "部队移动: 
+    分为 \"强制移动模式\" 和 \"移动攻击模式\", 使用 \"移动模式切换按钮\" 切换, 
+    或者使用双击目标点 (快速点击目标点两次) 来选择相反的移动模式
+    ---- 强制移动模式: 向目标点前进, 无视敌人
+    ---- 移动攻击模式: 向目标点前进, 中途遇到敌人会主动攻击"
+
+[node name="Content6" parent="InstructionsPage/BaseScrollContainer/ContentRoot" instance=ExtResource("11")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 416.0
+offset_right = 827.0
+offset_bottom = 600.0
+theme_override_constants/line_spacing = 10
+text = "框选士兵(选择士兵): 
+    点击 \"框选士兵按钮\" 开始框选士兵 (推荐使用编队功能, 
+    在队伍管理界面可设置编队), 框选方法:
+    ---- 方法1: 点击 \"框选士兵按钮\" 后, 单指按住屏幕并滑动, 画出金色线框既可框选士兵
+    ---- 方法2: 点击 \"框选士兵按钮\" 后, 双指按住屏幕 (两个手指点位代表金色框的起始点
+                和终点), 画出金色线框既可框选士兵"
+
+[node name="Content7" parent="InstructionsPage/BaseScrollContainer/ContentRoot" instance=ExtResource("11")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 600.0
+offset_right = 808.0
+offset_bottom = 696.0
+theme_override_constants/line_spacing = 10
+text = "阵型方向设置: 
+    长按屏幕(不松手), 直到出现白色圆形读条, 读条完成后会出现阵型方向设置图标, 
+    保持不松手并滑动到想要设置的方向后, 松手既可完成阵型方向设置"
+
+[node name="RepairGoodsCountConfirmBox" parent="." instance=ExtResource("12")]
+visible = false
+layout_mode = 1
+content = "是否删除数量大于1000的物品(无法恢复)?"
+confirm_button_text = "删除"
+show_background = true
+
+[connection signal="choose_sign" from="PartSelectButtonList" to="." method="_on_part_select_button_list_choose_sign"]
+[connection signal="pressed" from="ButtonRoot/CloseButton" to="." method="_on_close_button_pressed"]
+[connection signal="repair_goods_count_sign" from="SpecialFunctionPage/BaseScrollContainer/SpecialFunctionInterface" to="." method="_on_special_function_interface_repair_goods_count_sign"]
+[connection signal="confirm" from="RepairGoodsCountConfirmBox" to="." method="_on_repair_goods_count_confirm_box_confirm"]

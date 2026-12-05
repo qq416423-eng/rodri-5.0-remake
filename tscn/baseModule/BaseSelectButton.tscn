@@ -1,0 +1,72 @@
+[gd_scene load_steps=15 format=3 uid="uid://cm00p2d4otdxr"]
+
+[ext_resource type="PackedScene" uid="uid://dua55mk5w5g34" path="res://tscn/baseModule/BaseButton.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://bgo45dpu1vr83" path="res://resource/baseUI/select_button_0001_d.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://cvos8vd0i61wl" path="res://resource/baseUI/select_button_0001_f.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://bpeh2hqs6fox3" path="res://resource/baseUI/select_button_0001_p.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://dgtna08enovmh" path="res://resource/baseUI/select_button_0001_c.png" id="5"]
+[ext_resource type="Script" path="res://gd/baseModule/BaseSelectButton.gd" id="6"]
+[ext_resource type="Texture2D" uid="uid://bbkbiq5fg77y5" path="res://resource/baseUI/select_button_s.png" id="7"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="8"]
+[ext_resource type="Texture2D" uid="uid://c03cob3gmpb6h" path="res://resource/icon/smallIcon/food_icon.png" id="9"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_qskrp"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_u4vy1"]
+texture = ExtResource("2")
+texture_margin_left = 8.0
+texture_margin_top = 8.0
+texture_margin_right = 8.0
+texture_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_v7dpx"]
+texture = ExtResource("3")
+texture_margin_left = 10.0
+texture_margin_top = 8.0
+texture_margin_right = 10.0
+texture_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_ng7wt"]
+texture = ExtResource("4")
+texture_margin_left = 10.0
+texture_margin_top = 10.0
+texture_margin_right = 10.0
+texture_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_dx6hq"]
+texture = ExtResource("5")
+texture_margin_left = 10.0
+texture_margin_top = 8.0
+texture_margin_right = 10.0
+texture_margin_bottom = 8.0
+
+[node name="BaseSelectButton" instance=ExtResource("1")]
+offset_right = 48.0
+focus_mode = 0
+theme_override_styles/focus = SubResource("StyleBoxTexture_qskrp")
+theme_override_styles/disabled = SubResource("StyleBoxTexture_u4vy1")
+theme_override_styles/hover = SubResource("StyleBoxTexture_v7dpx")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_ng7wt")
+theme_override_styles/normal = SubResource("StyleBoxTexture_dx6hq")
+script = ExtResource("6")
+
+[node name="SelectEffect" type="NinePatchRect" parent="." index="0"]
+visible = false
+layout_mode = 0
+offset_right = 48.0
+offset_bottom = 32.0
+texture = ExtResource("7")
+patch_margin_left = 12
+patch_margin_top = 10
+patch_margin_right = 10
+patch_margin_bottom = 10
+
+[node name="Icon" parent="." index="1" instance=ExtResource("8")]
+visible = false
+layout_mode = 0
+offset_right = 48.0
+offset_bottom = 32.0
+texture = ExtResource("9")
+stretch_mode = 3
+
+[connection signal="pressed" from="." to="." method="_on_pressed"]

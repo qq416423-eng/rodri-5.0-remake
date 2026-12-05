@@ -1,0 +1,45 @@
+[gd_scene load_steps=7 format=3 uid="uid://8r4aicil6lao"]
+
+[ext_resource type="PackedScene" uid="uid://tofh6t02okrr" path="res://tscn/baseModule/button/BSButton.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/baseModule/button/BSButtonBig.gd" id="2"]
+[ext_resource type="Texture2D" uid="uid://bqt8il58cfx0w" path="res://resource/baseUI/button/battle_scene_button_big.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://cehpouosd7xxm" path="res://resource/baseUI/button/battle_scene_button_background_big.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://b8shq57tcqbgr" path="res://resource/icon/charge_icon_2.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://crppm3c8gvt0p" path="res://resource/icon/charge_icon_3.png" id="6"]
+
+[node name="BSButtonBig" instance=ExtResource("1")]
+custom_minimum_size = Vector2(96, 108)
+script = ExtResource("2")
+
+[node name="Button" parent="." index="0"]
+offset_left = 8.0
+offset_top = 6.0
+offset_right = 88.0
+offset_bottom = 106.0
+texture_normal = ExtResource("3")
+texture_pressed = ExtResource("3")
+texture_hover = ExtResource("3")
+
+[node name="Background" parent="." index="1"]
+offset_left = 20.0
+offset_top = 18.0
+offset_right = 20.0
+offset_bottom = 18.0
+texture = ExtResource("4")
+
+[node name="AnimationEffectRoot" parent="." index="2"]
+position = Vector2(48, 54)
+
+[node name="Icon" parent="." index="3"]
+offset_left = 20.0
+offset_top = 18.0
+offset_right = 76.0
+offset_bottom = 90.0
+texture = ExtResource("5")
+
+[node name="Icon2" parent="." index="4"]
+offset_left = 20.0
+offset_top = 18.0
+offset_right = 76.0
+offset_bottom = 90.0
+texture = ExtResource("6")

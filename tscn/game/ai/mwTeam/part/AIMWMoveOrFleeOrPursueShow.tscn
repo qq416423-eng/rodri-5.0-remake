@@ -1,0 +1,22 @@
+[gd_scene load_steps=7 format=3 uid="uid://dhc5t04iyc3xm"]
+
+[ext_resource type="Script" path="res://gd/game/ai/mwTeam/part/AIMWMoveOrFleeOrPursueShow.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://beteom8l6m45r" path="res://tscn/game/ai/mwTeam/part/AIMWShow.tscn" id="2"]
+[ext_resource type="Script" path="res://gd/game/ai/mwTeam/part/AIMWMoveOrFleeOrPursue.gd" id="3"]
+[ext_resource type="PackedScene" uid="uid://dkhnetds6kbpi" path="res://tscn/game/ai/mwTeam/part/AIMWMoveToTargetAndDetect.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://c8p2v4iv2nu2w" path="res://tscn/game/ai/mwTeam/part/AIMWFlee.tscn" id="5"]
+[ext_resource type="PackedScene" uid="uid://bfik14a06e0rf" path="res://tscn/game/ai/mwTeam/part/AIMWPursue.tscn" id="6"]
+
+[node name="AIMWMoveOrFleeOrPursueShow" type="Node"]
+script = ExtResource("1")
+
+[node name="AIMWShow" parent="." instance=ExtResource("2")]
+
+[node name="AIMWMoveOrFleeOrPursue" type="Node" parent="."]
+script = ExtResource("3")
+
+[node name="AIMWMoveToTargetAndDetect" parent="AIMWMoveOrFleeOrPursue" instance=ExtResource("4")]
+
+[node name="AIMWFlee" parent="AIMWMoveOrFleeOrPursue" instance=ExtResource("5")]
+
+[node name="AIMWPursue" parent="AIMWMoveOrFleeOrPursue" instance=ExtResource("6")]

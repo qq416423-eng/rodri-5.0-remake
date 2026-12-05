@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3 uid="uid://ylsvjlmg7kdi"]
+
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://c41sjpr658c8w" path="res://resource/icon/smallIcon/banner_24_03.png" id="2"]
+
+[node name="StrongholdTag" instance=ExtResource("1")]
+use_parent_material = true
+custom_minimum_size = Vector2(22, 24)
+offset_right = 22.0
+offset_bottom = 24.0
+texture = ExtResource("2")
+expand_mode = 0
+stretch_mode = 3

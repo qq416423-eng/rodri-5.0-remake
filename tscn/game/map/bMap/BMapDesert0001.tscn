@@ -1,0 +1,507 @@
+[gd_scene load_steps=4 format=3 uid="uid://vkk5sr3ken4x"]
+
+[ext_resource type="PackedScene" uid="uid://bneixqs6d61tf" path="res://tscn/game/map/bMap/BaseBMap.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://d22ngbkspvx3n" path="res://resource/map/bmap_desert_0001.png" id="2"]
+[ext_resource type="PackedScene" uid="uid://ceadq16to1a6l" path="res://tscn/game/map/MapDecorateCactus.tscn" id="3"]
+
+[node name="BMapDesert0001" instance=ExtResource("1")]
+y_sort_enabled = true
+terrain_type = 4
+
+[node name="Floor" parent="." index="0"]
+texture = ExtResource("2")
+
+[node name="Water" parent="." index="1"]
+texture = null
+
+[node name="MapDecorateCactus" parent="TreeRoot" index="0" instance=ExtResource("3")]
+position = Vector2(1568, 1792)
+
+[node name="MapDecorateCactus2" parent="TreeRoot" index="1" instance=ExtResource("3")]
+position = Vector2(1616, 1856)
+
+[node name="MapDecorateCactus3" parent="TreeRoot" index="2" instance=ExtResource("3")]
+position = Vector2(1536, 1856)
+
+[node name="MapDecorateCactus4" parent="TreeRoot" index="3" instance=ExtResource("3")]
+position = Vector2(1592, 1832)
+
+[node name="MapDecorateCactus5" parent="TreeRoot" index="4" instance=ExtResource("3")]
+position = Vector2(1944, 1976)
+
+[node name="MapDecorateCactus6" parent="TreeRoot" index="5" instance=ExtResource("3")]
+position = Vector2(1992, 1936)
+
+[node name="MapDecorateCactus7" parent="TreeRoot" index="6" instance=ExtResource("3")]
+position = Vector2(2152, 2424)
+
+[node name="MapDecorateCactus8" parent="TreeRoot" index="7" instance=ExtResource("3")]
+position = Vector2(2240, 2456)
+
+[node name="MapDecorateCactus9" parent="TreeRoot" index="8" instance=ExtResource("3")]
+position = Vector2(1664, 2552)
+
+[node name="MapDecorateCactus10" parent="TreeRoot" index="9" instance=ExtResource("3")]
+position = Vector2(1808, 2408)
+
+[node name="MapDecorateCactus11" parent="TreeRoot" index="10" instance=ExtResource("3")]
+position = Vector2(1928, 2384)
+
+[node name="MapDecorateCactus12" parent="TreeRoot" index="11" instance=ExtResource("3")]
+position = Vector2(1776, 2792)
+
+[node name="MapDecorateCactus13" parent="TreeRoot" index="12" instance=ExtResource("3")]
+position = Vector2(1824, 2776)
+
+[node name="MapDecorateCactus14" parent="TreeRoot" index="13" instance=ExtResource("3")]
+position = Vector2(1816, 2872)
+
+[node name="MapDecorateCactus15" parent="TreeRoot" index="14" instance=ExtResource("3")]
+position = Vector2(1416, 3064)
+
+[node name="MapDecorateCactus16" parent="TreeRoot" index="15" instance=ExtResource("3")]
+position = Vector2(1248, 3128)
+
+[node name="MapDecorateCactus17" parent="TreeRoot" index="16" instance=ExtResource("3")]
+position = Vector2(1048, 3080)
+
+[node name="MapDecorateCactus18" parent="TreeRoot" index="17" instance=ExtResource("3")]
+position = Vector2(920, 3152)
+
+[node name="MapDecorateCactus19" parent="TreeRoot" index="18" instance=ExtResource("3")]
+position = Vector2(888, 3056)
+
+[node name="MapDecorateCactus20" parent="TreeRoot" index="19" instance=ExtResource("3")]
+position = Vector2(640, 3120)
+
+[node name="MapDecorateCactus21" parent="TreeRoot" index="20" instance=ExtResource("3")]
+position = Vector2(600, 3056)
+
+[node name="MapDecorateCactus22" parent="TreeRoot" index="21" instance=ExtResource("3")]
+position = Vector2(624, 2904)
+
+[node name="MapDecorateCactus23" parent="TreeRoot" index="22" instance=ExtResource("3")]
+position = Vector2(1024, 2776)
+
+[node name="MapDecorateCactus24" parent="TreeRoot" index="23" instance=ExtResource("3")]
+position = Vector2(200, 2752)
+
+[node name="MapDecorateCactus25" parent="TreeRoot" index="24" instance=ExtResource("3")]
+position = Vector2(184, 2808)
+
+[node name="MapDecorateCactus26" parent="TreeRoot" index="25" instance=ExtResource("3")]
+position = Vector2(248, 2448)
+
+[node name="MapDecorateCactus27" parent="TreeRoot" index="26" instance=ExtResource("3")]
+position = Vector2(184, 2384)
+
+[node name="MapDecorateCactus28" parent="TreeRoot" index="27" instance=ExtResource("3")]
+position = Vector2(384, 3392)
+
+[node name="MapDecorateCactus29" parent="TreeRoot" index="28" instance=ExtResource("3")]
+position = Vector2(552, 3392)
+
+[node name="MapDecorateCactus30" parent="TreeRoot" index="29" instance=ExtResource("3")]
+position = Vector2(456, 3456)
+
+[node name="MapDecorateCactus31" parent="TreeRoot" index="30" instance=ExtResource("3")]
+position = Vector2(2112, 3280)
+
+[node name="MapDecorateCactus32" parent="TreeRoot" index="31" instance=ExtResource("3")]
+position = Vector2(2016, 3240)
+
+[node name="MapDecorateCactus33" parent="TreeRoot" index="32" instance=ExtResource("3")]
+position = Vector2(1960, 3336)
+
+[node name="MapDecorateCactus34" parent="TreeRoot" index="33" instance=ExtResource("3")]
+position = Vector2(2000, 3520)
+
+[node name="MapDecorateCactus35" parent="TreeRoot" index="34" instance=ExtResource("3")]
+position = Vector2(2808, 3200)
+
+[node name="MapDecorateCactus36" parent="TreeRoot" index="35" instance=ExtResource("3")]
+position = Vector2(3160, 2768)
+
+[node name="MapDecorateCactus37" parent="TreeRoot" index="36" instance=ExtResource("3")]
+position = Vector2(3072, 2640)
+
+[node name="MapDecorateCactus38" parent="TreeRoot" index="37" instance=ExtResource("3")]
+position = Vector2(2944, 2440)
+
+[node name="MapDecorateCactus39" parent="TreeRoot" index="38" instance=ExtResource("3")]
+position = Vector2(2752, 2400)
+
+[node name="MapDecorateCactus40" parent="TreeRoot" index="39" instance=ExtResource("3")]
+position = Vector2(2768, 2512)
+
+[node name="MapDecorateCactus41" parent="TreeRoot" index="40" instance=ExtResource("3")]
+position = Vector2(3024, 2392)
+
+[node name="MapDecorateCactus42" parent="TreeRoot" index="41" instance=ExtResource("3")]
+position = Vector2(3264, 2488)
+
+[node name="MapDecorateCactus43" parent="TreeRoot" index="42" instance=ExtResource("3")]
+position = Vector2(3848, 2576)
+
+[node name="MapDecorateCactus44" parent="TreeRoot" index="43" instance=ExtResource("3")]
+position = Vector2(4576, 2896)
+
+[node name="MapDecorateCactus45" parent="TreeRoot" index="44" instance=ExtResource("3")]
+position = Vector2(4648, 2816)
+
+[node name="MapDecorateCactus46" parent="TreeRoot" index="45" instance=ExtResource("3")]
+position = Vector2(4744, 2864)
+
+[node name="MapDecorateCactus47" parent="TreeRoot" index="46" instance=ExtResource("3")]
+position = Vector2(4400, 2904)
+
+[node name="MapDecorateCactus48" parent="TreeRoot" index="47" instance=ExtResource("3")]
+position = Vector2(4416, 2776)
+
+[node name="MapDecorateCactus49" parent="TreeRoot" index="48" instance=ExtResource("3")]
+position = Vector2(5704, 3408)
+
+[node name="MapDecorateCactus50" parent="TreeRoot" index="49" instance=ExtResource("3")]
+position = Vector2(5800, 3344)
+
+[node name="MapDecorateCactus51" parent="TreeRoot" index="50" instance=ExtResource("3")]
+position = Vector2(5896, 3392)
+
+[node name="MapDecorateCactus52" parent="TreeRoot" index="51" instance=ExtResource("3")]
+position = Vector2(5032, 3352)
+
+[node name="MapDecorateCactus53" parent="TreeRoot" index="52" instance=ExtResource("3")]
+position = Vector2(4824, 3472)
+
+[node name="MapDecorateCactus54" parent="TreeRoot" index="53" instance=ExtResource("3")]
+position = Vector2(5728, 2768)
+
+[node name="MapDecorateCactus55" parent="TreeRoot" index="54" instance=ExtResource("3")]
+position = Vector2(5856, 2728)
+
+[node name="MapDecorateCactus56" parent="TreeRoot" index="55" instance=ExtResource("3")]
+position = Vector2(4872, 2360)
+
+[node name="MapDecorateCactus57" parent="TreeRoot" index="56" instance=ExtResource("3")]
+position = Vector2(4536, 2136)
+
+[node name="MapDecorateCactus58" parent="TreeRoot" index="57" instance=ExtResource("3")]
+position = Vector2(4752, 2192)
+
+[node name="MapDecorateCactus59" parent="TreeRoot" index="58" instance=ExtResource("3")]
+position = Vector2(5024, 2072)
+
+[node name="MapDecorateCactus60" parent="TreeRoot" index="59" instance=ExtResource("3")]
+position = Vector2(5200, 2056)
+
+[node name="MapDecorateCactus61" parent="TreeRoot" index="60" instance=ExtResource("3")]
+position = Vector2(4712, 1712)
+
+[node name="MapDecorateCactus62" parent="TreeRoot" index="61" instance=ExtResource("3")]
+position = Vector2(4816, 1632)
+
+[node name="MapDecorateCactus63" parent="TreeRoot" index="62" instance=ExtResource("3")]
+position = Vector2(4936, 1696)
+
+[node name="MapDecorateCactus64" parent="TreeRoot" index="63" instance=ExtResource("3")]
+position = Vector2(4832, 1880)
+
+[node name="MapDecorateCactus65" parent="TreeRoot" index="64" instance=ExtResource("3")]
+position = Vector2(5032, 1864)
+
+[node name="MapDecorateCactus66" parent="TreeRoot" index="65" instance=ExtResource("3")]
+position = Vector2(5192, 1912)
+
+[node name="MapDecorateCactus67" parent="TreeRoot" index="66" instance=ExtResource("3")]
+position = Vector2(3928, 1776)
+
+[node name="MapDecorateCactus68" parent="TreeRoot" index="67" instance=ExtResource("3")]
+position = Vector2(3744, 1768)
+
+[node name="MapDecorateCactus69" parent="TreeRoot" index="68" instance=ExtResource("3")]
+position = Vector2(3880, 2008)
+
+[node name="MapDecorateCactus70" parent="TreeRoot" index="69" instance=ExtResource("3")]
+position = Vector2(3976, 1928)
+
+[node name="MapDecorateCactus71" parent="TreeRoot" index="70" instance=ExtResource("3")]
+position = Vector2(3120, 1640)
+
+[node name="MapDecorateCactus72" parent="TreeRoot" index="71" instance=ExtResource("3")]
+position = Vector2(2976, 1568)
+
+[node name="MapDecorateCactus73" parent="TreeRoot" index="72" instance=ExtResource("3")]
+position = Vector2(3016, 1320)
+
+[node name="MapDecorateCactus74" parent="TreeRoot" index="73" instance=ExtResource("3")]
+position = Vector2(2752, 1208)
+
+[node name="MapDecorateCactus75" parent="TreeRoot" index="74" instance=ExtResource("3")]
+position = Vector2(2904, 1144)
+
+[node name="MapDecorateCactus76" parent="TreeRoot" index="75" instance=ExtResource("3")]
+position = Vector2(2696, 1080)
+
+[node name="MapDecorateCactus77" parent="TreeRoot" index="76" instance=ExtResource("3")]
+position = Vector2(2416, 1176)
+
+[node name="MapDecorateCactus78" parent="TreeRoot" index="77" instance=ExtResource("3")]
+position = Vector2(2408, 1040)
+
+[node name="MapDecorateCactus79" parent="TreeRoot" index="78" instance=ExtResource("3")]
+position = Vector2(2248, 928)
+
+[node name="MapDecorateCactus80" parent="TreeRoot" index="79" instance=ExtResource("3")]
+position = Vector2(3448, 856)
+
+[node name="MapDecorateCactus81" parent="TreeRoot" index="80" instance=ExtResource("3")]
+position = Vector2(3752, 912)
+
+[node name="MapDecorateCactus82" parent="TreeRoot" index="81" instance=ExtResource("3")]
+position = Vector2(4264, 688)
+
+[node name="MapDecorateCactus83" parent="TreeRoot" index="82" instance=ExtResource("3")]
+position = Vector2(4560, 504)
+
+[node name="MapDecorateCactus84" parent="TreeRoot" index="83" instance=ExtResource("3")]
+position = Vector2(3920, 288)
+
+[node name="MapDecorateCactus85" parent="TreeRoot" index="84" instance=ExtResource("3")]
+position = Vector2(3848, 192)
+
+[node name="MapDecorateCactus86" parent="TreeRoot" index="85" instance=ExtResource("3")]
+position = Vector2(3752, 456)
+
+[node name="MapDecorateCactus87" parent="TreeRoot" index="86" instance=ExtResource("3")]
+position = Vector2(3376, 208)
+
+[node name="MapDecorateCactus88" parent="TreeRoot" index="87" instance=ExtResource("3")]
+position = Vector2(3144, 320)
+
+[node name="MapDecorateCactus89" parent="TreeRoot" index="88" instance=ExtResource("3")]
+position = Vector2(2888, 456)
+
+[node name="MapDecorateCactus90" parent="TreeRoot" index="89" instance=ExtResource("3")]
+position = Vector2(4992, 192)
+
+[node name="MapDecorateCactus91" parent="TreeRoot" index="90" instance=ExtResource("3")]
+position = Vector2(5552, 96)
+
+[node name="MapDecorateCactus92" parent="TreeRoot" index="91" instance=ExtResource("3")]
+position = Vector2(5656, 160)
+
+[node name="MapDecorateCactus93" parent="TreeRoot" index="92" instance=ExtResource("3")]
+position = Vector2(5576, 408)
+
+[node name="MapDecorateCactus94" parent="TreeRoot" index="93" instance=ExtResource("3")]
+position = Vector2(5384, 568)
+
+[node name="MapDecorateCactus95" parent="TreeRoot" index="94" instance=ExtResource("3")]
+position = Vector2(5464, 856)
+
+[node name="MapDecorateCactus96" parent="TreeRoot" index="95" instance=ExtResource("3")]
+position = Vector2(5296, 960)
+
+[node name="MapDecorateCactus97" parent="TreeRoot" index="96" instance=ExtResource("3")]
+position = Vector2(5632, 824)
+
+[node name="MapDecorateCactus98" parent="TreeRoot" index="97" instance=ExtResource("3")]
+position = Vector2(5720, 784)
+
+[node name="MapDecorateCactus99" parent="TreeRoot" index="98" instance=ExtResource("3")]
+position = Vector2(5568, 1056)
+
+[node name="MapDecorateCactus100" parent="TreeRoot" index="99" instance=ExtResource("3")]
+position = Vector2(5128, 1400)
+
+[node name="MapDecorateCactus101" parent="TreeRoot" index="100" instance=ExtResource("3")]
+position = Vector2(4712, 1160)
+
+[node name="MapDecorateCactus102" parent="TreeRoot" index="101" instance=ExtResource("3")]
+position = Vector2(5744, 2240)
+
+[node name="MapDecorateCactus103" parent="TreeRoot" index="102" instance=ExtResource("3")]
+position = Vector2(5608, 2336)
+
+[node name="MapDecorateCactus104" parent="TreeRoot" index="103" instance=ExtResource("3")]
+position = Vector2(480, 880)
+
+[node name="MapDecorateCactus105" parent="TreeRoot" index="104" instance=ExtResource("3")]
+position = Vector2(624, 816)
+
+[node name="MapDecorateCactus120" parent="TreeRoot" index="105" instance=ExtResource("3")]
+position = Vector2(632, 824)
+
+[node name="MapDecorateCactus121" parent="TreeRoot" index="106" instance=ExtResource("3")]
+position = Vector2(496, 904)
+
+[node name="MapDecorateCactus122" parent="TreeRoot" index="107" instance=ExtResource("3")]
+position = Vector2(264, 1208)
+
+[node name="MapDecorateCactus123" parent="TreeRoot" index="108" instance=ExtResource("3")]
+position = Vector2(1128, 1072)
+
+[node name="MapDecorateCactus124" parent="TreeRoot" index="109" instance=ExtResource("3")]
+position = Vector2(1640, 1320)
+
+[node name="MapDecorateCactus125" parent="TreeRoot" index="110" instance=ExtResource("3")]
+position = Vector2(1632, 1336)
+
+[node name="MapDecorateCactus126" parent="TreeRoot" index="111" instance=ExtResource("3")]
+position = Vector2(808, 1368)
+
+[node name="MapDecorateCactus127" parent="TreeRoot" index="112" instance=ExtResource("3")]
+position = Vector2(400, 1584)
+
+[node name="MapDecorateCactus128" parent="TreeRoot" index="113" instance=ExtResource("3")]
+position = Vector2(952, 1848)
+
+[node name="MapDecorateCactus129" parent="TreeRoot" index="114" instance=ExtResource("3")]
+position = Vector2(1200, 2184)
+
+[node name="MapDecorateCactus130" parent="TreeRoot" index="115" instance=ExtResource("3")]
+position = Vector2(1600, 2192)
+
+[node name="MapDecorateCactus131" parent="TreeRoot" index="116" instance=ExtResource("3")]
+position = Vector2(1272, 2464)
+
+[node name="MapDecorateCactus132" parent="TreeRoot" index="117" instance=ExtResource("3")]
+position = Vector2(728, 2488)
+
+[node name="MapDecorateCactus133" parent="TreeRoot" index="118" instance=ExtResource("3")]
+position = Vector2(312, 2504)
+
+[node name="MapDecorateCactus134" parent="TreeRoot" index="119" instance=ExtResource("3")]
+position = Vector2(296, 2392)
+
+[node name="MapDecorateCactus135" parent="TreeRoot" index="120" instance=ExtResource("3")]
+position = Vector2(160, 2248)
+
+[node name="MapDecorateCactus136" parent="TreeRoot" index="121" instance=ExtResource("3")]
+position = Vector2(392, 1928)
+
+[node name="MapDecorateCactus137" parent="TreeRoot" index="122" instance=ExtResource("3")]
+position = Vector2(1456, 1560)
+
+[node name="MapDecorateCactus138" parent="TreeRoot" index="123" instance=ExtResource("3")]
+position = Vector2(2056, 1184)
+
+[node name="MapDecorateCactus139" parent="TreeRoot" index="124" instance=ExtResource("3")]
+position = Vector2(2392, 696)
+
+[node name="MapDecorateCactus140" parent="TreeRoot" index="125" instance=ExtResource("3")]
+position = Vector2(2200, 304)
+
+[node name="MapDecorateCactus141" parent="TreeRoot" index="126" instance=ExtResource("3")]
+position = Vector2(1312, 280)
+
+[node name="MapDecorateCactus142" parent="TreeRoot" index="127" instance=ExtResource("3")]
+position = Vector2(2072, 104)
+
+[node name="MapDecorateCactus143" parent="TreeRoot" index="128" instance=ExtResource("3")]
+position = Vector2(2240, 328)
+
+[node name="MapDecorateCactus144" parent="TreeRoot" index="129" instance=ExtResource("3")]
+position = Vector2(3168, 360)
+
+[node name="MapDecorateCactus145" parent="TreeRoot" index="130" instance=ExtResource("3")]
+position = Vector2(3912, 712)
+
+[node name="MapDecorateCactus146" parent="TreeRoot" index="131" instance=ExtResource("3")]
+position = Vector2(4632, 128)
+
+[node name="MapDecorateCactus147" parent="TreeRoot" index="132" instance=ExtResource("3")]
+position = Vector2(4176, 1440)
+
+[node name="MapDecorateCactus148" parent="TreeRoot" index="133" instance=ExtResource("3")]
+position = Vector2(5576, 1904)
+
+[node name="MapDecorateCactus149" parent="TreeRoot" index="134" instance=ExtResource("3")]
+position = Vector2(3584, 3376)
+
+[node name="MapDecorateCactus150" parent="TreeRoot" index="135" instance=ExtResource("3")]
+position = Vector2(4680, 3272)
+
+[node name="MapDecorateCactus151" parent="TreeRoot" index="136" instance=ExtResource("3")]
+position = Vector2(2560, 2072)
+
+[node name="MapDecorateCactus152" parent="TreeRoot" index="137" instance=ExtResource("3")]
+position = Vector2(2624, 1864)
+
+[node name="MapDecorateCactus153" parent="TreeRoot" index="138" instance=ExtResource("3")]
+position = Vector2(2040, 1632)
+
+[node name="MapDecorateCactus154" parent="TreeRoot" index="139" instance=ExtResource("3")]
+position = Vector2(2664, 1456)
+
+[node name="MapDecorateCactus155" parent="TreeRoot" index="140" instance=ExtResource("3")]
+position = Vector2(3584, 2048)
+
+[node name="MapDecorateCactus156" parent="TreeRoot" index="141" instance=ExtResource("3")]
+position = Vector2(3648, 1352)
+
+[node name="MapDecorateCactus157" parent="TreeRoot" index="142" instance=ExtResource("3")]
+position = Vector2(4048, 1048)
+
+[node name="MapDecorateCactus158" parent="TreeRoot" index="143" instance=ExtResource("3")]
+position = Vector2(4576, 1440)
+
+[node name="MapDecorateCactus159" parent="TreeRoot" index="144" instance=ExtResource("3")]
+position = Vector2(4608, 1840)
+
+[node name="MapDecorateCactus160" parent="TreeRoot" index="145" instance=ExtResource("3")]
+position = Vector2(4600, 2600)
+
+[node name="MapDecorateCactus161" parent="TreeRoot" index="146" instance=ExtResource("3")]
+position = Vector2(5008, 2592)
+
+[node name="MapDecorateCactus106" parent="TreeRoot" index="147" instance=ExtResource("3")]
+position = Vector2(600, 960)
+
+[node name="MapDecorateCactus107" parent="TreeRoot" index="148" instance=ExtResource("3")]
+position = Vector2(504, 768)
+
+[node name="MapDecorateCactus108" parent="TreeRoot" index="149" instance=ExtResource("3")]
+position = Vector2(328, 432)
+
+[node name="MapDecorateCactus109" parent="TreeRoot" index="150" instance=ExtResource("3")]
+position = Vector2(208, 416)
+
+[node name="MapDecorateCactus110" parent="TreeRoot" index="151" instance=ExtResource("3")]
+position = Vector2(952, 512)
+
+[node name="MapDecorateCactus111" parent="TreeRoot" index="152" instance=ExtResource("3")]
+position = Vector2(1056, 608)
+
+[node name="MapDecorateCactus112" parent="TreeRoot" index="153" instance=ExtResource("3")]
+position = Vector2(1168, 736)
+
+[node name="MapDecorateCactus113" parent="TreeRoot" index="154" instance=ExtResource("3")]
+position = Vector2(1528, 848)
+
+[node name="MapDecorateCactus114" parent="TreeRoot" index="155" instance=ExtResource("3")]
+position = Vector2(1624, 1096)
+
+[node name="MapDecorateCactus115" parent="TreeRoot" index="156" instance=ExtResource("3")]
+position = Vector2(968, 1256)
+
+[node name="MapDecorateCactus116" parent="TreeRoot" index="157" instance=ExtResource("3")]
+position = Vector2(800, 1360)
+
+[node name="MapDecorateCactus117" parent="TreeRoot" index="158" instance=ExtResource("3")]
+position = Vector2(368, 1288)
+
+[node name="MapDecorateCactus118" parent="TreeRoot" index="159" instance=ExtResource("3")]
+position = Vector2(384, 1648)
+
+[node name="MapDecorateCactus119" parent="TreeRoot" index="160" instance=ExtResource("3")]
+position = Vector2(696, 2000)
+
+[node name="TerrainAreaRoot" parent="." index="5"]
+visible = false
+
+[node name="ShoalAreaRoot" parent="." index="6"]
+visible = false
+
+[node name="WallRoot" parent="." index="7"]
+visible = false

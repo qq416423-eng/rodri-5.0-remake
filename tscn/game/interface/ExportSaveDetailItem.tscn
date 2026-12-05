@@ -1,0 +1,39 @@
+[gd_scene load_steps=4 format=3 uid="uid://b3dx3jv0otdw2"]
+
+[ext_resource type="PackedScene" uid="uid://bsk4gnvmxk88g" path="res://tscn/game/interface/SaveItem02.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/interface/ExportSaveDetailItem.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://bfogvn4ugisou" path="res://tscn/baseModule/button/ImportSaveDataButton.tscn" id="3"]
+
+[node name="ExportSaveDetailItem" instance=ExtResource("1")]
+script = ExtResource("2")
+
+[node name="Button" parent="." index="0"]
+self_modulate = Color(0.364706, 0.364706, 0.501961, 1)
+disabled = true
+
+[node name="TitleBackground" parent="Button" index="2"]
+offset_right = 296.0
+
+[node name="Title" parent="Button" index="3"]
+offset_right = 352.0
+
+[node name="UpdateTime" parent="Button" index="5"]
+offset_left = 72.0
+offset_right = 168.0
+
+[node name="HeroLevel" parent="Button" index="7"]
+offset_left = 80.0
+offset_right = 176.0
+
+[node name="Nop" parent="Button" index="8"]
+offset_left = 184.0
+offset_right = 280.0
+
+[node name="ImportSaveDataButton" parent="Button" index="11" instance=ExtResource("3")]
+layout_mode = 0
+offset_left = 308.0
+offset_top = 14.0
+offset_right = 364.0
+offset_bottom = 104.0
+
+[connection signal="custom_pressed" from="Button/ImportSaveDataButton" to="." method="_on_import_save_data_button_custom_pressed"]

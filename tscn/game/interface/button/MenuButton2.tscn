@@ -1,0 +1,120 @@
+[gd_scene load_steps=20 format=3 uid="uid://bolhc4f8kuiu6"]
+
+[ext_resource type="PackedScene" uid="uid://cmt6sp0x65n27" path="res://tscn/baseModule/BaseSelectButton02.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://bcjhx7fffg233" path="res://resource/baseUI/button/menu_button_f.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://c058kru7h7abt" path="res://resource/baseUI/button/menu_button_p.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://cjlqlfoeow3fm" path="res://resource/baseUI/button/menu_button.png" id="4"]
+[ext_resource type="Script" path="res://gd/game/interface/button/MenuButton2.gd" id="5"]
+[ext_resource type="Texture2D" uid="uid://cmc5k3drfvhc2" path="res://resource/effect/menu_button_select_effect.png" id="6"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_7rx3i"]
+texture = ExtResource("2")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 16.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_67bt3"]
+texture = ExtResource("3")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 16.0
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_lh4ta"]
+texture = ExtResource("4")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 16.0
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_b0ehg"]
+atlas = ExtResource("6")
+region = Rect2(0, 0, 80, 48)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vf0k0"]
+atlas = ExtResource("6")
+region = Rect2(80, 0, 80, 48)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4uomq"]
+atlas = ExtResource("6")
+region = Rect2(160, 0, 80, 48)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bv5hu"]
+atlas = ExtResource("6")
+region = Rect2(240, 0, 80, 48)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vxfm0"]
+atlas = ExtResource("6")
+region = Rect2(320, 0, 80, 48)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_j1lnc"]
+atlas = ExtResource("6")
+region = Rect2(400, 0, 80, 48)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_deapp"]
+atlas = ExtResource("6")
+region = Rect2(480, 0, 80, 48)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ik5l2"]
+atlas = ExtResource("6")
+region = Rect2(560, 0, 80, 48)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_gmfv7"]
+atlas = ExtResource("6")
+region = Rect2(640, 0, 80, 48)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_v1n41"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_b0ehg")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vf0k0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4uomq")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bv5hu")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vxfm0")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_j1lnc")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_deapp")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ik5l2")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_gmfv7")
+}],
+"loop": true,
+"name": &"run",
+"speed": 15.0
+}]
+
+[node name="MenuButton2" instance=ExtResource("1")]
+offset_right = 84.0
+offset_bottom = 52.0
+theme_override_styles/hover = SubResource("StyleBoxTexture_7rx3i")
+theme_override_styles/pressed = SubResource("StyleBoxTexture_67bt3")
+theme_override_styles/normal = SubResource("StyleBoxTexture_lh4ta")
+script = ExtResource("5")
+show_selected_ani = true
+select_effect = false
+
+[node name="SelectEffectAni" type="AnimatedSprite2D" parent="." index="2"]
+visible = false
+position = Vector2(42, 26)
+sprite_frames = SubResource("SpriteFrames_v1n41")
+animation = &"run"
+autoplay = "run"
+frame_progress = 0.229869
+
+[connection signal="b_pressed2_sign" from="." to="." method="_on_b_pressed_2_sign"]

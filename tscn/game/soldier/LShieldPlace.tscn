@@ -1,0 +1,124 @@
+[gd_scene load_steps=11 format=3 uid="uid://dxhlhqadrrg5"]
+
+[ext_resource type="Script" path="res://gd/game/soldier/LShieldPlace.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://00ugakdtq18r" path="res://resource/bs/soldierPart/weapon/l_shield/p_shield_up/l_shield_0001.png" id="2"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="3"]
+[ext_resource type="Texture2D" uid="uid://ciyrl57ir4vbg" path="res://resource/bs/soldierPart/weapon/l_shield/l_shield_water_mask.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://c8n81k2m4l5m4" path="res://resource/bs/soldierPart/weapon/l_shield/l_shield_water_mask_part.png" id="5"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_r8iyj"]
+size = Vector2(10, 26)
+
+[sub_resource type="Animation" id="Animation_s1q5s"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_aletx"]
+resource_name = "disappear"
+length = 0.5
+tracks/0/type = "method"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0.5),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"delete"
+}]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:modulate")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.5),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_l6eu8"]
+resource_name = "show"
+length = 0.3
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_idacu"]
+_data = {
+"RESET": SubResource("Animation_s1q5s"),
+"disappear": SubResource("Animation_aletx"),
+"show": SubResource("Animation_l6eu8")
+}
+
+[node name="LShieldPlace" type="Node2D"]
+modulate = Color(1, 1, 1, 0)
+script = ExtResource("1")
+
+[node name="LShield" type="Sprite2D" parent="."]
+texture = ExtResource("2")
+
+[node name="WaterMask" parent="LShield" instance=ExtResource("3")]
+visible = false
+self_modulate = Color(0.0117647, 0.607843, 0.898039, 0.705882)
+offset_left = -32.0
+offset_top = -32.0
+offset_right = 32.0
+offset_bottom = 32.0
+texture = ExtResource("4")
+expand_mode = 0
+
+[node name="WaterMaskPart" parent="LShield/WaterMask" instance=ExtResource("3")]
+layout_mode = 0
+offset_right = 64.0
+offset_bottom = 64.0
+texture = ExtResource("5")
+expand_mode = 0
+
+[node name="HurtBox" type="Area2D" parent="."]
+position = Vector2(0, -16)
+collision_layer = 256
+collision_mask = 0
+input_pickable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBox"]
+position = Vector2(1, 3)
+shape = SubResource("RectangleShape2D_r8iyj")
+
+[node name="FlyerRoot" type="Node2D" parent="."]
+
+[node name="BodyEffectRoot" type="Node2D" parent="."]
+position = Vector2(2, -12)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_idacu")
+}
+
+[connection signal="area_entered" from="HurtBox" to="." method="_on_hurt_box_area_entered"]

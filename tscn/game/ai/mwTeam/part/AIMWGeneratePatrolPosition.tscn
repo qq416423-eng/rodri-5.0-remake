@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://c13dw61b2pqbs"]
+
+[ext_resource type="Script" path="res://gd/game/ai/mwTeam/part/AIMWGeneratePatrolPosition.gd" id="1"]
+
+[node name="AIMWGeneratePatrolPosition" type="Node"]
+script = ExtResource("1")

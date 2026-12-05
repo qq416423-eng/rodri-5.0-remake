@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3 uid="uid://cgt72vdn7l8qv"]
+
+[ext_resource type="PackedScene" uid="uid://dhtm16pxywm57" path="res://tscn/game/map/TerrainArea.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/map/ShoalTerrainArea.gd" id="2"]
+
+[node name="ShoalTerrainArea" instance=ExtResource("1")]
+script = ExtResource("2")
+cavalry_deceleration_ratio = 0.6
+infantry_deceleration_ratio = 0.45
+
+[node name="Area2D" parent="." index="0"]
+collision_mask = 39

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://k5l5fc1vj0qa"]
+
+[ext_resource type="Script" path="res://gd/game/ai/mwTeam/part/AIMWMoveToLocation.gd" id="1"]
+
+[node name="AIMWMoveToLocation" type="Node2D"]
+script = ExtResource("1")

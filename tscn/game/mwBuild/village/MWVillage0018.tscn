@@ -1,0 +1,83 @@
+[gd_scene load_steps=12 format=3 uid="uid://d2xvvxfgfll6j"]
+
+[ext_resource type="PackedScene" uid="uid://b36vfwtromyhh" path="res://tscn/game/mwBuild/MWLocationVillage.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://byylqb75yewss" path="res://resource/mw/localtion/village/village_0018.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://bqcmt3r3juhlq" path="res://resource/mw/localtion/village/village_0018_light.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://b24ykpfxlcuwc" path="res://resource/mw/localtion/village/village_0018_s.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://8msfk67ol57s" path="res://resource/mw/localtion/village/village_0018_v.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://b2sv8vinh8f8b" path="res://resource/mw/localtion/village/village_0018_f.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://bn5w2ma4mudu4" path="res://resource/mw/localtion/village/village_0018_animation.png" id="7"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bjlql"]
+atlas = ExtResource("7")
+region = Rect2(0, 0, 512, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_f3vtg"]
+atlas = ExtResource("7")
+region = Rect2(512, 0, 512, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ndekb"]
+atlas = ExtResource("7")
+region = Rect2(1024, 0, 512, 512)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_k5g2o"]
+resource_local_to_scene = true
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bjlql")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_f3vtg")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ndekb")
+}],
+"loop": true,
+"name": &"animation",
+"speed": 5.0
+}]
+
+[node name="MWVillage0018" instance=ExtResource("1")]
+master_location_name = "MWCity0004"
+
+[node name="Shape" parent="." index="0"]
+position = Vector2(-264, -264)
+
+[node name="Base" parent="Shape" index="0"]
+texture = ExtResource("2")
+
+[node name="WindowLight2" parent="Shape" index="1"]
+texture = ExtResource("3")
+
+[node name="SelectEffect" parent="Shape" index="2"]
+texture = ExtResource("4")
+
+[node name="ViewSelectEffect" parent="Shape" index="3"]
+texture = ExtResource("5")
+
+[node name="FocusEffect" parent="Shape" index="4"]
+texture = ExtResource("6")
+
+[node name="ViewFocusEffect" parent="Shape" index="5"]
+texture = ExtResource("5")
+
+[node name="AnimatedSprite" parent="Shape" index="6"]
+sprite_frames = SubResource("SpriteFrames_k5g2o")
+frame_progress = 0.370158
+
+[node name="InfoRoot" parent="Shape" index="7"]
+position = Vector2(264, 184)
+
+[node name="EntranceRoot" parent="." index="1"]
+position = Vector2(-8, -16)
+
+[node name="EntrancePosition" parent="EntranceRoot" index="0"]
+position = Vector2(-76, 70)
+
+[node name="CheckChooseArea" parent="." index="2"]
+offset_left = -64.0
+offset_top = -40.0
+offset_bottom = 40.0
+
+[editable path="CheckChooseArea"]

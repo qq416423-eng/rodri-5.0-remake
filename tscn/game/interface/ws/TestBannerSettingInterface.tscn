@@ -1,0 +1,7 @@
+[gd_scene load_steps=3 format=3 uid="uid://dj28m1rpymgp5"]
+
+[ext_resource type="PackedScene" uid="uid://xg7yer44yg81" path="res://tscn/game/interface/ws/BannerSettingInterface.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/interface/ws/TestBannerSettingInterface.gd" id="2"]
+
+[node name="TestBannerSettingInterface" instance=ExtResource("1")]
+script = ExtResource("2")

@@ -1,0 +1,21 @@
+[gd_scene load_steps=4 format=3 uid="uid://crul7bq8dy65k"]
+
+[ext_resource type="Texture2D" uid="uid://c2wp076k6ufhi" path="res://resource/baseUI/title_background.png" id="1"]
+[ext_resource type="Script" path="res://gd/game/interface/base/TitleBackground.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://d1to7atmij0n3" path="res://tscn/baseModule/LabelTitle.tscn" id="3"]
+
+[node name="TitleBackground" type="NinePatchRect"]
+offset_right = 256.0
+offset_bottom = 48.0
+texture = ExtResource("1")
+patch_margin_left = 40
+patch_margin_top = 8
+patch_margin_right = 40
+patch_margin_bottom = 12
+script = ExtResource("2")
+
+[node name="Title" parent="." instance=ExtResource("3")]
+layout_mode = 0
+offset_right = 256.0
+offset_bottom = 48.0
+horizontal_alignment = 1

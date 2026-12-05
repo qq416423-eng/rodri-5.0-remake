@@ -1,0 +1,74 @@
+[gd_scene load_steps=11 format=3 uid="uid://br7hiqbq0l785"]
+
+[ext_resource type="PackedScene" uid="uid://du8torklukwfs" path="res://tscn/game/mwBuild/MWLocationBase.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/game/mwBuild/MWLocationCastle.gd" id="2"]
+[ext_resource type="Texture2D" uid="uid://bu3baydm3gsjd" path="res://resource/mw/localtion/castle/castle_0001.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://drj8yqsc1ghx7" path="res://resource/mw/localtion/castle/castle_0001_s.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://daw5g3kqlwgh" path="res://resource/mw/localtion/castle/castle_0001_f.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://c57oy1qv4fntd" path="res://resource/mw/localtion/castle/castle_0001_light.png" id="6"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_gqf7p"]
+atlas = ExtResource("6")
+region = Rect2(0, 0, 170, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_86e30"]
+atlas = ExtResource("6")
+region = Rect2(170, 0, 170, 512)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_i4nhl"]
+atlas = ExtResource("6")
+region = Rect2(340, 0, 170, 512)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_is5bs"]
+resource_local_to_scene = true
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_gqf7p")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_86e30")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_i4nhl")
+}],
+"loop": true,
+"name": &"animation",
+"speed": 5.0
+}]
+
+[node name="MWLocationCastle" instance=ExtResource("1")]
+script = ExtResource("2")
+adjacent_nodes = []
+location_type = "CASTLE"
+need_refresh_goods = false
+open_economic_system = false
+need_show_section = true
+is_detectable_by_player = true
+
+[node name="Base" parent="Shape" index="0"]
+texture = ExtResource("3")
+
+[node name="SelectEffect" parent="Shape" index="2"]
+texture = ExtResource("4")
+
+[node name="FocusEffect" parent="Shape" index="4"]
+texture = ExtResource("5")
+
+[node name="AnimatedSprite" parent="Shape" index="6"]
+sprite_frames = SubResource("SpriteFrames_is5bs")
+
+[node name="InfoRoot" parent="Shape" index="7"]
+position = Vector2(256, 152)
+
+[node name="LocationInfoTag" parent="Shape/InfoRoot/HBoxRoot" index="0"]
+type = "CASTLE"
+
+[node name="Section" parent="Shape" index="8"]
+modulate = Color(1, 1, 1, 0)
+
+[node name="DebugInfo" parent="EconomicSystem" index="0"]
+offset_left = 152.0
+offset_top = -88.0
+offset_right = 344.0
+offset_bottom = 104.0

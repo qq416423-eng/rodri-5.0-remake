@@ -1,0 +1,17 @@
+[gd_scene load_steps=2 format=3 uid="uid://cyq1q7faxkwxw"]
+
+[ext_resource type="PackedScene" uid="uid://ci1oq0bxy86lu" path="res://tscn/game/mw/team/LordBanner.tscn" id="1"]
+
+[node name="LordBannerForSelect" instance=ExtResource("1")]
+show_pole = false
+show_shadow = false
+show_shape_detail_shadow = false
+
+[node name="Pole" parent="CustomBanner" index="0"]
+visible = false
+
+[node name="Shadow" parent="CustomBanner" index="1"]
+visible = false
+
+[node name="ShapeDetailShadow" parent="CustomBanner" index="3"]
+visible = false

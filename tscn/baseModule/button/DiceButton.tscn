@@ -1,0 +1,73 @@
+[gd_scene load_steps=11 format=3 uid="uid://dm1kry7a37nbk"]
+
+[ext_resource type="PackedScene" uid="uid://bct6pqli2iyph" path="res://tscn/baseModule/BaseTextureButton.tscn" id="1"]
+[ext_resource type="Script" path="res://gd/baseModule/button/DiceButton.gd" id="2"]
+[ext_resource type="Texture2D" uid="uid://yj6bioeno0g1" path="res://resource/button/dice_animation.png" id="3"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dgux5"]
+atlas = ExtResource("3")
+region = Rect2(0, 0, 40, 40)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_pev0j"]
+atlas = ExtResource("3")
+region = Rect2(40, 0, 40, 40)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_34mcd"]
+atlas = ExtResource("3")
+region = Rect2(80, 0, 40, 40)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7puga"]
+atlas = ExtResource("3")
+region = Rect2(120, 0, 40, 40)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_nqo4b"]
+atlas = ExtResource("3")
+region = Rect2(160, 0, 40, 40)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_gc4ph"]
+atlas = ExtResource("3")
+region = Rect2(200, 0, 40, 40)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_n12cy"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dgux5")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_pev0j")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_34mcd")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7puga")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_nqo4b")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_gc4ph")
+}],
+"loop": false,
+"name": &"dice",
+"speed": 10.0
+}]
+
+[node name="DiceButton" instance=ExtResource("1")]
+script = ExtResource("2")
+
+[node name="Icon" parent="." index="0"]
+visible = false
+
+[node name="Name" parent="." index="1"]
+visible = false
+
+[node name="DiceAnimation" type="AnimatedSprite2D" parent="." index="2"]
+position = Vector2(32, 32)
+sprite_frames = SubResource("SpriteFrames_n12cy")
+animation = &"dice"
+frame = 5
+frame_progress = 1.0
+
+[connection signal="animation_finished" from="DiceAnimation" to="." method="_on_dice_animation_animation_finished"]

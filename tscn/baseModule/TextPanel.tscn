@@ -1,0 +1,25 @@
+[gd_scene load_steps=5 format=3 uid="uid://bhack61dqxy32"]
+
+[ext_resource type="Texture2D" uid="uid://dj031jvdspcnh" path="res://resource/baseUI/content_background_0004.png" id="1"]
+[ext_resource type="Script" path="res://gd/baseModule/TextPanel.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="3"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_s2xlf"]
+texture = ExtResource("1")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
+
+[node name="TextPanel" type="PanelContainer"]
+offset_right = 128.0
+offset_bottom = 53.0
+theme_override_styles/panel = SubResource("StyleBoxTexture_s2xlf")
+script = ExtResource("2")
+
+[node name="Text" parent="." instance=ExtResource("3")]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
+theme_override_constants/line_spacing = 6
+text = "TESTTESTTESTTESTTESTTEST"
+autowrap_mode = 1

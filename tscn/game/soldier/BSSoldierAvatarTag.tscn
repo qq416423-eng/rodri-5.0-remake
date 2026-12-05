@@ -1,0 +1,109 @@
+[gd_scene load_steps=13 format=3 uid="uid://dlunke504yjfd"]
+
+[ext_resource type="Material" uid="uid://co84a4fx8oeyv" path="res://tres/LightNoEffect.tres" id="1"]
+[ext_resource type="Script" path="res://gd/game/soldier/BSSoldierAvatarTag.gd" id="2"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="3"]
+[ext_resource type="Texture2D" uid="uid://21ifivhbmfwl" path="res://resource/bs/ui/soldier/soldier_avatar_tag_shadow.png" id="4"]
+[ext_resource type="PackedScene" uid="uid://bcaccb11sxkab" path="res://tscn/baseModule/BaseTextureProgress.tscn" id="5"]
+[ext_resource type="Texture2D" uid="uid://bk8mkv8n8aoc" path="res://resource/bs/ui/soldier/soldier_avatar_tag_hp_shadow.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://bpih6xptc1ni6" path="res://resource/bs/ui/soldier/soldier_avatar_tag_hp.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://dwarqrhtrmeho" path="res://resource/bs/ui/soldier/soldier_avatar_tag_frame.png" id="8"]
+[ext_resource type="PackedScene" uid="uid://b136xu107evy7" path="res://tscn/game/soldier/Avatar02.tscn" id="9"]
+
+[sub_resource type="Animation" id="Animation_she85"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_sde76"]
+resource_name = "disappear"
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+tracks/1/type = "method"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(1),
+"transitions": PackedFloat32Array(1),
+"values": [{
+"args": [],
+"method": &"_stop"
+}]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_0pg75"]
+_data = {
+"RESET": SubResource("Animation_she85"),
+"disappear": SubResource("Animation_sde76")
+}
+
+[node name="BSSoldierAvatarTag" type="Node2D"]
+material = ExtResource("1")
+script = ExtResource("2")
+
+[node name="Background" parent="." instance=ExtResource("3")]
+use_parent_material = true
+offset_left = -22.0
+offset_top = -22.0
+offset_right = 22.0
+offset_bottom = 22.0
+texture = ExtResource("4")
+
+[node name="BaseTextureProgressShadow" parent="." instance=ExtResource("5")]
+use_parent_material = true
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 20.0
+offset_bottom = 20.0
+value = 100.0
+fill_mode = 5
+texture_progress = ExtResource("6")
+
+[node name="BaseTextureProgress" parent="." instance=ExtResource("5")]
+use_parent_material = true
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 20.0
+offset_bottom = 20.0
+value = 100.0
+fill_mode = 5
+texture_progress = ExtResource("7")
+
+[node name="AvatarBox" parent="." instance=ExtResource("3")]
+use_parent_material = true
+offset_left = -14.0
+offset_top = -16.0
+offset_right = 14.0
+offset_bottom = 14.0
+texture = ExtResource("8")
+
+[node name="Avatar02" parent="AvatarBox" instance=ExtResource("9")]
+position = Vector2(14, 16)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+"": SubResource("AnimationLibrary_0pg75")
+}

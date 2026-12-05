@@ -1,0 +1,79 @@
+[gd_scene load_steps=9 format=3 uid="uid://ci1oq0bxy86lu"]
+
+[ext_resource type="Script" path="res://gd/game/mw/team/LordBanner.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="2"]
+[ext_resource type="Texture2D" uid="uid://bowfro5skdj5i" path="res://resource/mw/mwTeam/lordBanner/banner_pole.png" id="3"]
+[ext_resource type="Texture2D" uid="uid://bh505u4dkbpgn" path="res://resource/mw/mwTeam/lordBanner/shape/shape_0001_s.png" id="4"]
+[ext_resource type="Texture2D" uid="uid://djx7bcvt7r0tj" path="res://resource/mw/mwTeam/lordBanner/shape/shape_0001.png" id="5"]
+[ext_resource type="Texture2D" uid="uid://d3silo5wh37ki" path="res://resource/mw/mwTeam/lordBanner/emblem/emblem_0001.png" id="6"]
+[ext_resource type="Texture2D" uid="uid://bqpet1dslrfob" path="res://resource/mw/mwTeam/lordBanner/shape/shape_0001_d.png" id="7"]
+[ext_resource type="Texture2D" uid="uid://be8jelju4xoq7" path="res://resource/mw/mwTeam/lordBanner/banner_default.png" id="8"]
+
+[node name="LordBanner" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 24.0
+offset_bottom = 34.0
+size_flags_horizontal = 4
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="CustomBanner" type="Control" parent="."]
+use_parent_material = true
+anchors_preset = 0
+offset_right = 24.0
+offset_bottom = 34.0
+mouse_filter = 2
+
+[node name="Pole" parent="CustomBanner" instance=ExtResource("2")]
+use_parent_material = true
+layout_mode = 0
+offset_right = 24.0
+offset_bottom = 6.0
+texture = ExtResource("3")
+expand_mode = 0
+
+[node name="Shadow" parent="CustomBanner" instance=ExtResource("2")]
+self_modulate = Color(1, 0.858824, 0, 1)
+clip_children = 2
+use_parent_material = true
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 22.0
+offset_bottom = 34.0
+texture = ExtResource("4")
+
+[node name="Shape" parent="CustomBanner" instance=ExtResource("2")]
+self_modulate = Color(1, 0.219608, 1, 1)
+clip_children = 2
+use_parent_material = true
+layout_mode = 0
+offset_left = 2.0
+offset_right = 22.0
+offset_bottom = 32.0
+texture = ExtResource("5")
+
+[node name="Emblem" parent="CustomBanner/Shape" instance=ExtResource("2")]
+self_modulate = Color(1, 1, 0.341176, 1)
+use_parent_material = true
+layout_mode = 0
+offset_right = 20.0
+offset_bottom = 32.0
+texture = ExtResource("6")
+
+[node name="ShapeDetailShadow" parent="CustomBanner" instance=ExtResource("2")]
+use_parent_material = true
+layout_mode = 0
+offset_left = 2.0
+offset_right = 22.0
+offset_bottom = 32.0
+texture = ExtResource("7")
+
+[node name="Default" parent="." instance=ExtResource("2")]
+visible = false
+use_parent_material = true
+layout_mode = 0
+texture = ExtResource("8")
+expand_mode = 0

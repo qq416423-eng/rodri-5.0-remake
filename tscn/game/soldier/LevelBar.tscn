@@ -1,0 +1,52 @@
+[gd_scene load_steps=7 format=3 uid="uid://jvnmwvh1xcyr"]
+
+[ext_resource type="Texture2D" uid="uid://bbba8dupkc0av" path="res://resource/interface/level_bar_background.png" id="1"]
+[ext_resource type="Texture2D" uid="uid://cyg6hru5ihwqj" path="res://resource/interface/level_bar.png" id="2"]
+[ext_resource type="Script" path="res://gd/game/soldier/LevelBar.gd" id="3"]
+[ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="4"]
+[ext_resource type="PackedScene" uid="uid://cx3g5d8nscmss" path="res://tscn/baseModule/BasePic.tscn" id="5"]
+[ext_resource type="Texture2D" uid="uid://bvj043ojypi7r" path="res://resource/interface/level_bar_background_level_max.png" id="6"]
+
+[node name="LevelBar" type="TextureProgressBar"]
+offset_right = 184.0
+offset_bottom = 32.0
+value = 50.0
+texture_under = ExtResource("1")
+texture_progress = ExtResource("2")
+texture_progress_offset = Vector2(64, 10)
+script = ExtResource("3")
+
+[node name="ProgressValue" parent="." instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 2.0
+offset_right = 180.0
+offset_bottom = 34.0
+text = "65%"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="MaxLevelEffect" parent="." instance=ExtResource("5")]
+visible = false
+layout_mode = 0
+texture = ExtResource("6")
+expand_mode = 0
+
+[node name="MaxLevelTip" parent="MaxLevelEffect" instance=ExtResource("4")]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 1.0
+offset_right = 180.0
+offset_bottom = 33.0
+text = "已达上限"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="LevelValue" parent="." instance=ExtResource("4")]
+layout_mode = 0
+offset_top = 1.0
+offset_right = 64.0
+offset_bottom = 33.0
+text = "LV 1"
+horizontal_alignment = 1
+vertical_alignment = 1

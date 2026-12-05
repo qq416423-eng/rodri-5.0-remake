@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://dlsqeq1v2dy1f"]
+
+[ext_resource type="PackedScene" uid="uid://csj60rcflj1fv" path="res://tscn/game/mw/MTerrainArea.tscn" id="1"]
+
+[node name="MTerrainAreaForestShoal" instance=ExtResource("1")]
+terrain_type = 2

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://dthny3c3bn72f"]
+
+[ext_resource type="Script" path="res://gd/common/RayDetect.gd" id="1"]
+
+[node name="RayDetect" type="Node2D"]
+script = ExtResource("1")

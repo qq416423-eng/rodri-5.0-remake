@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3 uid="uid://bomlx0ueom5ji"]
+
+[ext_resource type="PackedScene" uid="uid://bebpr8r0hi4f2" path="res://tscn/game/interface/TeamListInterface.tscn" id="1"]
+[ext_resource type="Texture2D" uid="uid://bcioo34nbv62w" path="res://resource/baseUI/background_0009.png" id="2"]
+
+[node name="TeamListInterfaceForCustomTeamEnemy" instance=ExtResource("1")]
+
+[node name="BIBackground" parent="Background" index="0"]
+texture = ExtResource("2")
