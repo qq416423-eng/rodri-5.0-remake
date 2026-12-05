@@ -1,0 +1,222 @@
+场景: tscn/game/soldier/BSSoldier.tscn
+节点数(文件内): 72  实例节点: 8
+
+=== 节点引用表 ===
+节点路径                                           类型                     引用(gd: 路径/%名/名字; tscn) | 动画轨道 | 信号
+CollisionShape2D                               CollisionShape2D       gd P=39 %=0 N=0 tscn=47  anim=0 sig=0
+      gd  gd/game/MWorldScene.gd:5930 [P] # 单个 StaticBody2D + 多个 CollisionShape2D
+      gd  gd/game/MWorldScene.gd:5948 [P] var col_shape = CollisionShape2D.new()
+      gd  gd/game/MWorldScene.gd:6209 [P] if child is CollisionShape2D and child.shape and child.shape is CircleShape2D:
+      tscn tscn/baseModule/object/BaseTree.tscn:37 [node name="CollisionShape2D" type="CollisionShape2D" parent="StaticBody2D"]
+      tscn tscn/baseModule/object/BaseTree.tscn:54 [node name="CollisionShape2D" type="CollisionShape2D" parent="ArrowCheckBox"]
+HeroTag                                        Node2D                 gd P=2 %=0 N=0 tscn=2  anim=0 sig=0
+      gd  gd/game/interface/TeamItemHeroInterface.gd:11 [P] @onready var hero_tag_node: TextureRect = $HeroTag
+      gd  gd/game/soldier/BSSoldier.gd:34 [P] @onready var hero_tag_node = $HeroTag
+      tscn tscn/game/interface/TeamItemHeroInterface.tscn:33 [node name="HeroTag" parent="." instance=ExtResource("3")]
+      tscn tscn/game/interface/bs/SettlementSoldierBox.tscn:71 [node name="HeroTag" parent="InfoRoot" instance=ExtResource("4")]
+BackShape                                      Node2D                 gd P=3 %=0 N=0 tscn=0  anim=0 sig=0
+      gd  gd/game/soldier/BSSoldier.gd:50 [P] @onready var bmain_weapon_node = $BackShape / MainWeapon
+      gd  gd/game/soldier/BSSoldier.gd:51 [P] @onready var back_shape_node = $BackShape
+      gd  gd/game/soldier/SoldierAnimationOptimizer.gd:96 [P] if _path == "BackShape/MainWeapon:frame":
+BackShape/MainWeapon                           Sprite2D               gd P=1 %=0 N=0 tscn=0  anim=28 sig=0
+      gd  gd/game/soldier/SoldierAnimationOptimizer.gd:96 [P] if _path == "BackShape/MainWeapon:frame":
+      动画: ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance, ActionAnimation/idle, ActionAnimation/idle_horse
+ShapeBottom                                    Node2D                 gd P=10 %=0 N=0 tscn=3  anim=0 sig=0
+      gd  gd/game/soldier/BSSoldier.gd:8 [P] @onready var shape_bottom_node = $ShapeBottom
+      gd  gd/game/soldier/BSSoldier.gd:15 [P] @onready var horse_node = $ShapeBottom / Horse
+      gd  gd/game/soldier/BSSoldier.gd:16 [P] @onready var harmour_node = $ShapeBottom / Harmour
+      tscn tscn/game/soldier/BSSoldierEnemy.tscn:20 [node name="HorseCollisionArea" parent="ShapeBottom" index="6"]
+      tscn tscn/game/soldier/BSSoldierPlayer.tscn:19 [node name="HorseCollisionArea" parent="ShapeBottom" index="6"]
+ShapeBottom/Shadow                             Sprite2D               gd P=1 %=0 N=0 tscn=0  anim=5 sig=0
+      gd  gd/game/soldier/SoldierBodyCompositeRenderer.gd:320 [P] var _shadow: Sprite2D = _soldier.get_node_or_null("ShapeBottom/Shadow")
+      动画: ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1
+ShapeBottom/FocusEffectRoot                    Node2D                 gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+ShapeBottom/ChooseEffect                       Sprite2D               gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+ShapeBottom/BCavalryWaterMask                  Sprite2D               gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+ShapeBottom/Horse                              Sprite2D               gd P=0 %=0 N=3 tscn=0  anim=5 sig=0
+      gd  gd/constant/LocationConstants.gd:24 [N] HORSE = "Horse",
+      gd  gd/constant/LocationConstants.gd:80 [N] "Horse": {
+      gd  gd/game/MWorldScene.gd:6036 [N] "Horse",
+      动画: HorseAnimation/RESET, HorseAnimation/idle, HorseAnimation/move, HorseDisappearAnimation/RESET, HorseDisappearAnimation/horse_disappear
+ShapeBottom/Harmour                            Sprite2D               gd P=0 %=0 N=0 tscn=0  anim=3 sig=0
+      动画: HorseAnimation/RESET, HorseAnimation/idle, HorseAnimation/move
+ShapeBottom/HorseCollisionArea                 Area2D                 gd P=0 %=0 N=0 tscn=0  anim=0 sig=1
+      信号: body_entered -> .._on_area_2d_body_entered
+ShapeBottom/HorseCollisionArea/CollisionShape2D CollisionShape2D       gd P=0 %=0 N=8 tscn=0  anim=0 sig=0
+      gd  gd/game/mwBuild/MWLocationBase.gd:72 [N] checked_box_node.get_node("CollisionShape2D").disabled = false
+      gd  gd/game/soldier/BSSoldier.gd:2580 [N] hurt_box_node.get_node("CollisionShape2D").disabled = true
+      gd  gd/game/soldier/MWTeam.gd:1678 [N] check_area_node.get_node("CollisionShape2D").disabled = false
+Shape                                          Node2D                 gd P=69 %=0 N=0 tscn=622  anim=0 sig=0
+      gd  gd/baseModule/button/BannerShapeSelectButton.gd:3 [P] @onready var shape_node: TextureRect = $Shape
+      gd  gd/game/MWorldScene.gd:6145 [P] var _tag_node = city_node.get_node_or_null("Shape/InfoRoot/HBoxRoot/LocationInfoTag")
+      gd  gd/game/MWorldScene.gd:6197 [P] # 方法1: 建筑物贴图大小 (Shape/Base Sprite2D) — 最接近城市视觉边界
+      tscn tscn/baseModule/button/BannerShapeSelectButton.tscn:24 [node name="Shape" parent="." instance=ExtResource("3")]
+      tscn tscn/game/bs/battleSkill/BASKAegisOathAureole.tscn:11 tracks/0/path = NodePath("Shape:modulate")
+Shape/DieBloodRoot                             Node2D                 gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+Shape/BShield                                  Sprite2D               gd P=1 %=0 N=0 tscn=5  anim=28 sig=0
+      gd  gd/game/soldier/SoldierAnimationOptimizer.gd:94 [P] if _path == "Shape/BShield:frame":
+      tscn tscn/game/soldier/AvatarAni.tscn:32 tracks/1/path = NodePath("Shape/BShield:frame")
+      tscn tscn/game/soldier/AvatarAni.tscn:146 tracks/1/path = NodePath("Shape/BShield:frame")
+      动画: ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance, ActionAnimation/idle, ActionAnimation/idle_horse
+Shape/Body                                     Sprite2D               gd P=1 %=0 N=3 tscn=5  anim=28 sig=0
+      gd  gd/game/soldier/SoldierAnimationOptimizer.gd:88 [P] if _path == "Shape/Body:frame":
+      gd  gd/game/soldier/SoldierBodyCompositeRenderer.gd:24 [N] const BODY_PART_NAMES: Array[String] = ["Body", "Hair", "Armour", "Helmet", "Blood"]
+      gd  gd/game/soldier/SoldierBodyCompositeRenderer.gd:204 [N] var _body: Sprite2D = _shape.get_node_or_null("Body")
+      tscn tscn/game/soldier/AvatarAni.tscn:20 tracks/0/path = NodePath("Shape/Body:frame")
+      tscn tscn/game/soldier/AvatarAni.tscn:134 tracks/0/path = NodePath("Shape/Body:frame")
+      动画: ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance, ActionAnimation/idle, ActionAnimation/idle_horse
+Shape/Hair                                     Sprite2D               gd P=0 %=0 N=2 tscn=5  anim=28 sig=0
+      gd  gd/game/soldier/SoldierBodyCompositeRenderer.gd:24 [N] const BODY_PART_NAMES: Array[String] = ["Body", "Hair", "Armour", "Helmet", "Blood"]
+      gd  gd/game/soldier/SoldierBodyCompositeRenderer.gd:208 [N] var _hair: Sprite2D = _shape.get_node_or_null("Hair")
+      tscn tscn/game/soldier/AvatarAni.tscn:44 tracks/2/path = NodePath("Shape/Hair:frame")
+      tscn tscn/game/soldier/AvatarAni.tscn:158 tracks/2/path = NodePath("Shape/Hair:frame")
+      动画: ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance, ActionAnimation/idle, ActionAnimation/idle_horse
+Shape/Armour                                   Sprite2D               gd P=0 %=0 N=5 tscn=5  anim=28 sig=0
+      gd  gd/constant/LocationConstants.gd:22 [N] ARMOUR = "Armour",
+      gd  gd/constant/LocationConstants.gd:60 [N] "Armour": {
+      gd  gd/game/MWorldScene.gd:6035 [N] "Armour",
+      tscn tscn/game/soldier/AvatarAni.tscn:56 tracks/3/path = NodePath("Shape/Armour:frame")
+      tscn tscn/game/soldier/AvatarAni.tscn:170 tracks/3/path = NodePath("Shape/Armour:frame")
+      动画: ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance, ActionAnimation/idle, ActionAnimation/idle_horse
+Shape/Helmet                                   Sprite2D               gd P=0 %=0 N=2 tscn=5  anim=28 sig=0
+      gd  gd/game/soldier/SoldierBodyCompositeRenderer.gd:24 [N] const BODY_PART_NAMES: Array[String] = ["Body", "Hair", "Armour", "Helmet", "Blood"]
+      gd  gd/game/soldier/SoldierBodyCompositeRenderer.gd:214 [N] var _helmet: Sprite2D = _shape.get_node_or_null("Helmet")
+      tscn tscn/game/soldier/AvatarAni.tscn:68 tracks/4/path = NodePath("Shape/Helmet:frame")
+      tscn tscn/game/soldier/AvatarAni.tscn:182 tracks/4/path = NodePath("Shape/Helmet:frame")
+      动画: ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance, ActionAnimation/idle, ActionAnimation/idle_horse
+Shape/Blood                                    Sprite2D               gd P=1 %=0 N=2 tscn=0  anim=28 sig=0
+      gd  gd/game/soldier/SoldierAnimationOptimizer.gd:98 [P] if _path == "Shape/Blood:frame":
+      gd  gd/game/soldier/SoldierBodyCompositeRenderer.gd:24 [N] const BODY_PART_NAMES: Array[String] = ["Body", "Hair", "Armour", "Helmet", "Blood"]
+      gd  gd/game/soldier/SoldierBodyCompositeRenderer.gd:217 [N] var _blood: Sprite2D = _shape.get_node_or_null("Blood")
+      动画: ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance, ActionAnimation/idle, ActionAnimation/idle_horse
+Shape/InfantryWaterMask                        Sprite2D               gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+Shape/CavalryWaterMask                         Sprite2D               gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+Shape/DieWaterMask                             Sprite2D               gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+Shape/ViceWeapon                               Sprite2D               gd P=2 %=0 N=0 tscn=5  anim=28 sig=0
+      gd  gd/game/soldier/SoldierAnimationOptimizer.gd:90 [P] if _path == "Shape/ViceWeapon:frame":
+      gd  gd/game/soldier/SoldierBodyCompositeRenderer.gd:34 [P] "path": "Shape/ViceWeapon",
+      tscn tscn/game/soldier/AvatarAni.tscn:80 tracks/5/path = NodePath("Shape/ViceWeapon:frame")
+      tscn tscn/game/soldier/AvatarAni.tscn:194 tracks/5/path = NodePath("Shape/ViceWeapon:frame")
+      动画: ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance, ActionAnimation/idle, ActionAnimation/idle_horse
+Shape/MainWeapon                               Sprite2D               gd P=2 %=0 N=0 tscn=5  anim=28 sig=0
+      gd  gd/game/soldier/SoldierAnimationOptimizer.gd:92 [P] if _path == "Shape/MainWeapon:frame":
+      gd  gd/game/soldier/SoldierBodyCompositeRenderer.gd:42 [P] "path": "Shape/MainWeapon",
+      tscn tscn/game/soldier/AvatarAni.tscn:92 tracks/6/path = NodePath("Shape/MainWeapon:frame")
+      tscn tscn/game/soldier/AvatarAni.tscn:206 tracks/6/path = NodePath("Shape/MainWeapon:frame")
+      动画: ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance, ActionAnimation/idle, ActionAnimation/idle_horse
+Shape/FlyerRoot                                Node2D                 gd P=0 %=0 N=0 tscn=0  anim=2 sig=0
+      动画: AppendAnimation/RESET, AppendAnimation/flyerRootDisappear
+Shape/LanceBreakEffectRoot                     Node2D                 gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+Shape/FlyerStartPoint                          Marker2D               gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+Shape/FirearmTrajectoryDetectTool              实例:ExtResource("17")   gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+HurtBox                                        Area2D                 gd P=2 %=0 N=0 tscn=4  anim=0 sig=1
+      gd  gd/game/soldier/BSSoldier.gd:21 [P] @onready var hurt_box_node = $HurtBox
+      gd  gd/game/soldier/LShieldPlace.gd:5 [P] @onready var hurt_box_node = $HurtBox
+      tscn tscn/game/soldier/BSSoldierEnemy.tscn:23 [node name="HurtBox" parent="." index="5"]
+      tscn tscn/game/soldier/LShieldPlace.tscn:104 [node name="HurtBox" type="Area2D" parent="."]
+      信号: area_entered -> .._on_hurt_box_area_entered
+HurtBox/CollisionShape2D                       CollisionShape2D       gd P=0 %=0 N=8 tscn=0  anim=0 sig=0
+      gd  gd/game/mwBuild/MWLocationBase.gd:72 [N] checked_box_node.get_node("CollisionShape2D").disabled = false
+      gd  gd/game/soldier/BSSoldier.gd:2580 [N] hurt_box_node.get_node("CollisionShape2D").disabled = true
+      gd  gd/game/soldier/MWTeam.gd:1678 [N] check_area_node.get_node("CollisionShape2D").disabled = false
+StatusMachine                                  Node                   gd P=2 %=0 N=0 tscn=23  anim=0 sig=0
+      gd  gd/game/soldier/BSSoldier.gd:3 [P] @onready var status_machine_node = $StatusMachine
+      gd  gd/game/soldier/MWTeam.gd:5 [P] @onready var status_machine_node = $StatusMachine
+      tscn tscn/game/soldier/MWTeam.tscn:434 [node name="StatusMachine" type="Node" parent="."]
+      tscn tscn/game/soldier/MWTeam.tscn:437 [node name="Thinking" type="Node" parent="StatusMachine"]
+StatusMachine/StatusMachineIdle                Node                   gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+StatusMachine/StatusMachineMove                Node                   gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+StatusMachine/StatusMachineAttack              Node                   gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+StatusMachine/StatusMachineMoveAndSE           Node                   gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+StatusMachine/StatusMachineMoveToEnemy         Node                   gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+StatusMachine/StatusMachineLanceMove           Node                   gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+StatusMachine/StatusMachineDie                 Node                   gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+StatusMachine/StatusMachinePrepare             Node                   gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+StatusMachine/StatusMachineLancePackUp         Node                   gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+StatusMachine/StatusMachineDieing              Node                   gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+StatusMachine/StatusMachineStun                Node                   gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+StatusMachine/StatusMachineFlee                Node                   gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+StatusMachine/StatusMachineSetPike             Node                   gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+ChangeWeaponTagRoot                            Node2D                 gd P=1 %=0 N=0 tscn=0  anim=0 sig=0
+      gd  gd/game/soldier/BSSoldier.gd:40 [P] @onready var change_weapon_tag_root_node = $ChangeWeaponTagRoot
+ChatRoot                                       Node2D                 gd P=1 %=0 N=0 tscn=1  anim=0 sig=0
+      gd  gd/game/soldier/BSSoldier.gd:66 [P] @onready var chat_root_node: Node2D = $ChatRoot
+      tscn tscn/game/soldier/BSSoldierEnemy.tscn:26 [node name="ChatRoot" parent="." index="8"]
+DamageRoot                                     Node2D                 gd P=1 %=0 N=0 tscn=0  anim=0 sig=0
+      gd  gd/game/soldier/BSSoldier.gd:23 [P] @onready var damage_root_node = $DamageRoot
+Animation                                      Node2D                 gd P=12 %=0 N=0 tscn=164  anim=0 sig=0
+      gd  gd/game/soldier/BSSoldier.gd:4 [P] @onready var action_animation_node = $Animation / ActionAnimation
+      gd  gd/game/soldier/BSSoldier.gd:26 [P] @onready var append_animation_node = $Animation / AppendAnimation
+      gd  gd/game/soldier/BSSoldier.gd:27 [P] @onready var wait_effect_node = $Animation / WaitEffect
+      tscn tscn/baseModule/CenterMessageInterface.tscn:7 [sub_resource type="Animation" id="Animation_wkhbn"]
+      tscn tscn/baseModule/CenterMessageInterface.tscn:22 [sub_resource type="Animation" id="Animation_wd5yb"]
+Animation/WaitEffect                           Sprite2D               gd P=0 %=0 N=0 tscn=0  anim=2 sig=0
+      动画: WaitEffectAnimation/RESET, WaitEffectAnimation/prepare
+Animation/WaitEffect/WaitEffectAnimation       AnimationPlayer        gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+Animation/ActionAnimation                      AnimationPlayer        gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+Animation/AppendAnimation                      AnimationPlayer        gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+Animation/HorseAnimation                       AnimationPlayer        gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+Animation/HorseDisappearAnimation              AnimationPlayer        gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+RayDetect                                      实例:ExtResource("33")   gd P=2 %=0 N=0 tscn=1  anim=0 sig=0
+      gd  gd/game/soldier/BSSoldier.gd:5 [P] @onready var ray_detect_node = $RayDetect
+      gd  gd/game/soldier/BSSoldier.gd:356 [P] # MOD: 确保 RayDetect 能检测到障碍物（collision_mask=1 匹配 StaticBody2D 的 collision_layer=1）
+      tscn tscn/common/RayDetect.tscn:5 [node name="RayDetect" type="Node2D"]
+BodyEffectRoot                                 Node2D                 gd P=3 %=0 N=0 tscn=1  anim=0 sig=0
+      gd  gd/game/soldier/BSSoldier.gd:29 [P] @onready var body_effect_root_node = $BodyEffectRoot
+      gd  gd/game/soldier/LShieldPlace.gd:9 [P] @onready var body_effect_root_node = $BodyEffectRoot
+      gd  gd/game/soldier/SoldierBodyEffect.gd:51 [P] # (池中节点挂在上一任父节点下: 场景级effect_root/士兵BodyEffectRoot/盾牌特效根,
+      tscn tscn/game/soldier/LShieldPlace.tscn:116 [node name="BodyEffectRoot" type="Node2D" parent="."]
+BuffIconRoot                                   Node2D                 gd P=1 %=0 N=0 tscn=0  anim=0 sig=0
+      gd  gd/game/soldier/BSSoldier.gd:48 [P] @onready var buff_icon_root_node = $BuffIconRoot
+HorseRaiseDustRoot                             Node2D                 gd P=3 %=0 N=0 tscn=0  anim=0 sig=0
+      gd  gd/game/soldier/BSSoldier.gd:49 [P] @onready var horse_raise_dust_root_node = $HorseRaiseDustRoot
+      gd  gd/game/soldier/BSSoldier.gd:57 [P] @onready var infantry_water_effect_node: SoldierBodyEffect = $HorseRaiseDustRoot / InfantryWaterEffect
+      gd  gd/game/soldier/BSSoldier.gd:58 [P] @onready var cavalry_water_effect_node: SoldierBodyEffect = $HorseRaiseDustRoot / CavalryWaterEffect
+HorseRaiseDustRoot/InfantryWaterEffect         实例:ExtResource("34")   gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+HorseRaiseDustRoot/CavalryWaterEffect          实例:ExtResource("34")   gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+TargetLine                                     实例:ExtResource("35")   gd P=2 %=0 N=0 tscn=1  anim=0 sig=0
+      gd  gd/game/soldier/BSSoldier.gd:37 [P] @onready var target_line_node = $TargetLine as TargetLine
+      gd  gd/game/soldier/TargetLine.gd:2 [P] class_name TargetLine
+      tscn tscn/game/soldier/TargetLine.tscn:44 [node name="TargetLine" type="Line2D"]
+FleeTimer                                      Timer                  gd P=1 %=0 N=0 tscn=0  anim=0 sig=1
+      gd  gd/game/soldier/BSSoldier.gd:45 [P] @onready var flee_timer_node = $FleeTimer
+      信号: timeout -> .._on_flee_timer_timeout
+BSTerrainBuffHandler                           Node                   gd P=1 %=0 N=0 tscn=0  anim=0 sig=0
+      gd  gd/game/soldier/BSSoldier.gd:59 [P] @onready var bs_terrain_buff_handler_node: Node = $BSTerrainBuffHandler
+DebufInfo                                      实例:ExtResource("37")   gd P=1 %=0 N=0 tscn=0  anim=0 sig=0
+      gd  gd/game/soldier/BSSoldier.gd:60 [P] @onready var debuf_info_node: Label = $DebufInfo
+SoundRoot                                      Node2D                 gd P=3 %=0 N=0 tscn=0  anim=0 sig=0
+      gd  gd/game/soldier/BSSoldier.gd:61 [P] @onready var main_sfx_node: AudioStreamPlayer2D = $SoundRoot / MainSFX
+      gd  gd/game/soldier/BSSoldier.gd:62 [P] @onready var secondary_sfx_node: AudioStreamPlayer2D = $SoundRoot / SecondarySFX
+      gd  gd/game/soldier/BSSoldier.gd:2636 [P] get_node_or_null("SoundRoot"),
+SoundRoot/MainSFX                              AudioStreamPlayer2D    gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+SoundRoot/SecondarySFX                         AudioStreamPlayer2D    gd P=0 %=0 N=0 tscn=0  anim=0 sig=0
+SoldierBuffManager                             实例:ExtResource("38")   gd P=2 %=0 N=0 tscn=1  anim=0 sig=0
+      gd  gd/game/bs/soldierBuff/SoldierBuffManager.gd:1 [P] class_name SoldierBuffManager extends Node
+      gd  gd/game/soldier/BSSoldier.gd:65 [P] @onready var soldier_buff_manager_node: SoldierBuffManager = $SoldierBuffManager
+      tscn tscn/game/bs/soldierBuff/SoldierBuffManager.tscn:5 [node name="SoldierBuffManager" type="Node"]
+BattleSkillManager                             实例:ExtResource("39")   gd P=1 %=0 N=0 tscn=1  anim=0 sig=0
+      gd  gd/game/bs/battleSkill/BattleSkillManager.gd:1 [P] class_name BattleSkillManager extends Node2D
+      tscn tscn/game/bs/battleSkill/BattleSkillManager.tscn:6 [node name="BattleSkillManager" type="Node2D"]
+
+=== 场景内信号连接（全量）===
+  ShapeBottom/HorseCollisionArea.body_entered -> .._on_area_2d_body_entered
+  HurtBox.area_entered -> .._on_hurt_box_area_entered
+  FleeTimer.timeout -> .._on_flee_timer_timeout
+
+=== 被动画轨道驱动的节点 ===
+                                           ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance, ActionAnimation/idle_horse
+  Animation/WaitEffect                     WaitEffectAnimation/RESET, WaitEffectAnimation/prepare
+  BackShape/MainWeapon                     ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance
+  Shape/Armour                             ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance
+  Shape/BShield                            ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance
+  Shape/Blood                              ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance
+  Shape/Body                               ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance
+  Shape/FlyerRoot                          AppendAnimation/RESET, AppendAnimation/flyerRootDisappear
+  Shape/Hair                               ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance
+  Shape/Helmet                             ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance
+  Shape/MainWeapon                         ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance
+  Shape/ViceWeapon                         ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1, ActionAnimation/flat_lance
+  ShapeBottom/Harmour                      HorseAnimation/RESET, HorseAnimation/idle, HorseAnimation/move
+  ShapeBottom/Horse                        HorseAnimation/RESET, HorseAnimation/idle, HorseAnimation/move, HorseDisappearAnimation/RESET, HorseDisappearAnimation/horse_disappear
+  ShapeBottom/Shadow                       ActionAnimation/RESET, ActionAnimation/die0, ActionAnimation/die1, ActionAnimation/die_horse0, ActionAnimation/die_horse1

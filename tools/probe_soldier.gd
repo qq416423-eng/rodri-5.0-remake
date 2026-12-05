@@ -1,0 +1,147 @@
+extends Node
+# 人物节点统计探针（作为普通场景运行，自动加载单例已注册）。
+# 用法：
+#   godot --headless --fixed-fps 60 --path <项目> res://tools/Probe.tscn
+# 环境变量：
+#   PROBE_CHECKS   逗号分隔的检查点帧号，默认 120,300,600
+#   PROBE_DUMP     非空时打印一个士兵的完整节点树
+#   PROBE_DEBUG    非空时打印调试信息
+#   PROBE_SHOT     非空时在最后一个检查点保存视口截图（需要真实渲染，不能 --headless）
+
+const SCENE := "res://tscn/test/TestBattleScene.tscn"
+
+var _frame := 0
+var _checks: Array = []
+var _last := 0
+var _battle: Node = null
+
+
+func _ready() -> void:
+	var raw := OS.get_environment("PROBE_CHECKS")
+	if raw == "":
+		raw = "120,300,600"
+	for part in raw.split(","):
+		if part.strip_edges() != "":
+			_checks.append(int(part.strip_edges()))
+	_last = _checks[_checks.size() - 1]
+	var packed := load(SCENE) as PackedScene
+	if packed == null:
+		print("PROBE_FAIL 无法加载 ", SCENE)
+		get_tree().quit(1)
+		return
+	_battle = packed.instantiate()
+	add_child(_battle)
+
+
+func _process(_delta: float) -> void:
+	_frame += 1
+	if _checks.has(_frame):
+		_report()
+		var shot := OS.get_environment("PROBE_SHOT")
+		if shot != "" and _frame == _last:
+			var img := get_viewport().get_texture().get_image()
+			if img != null:
+				img.save_png(shot)
+				print("PROBE_SHOT_SAVED ", shot, " ", img.get_width(), "x", img.get_height())
+	if _frame >= _last:
+		get_tree().quit(0)
+
+
+func _is_soldier(n: Node) -> bool:
+	return n is BSSoldier
+
+
+func _collect(n: Node, out: Array) -> void:
+	if _is_soldier(n):
+		out.append(n)
+	for ch in n.get_children(true):
+		_collect(ch, out)
+
+
+func _count(n: Node) -> int:
+	var c := 1
+	for ch in n.get_children(true):
+		c += _count(ch)
+	return c
+
+
+func _by_class(n: Node, acc: Dictionary) -> void:
+	var key: String = n.get_class()
+	var s: Script = n.get_script()
+	if s != null and s.resource_path != "":
+		key += " <" + s.resource_path.get_file() + ">"
+	acc[key] = int(acc.get(key, 0)) + 1
+	for ch in n.get_children(true):
+		_by_class(ch, acc)
+
+
+func _dump(n: Node, depth: int, lines: Array) -> void:
+	if lines.size() >= 400:
+		return
+	var s: Script = n.get_script()
+	var tail := ""
+	if s != null and s.resource_path != "":
+		tail = " <" + s.resource_path.get_file() + ">"
+	var extra := ""
+	if n is CanvasItem:
+		extra = " vis=%s z=%d" % [str(n.visible), n.z_index]
+	lines.append("  ".repeat(depth) + n.name + " [" + n.get_class() + "]" + tail + extra)
+	for ch in n.get_children(true):
+		_dump(ch, depth + 1, lines)
+
+
+func _script_hist(n: Node, acc: Dictionary) -> void:
+	var s: Script = n.get_script()
+	if s != null and s.resource_path != "":
+		acc[s.resource_path] = int(acc.get(s.resource_path, 0)) + 1
+	for ch in n.get_children(true):
+		_script_hist(ch, acc)
+
+
+func _debug() -> void:
+	var bs: Node = _battle.get_node_or_null("BattleScene")
+	if bs != null and "all_soldier_node" in bs:
+		print("PROBE_DEBUG all_soldier_node=", bs.all_soldier_node.size())
+	var hist := {}
+	_script_hist(get_tree().root, hist)
+	var keys := hist.keys()
+	keys.sort_custom(func(a, b): return int(hist[a]) > int(hist[b]))
+	var parts: Array = []
+	for i in range(mini(keys.size(), 12)):
+		parts.append("%s=%d" % [keys[i], int(hist[keys[i]])])
+	print("PROBE_DEBUG script_hist ", ", ".join(parts))
+
+
+func _report() -> void:
+	var soldiers: Array = []
+	_collect(get_tree().root, soldiers)
+	var whole := _count(get_tree().root)
+	print("PROBE frame=%d soldiers=%d whole_tree_nodes=%d" % [_frame, soldiers.size(), whole])
+	if OS.get_environment("PROBE_DEBUG") != "":
+		_debug()
+	if soldiers.is_empty():
+		return
+	var total := 0
+	var minc := 999999
+	var maxc := 0
+	var acc := {}
+	for s in soldiers:
+		var c := _count(s)
+		total += c
+		minc = mini(minc, c)
+		maxc = maxi(maxc, c)
+		_by_class(s, acc)
+	print("PROBE soldier_nodes min=%d max=%d avg=%.2f total=%d" % [minc, maxc, float(total) / soldiers.size(), total])
+	var keys := acc.keys()
+	keys.sort()
+	var parts: Array = []
+	for k in keys:
+		parts.append("%s=%d" % [k, int(acc[k])])
+	print("PROBE by_class ", ", ".join(parts))
+	if OS.get_environment("PROBE_DUMP") != "":
+		var lines: Array = []
+		_dump(soldiers[0], 0, lines)
+		print("PROBE_DUMP_BEGIN")
+		for l in lines:
+			print(l)
+		print("PROBE_DUMP_END")
