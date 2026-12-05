@@ -1,0 +1,29 @@
+PROBE battle_started_at_frame=30
+PROBE frame=60 soldiers=5 whole_tree_nodes=2260
+PROBE battle is_ready=false living_player=1 living_enemy=4
+PROBE soldier[0] @CharacterBody2D@21 hp=1500 living=0 action=0 state=Idle pos=4007,1797
+PROBE soldier[1] @CharacterBody2D@27 hp=1500 living=0 action=0 state=Idle pos=4007,1767
+PROBE soldier[2] BSSoldierEnemy hp=1500 living=0 action=0 state=Idle pos=4007,1827
+PROBE soldier[3] BSSoldierEnemyHeroOrLeader hp=1500 living=0 action=0 state=Idle pos=4007,1857
+PROBE soldier[4] BSSoldierPlayerHeroOrLeader hp=9064 living=0 action=0 state=Idle pos=3247,1812
+PROBE frame=300 soldiers=5 whole_tree_nodes=2267
+PROBE battle is_ready=true living_player=1 living_enemy=4
+PROBE soldier[0] @CharacterBody2D@21 hp=1500 living=0 action=0 state=MoveToEnemy pos=3938,1798
+PROBE soldier[1] @CharacterBody2D@27 hp=1500 living=0 action=0 state=MoveToEnemy pos=3871,1775
+PROBE soldier[2] BSSoldierEnemy hp=1500 living=0 action=0 state=Idle pos=4007,1827
+PROBE soldier[3] BSSoldierEnemyHeroOrLeader hp=1500 living=0 action=0 state=MoveToEnemy pos=3989,1855
+PROBE soldier[4] BSSoldierPlayerHeroOrLeader hp=9064 living=0 action=0 state=Idle pos=3247,1812
+PROBE frame=600 soldiers=5 whole_tree_nodes=2260
+PROBE battle is_ready=true living_player=1 living_enemy=4
+PROBE soldier[0] @CharacterBody2D@21 hp=1500 living=0 action=0 state=MoveToEnemy pos=3666,1803
+PROBE soldier[1] @CharacterBody2D@27 hp=1500 living=0 action=0 state=MoveToEnemy pos=3603,1790
+PROBE soldier[2] BSSoldierEnemy hp=1500 living=0 action=0 state=MoveToEnemy pos=3738,1821
+PROBE soldier[3] BSSoldierEnemyHeroOrLeader hp=1500 living=0 action=0 state=MoveToEnemy pos=3718,1839
+PROBE soldier[4] BSSoldierPlayerHeroOrLeader hp=9064 living=0 action=0 state=Idle pos=3247,1812
+PROBE frame=900 soldiers=5 whole_tree_nodes=2268
+PROBE battle is_ready=true living_player=1 living_enemy=4
+PROBE soldier[0] @CharacterBody2D@21 hp=1500 living=0 action=0 state=MoveToEnemy pos=3398,1808
+PROBE soldier[1] @CharacterBody2D@27 hp=1500 living=0 action=0 state=MoveToEnemy pos=3332,1805
+PROBE soldier[2] BSSoldierEnemy hp=1500 living=0 action=0 state=MoveToEnemy pos=3467,1815
+PROBE soldier[3] BSSoldierEnemyHeroOrLeader hp=1500 living=0 action=0 state=MoveToEnemy pos=3447,1822
+PROBE soldier[4] BSSoldierPlayerHeroOrLeader hp=9064 living=0 action=0 state=MoveToEnemy pos=3300,1803

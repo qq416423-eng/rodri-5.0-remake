@@ -8,7 +8,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 TAG="${1:-run}"
-CHECKS="${2:-60,180,420}"
+CHECKS="${2:-60,300,600,900}"
 SHOT="${3:-}"
 G=/opt/godot/Godot_v4.3-stable_linux.arm64
 LOG="/tmp/probe_${TAG}.log"
@@ -32,3 +32,5 @@ REAL_ERR=$(grep '^ERROR' "$LOG" | grep -v 'leaked at exit\|still in use at exit'
 echo "exit=$CODE script_error=$(grep -c 'SCRIPT ERROR' "$LOG") real_error=$REAL_ERR warning=$(grep -c '^WARNING' "$LOG")"
 grep '^PROBE frame\|^PROBE soldier_nodes\|^PROBE_SHOT\|^PROBE_FAIL\|^PROBE_DEBUG all_soldier' "$LOG"
 echo "节点树已存: $DUMP（$(wc -l < "$DUMP") 行）"
+grep '^PROBE frame\|^PROBE battle\|^PROBE soldier\[\|^PROBE battle_started\|^PROBE_FAIL' "$LOG" > "/tmp/probe_${TAG}.fp"
+echo "指纹已存: /tmp/probe_${TAG}.fp"

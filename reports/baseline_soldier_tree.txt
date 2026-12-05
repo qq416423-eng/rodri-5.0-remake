@@ -1,0 +1,316 @@
+BSSoldierPlayerHeroOrLeader [CharacterBody2D] <BSSoldierPlayerHeroOrLeader.gd> vis=true z=0
+  CollisionShape2D [CollisionShape2D] vis=true z=0
+  HeroTag [Node2D] vis=true z=0
+    BSSoldierAvatarTag [Node2D] <BSSoldierAvatarTag.gd> vis=true z=0
+      Background [TextureRect] vis=true z=0
+      BaseTextureProgressShadow [TextureProgressBar] vis=true z=0
+      BaseTextureProgress [TextureProgressBar] vis=true z=0
+      AvatarBox [TextureRect] vis=true z=0
+        Avatar02 [Node2D] <Avatar02.gd> vis=true z=0
+          Body [Sprite2D] vis=true z=0
+          Hair [Sprite2D] vis=true z=0
+          Armour [Sprite2D] vis=true z=0
+          Helmet [Sprite2D] vis=true z=0
+      AnimationPlayer [AnimationPlayer]
+  BackShape [Node2D] vis=true z=0
+    MainWeapon [Sprite2D] vis=false z=0
+  ShapeBottom [Node2D] vis=true z=0
+    Shadow [Sprite2D] vis=false z=0
+    FocusEffectRoot [Node2D] vis=true z=0
+    ChooseEffect [Sprite2D] vis=true z=0
+    BCavalryWaterMask [Sprite2D] vis=true z=0
+    Horse [Sprite2D] vis=true z=0
+    Harmour [Sprite2D] vis=true z=0
+    HorseCollisionArea [Area2D] vis=true z=0
+      CollisionShape2D [CollisionShape2D] vis=true z=0
+  Shape [Node2D] vis=true z=0
+    DieBloodRoot [Node2D] vis=true z=0
+    BShield [Sprite2D] vis=false z=0
+    Body [Sprite2D] vis=false z=0
+    Hair [Sprite2D] vis=false z=0
+    Armour [Sprite2D] vis=false z=0
+    Helmet [Sprite2D] vis=false z=0
+    Blood [Sprite2D] vis=false z=0
+    BodyComposite [Sprite2D] vis=true z=0
+    InfantryWaterMask [Sprite2D] vis=true z=0
+    CavalryWaterMask [Sprite2D] vis=true z=0
+    DieWaterMask [Sprite2D] vis=false z=0
+    ViceWeapon [Sprite2D] vis=true z=0
+    MainWeapon [Sprite2D] vis=false z=0
+    FlyerRoot [Node2D] vis=true z=0
+    LanceBreakEffectRoot [Node2D] vis=true z=0
+    FlyerStartPoint [Marker2D] vis=true z=0
+    FirearmTrajectoryDetectTool [Area2D] <DetectObstacleTool.gd> vis=true z=0
+      CollisionShape2D [CollisionShape2D] vis=true z=0
+  HurtBox [Area2D] vis=false z=0
+    CollisionShape2D [CollisionShape2D] vis=true z=0
+  StatusMachine [Node] <BSSoldierStatusMachine.gd>
+  ChangeWeaponTagRoot [Node2D] vis=true z=0
+  ChatRoot [Node2D] vis=true z=0
+  DamageRoot [Node2D] vis=true z=0
+  Animation [Node2D] vis=true z=0
+    WaitEffect [Sprite2D] vis=false z=0
+      WaitEffectAnimation [AnimationPlayer]
+    ActionAnimation [AnimationPlayer]
+    AppendAnimation [AnimationPlayer]
+    HorseAnimation [AnimationPlayer]
+    HorseDisappearAnimation [AnimationPlayer]
+  RayDetect [Node2D] <RayDetect.gd> vis=true z=0
+    @RayCast2D@6 [RayCast2D] vis=true z=0
+    @RayCast2D@7 [RayCast2D] vis=true z=0
+    @RayCast2D@8 [RayCast2D] vis=true z=0
+    @RayCast2D@9 [RayCast2D] vis=true z=0
+    @RayCast2D@10 [RayCast2D] vis=true z=0
+  BodyEffectRoot [Node2D] vis=true z=0
+  BuffIconRoot [Node2D] vis=true z=0
+  HorseRaiseDustRoot [Node2D] vis=true z=0
+    InfantryWaterEffect [AnimatedSprite2D] <SoldierBodyEffect.gd> vis=true z=0
+    CavalryWaterEffect [AnimatedSprite2D] <SoldierBodyEffect.gd> vis=true z=0
+  TargetLine [Line2D] <TargetLine.gd> vis=false z=1
+    AnimationPlayer [AnimationPlayer]
+  FleeTimer [Timer]
+  BSTerrainBuffHandler [Node] <TerrainBuffHandler.gd>
+  DebufInfo [Label] vis=false z=0
+  SoundRoot [Node2D] vis=true z=0
+    MainSFX [AudioStreamPlayer2D] vis=true z=0
+    SecondarySFX [AudioStreamPlayer2D] vis=true z=0
+  SoldierBuffManager [Node] <SoldierBuffManager.gd>
+  BattleSkillManager [Node2D] <BattleSkillManager.gd> vis=true z=0
+    BASKAegisOath [Node2D] <BASKAegisOath.gd> vis=true z=0
+BSSoldierPlayerHeroOrLeader [CharacterBody2D] <BSSoldierPlayerHeroOrLeader.gd> vis=true z=0
+  CollisionShape2D [CollisionShape2D] vis=true z=0
+  HeroTag [Node2D] vis=true z=0
+    BSSoldierAvatarTag [Node2D] <BSSoldierAvatarTag.gd> vis=true z=0
+      Background [TextureRect] vis=true z=0
+      BaseTextureProgressShadow [TextureProgressBar] vis=true z=0
+      BaseTextureProgress [TextureProgressBar] vis=true z=0
+      AvatarBox [TextureRect] vis=true z=0
+        Avatar02 [Node2D] <Avatar02.gd> vis=true z=0
+          Body [Sprite2D] vis=true z=0
+          Hair [Sprite2D] vis=true z=0
+          Armour [Sprite2D] vis=true z=0
+          Helmet [Sprite2D] vis=true z=0
+      AnimationPlayer [AnimationPlayer]
+  BackShape [Node2D] vis=true z=0
+    MainWeapon [Sprite2D] vis=false z=0
+  ShapeBottom [Node2D] vis=true z=0
+    Shadow [Sprite2D] vis=false z=0
+    FocusEffectRoot [Node2D] vis=true z=0
+    ChooseEffect [Sprite2D] vis=true z=0
+    BCavalryWaterMask [Sprite2D] vis=true z=0
+    Horse [Sprite2D] vis=true z=0
+    Harmour [Sprite2D] vis=true z=0
+    HorseCollisionArea [Area2D] vis=true z=0
+      CollisionShape2D [CollisionShape2D] vis=true z=0
+  Shape [Node2D] vis=true z=0
+    DieBloodRoot [Node2D] vis=true z=0
+    BShield [Sprite2D] vis=false z=0
+    Body [Sprite2D] vis=false z=0
+    Hair [Sprite2D] vis=false z=0
+    Armour [Sprite2D] vis=false z=0
+    Helmet [Sprite2D] vis=false z=0
+    Blood [Sprite2D] vis=false z=0
+    BodyComposite [Sprite2D] vis=true z=0
+    InfantryWaterMask [Sprite2D] vis=true z=0
+    CavalryWaterMask [Sprite2D] vis=true z=0
+    DieWaterMask [Sprite2D] vis=false z=0
+    ViceWeapon [Sprite2D] vis=true z=0
+    MainWeapon [Sprite2D] vis=false z=0
+    FlyerRoot [Node2D] vis=true z=0
+    LanceBreakEffectRoot [Node2D] vis=true z=0
+    FlyerStartPoint [Marker2D] vis=true z=0
+    FirearmTrajectoryDetectTool [Area2D] <DetectObstacleTool.gd> vis=true z=0
+      CollisionShape2D [CollisionShape2D] vis=true z=0
+  HurtBox [Area2D] vis=false z=0
+    CollisionShape2D [CollisionShape2D] vis=true z=0
+  StatusMachine [Node] <BSSoldierStatusMachine.gd>
+  ChangeWeaponTagRoot [Node2D] vis=true z=0
+  ChatRoot [Node2D] vis=true z=0
+  DamageRoot [Node2D] vis=true z=0
+  Animation [Node2D] vis=true z=0
+    WaitEffect [Sprite2D] vis=false z=0
+      WaitEffectAnimation [AnimationPlayer]
+    ActionAnimation [AnimationPlayer]
+    AppendAnimation [AnimationPlayer]
+    HorseAnimation [AnimationPlayer]
+    HorseDisappearAnimation [AnimationPlayer]
+  RayDetect [Node2D] <RayDetect.gd> vis=true z=0
+    @RayCast2D@6 [RayCast2D] vis=true z=0
+    @RayCast2D@7 [RayCast2D] vis=true z=0
+    @RayCast2D@8 [RayCast2D] vis=true z=0
+    @RayCast2D@9 [RayCast2D] vis=true z=0
+    @RayCast2D@10 [RayCast2D] vis=true z=0
+  BodyEffectRoot [Node2D] vis=true z=0
+  BuffIconRoot [Node2D] vis=true z=0
+  HorseRaiseDustRoot [Node2D] vis=true z=0
+    InfantryWaterEffect [AnimatedSprite2D] <SoldierBodyEffect.gd> vis=true z=0
+    CavalryWaterEffect [AnimatedSprite2D] <SoldierBodyEffect.gd> vis=true z=0
+  TargetLine [Line2D] <TargetLine.gd> vis=false z=1
+    AnimationPlayer [AnimationPlayer]
+  FleeTimer [Timer]
+  BSTerrainBuffHandler [Node] <TerrainBuffHandler.gd>
+  DebufInfo [Label] vis=false z=0
+  SoundRoot [Node2D] vis=true z=0
+    MainSFX [AudioStreamPlayer2D] vis=true z=0
+    SecondarySFX [AudioStreamPlayer2D] vis=true z=0
+  SoldierBuffManager [Node] <SoldierBuffManager.gd>
+  BattleSkillManager [Node2D] <BattleSkillManager.gd> vis=true z=0
+    BASKAegisOath [Node2D] <BASKAegisOath.gd> vis=true z=0
+BSSoldierPlayerHeroOrLeader [CharacterBody2D] <BSSoldierPlayerHeroOrLeader.gd> vis=true z=0
+  CollisionShape2D [CollisionShape2D] vis=true z=0
+  HeroTag [Node2D] vis=true z=0
+    BSSoldierAvatarTag [Node2D] <BSSoldierAvatarTag.gd> vis=true z=0
+      Background [TextureRect] vis=true z=0
+      BaseTextureProgressShadow [TextureProgressBar] vis=true z=0
+      BaseTextureProgress [TextureProgressBar] vis=true z=0
+      AvatarBox [TextureRect] vis=true z=0
+        Avatar02 [Node2D] <Avatar02.gd> vis=true z=0
+          Body [Sprite2D] vis=true z=0
+          Hair [Sprite2D] vis=true z=0
+          Armour [Sprite2D] vis=true z=0
+          Helmet [Sprite2D] vis=true z=0
+      AnimationPlayer [AnimationPlayer]
+  BackShape [Node2D] vis=true z=0
+    MainWeapon [Sprite2D] vis=false z=0
+  ShapeBottom [Node2D] vis=true z=0
+    Shadow [Sprite2D] vis=false z=0
+    FocusEffectRoot [Node2D] vis=true z=0
+    ChooseEffect [Sprite2D] vis=true z=0
+    BCavalryWaterMask [Sprite2D] vis=true z=0
+    Horse [Sprite2D] vis=true z=0
+    Harmour [Sprite2D] vis=true z=0
+    HorseCollisionArea [Area2D] vis=true z=0
+      CollisionShape2D [CollisionShape2D] vis=true z=0
+  Shape [Node2D] vis=true z=0
+    DieBloodRoot [Node2D] vis=true z=0
+    BShield [Sprite2D] vis=false z=0
+    Body [Sprite2D] vis=false z=0
+    Hair [Sprite2D] vis=false z=0
+    Armour [Sprite2D] vis=false z=0
+    Helmet [Sprite2D] vis=false z=0
+    Blood [Sprite2D] vis=false z=0
+    BodyComposite [Sprite2D] vis=true z=0
+    InfantryWaterMask [Sprite2D] vis=true z=0
+    CavalryWaterMask [Sprite2D] vis=true z=0
+    DieWaterMask [Sprite2D] vis=false z=0
+    ViceWeapon [Sprite2D] vis=true z=0
+    MainWeapon [Sprite2D] vis=false z=0
+    FlyerRoot [Node2D] vis=true z=0
+    LanceBreakEffectRoot [Node2D] vis=true z=0
+    FlyerStartPoint [Marker2D] vis=true z=0
+    FirearmTrajectoryDetectTool [Area2D] <DetectObstacleTool.gd> vis=true z=0
+      CollisionShape2D [CollisionShape2D] vis=true z=0
+  HurtBox [Area2D] vis=false z=0
+    CollisionShape2D [CollisionShape2D] vis=true z=0
+  StatusMachine [Node] <BSSoldierStatusMachine.gd>
+  ChangeWeaponTagRoot [Node2D] vis=true z=0
+  ChatRoot [Node2D] vis=true z=0
+  DamageRoot [Node2D] vis=true z=0
+  Animation [Node2D] vis=true z=0
+    WaitEffect [Sprite2D] vis=false z=0
+      WaitEffectAnimation [AnimationPlayer]
+    ActionAnimation [AnimationPlayer]
+    AppendAnimation [AnimationPlayer]
+    HorseAnimation [AnimationPlayer]
+    HorseDisappearAnimation [AnimationPlayer]
+  RayDetect [Node2D] <RayDetect.gd> vis=true z=0
+    @RayCast2D@6 [RayCast2D] vis=true z=0
+    @RayCast2D@7 [RayCast2D] vis=true z=0
+    @RayCast2D@8 [RayCast2D] vis=true z=0
+    @RayCast2D@9 [RayCast2D] vis=true z=0
+    @RayCast2D@10 [RayCast2D] vis=true z=0
+  BodyEffectRoot [Node2D] vis=true z=0
+  BuffIconRoot [Node2D] vis=true z=0
+  HorseRaiseDustRoot [Node2D] vis=true z=0
+    InfantryWaterEffect [AnimatedSprite2D] <SoldierBodyEffect.gd> vis=true z=0
+    CavalryWaterEffect [AnimatedSprite2D] <SoldierBodyEffect.gd> vis=true z=0
+  TargetLine [Line2D] <TargetLine.gd> vis=false z=1
+    AnimationPlayer [AnimationPlayer]
+  FleeTimer [Timer]
+  BSTerrainBuffHandler [Node] <TerrainBuffHandler.gd>
+  DebufInfo [Label] vis=false z=0
+  SoundRoot [Node2D] vis=true z=0
+    MainSFX [AudioStreamPlayer2D] vis=true z=0
+    SecondarySFX [AudioStreamPlayer2D] vis=true z=0
+  SoldierBuffManager [Node] <SoldierBuffManager.gd>
+  BattleSkillManager [Node2D] <BattleSkillManager.gd> vis=true z=0
+    BASKAegisOath [Node2D] <BASKAegisOath.gd> vis=true z=0
+BSSoldierPlayerHeroOrLeader [CharacterBody2D] <BSSoldierPlayerHeroOrLeader.gd> vis=true z=0
+  CollisionShape2D [CollisionShape2D] vis=true z=0
+  HeroTag [Node2D] vis=true z=0
+    BSSoldierAvatarTag [Node2D] <BSSoldierAvatarTag.gd> vis=true z=0
+      Background [TextureRect] vis=true z=0
+      BaseTextureProgressShadow [TextureProgressBar] vis=true z=0
+      BaseTextureProgress [TextureProgressBar] vis=true z=0
+      AvatarBox [TextureRect] vis=true z=0
+        Avatar02 [Node2D] <Avatar02.gd> vis=true z=0
+          Body [Sprite2D] vis=true z=0
+          Hair [Sprite2D] vis=true z=0
+          Armour [Sprite2D] vis=true z=0
+          Helmet [Sprite2D] vis=true z=0
+      AnimationPlayer [AnimationPlayer]
+  BackShape [Node2D] vis=true z=0
+    MainWeapon [Sprite2D] vis=false z=0
+  ShapeBottom [Node2D] vis=true z=0
+    Shadow [Sprite2D] vis=false z=0
+    FocusEffectRoot [Node2D] vis=true z=0
+    ChooseEffect [Sprite2D] vis=true z=0
+    BCavalryWaterMask [Sprite2D] vis=true z=0
+    Horse [Sprite2D] vis=true z=0
+    Harmour [Sprite2D] vis=true z=0
+    HorseCollisionArea [Area2D] vis=true z=0
+      CollisionShape2D [CollisionShape2D] vis=true z=0
+  Shape [Node2D] vis=true z=0
+    DieBloodRoot [Node2D] vis=true z=0
+    BShield [Sprite2D] vis=false z=0
+    Body [Sprite2D] vis=false z=0
+    Hair [Sprite2D] vis=false z=0
+    Armour [Sprite2D] vis=false z=0
+    Helmet [Sprite2D] vis=false z=0
+    Blood [Sprite2D] vis=false z=0
+    BodyComposite [Sprite2D] vis=true z=0
+    InfantryWaterMask [Sprite2D] vis=true z=0
+    CavalryWaterMask [Sprite2D] vis=true z=0
+    DieWaterMask [Sprite2D] vis=false z=0
+    ViceWeapon [Sprite2D] vis=true z=0
+    MainWeapon [Sprite2D] vis=false z=0
+    FlyerRoot [Node2D] vis=true z=0
+    LanceBreakEffectRoot [Node2D] vis=true z=0
+    FlyerStartPoint [Marker2D] vis=true z=0
+    FirearmTrajectoryDetectTool [Area2D] <DetectObstacleTool.gd> vis=true z=0
+      CollisionShape2D [CollisionShape2D] vis=true z=0
+  HurtBox [Area2D] vis=false z=0
+    CollisionShape2D [CollisionShape2D] vis=true z=0
+  StatusMachine [Node] <BSSoldierStatusMachine.gd>
+  ChangeWeaponTagRoot [Node2D] vis=true z=0
+  ChatRoot [Node2D] vis=true z=0
+  DamageRoot [Node2D] vis=true z=0
+  Animation [Node2D] vis=true z=0
+    WaitEffect [Sprite2D] vis=false z=0
+      WaitEffectAnimation [AnimationPlayer]
+    ActionAnimation [AnimationPlayer]
+    AppendAnimation [AnimationPlayer]
+    HorseAnimation [AnimationPlayer]
+    HorseDisappearAnimation [AnimationPlayer]
+  RayDetect [Node2D] <RayDetect.gd> vis=true z=0
+    @RayCast2D@6 [RayCast2D] vis=true z=0
+    @RayCast2D@7 [RayCast2D] vis=true z=0
+    @RayCast2D@8 [RayCast2D] vis=true z=0
+    @RayCast2D@9 [RayCast2D] vis=true z=0
+    @RayCast2D@10 [RayCast2D] vis=true z=0
+  BodyEffectRoot [Node2D] vis=true z=0
+  BuffIconRoot [Node2D] vis=true z=0
+  HorseRaiseDustRoot [Node2D] vis=true z=0
+    InfantryWaterEffect [AnimatedSprite2D] <SoldierBodyEffect.gd> vis=true z=0
+    CavalryWaterEffect [AnimatedSprite2D] <SoldierBodyEffect.gd> vis=true z=0
+  TargetLine [Line2D] <TargetLine.gd> vis=false z=1
+    AnimationPlayer [AnimationPlayer]
+  FleeTimer [Timer]
+  BSTerrainBuffHandler [Node] <TerrainBuffHandler.gd>
+  DebufInfo [Label] vis=false z=0
+  SoundRoot [Node2D] vis=true z=0
+    MainSFX [AudioStreamPlayer2D] vis=true z=0
+    SecondarySFX [AudioStreamPlayer2D] vis=true z=0
+  SoldierBuffManager [Node] <SoldierBuffManager.gd>
+  BattleSkillManager [Node2D] <BattleSkillManager.gd> vis=true z=0
+    BASKAegisOath [Node2D] <BASKAegisOath.gd> vis=true z=0

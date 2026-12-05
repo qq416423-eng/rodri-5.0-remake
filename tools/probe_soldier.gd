@@ -3,7 +3,9 @@ extends Node
 # 用法：
 #   godot --headless --fixed-fps 60 --path <项目> res://tools/Probe.tscn
 # 环境变量：
-#   PROBE_CHECKS   逗号分隔的检查点帧号，默认 120,300,600
+#   PROBE_CHECKS   逗号分隔的检查点帧号，默认 60,300,600,900
+#   PROBE_START    第几帧点击「开始战斗」，默认 30；0 表示不点
+#   PROBE_SEED     随机种子，默认 20261206；0 表示不固定
 #   PROBE_DUMP     非空时打印一个士兵的完整节点树
 #   PROBE_DEBUG    非空时打印调试信息
 #   PROBE_SHOT     非空时在最后一个检查点保存视口截图（需要真实渲染，不能 --headless）
@@ -13,17 +15,25 @@ const SCENE := "res://tscn/test/TestBattleScene.tscn"
 var _frame := 0
 var _checks: Array = []
 var _last := 0
+var _start := 30
 var _battle: Node = null
+var _bs: Node = null
 
 
 func _ready() -> void:
 	var raw := OS.get_environment("PROBE_CHECKS")
 	if raw == "":
-		raw = "120,300,600"
+		raw = "60,300,600,900"
 	for part in raw.split(","):
 		if part.strip_edges() != "":
 			_checks.append(int(part.strip_edges()))
 	_last = _checks[_checks.size() - 1]
+	var env_start := OS.get_environment("PROBE_START")
+	_start = int(env_start) if env_start != "" else 30
+	var env_seed := OS.get_environment("PROBE_SEED")
+	var sd := int(env_seed) if env_seed != "" else 20261206
+	if sd != 0:
+		seed(sd)
 	var packed := load(SCENE) as PackedScene
 	if packed == null:
 		print("PROBE_FAIL 无法加载 ", SCENE)
@@ -31,10 +41,18 @@ func _ready() -> void:
 		return
 	_battle = packed.instantiate()
 	add_child(_battle)
+	_bs = _battle.get_node_or_null("BattleScene")
 
 
 func _process(_delta: float) -> void:
 	_frame += 1
+	if _frame == _start and _bs != null:
+		var btn: Node = _bs.get_node_or_null("CanvasLayer/BattleStartButton")
+		if btn != null and btn.has_signal("pressed_sign"):
+			btn.pressed_sign.emit()
+			print("PROBE battle_started_at_frame=", _frame)
+		else:
+			print("PROBE_FAIL 找不到开始战斗按钮")
 	if _checks.has(_frame):
 		_report()
 		var shot := OS.get_environment("PROBE_SHOT")
@@ -99,9 +117,6 @@ func _script_hist(n: Node, acc: Dictionary) -> void:
 
 
 func _debug() -> void:
-	var bs: Node = _battle.get_node_or_null("BattleScene")
-	if bs != null and "all_soldier_node" in bs:
-		print("PROBE_DEBUG all_soldier_node=", bs.all_soldier_node.size())
 	var hist := {}
 	_script_hist(get_tree().root, hist)
 	var keys := hist.keys()
@@ -112,6 +127,28 @@ func _debug() -> void:
 	print("PROBE_DEBUG script_hist ", ", ".join(parts))
 
 
+func _fingerprint(soldiers: Array) -> void:
+	if _bs == null:
+		return
+	print("PROBE battle is_ready=%s living_player=%d living_enemy=%d" % [
+		str(_bs.is_ready), _bs.living_player_soldier_node_list.size(), _bs.living_enemy_soldier_node_list.size()])
+	var i := 0
+	var list: Array = soldiers.duplicate()
+	list.sort_custom(func(a, b): return str(a.name) < str(b.name))
+	for s in list:
+		if not is_instance_valid(s):
+			continue
+		var st := "?"
+		var sm = s.status_machine_node
+		if sm != null and sm.current_status_machine_node != null:
+			var sc: Script = sm.current_status_machine_node.get_script()
+			st = sc.resource_path.get_file().replace("BSSoldierStatusMachine", "").replace(".gd", "")
+		print("PROBE soldier[%d] %s hp=%d living=%s action=%s state=%s pos=%d,%d" % [
+			i, s.name, s.hp, str(s.living_status), str(s.action_status), st,
+			int(s.global_position.x), int(s.global_position.y)])
+		i += 1
+
+
 func _report() -> void:
 	var soldiers: Array = []
 	_collect(get_tree().root, soldiers)
@@ -119,6 +156,7 @@ func _report() -> void:
 	print("PROBE frame=%d soldiers=%d whole_tree_nodes=%d" % [_frame, soldiers.size(), whole])
 	if OS.get_environment("PROBE_DEBUG") != "":
 		_debug()
+	_fingerprint(soldiers)
 	if soldiers.is_empty():
 		return
 	var total := 0
