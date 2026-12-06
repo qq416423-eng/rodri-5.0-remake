@@ -2,7 +2,6 @@ class_name BSSoldier extends CharacterBody2D
 
 @onready var status_machine_node = $StatusMachine
 @onready var action_animation_node = $Animation / ActionAnimation
-@onready var ray_detect_node = $RayDetect
 @onready var collision_shape_2d_node = $CollisionShape2D
 @onready var shape_node = $Shape
 @onready var shape_bottom_node = $ShapeBottom
@@ -61,7 +60,9 @@ class_name BSSoldier extends CharacterBody2D
 @onready var main_sfx_node: AudioStreamPlayer2D = $SoundRoot / MainSFX
 @onready var secondary_sfx_node: AudioStreamPlayer2D = $SoundRoot / SecondarySFX
 
-@onready var firearm_trajectory_detect_tool_node: DetectObstacleTool = $Shape / FirearmTrajectoryDetectTool
+# 火器弹道遮挡检测：原为场景常驻节点，改为开火时按需创建、用完释放（见 _ensure_firearm_trajectory_detect_tool）
+const FIREARM_TRAJECTORY_DETECT_TOOL_SCENE = preload("res://tscn/game/common/DetectObstacleTool.tscn")
+var firearm_trajectory_detect_tool_node: DetectObstacleTool = null
 @onready var soldier_buff_manager_node: SoldierBuffManager = $SoldierBuffManager
 @onready var chat_root_node: Node2D = $ChatRoot
 
@@ -100,7 +101,21 @@ var target_origin_vector: = Vector2.ZERO
 var is_mobile_shooting_action: = false
 
 
-var counter: = CommonUtils.random_num(1000)
+var counter: int = 0
+
+# 射线避障（原 RayDetect 节点 + 5 条 RayCast2D，改为内联查询，省 6 个节点）
+# 注意：counter 与射线计数器的随机初始化都放在 _init() 里（见下），不要写成成员初始化器
+const RAY_DETECT_COUNT: int = 4
+const RAY_DETECT_DEFAULT_MAX_LENGTH: int = 22
+const RAY_DETECT_MASK: int = 1
+var _ray_vector_list: Array[Vector2] = []
+var _ray_danger_list: Array[int] = []
+var _ray_direction: Vector2 = Vector2.ZERO
+var _ray_launch: bool = false
+var _ray_counter: int = 0
+var _ray_rotation: float = 0.0
+var _ray_query: PhysicsRayQueryParameters2D = null
+var _ray_pending_danger_list: Array[int] = []
 var attack_target = null
 var living_status: = BSSoldierConstants.LIVING_STATUS_ENUM.ACTIVE
 var hp: = 800
@@ -244,13 +259,27 @@ func _ready():
     search_physics_shape_query_parameters2d_node.collide_with_bodies = true
     direct_space_state = get_world_2d().direct_space_state
     horse_collision_area_collision_node_origin_position = horse_collision_area_node_collision_node.position
-    firearm_trajectory_detect_tool_node.position = FirearmShootSmokeEffect.get_muzzle_rel_position()
     # 性能优化: LOD — 记录初始相机缩放(作为LOD分档基准)
     var _camera = GlobalNode.battle_scene.common_camera_node if (GlobalNode.battle_scene != null and is_instance_valid(GlobalNode.battle_scene)) else null
     if _camera != null:
         _default_zoom = _camera.zoom.x
 
+# counter 与射线计数器的随机初始化都放在 _init：
+# 同一节点在实例化过程中会被重复挂脚本（基座场景根、变体场景根各一次），每次都会新建脚本实例
+# 并重新执行初始化；把两个随机调用放在一起，顺序固定为「counter 在前、射线计数器在后」，
+# 与原实现（counter 在根节点初始化时取随机数，RayDetect 节点随后创建时再取一次）一致。
+func _init() -> void:
+    counter = CommonUtils.random_num(1000)
+    # 同一节点在实例化过程中会被重复挂脚本（基座场景根、变体场景根各一次），
+    # 每次都会新建脚本实例并重新执行随机初始化。原实现里 RayDetect 节点的随机调用发生在
+    # 第一个实例之后，所以这里只在第一个实例上取一次随机数，并存到节点 meta，
+    # 后续实例不再取，保证与原实现的随机数消耗顺序完全一致。
+    if not has_meta("ray_counter"):
+        set_meta("ray_counter", randi() % 1000)
+
+
 func _physics_process(_delta):
+    _ray_detect_tick()
     counter += 1
 
     # 性能优化: LOD/距离裁剪检查
@@ -352,9 +381,7 @@ func init(
     change_status(BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.IDLE)
 
 
-    var _ray_max_length = ray_detect_node.ray_max_length
-    # MOD: 确保 RayDetect 能检测到障碍物（collision_mask=1 匹配 StaticBody2D 的 collision_layer=1）
-    ray_detect_node.collision_mask = 1
+    var _ray_max_length: int = RAY_DETECT_DEFAULT_MAX_LENGTH
     if is_cavalry():
 
         _ray_max_length = 22
@@ -367,8 +394,9 @@ func init(
         _handle_hero()
 
 
-    ray_detect_node.create_ray_list(_ray_max_length)
-    ray_detect_node.launch_detect()
+    _ray_counter = int(get_meta("ray_counter", 0))
+    _ray_create_list(_ray_max_length)
+    _ray_launch = true
 
     # MOD: BOSS全场索敌 + 初始化阶段数据 (直接在init中设置, 不依赖_custom_init被子类覆盖)
     if simple_json.has("uid") and simple_json.uid == "mod_boss_conquest_knight":
@@ -559,10 +587,10 @@ and attack_target.is_cavalry()
         _current_target_vector = velocity.rotated(_angle_diff)
 
 
-    ray_detect_node.rotation = _current_target_vector.angle()
+    _ray_rotation = _current_target_vector.angle()
 
 
-    var _target_velocity: Vector2 = ray_detect_node.get_direction2().normalized() * get_move_speed()
+    var _target_velocity: Vector2 = _ray_direction.rotated(_ray_rotation).normalized() * get_move_speed()
 
     if is_cavalry():
         velocity = velocity.move_toward(_target_velocity, BSSoldierConfig.WALK_ACCELERATION)
@@ -1913,7 +1941,7 @@ func handle_firearm_trajectory_detect_area() -> void :
         _traj_target = attack_target.global_position
     else:
         _traj_target = attack_target.get_hurt_box_position()
-    firearm_trajectory_detect_tool_node.set_detect_area(
+    _ensure_firearm_trajectory_detect_tool().set_detect_area(
         _get_firearm_shoot_position(), 
         _traj_target, 
         body_direction == CommonConstants.DIRECTION_ENUM.LEFT
@@ -2560,7 +2588,7 @@ func close_collision(_close_self_collision: = true):
     if _close_self_collision:
         collision_shape_2d_node.set_deferred("disabled", true)
 
-    ray_detect_node.delaunch_detect()
+    _ray_launch = false
     _close_horse_collision_area_check()
 
 func close_collision_shallow():
@@ -2634,7 +2662,6 @@ func remove_corpse_visual()-> void:
         change_weapon_tag_root_node,
         damage_root_node,
         get_node_or_null("SoundRoot"),
-        ray_detect_node,
         hurt_box_node,
         collision_shape_2d_node,
     ]
@@ -3669,7 +3696,7 @@ func _get_soldier_traits() -> Dictionary:
     return CommonUtils.get_value(bs_soldier_prop.json, "soldier_traits", {})
 
 func _get_firearm_shoot_position() -> Vector2:
-    return firearm_trajectory_detect_tool_node.global_position
+    return shape_node.to_global(FirearmShootSmokeEffect.get_muzzle_rel_position())
 
 # 性能优化: 士兵音效听觉范围——距相机超过可听半径的士兵不播放音效
 # (屏幕外士兵成百上千, 脚步/挥砍声播了也听不见, 白耗音频处理;
@@ -3718,7 +3745,11 @@ func _play_secondary_sfx(_sfx_type_enum: BattleSFX.SFX_TYPE_ENUM, volume_ratio: 
 
 
 func _handle_firearm_shoot_blocker(_is_direction_right: bool) -> Node2D:
-    var _area_list: Array = firearm_trajectory_detect_tool_node.detect()
+    var _area_list: Array = []
+    if is_instance_valid(firearm_trajectory_detect_tool_node):
+        _area_list = firearm_trajectory_detect_tool_node.detect()
+        firearm_trajectory_detect_tool_node.queue_free()
+        firearm_trajectory_detect_tool_node = null
 
     if ArrayUtils.is_empty(_area_list):
         return null
@@ -4948,4 +4979,88 @@ func _resume_lod_for_death():
 func mod_vanish_after_death():
     hide()
     _mod_death_hidden = true
+# ================= 射线避障（内联，替代原 RayDetect 节点 + 5 条 RayCast2D）=================
+func _ray_create_list(_ray_max_length: int) -> void:
+    var _half_count: int = int(RAY_DETECT_COUNT / 2.0)
+    var _pre_angle: float = PI / (_half_count + 1)
+    var _center_point: = Vector2(_ray_max_length / 3.0, 0)
+    var _radius_vector: = Vector2(_ray_max_length / 1.2, 0)
+    var _real_ray_count: int = _half_count * 2 + 1
+    var _list: Array[Vector2] = []
+    _list.append(Vector2(_ray_max_length, 0))
+    for _index2 in range(_half_count):
+        var _angle: float = (_index2 + 1) * _pre_angle
+        _list.append(_center_point + _radius_vector.rotated(_angle))
+        _list.append(_center_point + _radius_vector.rotated(- _angle))
+    _ray_vector_list = _list
+    _ray_danger_list.resize(_real_ray_count)
+    _ray_pending_danger_list.resize(_real_ray_count)
+    _ray_query = PhysicsRayQueryParameters2D.new()
+    _ray_query.collision_mask = RAY_DETECT_MASK
+    _ray_query.collide_with_areas = false
+    _ray_query.collide_with_bodies = true
+    _ray_query.hit_from_inside = false
+    var _exclude: Array[RID] = [get_rid()]
+    _ray_query.exclude = _exclude
 
+
+func _ray_detect_tick() -> void:
+    _ray_counter += 1
+    if not _ray_launch:
+        return
+    # 与原 RayCast2D 时序对齐：原射线在「本帧所有士兵移动完」之后的物理步才更新，
+    # 下一帧末才把结果写进方向。所以这里提前一帧在帧末查询，再在本帧末写入方向。
+    if CommonUtils.counter_is_true(_ray_counter + 1, 10):
+        call_deferred("_ray_do_query")
+    if CommonUtils.counter_is_true(_ray_counter, 10):
+        call_deferred("_ray_apply_direction")
+
+
+func _ray_do_query() -> void:
+    if not _ray_launch or _ray_query == null or direct_space_state == null:
+        return
+    # 帧末消息队列刷新时执行：此刻本帧移动已完成，位置与朝向就是原 RayCast2D 物理步更新时的参数
+    var _origin: Vector2 = global_position
+    for _index in _ray_vector_list.size():
+        _ray_query.from = _origin
+        _ray_query.to = _origin + _ray_vector_list[_index].rotated(_ray_rotation)
+        var _hit: Dictionary = direct_space_state.intersect_ray(_ray_query)
+        _ray_pending_danger_list[_index] = 0 if _hit.is_empty() else 1
+
+
+func _ray_apply_direction() -> void:
+    _ray_danger_list = _ray_pending_danger_list.duplicate()
+    _ray_direction = _ray_get_origin_direction()
+
+
+func _ray_get_origin_direction() -> Vector2:
+    var _direction: Vector2 = Vector2.ZERO
+    if not _ray_launch:
+        return Vector2(1, 0)
+    for _index in _ray_danger_list.size():
+        if _ray_danger_list[_index] == 0:
+            _direction += _ray_vector_list[_index]
+    if _direction.y == 0:
+        _direction = _ray_get_alive_ray_vector().normalized()
+    else:
+        _direction = _direction.normalized()
+    return _direction
+
+
+func _ray_get_alive_ray_vector() -> Vector2:
+    var _index: int = _ray_danger_list.find(0)
+    if _index == -1:
+        return Vector2(0, 1)
+    return _ray_vector_list[_index]
+
+
+# ================= 火器弹道遮挡检测（按需创建）=================
+func _ensure_firearm_trajectory_detect_tool() -> DetectObstacleTool:
+    if is_instance_valid(firearm_trajectory_detect_tool_node):
+        return firearm_trajectory_detect_tool_node
+    var _tool := FIREARM_TRAJECTORY_DETECT_TOOL_SCENE.instantiate() as DetectObstacleTool
+    _tool.collision_mask = 256
+    _tool.position = FirearmShootSmokeEffect.get_muzzle_rel_position()
+    shape_node.add_child(_tool)
+    firearm_trajectory_detect_tool_node = _tool
+    return _tool

@@ -16,7 +16,6 @@
 [ext_resource type="Texture2D" uid="uid://bpgvdu0dthwb3" path="res://resource/bs/soldierPart/cavalry_water_mask.png" id="14"]
 [ext_resource type="Texture2D" uid="uid://kuy7pxeqkw6k" path="res://resource/bs/soldierPart/die_right_water_mask.png" id="15"]
 [ext_resource type="Texture2D" uid="uid://dbm4g8h30jelu" path="res://resource/bs/soldierPart/weapon/oh_shield/oh_shield_0001.png" id="16"]
-[ext_resource type="PackedScene" uid="uid://huvrqdh1paic" path="res://tscn/game/common/DetectObstacleTool.tscn" id="17"]
 [ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachine.gd" id="18"]
 [ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachineIdle.gd" id="19"]
 [ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachineMove.gd" id="20"]
@@ -32,13 +31,11 @@
 [ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachineFlee.gd" id="30"]
 [ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachineSetPike.gd" id="31"]
 [ext_resource type="Texture2D" uid="uid://snvn6xstr2de" path="res://resource/bs/soldierEffect/soldier_wait_effect.png" id="32"]
-[ext_resource type="PackedScene" uid="uid://dthny3c3bn72f" path="res://tscn/common/RayDetect.tscn" id="33"]
 [ext_resource type="PackedScene" uid="uid://ciptiq68o1wkf" path="res://tscn/game/soldier/SoldierBodyEffect.tscn" id="34"]
 [ext_resource type="PackedScene" uid="uid://dcl0puiwniinw" path="res://tscn/game/soldier/TargetLine.tscn" id="35"]
 [ext_resource type="Script" path="res://gd/game/bs/TerrainBuffHandler.gd" id="36"]
 [ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="37"]
 [ext_resource type="PackedScene" uid="uid://dpn7bpnwpe1cf" path="res://tscn/game/bs/soldierBuff/SoldierBuffManager.tscn" id="38"]
-[ext_resource type="PackedScene" uid="uid://dck87jaj06ajw" path="res://tscn/game/bs/battleSkill/BattleSkillManager.tscn" id="39"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_iu1uh"]
 resource_local_to_scene = true
@@ -4375,8 +4372,6 @@ position = Vector2(32, -16)
 [node name="FlyerStartPoint" type="Marker2D" parent="Shape"]
 position = Vector2(8, -19)
 
-[node name="FirearmTrajectoryDetectTool" parent="Shape" instance=ExtResource("17")]
-collision_mask = 256
 
 [node name="HurtBox" type="Area2D" parent="."]
 visible = false
@@ -4479,10 +4474,6 @@ libraries = {
 "": SubResource("AnimationLibrary_2gyid")
 }
 
-[node name="RayDetect" parent="." instance=ExtResource("33")]
-ray_count = 4
-ray_max_length = 22
-collision_mask = 16
 
 [node name="BodyEffectRoot" type="Node2D" parent="."]
 position = Vector2(0, -14)
@@ -4538,7 +4529,6 @@ bus = &"SFX"
 
 [node name="SoldierBuffManager" parent="." instance=ExtResource("38")]
 
-[node name="BattleSkillManager" parent="." instance=ExtResource("39")]
 
 [connection signal="body_entered" from="ShapeBottom/HorseCollisionArea" to="." method="_on_area_2d_body_entered"]
 [connection signal="area_entered" from="HurtBox" to="." method="_on_hurt_box_area_entered"]
