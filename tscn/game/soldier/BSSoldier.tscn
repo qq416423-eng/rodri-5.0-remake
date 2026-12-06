@@ -4255,12 +4255,6 @@ material = ExtResource("4")
 position = Vector2(16, -32)
 texture = ExtResource("5")
 
-[node name="BCavalryWaterMask" type="Sprite2D" parent="ShapeBottom"]
-modulate = Color(1, 1, 1, 0)
-self_modulate = Color(0.0117647, 0.607843, 0.898039, 0.705882)
-position = Vector2(16, -32)
-texture = ExtResource("6")
-
 [node name="Horse" type="Sprite2D" parent="ShapeBottom"]
 visible = false
 position = Vector2(16, -32)
@@ -4287,8 +4281,6 @@ shape = SubResource("CircleShape2D_mv2ue")
 disabled = true
 
 [node name="Shape" type="Node2D" parent="."]
-
-[node name="DieBloodRoot" type="Node2D" parent="Shape"]
 
 [node name="BShield" type="Sprite2D" parent="Shape"]
 visible = false
@@ -4328,18 +4320,6 @@ hframes = 10
 vframes = 6
 frame = 20
 
-[node name="InfantryWaterMask" type="Sprite2D" parent="Shape"]
-modulate = Color(1, 1, 1, 0)
-self_modulate = Color(0.0117647, 0.607843, 0.898039, 0.705882)
-position = Vector2(16, -32)
-texture = ExtResource("13")
-
-[node name="CavalryWaterMask" type="Sprite2D" parent="Shape"]
-modulate = Color(1, 1, 1, 0)
-self_modulate = Color(0.0117647, 0.607843, 0.898039, 0.705882)
-position = Vector2(16, -32)
-texture = ExtResource("14")
-
 [node name="DieWaterMask" type="Sprite2D" parent="Shape"]
 visible = false
 modulate = Color(1, 1, 1, 0)
@@ -4360,9 +4340,6 @@ hframes = 10
 vframes = 6
 
 [node name="FlyerRoot" type="Node2D" parent="Shape"]
-
-[node name="LanceBreakEffectRoot" type="Node2D" parent="Shape"]
-position = Vector2(32, -16)
 
 
 
@@ -4475,10 +4452,6 @@ position = Vector2(0, -14)
 material = ExtResource("4")
 position = Vector2(0, 16)
 
-[node name="FleeTimer" type="Timer" parent="."]
-wait_time = 10.0
-one_shot = true
-
 [node name="BSTerrainBuffHandler" type="Node" parent="."]
 process_mode = 4
 script = ExtResource("36")
@@ -4499,4 +4472,3 @@ bus = &"SFX"
 
 [connection signal="body_entered" from="ShapeBottom/HorseCollisionArea" to="." method="_on_area_2d_body_entered"]
 [connection signal="area_entered" from="HurtBox" to="." method="_on_hurt_box_area_entered"]
-[connection signal="timeout" from="FleeTimer" to="." method="_on_flee_timer_timeout"]

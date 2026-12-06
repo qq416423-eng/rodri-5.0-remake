@@ -150,6 +150,9 @@ var _battle = null
 
 var _entry_list: Array = []
 
+# 士兵 instance_id -> true。与 _entry_list 同步维护，让 _has_entry 从线性扫变成哈希查。
+# 原来每 30 帧的全量扫描对每个士兵要线性扫两遍 _entry_list，600 名士兵约 36 万次比较。
+var _entry_ids: Dictionary = {}
 
 
 
@@ -186,6 +189,7 @@ func _process(_delta)-> void:
         or _comp == null or not is_instance_valid(_comp):
             if _comp != null and is_instance_valid(_comp):
                 _comp.queue_free()
+            _entry_ids.erase(_entry.id)
             _entry_list.remove_at(_index)
             continue
         if(_index % REFRESH_DIVISOR) == _phase:
@@ -242,9 +246,11 @@ func remove_soldier(_soldier)-> void:
         var _comp = _entry.comp
         if _comp != null and is_instance_valid(_comp):
             _comp.queue_free()
+        _entry_ids.erase(_entry.id)
         _entry_list.remove_at(_index)
+    if _soldier != null and is_instance_valid(_soldier):
+        _entry_ids.erase(_soldier.get_instance_id())
     _plain_soldiers.erase(_soldier)
-
 func _register_soldier(_soldier)-> void:
     if _has_entry(_soldier):
         return
@@ -328,7 +334,9 @@ func _register_soldier(_soldier)-> void:
     _on_flags.append(_vice_weapon != null and bool(_vice_weapon.visible) and _vice_weapon.texture != null)
     _on_flags.append(_main_weapon != null and bool(_main_weapon.visible) and _main_weapon.texture != null)
 
+    _entry_ids[_soldier.get_instance_id()] = true
     _entry_list.append({
+        "id": _soldier.get_instance_id(),
         "soldier": _soldier,
         "shape": _shape,
         "body": _body,
@@ -394,10 +402,7 @@ func _register_soldier(_soldier)-> void:
     _refresh_entry(_entry)
 
 func _has_entry(_soldier)-> bool:
-    for _entry in _entry_list:
-        if _entry.soldier == _soldier:
-            return true
-    return false
+    return _entry_ids.has(_soldier.get_instance_id())
 
 func _can_merge_weapon(_weapon: Sprite2D, _body: Sprite2D)-> bool:
     if _weapon == null or not is_instance_valid(_weapon):

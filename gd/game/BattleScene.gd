@@ -641,6 +641,71 @@ func _handle_pc_control(event) -> void :
 func _is_formation_mode():
     return scene_mode == BattleConstants.BATTLE_SCENE_MODE_ENUM.FORMATION_MODE
 
+# 预热单个贴图路径(走游戏自己的加载函数, 结果进 CommonUtils._texture_cache)
+func _warm_texture_path(_path: String) -> void:
+    if StringUtils.is_empty(_path) or not _path.begins_with("res://"):
+        return
+    var _texture: Texture2D = CommonUtils._load_texture_cached(_path)
+    if _texture == null:
+        return
+    # 打包后 res:// 的 png 已换成导入资源, 强制建好纹理, 避免首次显示时才上传
+    _texture.get_rid()
+
+
+# 开战前预热贴图缓存: 战斗中第一次切武器/第一次出特效/第一次射箭时, CommonUtils._load_texture
+# 会在主线程同步读 PNG + 解码 + 上传 GPU(几十毫秒)。这里在布阵完成、真正开打之前, 把场上
+# 所有士兵可能用到的贴图先加载进缓存; 只读士兵数据并写贴图缓存, 不改任何战斗状态。
+func _warm_up_textures_before_battle() -> void:
+    var _path_set: Dictionary = {}
+    var _charge_icon := "res://resource/icon/weaponIcon/charge_icon.png"
+    _path_set[_charge_icon] = true
+    _warm_texture_path(_charge_icon)
+
+    for _soldier_list in [living_player_soldier_node_list, living_enemy_soldier_node_list, living_teammate_soldier_node_list]:
+        for _soldier_node: BSSoldier in _soldier_list:
+            if not is_instance_valid(_soldier_node):
+                continue
+            var _prop = _soldier_node.bs_soldier_prop
+            if _prop == null:
+                continue
+
+            # 全部武器 JSON(含当前没选中的那几套): 主/副/背盾/巨盾放置/箭矢/自定义贴图/武器图标
+            for _weapon_json in [_prop.weapon1_json, _prop.weapon2_json, _prop.weapon3_json]:
+                if _weapon_json == null:
+                    continue
+                for _field: String in ["t_path", "bs_t_path", "rodri_texture_path", "place_t_path_up", "place_t_path_down", "flyer_path"]:
+                    var _path: String = str(_weapon_json.get(_field, ""))
+                    if StringUtils.is_empty(_path) or _path_set.has(_path):
+                        continue
+                    _path_set[_path] = true
+                    _warm_texture_path(_path)
+                var _icon_path = GoodsUtils.get_weapon_icon(str(_weapon_json.get("uid", "")))
+                if StringUtils.is_not_empty(_icon_path) and not _path_set.has(_icon_path):
+                    _path_set[_icon_path] = true
+                    _warm_texture_path(_icon_path)
+
+            # 血迹贴图(轻伤/重伤, 骑兵走 horse 子目录)
+            for _blood_path: String in ["res://resource/bs/soldierPart/blood/blood_0001.png", "res://resource/bs/soldierPart/blood/blood_0002.png"]:
+                var _real_blood_path: String = _blood_path
+                if _soldier_node.is_cavalry():
+                    _real_blood_path = SoldierPartUtils.get_cavalry_t_path(_blood_path)
+                if not _path_set.has(_real_blood_path):
+                    _path_set[_real_blood_path] = true
+                    _warm_texture_path(_real_blood_path)
+
+    # 场景里一直隐藏、首次显示才上传 GPU 的贴图: 同一张只强制建一次纹理
+    var _rid_set: Dictionary = {}
+    for _soldier_list in [living_player_soldier_node_list, living_enemy_soldier_node_list, living_teammate_soldier_node_list]:
+        for _soldier_node: BSSoldier in _soldier_list:
+            if not is_instance_valid(_soldier_node):
+                continue
+            for _hidden_node in [_soldier_node.wait_effect_node, _soldier_node.b_shield_node, _soldier_node.blood_node, _soldier_node.bmain_weapon_node]:
+                if _hidden_node != null and is_instance_valid(_hidden_node) and _hidden_node.texture != null:
+                    var _tex_id: int = _hidden_node.texture.get_instance_id()
+                    if not _rid_set.has(_tex_id):
+                        _rid_set[_tex_id] = true
+                        _hidden_node.texture.get_rid()
+
 
 func _control_attack_move():
     GlobalSoundManager.play_sfx(SoundConstants.SFX_NAME.CLICK_RIGHT)
@@ -1161,8 +1226,8 @@ and WSData.get_player_terrain_type() == MWorldConstants.TERRAIN_TYPE_ENUM.DESERT
     _init_group_card()
 
     group_card_list_box_node.choose_all_card()
-
-
+    # 所有士兵已创建、还没进入 BATTLE_MODE: 预热贴图缓存
+    _warm_up_textures_before_battle()
     if _is_formation_mode():
         _formation_mode_ani()
     else:

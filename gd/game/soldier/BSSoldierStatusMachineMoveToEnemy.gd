@@ -49,7 +49,9 @@ func action():
 
         soldier_node.handle_search_enemy()
         soldier_node.maybe_change_weapon_remote()
-        return
+        # 索敌/切武器可能已经切走状态；仍在本状态才继续走位，避免每 60 帧丢一帧
+        if soldier_node.get_action_status() != BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.MOVE_TO_ENEMY:
+            return
 
 
     if may_lance_move_interrupt():

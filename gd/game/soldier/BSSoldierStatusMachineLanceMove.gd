@@ -32,7 +32,9 @@ func action():
         if _success:
             soldier_node.attack_target.maybe_set_pike(soldier_node)
 
-        return
+        # 索敌不再吞掉本帧位移：目标死亡/换目标时状态可能已切走，只有仍处于冲锋才继续 move2
+        if soldier_node.get_action_status() != BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.LANCE_MOVE:
+            return
 
 
 

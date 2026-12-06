@@ -29,7 +29,6 @@ class_name BSSoldier extends CharacterBody2D
 @onready var soldier_body_effect_node = preload("res://tscn/game/soldier/SoldierBodyEffect.tscn")
 @onready var horse_animation_node = $Animation / HorseAnimation
 @onready var horse_disappear_animation_node = $Animation / HorseDisappearAnimation
-@onready var die_blood_root_node = $Shape / DieBloodRoot
 # 英雄/队长头像标记的容器：原为场景常驻节点，改为英雄/队长初始化时创建
 var hero_tag_node: Node2D = null
 var _cavalry_position_update: Vector2 = Vector2.ZERO
@@ -39,23 +38,32 @@ var _spawn_process_frame: int = 0
 @onready var choose_effect_node = $ShapeBottom / ChooseEffect
 const TARGET_LINE_SCENE: PackedScene = preload("res://tscn/game/soldier/TargetLine.tscn")
 const LIGHT_NO_EFFECT_MATERIAL: Material = preload("res://tres/LightNoEffect.tres")
+# 致命一击特效箭: 原为战斗中 load() 同步读盘, 改为脚本级 preload
+const FLYER_WITH_TRAIL_SCENE: PackedScene = preload("res://tscn/game/soldier/FlyerWithTrail.tscn")
 # 指令指示线：原为场景里的常驻节点，改为首次下达带指示线的指令时创建
 var target_line_node: TargetLine = null
 @onready var b_shield_node = $Shape / BShield
 @onready var l_shield_place_node = preload("res://tscn/game/soldier/LShieldPlace.tscn")
 @onready var change_weapon_tag_root_node = $ChangeWeaponTagRoot
 @onready var change_weapon_tag_node = preload("res://tscn/game/soldier/ChangeWeaponTag.tscn")
-@onready var lance_break_effect_root_node = $Shape / LanceBreakEffectRoot
+# 骑枪折断特效的位置：原为 Shape 下的 LanceBreakEffectRoot 节点（纯容器），改为直接挂到 Shape 上
+const LANCE_BREAK_EFFECT_POSITION := Vector2(32, -16)
 @onready var focus_effect_root_node = $ShapeBottom / FocusEffectRoot
-@onready var flee_timer_node = $FleeTimer
+# 逃跑计时：原为场景里的 FleeTimer 节点（10 秒单次），改为帧内倒计时
+const FLEE_WAIT_TIME: float = 10.0
+var _flee_time_left: float = -1.0
 @onready var horse_collision_area_node = $ShapeBottom / HorseCollisionArea
 @onready var horse_collision_area_node_collision_node = $ShapeBottom / HorseCollisionArea / CollisionShape2D
 @onready var buff_icon_root_node = $BuffIconRoot
 @onready var bmain_weapon_node = $BackShape / MainWeapon
 @onready var back_shape_node = $BackShape
-@onready var infantry_water_mask_node: Sprite2D = $Shape / InfantryWaterMask
-@onready var cavalry_water_mask_node: Sprite2D = $Shape / CavalryWaterMask
-@onready var b_cavalry_water_mask_node: Sprite2D = $ShapeBottom / BCavalryWaterMask
+# 水面遮罩：原为场景常驻节点（步兵、骑兵各一套），改为初始化时按兵种只建需要的那一张
+const INFANTRY_WATER_MASK_TEXTURE: Texture2D = preload("res://resource/bs/soldierPart/infantry_water_mask.png")
+const CAVALRY_WATER_MASK_TEXTURE: Texture2D = preload("res://resource/bs/soldierPart/cavalry_water_mask.png")
+const B_CAVALRY_WATER_MASK_TEXTURE: Texture2D = preload("res://resource/bs/soldierPart/cavalry_water_mask_b.png")
+var infantry_water_mask_node: Sprite2D = null
+var cavalry_water_mask_node: Sprite2D = null
+var b_cavalry_water_mask_node: Sprite2D = null
 
 
 # 涉水水花特效：原为 HorseRaiseDustRoot 下的常驻节点，改为首次涉水时按需创建
@@ -285,6 +293,12 @@ func _init() -> void:
 
 
 func _physics_process(_delta):
+    if _flee_time_left > 0.0:
+        _flee_time_left -= _delta
+        if _flee_time_left <= 0.0:
+            _flee_time_left = -1.0
+            _on_flee_timer_timeout()
+
     _ray_detect_tick()
     counter += 1
 
@@ -2635,7 +2649,7 @@ func stop_service():
     wait_effect_animation_node.stop()
     if target_line_node != null:
         target_line_node.stop()
-    flee_timer_node.stop()
+    _flee_time_left = -1.0
 
     # RND-B: 尸体登记保持 6.0 时机（stop_service 进入 DIE 那一帧登记）
     _register_corpse_cleanup()
@@ -3131,10 +3145,32 @@ func lance_pack_up_finish():
 
 func add_die_blood_effect(_x: int):
     var soldier_body_effect_instance = soldier_body_effect_node.instantiate()
-    die_blood_root_node.add_child(soldier_body_effect_instance)
-    soldier_body_effect_instance.position.x = _x
+    shape_node.add_child(soldier_body_effect_instance)
+    # 原 DieBloodRoot 是 Shape 的第一个子节点：血迹画在身体部件下面，后出现的叠在先出现的上面
+    var _insert_index: int = 0
+    for _child in shape_node.get_children():
+        if _child is SoldierBodyEffect:
+            _insert_index += 1
+        else:
+            break
+    shape_node.move_child(soldier_body_effect_instance, _insert_index)
+    soldier_body_effect_instance.position = Vector2(_x, 0) - _cavalry_position_update
     soldier_body_effect_instance.animation_play(BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.DIE_BLOOD)
 
+
+func _create_water_mask_node(_name: String, _texture: Texture2D, _parent: Node2D) -> Sprite2D:
+    var _mask := Sprite2D.new()
+    _mask.name = _name
+    _mask.texture = _texture
+    _mask.modulate = Color(1, 1, 1, 0)
+    _mask.self_modulate = Color(0.0117647, 0.607843, 0.898039, 0.705882)
+    _mask.position = Vector2(16, -32)
+    _parent.add_child(_mask)
+    # 保持原场景顺序：Shape 下在 DieWaterMask 之前，ShapeBottom 下在 Horse 之前
+    var _before = _parent.get_node_or_null("DieWaterMask" if _parent == shape_node else "Horse")
+    if _before != null:
+        _parent.move_child(_mask, _before.get_index())
+    return _mask
 func set_living_status(_living_status):
     living_status = _living_status
 
@@ -3286,7 +3322,9 @@ func lance_maybe_break():
     if CommonUtils.prob_true(_prob):
         _effect_add(
             BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.LANCE_BREAK, 
-            lance_break_effect_root_node
+            shape_node,
+            false,
+            LANCE_BREAK_EFFECT_POSITION
         )
 
 
@@ -3384,7 +3422,7 @@ func handle_enter_flee():
 
     _main_weapon_disappear()
 
-    flee_timer_node.start()
+    _flee_time_left = FLEE_WAIT_TIME
 
 
 func handle_flee_success():
@@ -4122,12 +4160,15 @@ func _body_effect_add(_effect_name_enum):
 
 func _effect_add(
     _effect_name_enum, _node,
-    _direction_opposite: = false
+    _direction_opposite: = false,
+    _position = null
 ) -> SoldierBodyEffect:
     # 性能优化: 特效从对象池复用(盾防/破盾/长枪等高频特效不再instantiate/queue_free)
     # flip_h无需双向设置——回池时已复位为false, 此处仅在需要时置true
     var soldier_body_effect_instance = SoldierBodyEffect.get_from_pool(soldier_body_effect_node)
     CommonUtils.reparent_if_needed(soldier_body_effect_instance, _node)
+    if _position != null:
+        soldier_body_effect_instance.position = _position
 
     if _direction_opposite:
         soldier_body_effect_instance.flip_h = true
@@ -4294,7 +4335,7 @@ func _launch_flyer():
     var _is_lethal_strike_flyer: = false
     if CommonUtils.prob_true(bs_soldier_prop.lethal_strike_5000_rate):
         # 致命一击特效箭带拖尾粒子, 不入对象池(复用易出状态残留)
-        flyer_instance = load("res://tscn/game/soldier/FlyerWithTrail.tscn").instantiate()
+        flyer_instance = FLYER_WITH_TRAIL_SCENE.instantiate()
         _is_lethal_strike_flyer = true
     else:
         # 性能优化: 普通箭矢从对象池复用
@@ -4351,8 +4392,10 @@ func _init_all_skin():
 func _handle_cavalry_sprite():
     var _vframes = BSSoldierConstants.INFANTRY_SPRITE_CONFIG.vframe
     if bs_soldier_prop.ic_type == BSSoldierConstants.IC_TYPE.INFANTRY:
-        pass
+        infantry_water_mask_node = _create_water_mask_node("InfantryWaterMask", INFANTRY_WATER_MASK_TEXTURE, shape_node)
     else:
+        cavalry_water_mask_node = _create_water_mask_node("CavalryWaterMask", CAVALRY_WATER_MASK_TEXTURE, shape_node)
+        b_cavalry_water_mask_node = _create_water_mask_node("BCavalryWaterMask", B_CAVALRY_WATER_MASK_TEXTURE, shape_bottom_node)
 
         _vframes = BSSoldierConstants.CAVALRY_SPRITE_CONFIG.vframe
 
@@ -4373,7 +4416,6 @@ func _handle_cavalry_sprite():
         shape_bottom_node.position.y += bs_soldier_prop.character_y_plus
 
 
-        die_blood_root_node.position -= _position_update
         horse_collision_area_node.position -= _position_update
         focus_effect_root_node.position -= _position_update
         cavalry_water_mask_node.position -= _position_update
