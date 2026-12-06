@@ -133,9 +133,7 @@ func _fingerprint(soldiers: Array) -> void:
 	print("PROBE battle is_ready=%s living_player=%d living_enemy=%d" % [
 		str(_bs.is_ready), _bs.living_player_soldier_node_list.size(), _bs.living_enemy_soldier_node_list.size()])
 	var i := 0
-	var list: Array = soldiers.duplicate()
-	list.sort_custom(func(a, b): return str(a.name) < str(b.name))
-	for s in list:
+	for s in soldiers:
 		if not is_instance_valid(s):
 			continue
 		var st := "?"
@@ -143,8 +141,8 @@ func _fingerprint(soldiers: Array) -> void:
 		if sm != null and sm.current_status_machine_node != null:
 			var sc: Script = sm.current_status_machine_node.get_script()
 			st = sc.resource_path.get_file().replace("BSSoldierStatusMachine", "").replace(".gd", "")
-		print("PROBE soldier[%d] %s hp=%d living=%s action=%s state=%s pos=%d,%d" % [
-			i, s.name, s.hp, str(s.living_status), str(s.action_status), st,
+		print("PROBE soldier[%d] hp=%d living=%s action=%s state=%s pos=%d,%d" % [
+			i, s.hp, str(s.living_status), str(s.action_status), st,
 			int(s.global_position.x), int(s.global_position.y)])
 		i += 1
 
