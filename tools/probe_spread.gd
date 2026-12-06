@@ -26,6 +26,7 @@ const BATTLE_MODE := BattleConstants.BATTLE_SCENE_MODE_ENUM.BATTLE_MODE
 const ATTACK := BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.ATTACK
 const MOVE_TO_ENEMY := BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.MOVE_TO_ENEMY
 const LANCE_MOVE := BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.LANCE_MOVE
+const FLEE := BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.FLEE
 const KEYS := ["rg", "nn", "ystd", "xstd", "dE", "eng", "tgt", "rgB", "alive"]
 
 var _kind := "infantry"
@@ -128,6 +129,10 @@ func _team_stats(_list: Array, _enemy_list: Array) -> Dictionary:
 	var _de_sum := 0.0
 	var _eng := 0
 	var _targets := {}
+	var _state_counts := {}
+	var _dt_sum := 0.0
+	var _dt_n := 0
+	var _flee_tgt := 0
 	for _s in _list:
 		var _px: float = _s.global_position.x
 		var _py: float = _s.global_position.y
@@ -144,6 +149,14 @@ func _team_stats(_list: Array, _enemy_list: Array) -> Dictionary:
 		_nn_sum += sqrt(_best) if _best < INF else 0.0
 		_de_sum += _nearest_enemy_distance(_s, _enemy_list)
 		var _st = _s.get_action_status()
+		_state_counts[_st] = int(_state_counts.get(_st, 0)) + 1
+		if _st == ATTACK or _st == MOVE_TO_ENEMY or _st == LANCE_MOVE:
+			var _t2 = _s.get("attack_target")
+			if _t2 != null and is_instance_valid(_t2):
+				_dt_sum += _s.global_position.distance_to(_t2.global_position)
+				_dt_n += 1
+				if _t2.has_method("get_action_status") and _t2.get_action_status() == FLEE:
+					_flee_tgt += 1
 		if _st == ATTACK or _st == MOVE_TO_ENEMY or _st == LANCE_MOVE:
 			_eng += 1
 		var _t = _s.get("attack_target")
@@ -158,6 +171,9 @@ func _team_stats(_list: Array, _enemy_list: Array) -> Dictionary:
 		"dE": _de_sum / _n,
 		"eng": float(_eng) / _n,
 		"tgt": float(_targets.size()) / max(1.0, float(_enemy_list.size())),
+		"states": _state_counts,
+		"dt": _dt_sum / _dt_n if _dt_n > 0 else 0.0,
+		"flee_tgt": float(_flee_tgt),
 	}
 
 
@@ -235,8 +251,13 @@ func _on_physics() -> void:
 		for _key in KEYS:
 			_sums[_key] = float(_sums.get(_key, 0.0)) + float(_p[_key])
 		if _trace:
-			print("SPREAD t=%d n=%d rg=%.1f nn=%.1f ystd=%.1f xstd=%.1f dE=%.1f eng=%.2f tgt=%.2f rgB=%.1f" % [
-				_since, int(_p["alive"]), _p["rg"], _p["nn"], _p["ystd"], _p["xstd"], _p["dE"], _p["eng"], _p["tgt"], _p["rgB"]])
+			var _names := ""
+			for _name in BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.keys():
+				var _cnt: int = int(_p["states"].get(BSSoldierConstants.BS_SOLDIER_ACTION_ENUM[_name], 0))
+				if _cnt > 0:
+					_names += "%s:%d " % [_name, _cnt]
+			print("SPREAD t=%d n=%d rg=%.1f nn=%.1f ystd=%.1f xstd=%.1f dE=%.1f eng=%.2f tgt=%.2f rgB=%.1f dt=%.0f ft=%d | %s" % [
+				_since, int(_p["alive"]), _p["rg"], _p["nn"], _p["ystd"], _p["xstd"], _p["dE"], _p["eng"], _p["tgt"], _p["rgB"], _p["dt"], int(_p["flee_tgt"]), _names.strip_edges()])
 		if _since < PHASE_SPLIT:
 			_n_a += 1
 		else:

@@ -610,7 +610,7 @@ and attack_target.is_cavalry()
             ):
             _angle_diff = clamp(_angle_diff, -1.0, 1.0)
         else:
-            _angle_diff = clamp(_angle_diff, -0.01, 0.01)
+            _angle_diff = clamp(_angle_diff, -BSSoldierConfig.CAVALRY_NEAR_TURN_MAX_RAD, BSSoldierConfig.CAVALRY_NEAR_TURN_MAX_RAD)
 
 
 
