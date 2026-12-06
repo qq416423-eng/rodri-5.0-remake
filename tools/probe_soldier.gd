@@ -34,6 +34,15 @@ func _ready() -> void:
 	var sd := int(env_seed) if env_seed != "" else 20261206
 	if sd != 0:
 		seed(sd)
+	# 场景化验证：PROBE_TEAM=firearm 时改用火器兵对射（双方都有火器兵，会阵亡），其余流程不变
+	if OS.get_environment("PROBE_TEAM") == "firearm":
+		TestTeamData.soldier_json_player_list = [
+			{"soldier": {"uid": "wild_soldier_0034"}, "count": 5},
+		]
+		TestTeamData.soldier_json_enemy_list = [
+			{"soldier": {"uid": "wild_soldier_0034"}, "count": 3},
+			{"soldier": {"uid": "wild_soldier_0003"}, "count": 3},
+		]
 	var packed := load(SCENE) as PackedScene
 	if packed == null:
 		print("PROBE_FAIL 无法加载 ", SCENE)
