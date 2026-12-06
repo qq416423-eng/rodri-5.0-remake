@@ -94,15 +94,18 @@ func _on_frame() -> void:
 		if _game != null and is_instance_valid(_game) and _game.is_inside_tree() and get_tree().current_scene != _game:
 			get_tree().current_scene = _game
 		if not _visible_reported:
-			var _vb := get_tree().root.find_child("StressCavalryButton", true, false)
-			if _vb != null and _vb.is_visible_in_tree():
+			var _b1 := get_tree().root.find_child("StressCavalryButton", true, false)
+			var _b2 := get_tree().root.find_child("StressArcherButton", true, false)
+			if _b1 != null and _b2 != null:
 				_visible_reported = true
-				var _vr: Rect2 = (_vb as Control).get_global_rect()
 				var _vis: Rect2 = get_viewport().get_visible_rect()
-				print("STRESS button_visible frame=%d sec=%.1f rect=%s viewport=%s inside=%s" % [
-					_frame, _elapsed(), str(_vr), str(_vis), str(_vis.encloses(_vr))])
-				if not _vis.encloses(_vr):
-					print("STRESS_FAIL 按钮不在屏幕内")
+				for _pair in [["StressCavalryButton", _b1], ["StressArcherButton", _b2]]:
+					var _vr: Rect2 = (_pair[1] as Control).get_global_rect()
+					var _inside := _vis.encloses(_vr)
+					print("STRESS button %s frame=%d rect=%s viewport=%s inside=%s" % [
+						_pair[0], _frame, str(_vr), str(_vis), str(_inside)])
+					if not _inside:
+						print("STRESS_FAIL 按钮不在屏幕内 ", _pair[0])
 		if _frame == _start_frame:
 			_shot("start")
 			if _start_only:
@@ -116,11 +119,16 @@ func _on_frame() -> void:
 				return
 			print("STRESS press ", _button_name)
 			_press_msec = Time.get_ticks_msec()
-			_button.pressed.emit()
+			# 用真实点击（按下 + 抬起）而不是直接发信号：这样被别的控件挡住的情况也能测出来
+			_real_click(_button as Control)
 			_phase = 1
 			_frame = 0
 	elif _phase == 1:
 		var _bs := _battle_scene()
+		if _frame == 60 and _battle_scene() == null:
+			print("STRESS_FAIL 点击没有触发按钮（可能被其它界面元素挡住）")
+			get_tree().quit(1)
+			return
 		if _bs != null and _bs.is_ready:
 			_record_positions()
 			_report("battle_ready")
@@ -145,6 +153,18 @@ func _on_frame() -> void:
 			_report("battle_end")
 			_shot("battle_end")
 			get_tree().quit(0)
+
+
+func _real_click(_button: Control) -> void:
+	var _pos: Vector2 = get_viewport().get_final_transform() * _button.get_global_rect().get_center()
+	for _is_pressed in [true, false]:
+		var _ev := InputEventMouseButton.new()
+		_ev.button_index = MOUSE_BUTTON_LEFT
+		_ev.pressed = _is_pressed
+		_ev.position = _pos
+		_ev.global_position = _pos
+		Input.parse_input_event(_ev)
+	print("STRESS real_click pos=", _pos)
 
 
 func _battle_scene() -> Node:

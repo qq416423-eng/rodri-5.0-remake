@@ -1,5 +1,5 @@
 extends Node
-# 压力测试入口：开始界面左下角两个按钮，各开一场 300 对 300 的测试战斗。
+# 压力测试入口：开始界面顶部居中两个按钮，各开一场 300 对 300 的测试战斗。
 # - 骑兵场：赛娜骑兵（regular_soldier_0006），显式给马，保证全员骑兵
 # - 弓兵场：罗奥弓箭手（regular_soldier_0013），显式给弓，保证全员弓兵
 # 只改测试队伍数据（TestTeamData 的静态列表）并切到测试战斗场景，不影响正常游戏流程。
@@ -30,9 +30,12 @@ func _ready() -> void:
 	_root.offset_right = 0.0
 	_root.offset_bottom = 0.0
 	add_child(_root)
-	# 位置在视口左下角，与左侧菜单按钮列、右侧头像按钮都不重叠
-	_add_button(_root, "StressCavalryButton", "骑兵 300 对 300", 24.0, -150.0, _on_cavalry_pressed)
-	_add_button(_root, "StressArcherButton", "弓兵 300 对 300", 24.0, -86.0, _on_archer_pressed)
+	# 画在最上层。点击按节点顺序从上往下派发，排在后面的全屏控件（BattleSceneMask 等）会先拿到点击，
+	# 所以场景文件里本节点必须放在 CanvasLayer 的最后一个子节点（见 StartInterface.tscn）；这里再把绘制层级调高
+	_root.z_index = 100
+	# 位置：屏幕顶部居中，离上边和左右两边都远，不压左侧菜单，也不落在手机曲面和手势区
+	_add_button(_root, "StressCavalryButton", "骑兵 300 对 300", -266.0, 72.0, _on_cavalry_pressed)
+	_add_button(_root, "StressArcherButton", "弓兵 300 对 300", 10.0, 72.0, _on_archer_pressed)
 
 
 func _add_button(_parent: Control, _node_name: String, _text: String, _left: float, _top: float, _callback: Callable) -> void:
@@ -40,12 +43,12 @@ func _add_button(_parent: Control, _node_name: String, _text: String, _left: flo
 	_button.name = _node_name
 	_button.content = _text
 	_parent.add_child(_button)
-	# 锚点放在父节点左下角，偏移量决定位置：_top 为负数表示距底边的高度。
+	# 锚点放在父节点顶部正中，偏移量决定位置。
 	# 不用 position / set_anchors_preset：后者默认保持原有矩形不动，容易把按钮放到屏幕外
-	_button.anchor_left = 0.0
-	_button.anchor_right = 0.0
-	_button.anchor_top = 1.0
-	_button.anchor_bottom = 1.0
+	_button.anchor_left = 0.5
+	_button.anchor_right = 0.5
+	_button.anchor_top = 0.0
+	_button.anchor_bottom = 0.0
 	_button.offset_left = _left
 	_button.offset_right = _left + 256.0
 	_button.offset_top = _top
