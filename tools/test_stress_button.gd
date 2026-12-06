@@ -179,13 +179,19 @@ func _print_flyer_stats() -> void:
 	var _flying := 0
 	var _alpha0 := 0
 	var _z_wrong := 0
+	var _anim := 0
+	var _trail := 0
 	for _n in _root.get_children():
+		if _n is FlyerWithTrail:
+			_trail += 1
 		if _n is Flyer and _n.visible and _n.is_physics_processing():
 			_flying += 1
 			if _n.modulate.a < 0.05:
 				_alpha0 += 1
 			if _n.z_index != int(_n.get("_origin_z_index")):
 				_z_wrong += 1
+			if _n.animation_player_node.is_playing():
+				_anim += 1
 	var _pool := 0
 	var _pool_alpha0 := 0
 	for _n in Flyer.pool:
@@ -193,8 +199,8 @@ func _print_flyer_stats() -> void:
 			_pool += 1
 			if _n.modulate.a < 0.05:
 				_pool_alpha0 += 1
-	print("STRESS flyers frame=%d flying=%d flying_alpha0=%d flying_z_wrong=%d pool=%d pool_alpha0=%d" % [
-		_frame, _flying, _alpha0, _z_wrong, _pool, _pool_alpha0])
+	print("STRESS flyers frame=%d flying=%d flying_alpha0=%d flying_z_wrong=%d flying_anim_playing=%d trail_nodes=%d pool=%d pool_alpha0=%d" % [
+		_frame, _flying, _alpha0, _z_wrong, _anim, _trail, _pool, _pool_alpha0])
 
 
 func _battle_scene() -> Node:
