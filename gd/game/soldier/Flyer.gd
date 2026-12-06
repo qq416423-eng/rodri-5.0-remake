@@ -147,6 +147,10 @@ func init(
 
     atk = _atk
     self.global_position = _init_point
+    # 修复5: 淡出动画(destory)播完后 modulate 的 alpha 停在 0; 复用时不停动画、不还原透明度的话,
+    # 复用出来的箭是全透明的(伤害照常结算, 画面上看不见)
+    animation_player_node.stop()
+    self.modulate = Color.WHITE
     self.show()
 
     # 池化复用状态重置(修复: 对方实现遗漏is_stop重置会导致箭矢永不停止;
@@ -220,10 +224,11 @@ func stop():
 
     hit_box_node.set_deferred("monitorable", false)
 
-    set_deferred("y_sort_enabled", true)
+    # 延迟到帧末执行; 改用带判断的方法调用: 同一物理帧内这支箭可能已被回池并重新 init(),
+    # 那样这里的延迟写入会覆盖 init() 刚还原的层级, 让新一程的箭画在士兵身后
+    _apply_stop_sort.call_deferred()
 
     destory_timer_node.start()
-    set_deferred("z_index", 0)
     _custom_stop()
 
 # 性能优化: 销毁改为回收入池, 而不是queue_free
@@ -241,6 +246,7 @@ func destory():
 #   池化版若立即置null, 第二个命中回调会把null攻击者传进BSSoldier.hurt() →
 #   空指针异常弹窗闪退(大量玩家反馈"一打架就闪退"的根源)。
 #   引用保留到下次init()覆盖为止, 池中节点物理已停用无人读取, 无泄漏风险
+# 修复5: 淡出动画(destory)播完后 modulate 的 alpha 停在 0, 回池和复用都要停动画并还原透明度
 func release_to_pool():
     if _pooled:
         return
@@ -248,6 +254,9 @@ func release_to_pool():
         self.queue_free()
         return
     _pooled = true
+    # 修复5: 同 init(), 回池时停掉淡出动画并还原透明度
+    animation_player_node.stop()
+    self.modulate = Color.WHITE
     self.hide()
     self.set_physics_process(false)
     self.is_stop = true
@@ -261,6 +270,14 @@ func release_to_pool():
     if not destory_timer_node.is_stopped():
         destory_timer_node.stop()
     Flyer.pool.append(self)
+
+
+func _apply_stop_sort() -> void:
+    # 只在本箭仍是「已停下、且没有回池」时生效; 已被复用的箭(is_stop 已被 init 重置)不要动它的层级
+    if not is_stop or _pooled:
+        return
+    y_sort_enabled = true
+    z_index = 0
 
 
 # 性能优化: 优先从池中取复用节点, 池空或节点已失效时才实例化

@@ -15,9 +15,14 @@ func _ready() -> void :
     WSData.save_player_weather(MWorldConstants.WEATHER_TYPE_ENUM.CLEAR)
     GlobalNode.battle_scene = battle_scene_node
 
+    var _is_stress: bool = STRESS_TEST_BUTTONS.auto_start_battle
+    if _is_stress and STRESS_TEST_BUTTONS.stress_kind == "cavalry":
+        # 骑兵场拉开两军距离，给骑枪冲刺留出跑动空间；弓兵场保持默认
+        battle_scene_node.init_army_distance = STRESS_TEST_BUTTONS.CAVALRY_ARMY_DISTANCE
+
     battle_scene_node.init_map(B_MAP_PLAIN_0001)
     battle_scene_node.init(TestTeamData.get_player_team_json(), TestTeamData.get_enemy_team_json())
-    if STRESS_TEST_BUTTONS.auto_start_battle:
+    if _is_stress:
         STRESS_TEST_BUTTONS.auto_start_battle = false
         _auto_start_battle()
 

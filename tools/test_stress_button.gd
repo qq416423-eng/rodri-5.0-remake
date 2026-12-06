@@ -149,6 +149,8 @@ func _on_frame() -> void:
 		if _bs2 != null and _bs2.get("is_battle_end") and not _end_reported:
 			_end_reported = true
 			print("STRESS battle_end_flag frame=%d sec=%.1f" % [_frame, _elapsed()])
+		if _frame % _print_every == 0:
+			_print_flyer_stats()
 		if _frame == _battle_frames:
 			_report("battle_end")
 			_shot("battle_end")
@@ -165,6 +167,34 @@ func _real_click(_button: Control) -> void:
 		_ev.global_position = _pos
 		Input.parse_input_event(_ev)
 	print("STRESS real_click pos=", _pos)
+
+
+func _print_flyer_stats() -> void:
+	var _bs := _battle_scene()
+	if _bs == null:
+		return
+	var _root = _bs.get("flyer_root_node")
+	if _root == null:
+		return
+	var _flying := 0
+	var _alpha0 := 0
+	var _z_wrong := 0
+	for _n in _root.get_children():
+		if _n is Flyer and _n.visible and _n.is_physics_processing():
+			_flying += 1
+			if _n.modulate.a < 0.05:
+				_alpha0 += 1
+			if _n.z_index != int(_n.get("_origin_z_index")):
+				_z_wrong += 1
+	var _pool := 0
+	var _pool_alpha0 := 0
+	for _n in Flyer.pool:
+		if is_instance_valid(_n):
+			_pool += 1
+			if _n.modulate.a < 0.05:
+				_pool_alpha0 += 1
+	print("STRESS flyers frame=%d flying=%d flying_alpha0=%d flying_z_wrong=%d pool=%d pool_alpha0=%d" % [
+		_frame, _flying, _alpha0, _z_wrong, _pool, _pool_alpha0])
 
 
 func _battle_scene() -> Node:
@@ -234,6 +264,20 @@ func _report(_tag: String) -> void:
 	var _bs := _battle_scene()
 	if _bs == null:
 		return
+	var _px_min := INF
+	var _px_max := -INF
+	var _ex_min := INF
+	var _ex_max := -INF
+	for _s in _bs.living_player_soldier_node_list:
+		if is_instance_valid(_s):
+			_px_min = min(_px_min, _s.global_position.x)
+			_px_max = max(_px_max, _s.global_position.x)
+	for _s in _bs.living_enemy_soldier_node_list:
+		if is_instance_valid(_s):
+			_ex_min = min(_ex_min, _s.global_position.x)
+			_ex_max = max(_ex_max, _s.global_position.x)
+	print("STRESS %s ranges player_x=[%.0f, %.0f] enemy_x=[%.0f, %.0f] front_gap=%.0f army_distance=%s" % [
+		_tag, _px_min, _px_max, _ex_min, _ex_max, _ex_min - _px_max, str(_bs.get("init_army_distance"))])
 	var _cavalry := 0
 	var _bow := 0
 	var _total := 0

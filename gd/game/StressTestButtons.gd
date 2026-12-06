@@ -1,19 +1,24 @@
 extends Node
 # 压力测试入口：开始界面顶部居中两个按钮，各开一场 300 对 300 的测试战斗。
-# - 骑兵场：赛娜骑兵（regular_soldier_0006），显式给马，保证全员骑兵
+# - 骑兵场：教廷高级骑士（regular_soldier_0053，五星），显式给马和骑枪（教廷圣白骑枪 oh_lance_0016）
 # - 弓兵场：罗奥弓箭手（regular_soldier_0013），显式给弓，保证全员弓兵
 # 只改测试队伍数据（TestTeamData 的静态列表）并切到测试战斗场景，不影响正常游戏流程。
 
 const BUTTON_SCENE: PackedScene = preload("res://tscn/baseModule/button/StartInterfaceButton.tscn")
 const TEST_BATTLE_SCENE := "res://tscn/test/TestBattleScene.tscn"
 const COUNT := 300
-const CAVALRY_UID := "regular_soldier_0006"
+const CAVALRY_UID := "regular_soldier_0053"
 const HORSE_UID := "horse_0001"
+const LANCE_UID := "oh_lance_0016"
 const ARCHER_UID := "regular_soldier_0013"
 const BOW_UID := "th_bow_0001"
 
 # 点完按钮后由 TestBattleScene 自动按「开始战斗」，省一步操作
 static var auto_start_battle: bool = false
+# 点了哪个按钮：cavalry 或 archer；TestBattleScene 据此决定要不要拉开两军距离
+static var stress_kind: String = ""
+# 骑兵场两军中心间距。默认按人数自动取 1800（300 个骑兵的前排之间只剩约 1170），拉开后有足够的冲刺距离
+const CAVALRY_ARMY_DISTANCE := 3000
 
 
 func _ready() -> void:
@@ -57,14 +62,15 @@ func _add_button(_parent: Control, _node_name: String, _text: String, _left: flo
 
 
 func _on_cavalry_pressed() -> void:
-	_start_stress_test({"uid": CAVALRY_UID, "horse": {"uid": HORSE_UID}})
+	_start_stress_test("cavalry", {"uid": CAVALRY_UID, "horse": {"uid": HORSE_UID}, "weapon1": {"uid": LANCE_UID}})
 
 
 func _on_archer_pressed() -> void:
-	_start_stress_test({"uid": ARCHER_UID, "weapon1": {"uid": BOW_UID}})
+	_start_stress_test("archer", {"uid": ARCHER_UID, "weapon1": {"uid": BOW_UID}})
 
 
-func _start_stress_test(_soldier_json: Dictionary) -> void:
+func _start_stress_test(_kind: String, _soldier_json: Dictionary) -> void:
+	stress_kind = _kind
 	TestTeamData.soldier_json_player_list = [{"soldier": _soldier_json.duplicate(true), "count": COUNT}]
 	TestTeamData.soldier_json_enemy_list = [{"soldier": _soldier_json.duplicate(true), "count": COUNT}]
 	TestTeamData.soldier_hero_list = []
