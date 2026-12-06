@@ -30,22 +30,27 @@ class_name BSSoldier extends CharacterBody2D
 @onready var horse_animation_node = $Animation / HorseAnimation
 @onready var horse_disappear_animation_node = $Animation / HorseDisappearAnimation
 @onready var die_blood_root_node = $Shape / DieBloodRoot
-@onready var hero_tag_node = $HeroTag
+# 英雄/队长头像标记的容器：原为场景常驻节点，改为英雄/队长初始化时创建
+var hero_tag_node: Node2D = null
+var _cavalry_position_update: Vector2 = Vector2.ZERO
+# 士兵进入场景树时的渲染帧号：用于把按需创建的水花特效动画进度补到与原版一致
+var _spawn_process_frame: int = 0
 @onready var bs_soldier_avatar_tag_node = preload("res://tscn/game/soldier/BSSoldierAvatarTag.tscn")
 @onready var choose_effect_node = $ShapeBottom / ChooseEffect
-@onready var target_line_node = $TargetLine as TargetLine
+const TARGET_LINE_SCENE: PackedScene = preload("res://tscn/game/soldier/TargetLine.tscn")
+const LIGHT_NO_EFFECT_MATERIAL: Material = preload("res://tres/LightNoEffect.tres")
+# 指令指示线：原为场景里的常驻节点，改为首次下达带指示线的指令时创建
+var target_line_node: TargetLine = null
 @onready var b_shield_node = $Shape / BShield
 @onready var l_shield_place_node = preload("res://tscn/game/soldier/LShieldPlace.tscn")
 @onready var change_weapon_tag_root_node = $ChangeWeaponTagRoot
 @onready var change_weapon_tag_node = preload("res://tscn/game/soldier/ChangeWeaponTag.tscn")
 @onready var lance_break_effect_root_node = $Shape / LanceBreakEffectRoot
-@onready var flyer_start_point_node: Marker2D = $Shape / FlyerStartPoint
 @onready var focus_effect_root_node = $ShapeBottom / FocusEffectRoot
 @onready var flee_timer_node = $FleeTimer
 @onready var horse_collision_area_node = $ShapeBottom / HorseCollisionArea
 @onready var horse_collision_area_node_collision_node = $ShapeBottom / HorseCollisionArea / CollisionShape2D
 @onready var buff_icon_root_node = $BuffIconRoot
-@onready var horse_raise_dust_root_node = $HorseRaiseDustRoot
 @onready var bmain_weapon_node = $BackShape / MainWeapon
 @onready var back_shape_node = $BackShape
 @onready var infantry_water_mask_node: Sprite2D = $Shape / InfantryWaterMask
@@ -53,10 +58,10 @@ class_name BSSoldier extends CharacterBody2D
 @onready var b_cavalry_water_mask_node: Sprite2D = $ShapeBottom / BCavalryWaterMask
 
 
-@onready var infantry_water_effect_node: SoldierBodyEffect = $HorseRaiseDustRoot / InfantryWaterEffect
-@onready var cavalry_water_effect_node: SoldierBodyEffect = $HorseRaiseDustRoot / CavalryWaterEffect
+# 涉水水花特效：原为 HorseRaiseDustRoot 下的常驻节点，改为首次涉水时按需创建
+var infantry_water_effect_node: SoldierBodyEffect = null
+var cavalry_water_effect_node: SoldierBodyEffect = null
 @onready var bs_terrain_buff_handler_node: Node = $BSTerrainBuffHandler
-@onready var debuf_info_node: Label = $DebufInfo
 @onready var main_sfx_node: AudioStreamPlayer2D = $SoundRoot / MainSFX
 @onready var secondary_sfx_node: AudioStreamPlayer2D = $SoundRoot / SecondarySFX
 
@@ -252,6 +257,7 @@ signal soldier_die_sign(_bs_group, _simple_json, _murderer_bgroup, _is_flee_succ
 signal hurt_sign()
 
 func _ready():
+    _spawn_process_frame = Engine.get_process_frames()
     # MOD: 确保 collision_mask 包含 bit 1，使 StaticBody2D 障碍物能被 move_and_slide 检测
     self.collision_mask |= 1
     origin_collision_mask = self.collision_mask
@@ -431,11 +437,22 @@ func set_move_target(_target_vector, _show_target_line = false, _line_color: Col
     move_target = _target_vector
 
     if _show_target_line and _target_vector != Vector2.ZERO:
+        if target_line_node == null:
+            _create_target_line_node()
         target_line_node.start(_target_vector, _line_color)
 
 func empty_move_target():
     set_move_target(Vector2.ZERO)
+    set_move_target(Vector2.ZERO)
 
+
+func _create_target_line_node() -> void:
+    target_line_node = TARGET_LINE_SCENE.instantiate() as TargetLine
+    target_line_node.visible = false
+    target_line_node.modulate = Color(1, 1, 1, 0.470588)
+    target_line_node.z_index = 1
+    target_line_node.material = LIGHT_NO_EFFECT_MATERIAL
+    add_child(target_line_node)
 func play_mobile_shooting_animation():
     var _animation_name_enum = get_attack_animation_name_enum()
     self.play_attack_animation(_animation_name_enum, "", true)
@@ -2616,7 +2633,8 @@ func stop_service():
     status_machine_node.set_physics_process(false)
     wait_effect_node.hide()
     wait_effect_animation_node.stop()
-    target_line_node.stop()
+    if target_line_node != null:
+        target_line_node.stop()
     flee_timer_node.stop()
 
     # RND-B: 尸体登记保持 6.0 时机（stop_service 进入 DIE 那一帧登记）
@@ -2655,9 +2673,9 @@ func remove_corpse_visual()-> void:
         get_node_or_null("Animation"),
         body_effect_root_node,
         buff_icon_root_node,
-        horse_raise_dust_root_node,
+        infantry_water_effect_node,
+        cavalry_water_effect_node,
         target_line_node,
-        debuf_info_node,
         chat_root_node,
         change_weapon_tag_root_node,
         damage_root_node,
@@ -3476,6 +3494,49 @@ func update_allow_remote(_allow_remote: bool) -> void :
     if bs_soldier_prop.is_use_remote_weapon and not _allow_remote:
         change_weapon_to_close_in()
 
+const SOLDIER_BODY_EFFECT_SCENE: PackedScene = preload("res://tscn/game/soldier/SoldierBodyEffect.tscn")
+
+
+# 涉水水花特效按需创建。原节点在 HorseRaiseDustRoot(position 0,-8) 下，这里直接挂在根节点同一位置
+func _create_water_effect_node(_autoplay: String) -> SoldierBodyEffect:
+    var _effect: SoldierBodyEffect = SOLDIER_BODY_EFFECT_SCENE.instantiate() as SoldierBodyEffect
+    _effect.position = Vector2(0, -8)
+    _effect.modulate = Color(1, 1, 1, 0)
+    _effect.animation = &"infantry_walk_water"
+    _effect.autoplay = _autoplay
+    add_child(_effect)
+    # 原版特效从士兵出生起就在循环播放；这里把动画进度补到同一位置，涉水瞬间画面与原版一致
+    _sync_water_effect_progress(_effect)
+    return _effect
+
+
+# 把按需创建的水花特效动画进度，补到「从士兵出生起一直播放」的位置
+func _sync_water_effect_progress(_effect: SoldierBodyEffect) -> void:
+    var _sf: SpriteFrames = _effect.get_sprite_frames()
+    if _sf == null:
+        return
+    var _anim: StringName = _effect.animation
+    var _count: int = _sf.get_frame_count(_anim)
+    var _speed: float = _sf.get_animation_speed(_anim)
+    if _count <= 0 or _speed <= 0.0:
+        return
+    var _delta: float = get_process_delta_time()
+    var _elapsed: float = float(Engine.get_process_frames() - _spawn_process_frame) * _delta
+    var _unwrapped: int = int(_elapsed * _speed)
+    _effect.set_frame_and_progress(_unwrapped % _count, true)
+    # set_frame_and_progress 会把进度对齐到帧起点，丢掉不足一帧的余量；
+    # 用一帧的 speed_scale 把余量补回去，随后恢复为 1，之后的进度与原版逐帧一致
+    var _remain: float = _elapsed - float(_unwrapped) / _speed
+    if _remain > 0.0 and _delta > 0.0:
+        _effect.speed_scale = _remain / _delta
+        get_tree().create_timer(0.0).timeout.connect(_restore_water_effect_speed.bind(_effect))
+
+
+func _restore_water_effect_speed(_effect: SoldierBodyEffect) -> void:
+    if is_instance_valid(_effect):
+        _effect.speed_scale = 1.0
+
+
 func enter_shoal() -> void :
     in_water = true
 
@@ -3486,9 +3547,13 @@ func enter_shoal() -> void :
     if SoldierUtils.is_cavalry(bs_soldier_prop):
         _tween.parallel().tween_property(cavalry_water_mask_node, "modulate", Color(1, 1, 1, 1), 0.4)
         _tween.parallel().tween_property(b_cavalry_water_mask_node, "modulate", Color(1, 1, 1, 1), 0.4)
+        if cavalry_water_effect_node == null:
+            cavalry_water_effect_node = _create_water_effect_node("cavalry_water_effect")
         _tween.parallel().tween_property(cavalry_water_effect_node, "modulate", Color(1, 1, 1, 1), 0.4)
     else:
         _tween.parallel().tween_property(infantry_water_mask_node, "modulate", Color(1, 1, 1, 1), 0.4)
+        if infantry_water_effect_node == null:
+            infantry_water_effect_node = _create_water_effect_node("infantry_walk_water")
         _tween.parallel().tween_property(infantry_water_effect_node, "modulate", Color(1, 1, 1, 1), 0.4)
 
 func exit_shoal() -> void :
@@ -3504,10 +3569,12 @@ func exit_shoal() -> void :
     if SoldierUtils.is_cavalry(bs_soldier_prop):
         tween.parallel().tween_property(cavalry_water_mask_node, "modulate", Color(1, 1, 1, 0), 0.4)
         tween.parallel().tween_property(b_cavalry_water_mask_node, "modulate", Color(1, 1, 1, 0), 0.4)
-        tween.parallel().tween_property(cavalry_water_effect_node, "modulate", Color(1, 1, 1, 0), 0.4)
+        if cavalry_water_effect_node != null:
+            tween.parallel().tween_property(cavalry_water_effect_node, "modulate", Color(1, 1, 1, 0), 0.4)
     else:
         tween.parallel().tween_property(infantry_water_mask_node, "modulate", Color(1, 1, 1, 0), 0.4)
-        tween.parallel().tween_property(infantry_water_effect_node, "modulate", Color(1, 1, 1, 0), 0.4)
+        if infantry_water_effect_node != null:
+            tween.parallel().tween_property(infantry_water_effect_node, "modulate", Color(1, 1, 1, 0), 0.4)
 
 func get_sort() -> int:
     return -1 if not simple_json.has("sort") else simple_json.sort
@@ -3548,7 +3615,6 @@ func enemy_attack_intent_count_plus() -> void :
 
 func enemy_attack_intent_count_subtract() -> void :
     enemy_attack_intent_count -= 1
-    CommonUtils.set_text(debuf_info_node, enemy_attack_intent_count)
 
 
 func is_use_melee_weapon() -> bool:
@@ -3697,6 +3763,11 @@ func _get_soldier_traits() -> Dictionary:
 
 func _get_firearm_shoot_position() -> Vector2:
     return shape_node.to_global(FirearmShootSmokeEffect.get_muzzle_rel_position())
+
+
+# 飞行物（箭矢/弹丸）起点：原为 Shape 下的 FlyerStartPoint 标记点，改为坐标换算
+func _get_flyer_start_position() -> Vector2:
+    return shape_node.to_global(Vector2(8, -19))
 
 # 性能优化: 士兵音效听觉范围——距相机超过可听半径的士兵不播放音效
 # (屏幕外士兵成百上千, 脚步/挥砍声播了也听不见, 白耗音频处理;
@@ -3860,7 +3931,6 @@ func _play_misfire_sfx() -> void :
 
 func _has_attack_target() -> bool:
     return CommonUtils.is_not_null(attack_target)
-    CommonUtils.set_text(debuf_info_node, enemy_attack_intent_count)
 
 
 
@@ -4031,6 +4101,13 @@ func _handle_hero():
     _handle_hero_avatar_tag()
 
 func _handle_hero_avatar_tag():
+    if hero_tag_node == null:
+        hero_tag_node = Node2D.new()
+        hero_tag_node.name = "HeroTag"
+        hero_tag_node.position = Vector2(0, -68) + _cavalry_position_update
+        add_child(hero_tag_node)
+        # 保持原场景顺序：紧跟 CollisionShape2D 之后、BackShape 之前，绘制层级不变
+        move_child(hero_tag_node, collision_shape_2d_node.get_index() + 1)
     var _bs_soldier_avatar_tag_instance = bs_soldier_avatar_tag_node.instantiate()
     hero_tag_node.add_child(_bs_soldier_avatar_tag_instance)
     _bs_soldier_avatar_tag_instance.init(self)
@@ -4142,14 +4219,12 @@ func _update_injured_effect():
 func _straight_beam_attack():
     if CommonUtils.is_null(attack_target) or not is_instance_valid(attack_target):
         return
-    if not is_instance_valid(flyer_start_point_node):
-        return
     if GlobalNode.battle_scene == null or not is_instance_valid(GlobalNode.battle_scene):
         return
 
     bs_soldier_prop.plus_shot_count(-1)
 
-    var _start_pos: Vector2 = flyer_start_point_node.global_position
+    var _start_pos: Vector2 = _get_flyer_start_position()
     var _target_pos: Vector2
     if attack_target.has_meta("is_wooden_wall"):
         _target_pos = attack_target.global_position
@@ -4238,7 +4313,7 @@ func _launch_flyer():
         _flyer_velocity = attack_target.velocity
     flyer_instance.init(
 
-        flyer_start_point_node.global_position, 
+        _get_flyer_start_position(), 
         _flyer_target, 
         BSSoldierConstants.BS_BGROUP_ENUM.get(bs_bgroup).against, 
 
@@ -4289,7 +4364,9 @@ func _handle_cavalry_sprite():
         hurt_box_node.position += _position_update
         damage_root_node.position += _position_update
         body_effect_root_node.position += _position_update
-        hero_tag_node.position += _position_update
+        _cavalry_position_update = _position_update
+        if hero_tag_node != null:
+            hero_tag_node.position += _position_update
         change_weapon_tag_root_node.position += _position_update
         chat_root_node.position += _position_update
 
@@ -4492,10 +4569,10 @@ func _raise_dust_effect():
         GlobalNode.battle_scene.call_deferred(
             "_add_effect", 
             BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.CAVALRY_SPLASH_EFFECT, 
-            horse_raise_dust_root_node.global_position, _direction_opposite
+            self.to_global(Vector2(0, -8)), _direction_opposite
         )
     else:
-        GlobalNode.battle_scene.call_deferred("add_horse_raise_dust", horse_raise_dust_root_node.global_position, _direction_opposite)
+        GlobalNode.battle_scene.call_deferred("add_horse_raise_dust", self.to_global(Vector2(0, -8)), _direction_opposite)
 
 
 func _raise_dust_walk_effect():
@@ -4504,7 +4581,7 @@ func _raise_dust_walk_effect():
         GlobalNode.battle_scene.call_deferred(
             "_add_effect", 
             BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.INFANTRY_SPLASH_EFFECT, 
-            horse_raise_dust_root_node.global_position, 
+            self.to_global(Vector2(0, -8)), 
             _direction_opposite
         )
     else:

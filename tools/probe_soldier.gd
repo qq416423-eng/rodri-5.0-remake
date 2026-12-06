@@ -11,6 +11,33 @@ extends Node
 #   PROBE_SHOT     非空时在最后一个检查点保存视口截图（需要真实渲染，不能 --headless）
 
 const SCENE := "res://tscn/test/TestBattleScene.tscn"
+# 物理帧率守卫：
+#   BattleScene._update_dynamic_physics_fps() 会按实测渲染帧率改 Engine.physics_ticks_per_second，
+#   机器一忙，物理步数就变，同一份代码两次运行的结果会不同。
+#   - PROBE_PHYSICS_RECORD 指向文件：守卫每帧录下当前物理帧率（录制时用基线代码在空闲机器上跑）。
+#   - PROBE_PHYSICS_REPLAY 指向文件：守卫每帧把物理帧率设成文件里对应帧的值，
+#     于是无论机器负载如何，物理步数都与录制时完全一致，指纹可复现。
+#   两个都不设时守卫不干预（保持工程原行为）。
+class PhysicsGuard extends Node:
+	var replay: PackedInt32Array = PackedInt32Array()
+	var record_path: String = ""
+	var values: PackedInt32Array = PackedInt32Array()
+
+	func _process(_delta: float) -> void:
+		values.append(Engine.physics_ticks_per_second)
+		if replay.size() > 0:
+			var _i: int = values.size() - 1
+			Engine.physics_ticks_per_second = replay[mini(_i, replay.size() - 1)]
+
+	func flush() -> void:
+		if record_path == "":
+			return
+		var _f: FileAccess = FileAccess.open(record_path, FileAccess.WRITE)
+		if _f == null:
+			return
+		for _v in values:
+			_f.store_line(str(_v))
+		_f.close()
 
 var _frame := 0
 var _checks: Array = []
@@ -18,6 +45,7 @@ var _last := 0
 var _start := 30
 var _battle: Node = null
 var _bs: Node = null
+var _guard: PhysicsGuard = null
 
 
 func _ready() -> void:
@@ -51,6 +79,22 @@ func _ready() -> void:
 	_battle = packed.instantiate()
 	add_child(_battle)
 	_bs = _battle.get_node_or_null("BattleScene")
+	# 物理帧率守卫：作为同级节点放在 BattleScene 之后，再把 process_priority 调大，双保险保证最后执行
+	_guard = PhysicsGuard.new()
+	_guard.name = "ProbePhysicsGuard"
+	_guard.process_priority = 1000
+	var _replay_path: String = OS.get_environment("PROBE_PHYSICS_REPLAY")
+	if _replay_path != "" and FileAccess.file_exists(_replay_path):
+		var _rf: FileAccess = FileAccess.open(_replay_path, FileAccess.READ)
+		if _rf != null:
+			while not _rf.eof_reached():
+				var _line: String = _rf.get_line().strip_edges()
+				if _line != "":
+					_guard.replay.append(int(_line))
+			_rf.close()
+	_guard.record_path = OS.get_environment("PROBE_PHYSICS_RECORD")
+	_battle.add_child(_guard)
+	_battle.move_child(_guard, _bs.get_index() + 1)
 
 
 func _process(_delta: float) -> void:
@@ -71,6 +115,7 @@ func _process(_delta: float) -> void:
 				img.save_png(shot)
 				print("PROBE_SHOT_SAVED ", shot, " ", img.get_width(), "x", img.get_height())
 	if _frame >= _last:
+		_guard.flush()
 		get_tree().quit(0)
 
 
