@@ -13,15 +13,15 @@ const BUFF_TYPE_ENUM = {
 
 static var BUFF_TYPE_CONFIG = {
     BUFF_TYPE_ENUM.PANIC: {
-        "template": preload("res://tscn/game/bs/soldierBuff/PanicBuff.tres")
+        "preload_node": preload("res://tscn/game/bs/soldierBuff/PanicBuff.tscn")
     }, 
     BUFF_TYPE_ENUM.PLUS_ATK: {
-        "template": preload("res://tscn/game/bs/soldierBuff/PlusAtkBuff.tres")
+        "preload_node": preload("res://tscn/game/bs/soldierBuff/PlusAtkBuff.tscn")
     }, 
     BUFF_TYPE_ENUM.ARMOR_OPEN: {
-        "template": preload("res://tscn/game/bs/soldierBuff/ArmorOpenBuff.tres")
+        "preload_node": preload("res://tscn/game/bs/soldierBuff/ArmorOpenBuff.tscn")
     }, 
     BUFF_TYPE_ENUM.MELEE_PERFECT_HIT: {
-        "template": preload("res://tscn/game/bs/soldierBuff/MeleePerfectHitBuff.tres")
+        "preload_node": preload("res://tscn/game/bs/soldierBuff/MeleePerfectHitBuff.tscn")
     }, 
 }

@@ -1,4 +1,9 @@
-extends "res://gd/game/soldier/BSSoldierState.gd"
+extends StatusMachineBase
+
+var soldier_node: BSSoldier = null
+
+func _ready():
+    soldier_node = owner
 
 func enter_status():
     if soldier_node.is_infantry() or soldier_node.is_use_remote_weapon():
@@ -6,7 +11,7 @@ func enter_status():
 
 
     if soldier_node.bs_soldier_prop.attack_allow_place_l_shield:
-        soldier_node.call_deferred("_effect_add", BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.SET_SHIELD, BSSoldier.Feedback.BUFF)
+        soldier_node.call_deferred("_effect_add", BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.SET_SHIELD, soldier_node.buff_icon_root_node)
         soldier_node.prepare_action = BSSoldierConstants.PREPARE_ACTION_ENUM.PLACE_L_SHIELD
         soldier_node.change_status(BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.PREPARE)
         return

@@ -1,27 +1,8 @@
 class_name BSSoldier extends CharacterBody2D
 
 @onready var status_machine_node = $StatusMachine
-@onready var action_animation_node = $ActionAnimation
-# 形状由原来的碰撞对象直接持有，保留各兵种场景的独立资源和碰撞层。
-@export var body_shape: CircleShape2D
-@export var horse_shape: CircleShape2D
-@export var hurt_shape: RectangleShape2D
-var _body_owner: int
-var _horse_owner: int
-var _hurt_owner: int
-
-@export var wait_library: AnimationLibrary
-@export var horse_fade_library: AnimationLibrary
-const WAIT_TEXTURE = preload("res://resource/bs/soldierEffect/soldier_wait_effect.png")
-var wait_frame := 0:
-    set(value):
-        wait_frame = value
-        if wait_effect_animation_node != null:
-            _feedback().draw_wait(WAIT_TEXTURE, value)
-var wait_effect_animation_node: AnimationPlayer
-var horse_disappear_animation_node: AnimationPlayer
-var main_sfx_node: AudioStreamPlayer2D
-var secondary_sfx_node: AudioStreamPlayer2D
+@onready var action_animation_node = $Animation / ActionAnimation
+@onready var collision_shape_2d_node = $CollisionShape2D
 @onready var shape_node = $Shape
 @onready var shape_bottom_node = $ShapeBottom
 @onready var body_node = $Shape / Body
@@ -37,37 +18,18 @@ var secondary_sfx_node: AudioStreamPlayer2D
 @onready var flyer_node = preload("res://tscn/game/soldier/Flyer.tscn")
 
 @onready var hurt_box_node = $HurtBox
-const FeedbackCanvas = preload("res://gd/game/soldier/SoldierFeedback.gd")
-var _canvas: FeedbackCanvas
-var _effect_frames: SpriteFrames
-
-func _feedback() -> FeedbackCanvas:
-    if _canvas == null:
-        if _effect_frames == null:
-            # 复用现有场景中的 SpriteFrames，无需实例化动画节点。
-            var state := SOLDIER_BODY_EFFECT_SCENE.get_state()
-            for index in state.get_node_property_count(0):
-                if state.get_node_property_name(0, index) == &"sprite_frames":
-                    _effect_frames = state.get_node_property_value(0, index)
-                    break
-        _canvas = FeedbackCanvas.new(self, _cavalry_position_update, _effect_frames)
-    return _canvas
-
-func _process(delta: float) -> void:
-    if _canvas != null:
-        _canvas.tick(delta)
-
-func _clear_feedback() -> void:
-    set_process(false)
-    _stun_effect = null
-    if _canvas != null:
-        _canvas.clear()
-        _canvas = null
-
-
+@onready var damage_label_node = preload("res://tscn/game/soldier/DamageLabel.tscn")
+@onready var damage_root_node = $DamageRoot
+@onready var flyer_adhering_node = preload("res://tscn/game/soldier/FlyerAdhering.tscn")
+@onready var flyer_root_node = $Shape / FlyerRoot
+@onready var append_animation_node = $Animation / AppendAnimation
+@onready var wait_effect_node = $Animation / WaitEffect
+@onready var wait_effect_animation_node = $Animation / WaitEffect / WaitEffectAnimation
+@onready var body_effect_root_node = $BodyEffectRoot
 @onready var soldier_body_effect_node = preload("res://tscn/game/soldier/SoldierBodyEffect.tscn")
-@onready var horse_animation_node = $HorseAnimation
-# 头像直接挂在士兵下方，绘制顺序在背面武器之前。
+@onready var horse_animation_node = $Animation / HorseAnimation
+@onready var horse_disappear_animation_node = $Animation / HorseDisappearAnimation
+# 英雄/队长头像标记的容器：原为场景常驻节点，改为英雄/队长初始化时创建
 var hero_tag_node: Node2D = null
 var _cavalry_position_update: Vector2 = Vector2.ZERO
 # 士兵进入场景树时的渲染帧号：用于把按需创建的水花特效动画进度补到与原版一致
@@ -82,13 +44,19 @@ const FLYER_WITH_TRAIL_SCENE: PackedScene = preload("res://tscn/game/soldier/Fly
 var target_line_node: TargetLine = null
 @onready var b_shield_node = $Shape / BShield
 @onready var l_shield_place_node = preload("res://tscn/game/soldier/LShieldPlace.tscn")
+@onready var change_weapon_tag_root_node = $ChangeWeaponTagRoot
+@onready var change_weapon_tag_node = preload("res://tscn/game/soldier/ChangeWeaponTag.tscn")
 # 骑枪折断特效的位置：原为 Shape 下的 LanceBreakEffectRoot 节点（纯容器），改为直接挂到 Shape 上
 const LANCE_BREAK_EFFECT_POSITION := Vector2(32, -16)
+@onready var focus_effect_root_node = $ShapeBottom / FocusEffectRoot
 # 逃跑计时：原为场景里的 FleeTimer 节点（10 秒单次），改为帧内倒计时
 const FLEE_WAIT_TIME: float = 10.0
 var _flee_time_left: float = -1.0
 @onready var horse_collision_area_node = $ShapeBottom / HorseCollisionArea
-@onready var bmain_weapon_node = $BackShape
+@onready var horse_collision_area_node_collision_node = $ShapeBottom / HorseCollisionArea / CollisionShape2D
+@onready var buff_icon_root_node = $BuffIconRoot
+@onready var bmain_weapon_node = $BackShape / MainWeapon
+@onready var back_shape_node = $BackShape
 # 水面遮罩：原为场景常驻节点（步兵、骑兵各一套），改为初始化时按兵种只建需要的那一张
 const INFANTRY_WATER_MASK_TEXTURE: Texture2D = preload("res://resource/bs/soldierPart/infantry_water_mask.png")
 const CAVALRY_WATER_MASK_TEXTURE: Texture2D = preload("res://resource/bs/soldierPart/cavalry_water_mask.png")
@@ -101,13 +69,18 @@ var b_cavalry_water_mask_node: Sprite2D = null
 # 涉水水花特效：原为 HorseRaiseDustRoot 下的常驻节点，改为首次涉水时按需创建
 var infantry_water_effect_node: SoldierBodyEffect = null
 var cavalry_water_effect_node: SoldierBodyEffect = null
+@onready var bs_terrain_buff_handler_node: Node = $BSTerrainBuffHandler
+@onready var main_sfx_node: AudioStreamPlayer2D = $SoundRoot / MainSFX
+@onready var secondary_sfx_node: AudioStreamPlayer2D = $SoundRoot / SecondarySFX
 
 # 火器弹道遮挡检测：原为场景常驻节点，改为开火时按需创建、用完释放（见 _ensure_firearm_trajectory_detect_tool）
 const FIREARM_TRAJECTORY_DETECT_TOOL_SCENE = preload("res://tscn/game/common/DetectObstacleTool.tscn")
 var firearm_trajectory_detect_tool_node: DetectObstacleTool = null
 @onready var soldier_buff_manager_node: SoldierBuffManager = $SoldierBuffManager
+@onready var chat_root_node: Node2D = $ChatRoot
 
 const DIE_LEFT_WATER_MASK_PIC = preload("res://resource/bs/soldierPart/die_left_water_mask.png")
+const BATTLE_CHAT_BUBBLE = preload("res://tscn/game/bs/BattleChatBubble.tscn")
 # RND-B: 搬运 6.0x 渲染外围 —— 人群分离物理与动画帧优化器 preload
 const SOLDIER_CROWD_PHYSICS = preload("res://gd/game/soldier/SoldierCrowdPhysics.gd")
 const SOLDIER_ANIMATION_OPTIMIZER = preload("res://gd/game/soldier/SoldierAnimationOptimizer.gd")
@@ -180,7 +153,7 @@ var injured_level = BSSoldierConstants.INJURED_LEVEL_ENUM.COMMON
 
 var stun_counter = 0
 
-var _stun_effect = null
+var stun_effect_node = null
 
 # MOD: 眩晕后的速度减慢效果
 var post_stun_slow_counter = 0
@@ -263,6 +236,7 @@ var want_flee: = false
 
 var is_fleeing: = false
 
+var horse_collision_area_collision_node_origin_position: = Vector2.ZERO
 
 var pike_sign_node_list = []
 var origin_vice_weapon_node_position = Vector2.ZERO
@@ -291,7 +265,6 @@ signal soldier_die_sign(_bs_group, _simple_json, _murderer_bgroup, _is_flee_succ
 signal hurt_sign()
 
 func _ready():
-    set_process(false)
     _spawn_process_frame = Engine.get_process_frames()
     # MOD: 确保 collision_mask 包含 bit 1，使 StaticBody2D 障碍物能被 move_and_slide 检测
     self.collision_mask |= 1
@@ -299,14 +272,7 @@ func _ready():
     search_physics_shape_query_parameters2d_node.collide_with_areas = false
     search_physics_shape_query_parameters2d_node.collide_with_bodies = true
     direct_space_state = get_world_2d().direct_space_state
-    _body_owner = create_shape_owner(self)
-    shape_owner_add_shape(_body_owner, body_shape)
-    _hurt_owner = hurt_box_node.create_shape_owner(hurt_box_node)
-    hurt_box_node.shape_owner_add_shape(_hurt_owner, hurt_shape)
-    _horse_owner = horse_collision_area_node.create_shape_owner(horse_collision_area_node)
-    horse_collision_area_node.shape_owner_set_transform(_horse_owner, Transform2D(0, Vector2(16, 0)))
-    horse_collision_area_node.shape_owner_set_disabled(_horse_owner, true)
-    horse_collision_area_node.shape_owner_add_shape(_horse_owner, horse_shape)
+    horse_collision_area_collision_node_origin_position = horse_collision_area_node_collision_node.position
     # 性能优化: LOD — 记录初始相机缩放(作为LOD分档基准)
     var _camera = GlobalNode.battle_scene.common_camera_node if (GlobalNode.battle_scene != null and is_instance_valid(GlobalNode.battle_scene)) else null
     if _camera != null:
@@ -1923,7 +1889,7 @@ func firearm_shoot() -> void :
     if CommonUtils.prob_true(_misfire_ratio):
 
         _play_misfire_sfx()
-        _effect_add(BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.MISFIRE, Feedback.TAG)
+        _effect_add(BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.MISFIRE, change_weapon_tag_root_node)
         GlobalNode.battle_scene.create_misfire_effect(
             global_position, 
             body_direction == CommonConstants.DIRECTION_ENUM.LEFT
@@ -2411,7 +2377,7 @@ and status_machine_node.get_action_status() != BSSoldierConstants.BS_SOLDIER_ACT
             # 模拟死亡: 让敌方AI认为BOSS已死
             living_status = BSSoldierConstants.LIVING_STATUS_ENUM.DEATH
             _clear_enemy_targets()
-            shape_owner_set_disabled.call_deferred(_body_owner, true)
+            collision_shape_2d_node.set_deferred("disabled", true)
             hurt_box_node.set_deferred("monitoring", false)
             change_status(BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.IDLE)
             print("[Mod] BOSS征伐骑士四阶段死亡, 5秒后真正死亡")
@@ -2651,7 +2617,7 @@ func get_soldier_name() -> String:
 func close_collision(_close_self_collision: = true):
 
     if _close_self_collision:
-        shape_owner_set_disabled.call_deferred(_body_owner, true)
+        collision_shape_2d_node.set_deferred("disabled", true)
 
     _ray_launch = false
     _close_horse_collision_area_check()
@@ -2670,8 +2636,8 @@ func stop_service():
     SOLDIER_CROWD_PHYSICS.notify_soldier_stopped(self)
 
     hurt_box_node.set_deferred("monitoring", false)
-    hurt_box_node.shape_owner_set_disabled(_hurt_owner, true)
-    shape_owner_set_disabled.call_deferred(_body_owner, true)
+    hurt_box_node.get_node("CollisionShape2D").disabled = true
+    collision_shape_2d_node.set_deferred("disabled", true)
 
 
 
@@ -2679,7 +2645,8 @@ func stop_service():
 
 
     status_machine_node.set_physics_process(false)
-    _clear_wait_effect()
+    wait_effect_node.hide()
+    wait_effect_animation_node.stop()
     if target_line_node != null:
         target_line_node.stop()
     _flee_time_left = -1.0
@@ -2710,14 +2677,25 @@ func _register_corpse_cleanup()-> void:
         _cleaner.add_corpse(self)
 
 # RND-B: 搬运 6.0x 尸体可视摘除 —— 淡出完成后把各可视子节点从树上摘下
+# 5.0 基底无 animation_root_node / sound_root_node 的 @onready 变量，改用 get_node_or_null 兜底
 func remove_corpse_visual()-> void:
-    _clear_feedback()
     var _detach_nodes: Array = [
-        shape_node, shape_bottom_node, bmain_weapon_node, hero_tag_node,
-        action_animation_node, horse_animation_node, horse_disappear_animation_node,
-        wait_effect_animation_node, infantry_water_effect_node,
-        cavalry_water_effect_node, target_line_node, main_sfx_node, secondary_sfx_node,
+        shape_node,
+        shape_bottom_node,
+        back_shape_node,
+        hero_tag_node,
+        get_node_or_null("Animation"),
+        body_effect_root_node,
+        buff_icon_root_node,
+        infantry_water_effect_node,
+        cavalry_water_effect_node,
+        target_line_node,
+        chat_root_node,
+        change_weapon_tag_root_node,
+        damage_root_node,
+        get_node_or_null("SoundRoot"),
         hurt_box_node,
+        collision_shape_2d_node,
     ]
     for _node in _detach_nodes:
         _detach_node_from_tree(_node)
@@ -2726,7 +2704,6 @@ func remove_corpse_visual()-> void:
 var _light_detached_node_list: Array = []
 
 func _exit_tree():
-    _clear_feedback()
 
     for _node in _light_detached_node_list:
         if is_instance_valid(_node):
@@ -2967,8 +2944,8 @@ func handle_attack_direction_for_body():
 
 
 func flyer_root_disappear():
-    if _canvas != null:
-        _canvas.fade_attached()
+    append_animation_node.play("flyerRootDisappear")
+
 
 func reach():
     stop_move()
@@ -2987,30 +2964,16 @@ func get_attack_animation_name_enum():
         return BSSoldierConstants.ANIMATION_NAME_ENUM.get(_anim_override)
     return BSSoldierConstants.ANIMATION_NAME_ENUM.get(bs_soldier_prop.main_weapon_json.animation_name_enum)
 
-# 只在相应动作出现时实例化播放器，沿用原动画资源的帧、速度和回调。
-func _new_player(parent: Node, library: AnimationLibrary) -> AnimationPlayer:
-    var player := AnimationPlayer.new()
-    player.add_animation_library("", library)
-    parent.add_child(player)
-    return player
-
 func start_wait_effect():
-    if wait_effect_animation_node == null:
-        wait_effect_animation_node = _new_player(self, wait_library)
-        wait_effect_animation_node.speed_scale = 1.5
-    wait_frame = 0
+
+    wait_effect_node.show()
+
+
     wait_effect_animation_node.play("prepare")
 
-func _clear_wait_effect():
-    if wait_effect_animation_node != null:
-        wait_effect_animation_node.stop()
-        wait_effect_animation_node.queue_free()
-        wait_effect_animation_node = null
-        if _canvas != null:
-            _canvas.hide_wait()
 
 func prepare_finish():
-    _clear_wait_effect()
+    wait_effect_node.hide()
 
     if not SoldierUtils.is_living(living_status):
         return
@@ -3088,8 +3051,6 @@ func horse_disappear_finish():
             _lod_visible_backup["harmour_node"] = false
 
 func horse_disappear():
-    if horse_disappear_animation_node == null:
-        horse_disappear_animation_node = _new_player(self, horse_fade_library)
     horse_disappear_animation_node.play("horse_disappear")
 
 var before_mult: = 1.0
@@ -3112,9 +3073,9 @@ func update_speed_mult(_mult, _greater_than_before = null) -> bool:
 
     if _mult > before_mult:
         bs_soldier_prop.enable_weapon(WeaponTypeConstants.STYPE_ENUM.OH_LANCE, true)
-        call_deferred("_effect_add", BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.BUFF_ACCELERATION, Feedback.BUFF)
+        call_deferred("_effect_add", BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.BUFF_ACCELERATION, buff_icon_root_node)
     elif _mult < before_mult:
-        call_deferred("_effect_add", BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.BUFF_DECELERATION, Feedback.BUFF)
+        call_deferred("_effect_add", BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.BUFF_DECELERATION, buff_icon_root_node)
 
     before_mult = _mult
 
@@ -3205,8 +3166,8 @@ func _create_water_mask_node(_name: String, _texture: Texture2D, _parent: Node2D
     _mask.self_modulate = Color(0.0117647, 0.607843, 0.898039, 0.705882)
     _mask.position = Vector2(16, -32)
     _parent.add_child(_mask)
-    # 保持原场景顺序：Shape 下在 ViceWeapon 之前，ShapeBottom 下在 Horse 之前
-    var _before = _parent.get_node_or_null("ViceWeapon" if _parent == shape_node else "Horse")
+    # 保持原场景顺序：Shape 下在 DieWaterMask 之前，ShapeBottom 下在 Horse 之前
+    var _before = _parent.get_node_or_null("DieWaterMask" if _parent == shape_node else "Horse")
     if _before != null:
         _parent.move_child(_mask, _before.get_index())
     return _mask
@@ -3227,9 +3188,9 @@ func show_stun_effect():
 
 
 
-    _stun_effect = _effect_add(
+    stun_effect_node = _effect_add(
             BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.STUN, 
-            Feedback.DAMAGE
+            damage_root_node
         )
 
 func hide_effect():
@@ -3237,12 +3198,11 @@ func hide_effect():
     choose_effect_node.hide()
 
 func hide_stun_effect():
-    if _stun_effect == null:
+    if stun_effect_node == null:
         return
 
-    if _canvas != null:
-        _canvas.stop_effect(_stun_effect)
-    _stun_effect = null
+    stun_effect_node.queue_free()
+    stun_effect_node = null
 
 func hero_tag_disappear():
     if bs_soldier_avatar_tag_instance != null:
@@ -3317,12 +3277,15 @@ func custom_vectory_chat() -> void :
     pass
 
 func add_chat(_content: String) -> void :
-    var x := 16 if bs_group == BSSoldierConstants.BS_GROUP_ENUM.ENEMY_GROUP else -16
-    var bubble := _feedback().chat(Vector2(x, -32) + _cavalry_position_update)
-    GlobalNode.battle_scene.change_zoom_sign.connect(bubble.change_zoom)
-    var zoom: float = GlobalNode.battle_scene.get_camera_zoom()
-    bubble.change_zoom(Vector2(zoom, zoom))
-    _custom_init_chat_bubble(bubble, _content)
+    for _node: BattleChatBubble in chat_root_node.get_children():
+        _node.chide()
+
+    var _node: = BATTLE_CHAT_BUBBLE.instantiate()
+    chat_root_node.add_child(_node)
+    GlobalNode.battle_scene.connect("change_zoom_sign", _node.change_zoom)
+    _node.change_zoom_by_x(GlobalNode.battle_scene.get_camera_zoom())
+
+    _custom_init_chat_bubble(_node, _content)
 
 func _custom_init_chat_bubble(_battle_chat_bubble_node: BattleChatBubble, _content: String) -> void :
     _battle_chat_bubble_node.init(_content, 4)
@@ -3357,10 +3320,16 @@ or not CommonUtils.in_scope(self, attack_target, BSSoldierConfig.CHANGE_CLOSE_IN
 func lance_maybe_break():
     var _prob = bs_soldier_prop.main_weapon_json.lance_break_prob
     if CommonUtils.prob_true(_prob):
-        var effect: SoldierBodyEffect = SoldierBodyEffect.get_from_pool(soldier_body_effect_node)
-        CommonUtils.reparent_if_needed(effect, shape_node)
-        effect.position = LANCE_BREAK_EFFECT_POSITION
-        effect.animation_play(BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.LANCE_BREAK)
+        _effect_add(
+            BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.LANCE_BREAK, 
+            shape_node,
+            false,
+            LANCE_BREAK_EFFECT_POSITION
+        )
+
+
+
+
 
         bs_soldier_prop.delete_main_weapon()
 
@@ -3414,7 +3383,7 @@ func handle_living_status_death():
 func focus_effect():
     _effect_add(
         BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.FOCUS_EFFECT, 
-        Feedback.FOCUS
+        focus_effect_root_node
     )
 
 
@@ -3449,7 +3418,7 @@ func set_attack_target_list(_node_list: Array) -> void :
 func handle_enter_flee():
     is_fleeing = true
     choose_effect_node.hide()
-    _effect_add(BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.FLEE_EFFECT, Feedback.TAG)
+    _effect_add(BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.FLEE_EFFECT, change_weapon_tag_root_node)
 
     _main_weapon_disappear()
 
@@ -3472,8 +3441,8 @@ func handle_flee_success():
 
 
 func change_weapon_tag_root_disappear():
-    if _canvas != null:
-        create_tween().tween_method(_canvas.fade_tags, 1.0, 0.0, 0.5)
+    var _tween = get_tree().create_tween()
+    _tween.tween_property(change_weapon_tag_root_node, "modulate", Color(1, 1, 1, 0), 0.5)
 
 
 func horse_collision_area_lance_mode():
@@ -3509,10 +3478,10 @@ func maybe_set_pike(_target_soldier_node: BSSoldier):
     change_status(BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.SET_PIKE)
 
 func add_set_pike_effect():
-    call_deferred("_effect_add", BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.SET_PIKE, Feedback.BUFF)
+    call_deferred("_effect_add", BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.SET_PIKE, buff_icon_root_node)
 
 func add_pick_pike_effect():
-    call_deferred("_effect_add", BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.PICK_PIKE, Feedback.BUFF)
+    call_deferred("_effect_add", BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.PICK_PIKE, buff_icon_root_node)
 
 
 func maybe_spike_hurt():
@@ -3674,10 +3643,10 @@ func handle_terrain_buff() -> void :
         change_status(BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.DIEING)
 
 func open_terrain_buff_handler() -> void :
-    soldier_buff_manager_node.set_terrain_active(true)
+    bs_terrain_buff_handler_node.open_func()
 
 func close_terrain_buff_handler() -> void :
-    soldier_buff_manager_node.set_terrain_active(false)
+    bs_terrain_buff_handler_node.close_func()
 
 func enemy_attack_intent_count_plus() -> void :
     enemy_attack_intent_count += 1
@@ -3713,7 +3682,9 @@ func get_team_small_type() -> String:
     return CommonUtils.get_value(simple_json, "team_small_type", "")
 
 func show_buff_icon(_buff_icon: Texture2D) -> void :
-    _feedback().icon(_buff_icon)
+    var change_weapon_tag_instance: ChangeWeaponTag = change_weapon_tag_node.instantiate()
+    change_weapon_tag_root_node.add_child(change_weapon_tag_instance)
+    change_weapon_tag_instance.init_and_start_by_texture2d(_buff_icon)
 
 func plus_atk_ratio(_ratio: float) -> void :
     bs_soldier_prop.plus_atk_ratio(_ratio)
@@ -3854,13 +3825,6 @@ func _is_sfx_within_hearing_range() -> bool :
     var distance_sq = global_position.distance_squared_to(camera.global_position)
     return distance_sq <= max_distance * max_distance
 
-func _new_sfx() -> AudioStreamPlayer2D:
-    var player := AudioStreamPlayer2D.new()
-    player.bus = &"SFX"
-    player.max_distance = 1500
-    add_child(player)
-    return player
-
 func _play_main_sfx(_sfx_type_enum: BattleSFX.SFX_TYPE_ENUM, volume_ratio: = 1.0) -> void :
     if not _is_sfx_within_hearing_range():
         return
@@ -3868,8 +3832,6 @@ func _play_main_sfx(_sfx_type_enum: BattleSFX.SFX_TYPE_ENUM, volume_ratio: = 1.0
     if CommonUtils.is_null(_stream):
         return
 
-    if main_sfx_node == null:
-        main_sfx_node = _new_sfx()
     main_sfx_node.stream = _stream
 
     main_sfx_node.volume_db = (volume_ratio * min(GlobalNode.battle_scene.get_camera_zoom() + 0.3, 1.2) - 1.0) * 40
@@ -3883,8 +3845,6 @@ func _play_secondary_sfx(_sfx_type_enum: BattleSFX.SFX_TYPE_ENUM, volume_ratio: 
     if CommonUtils.is_null(_stream):
         return
 
-    if secondary_sfx_node == null:
-        secondary_sfx_node = _new_sfx()
     secondary_sfx_node.stream = _stream
 
     secondary_sfx_node.volume_db = (volume_ratio * min(GlobalNode.battle_scene.get_camera_zoom() + 0.3, 1.2) - 1.0) * 40
@@ -4098,13 +4058,13 @@ func _open_horse_collision_area_check():
     is_horse_collision_area_open = true
     horse_collision_area_node.monitoring = true
 
-    horse_collision_area_node.shape_owner_set_disabled.call_deferred(_horse_owner, false)
+    horse_collision_area_node_collision_node.set_deferred("disabled", false)
 
 func _close_horse_collision_area_check():
     is_horse_collision_area_open = false
     horse_collision_area_node.monitoring = false
 
-    horse_collision_area_node.shape_owner_set_disabled.call_deferred(_horse_owner, true)
+    horse_collision_area_node_collision_node.set_deferred("disabled", true)
 
 func _update_part_direction(_node, _direction_enum, _field):
     # 性能优化: 方向未变时的早退改走强类型直读——本函数随move2每物理帧被调
@@ -4122,7 +4082,7 @@ func _update_part_direction(_node, _direction_enum, _field):
 
             _node.scale = Vector2(1, 1)
             if _node == shape_node:
-                bmain_weapon_node.scale = Vector2(1, 1)
+                back_shape_node.scale = Vector2(1, 1)
                 if _field == "body_direction":
                     main_weapon_node.show()
                     bmain_weapon_node.hide()
@@ -4136,7 +4096,7 @@ func _update_part_direction(_node, _direction_enum, _field):
 
             _node.scale = Vector2(-1, 1)
             if _node == shape_node:
-                bmain_weapon_node.scale = Vector2(-1, 1)
+                back_shape_node.scale = Vector2(-1, 1)
 
                 if _field == "body_direction" and bs_soldier_prop.is_oh_weapon():
                     main_weapon_node.hide()
@@ -4148,14 +4108,19 @@ func _update_part_direction(_node, _direction_enum, _field):
 func _effect_add_capture():
     _effect_add(
         BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.CAPTURE_EFFECT, 
-        Feedback.DAMAGE
+        damage_root_node
     )
 
 func _create_change_weapon_tag(_uid):
-    _feedback().icon(CommonUtils._load_texture_cached(GoodsUtils.get_weapon_icon(_uid)))
+    var change_weapon_tag_instance = change_weapon_tag_node.instantiate() as ChangeWeaponTag
+    change_weapon_tag_root_node.add_child(change_weapon_tag_instance)
+    change_weapon_tag_instance.init_and_start(_uid)
 
 func _create_charge_icon():
-    _feedback().icon(preload("res://resource/icon/weaponIcon/charge_icon.png"))
+    var change_weapon_tag_instance = change_weapon_tag_node.instantiate() as ChangeWeaponTag
+    change_weapon_tag_root_node.add_child(change_weapon_tag_instance)
+    change_weapon_tag_instance.init_and_start_charge_icon()
+
 
 func _place_l_shield(_l_shield_json):
     var _l_shield_place_instance = l_shield_place_node.instantiate() as LShieldPlace
@@ -4175,21 +4140,41 @@ func _handle_hero():
 
 func _handle_hero_avatar_tag():
     if hero_tag_node == null:
-        hero_tag_node = bs_soldier_avatar_tag_node.instantiate()
+        hero_tag_node = Node2D.new()
+        hero_tag_node.name = "HeroTag"
         hero_tag_node.position = Vector2(0, -68) + _cavalry_position_update
         add_child(hero_tag_node)
-        move_child(hero_tag_node, 0)
-        bs_soldier_avatar_tag_instance = hero_tag_node
-    bs_soldier_avatar_tag_instance.init(self)
+        # 保持原场景顺序：紧跟 CollisionShape2D 之后、BackShape 之前，绘制层级不变
+        move_child(hero_tag_node, collision_shape_2d_node.get_index() + 1)
+    var _bs_soldier_avatar_tag_instance = bs_soldier_avatar_tag_node.instantiate()
+    hero_tag_node.add_child(_bs_soldier_avatar_tag_instance)
+    _bs_soldier_avatar_tag_instance.init(self)
+    bs_soldier_avatar_tag_instance = _bs_soldier_avatar_tag_instance
 
-
-const Feedback = FeedbackCanvas.Layer
 
 func _body_effect_add(_effect_name_enum):
-    _effect_add(_effect_name_enum, Feedback.HIT)
 
-func _effect_add(effect_name: String, layer: int):
-    return _feedback().effect(SoldierBodyEffect.variant_name(effect_name), layer)
+
+
+    _effect_add(_effect_name_enum, body_effect_root_node)
+
+func _effect_add(
+    _effect_name_enum, _node,
+    _direction_opposite: = false,
+    _position = null
+) -> SoldierBodyEffect:
+    # 性能优化: 特效从对象池复用(盾防/破盾/长枪等高频特效不再instantiate/queue_free)
+    # flip_h无需双向设置——回池时已复位为false, 此处仅在需要时置true
+    var soldier_body_effect_instance = SoldierBodyEffect.get_from_pool(soldier_body_effect_node)
+    CommonUtils.reparent_if_needed(soldier_body_effect_instance, _node)
+    if _position != null:
+        soldier_body_effect_instance.position = _position
+
+    if _direction_opposite:
+        soldier_body_effect_instance.flip_h = true
+
+    soldier_body_effect_instance.animation_play(_effect_name_enum)
+    return soldier_body_effect_instance
 
 func _prepare_finish_reset_data():
 
@@ -4216,17 +4201,32 @@ func _show_damage_label(_damage, _is_crit, addition_damage_text = null):
     if _damage <= 0:
         return
 
-    var text := str(-_damage)
-    if addition_damage_text != null:
-        text += str(-addition_damage_text)
-    _feedback().number(text, Color("FF4500") if _is_crit else Color.WHITE, _is_crit)
+    # 性能优化: 伤害数字从对象池复用(每次命中不再instantiate/queue_free);
+    # 池中数字可能还挂在上一名士兵名下(尸体整场保留), 换挂到当前士兵
+    # 缺陷修复: 经CommonUtils中转取用(DamageLabel无class_name, 不能直接点名)
+    var damage_label_instance = CommonUtils.node_pool_get("damage_label", damage_label_node)
+    CommonUtils.reparent_if_needed(damage_label_instance, damage_root_node)
+    damage_label_instance.init_and_start(
+        - _damage, _is_crit, null if addition_damage_text == null else - addition_damage_text)
+
 
 func _show_damage_label_miss():
-    _feedback().number("MISS", CommonConstants.COLOR_ENUM.GRAY)
+    # 性能优化: 同上, MISS数字走对象池
+    var damage_label_instance = CommonUtils.node_pool_get("damage_label", damage_label_node)
+    CommonUtils.reparent_if_needed(damage_label_instance, damage_root_node)
+    damage_label_instance.play_miss()
 
+
+# MOD: 回血飘字 — 绿色+N 提示不笑吸血/嗜血回复量 (复用伤害数字对象池)
 func _show_heal_label(_heal):
-    if _heal > 0 and GlobalPlayerConfig.is_show_damage_text:
-        _feedback().number("+" + str(_heal), CommonConstants.COLOR_ENUM.GREEN)
+    if _heal <= 0:
+        return
+    if not GlobalPlayerConfig.is_show_damage_text:
+        return
+    var damage_label_instance = CommonUtils.node_pool_get("damage_label", damage_label_node)
+    CommonUtils.reparent_if_needed(damage_label_instance, damage_root_node)
+    damage_label_instance.play_heal("+" + str(_heal))
+
 
 func _update_injured_effect():
     if hp > bs_soldier_prop.slight_wound_hp:
@@ -4402,17 +4402,22 @@ func _handle_cavalry_sprite():
 
         var _position_update: = BSSoldierConstants.CAVALRY_SPRITE_CONFIG.position_update + Vector2(0, - bs_soldier_prop.character_y_plus)
         shape_node.position += _position_update
-        bmain_weapon_node.position += _position_update
+        back_shape_node.position += _position_update
         shape_bottom_node.position += _position_update
         hurt_box_node.position += _position_update
+        damage_root_node.position += _position_update
+        body_effect_root_node.position += _position_update
         _cavalry_position_update = _position_update
         if hero_tag_node != null:
             hero_tag_node.position += _position_update
+        change_weapon_tag_root_node.position += _position_update
+        chat_root_node.position += _position_update
 
         shape_bottom_node.position.y += bs_soldier_prop.character_y_plus
 
 
         horse_collision_area_node.position -= _position_update
+        focus_effect_root_node.position -= _position_update
         cavalry_water_mask_node.position -= _position_update
         b_cavalry_water_mask_node.position -= _position_update
 
@@ -4561,7 +4566,10 @@ func _get_attack_inverse_weight(enemy_attack_intent_count: int, _position: Vecto
     return _result + global_position.distance_to(_position)
 
 func _flyer_adhering(_flyer_node):
-    _feedback().attach(shape_node, _flyer_node.texture, _flyer_node.global_position, _flyer_node.rotation)
+    # 性能优化: 插箭特效从对象池复用(每支命中箭不再instantiate/queue_free)
+    var flyer_adhering_instance: FlyerAdhering = FlyerAdhering.get_from_pool(flyer_adhering_node)
+    CommonUtils.reparent_if_needed(flyer_adhering_instance, flyer_root_node)
+    flyer_adhering_instance.init(_flyer_node, shape_node.scale)
     _flyer_node.destory()
 
 
@@ -4783,7 +4791,7 @@ func _mod_boss_phase_transition():
     # 清除所有正以BOSS为攻击目标的敌方士兵的目标
     _clear_enemy_targets()
     # 关闭碰撞和hurt_box, 确保转换期间不被攻击且不被物理检测到
-    shape_owner_set_disabled.call_deferred(_body_owner, true)
+    collision_shape_2d_node.set_deferred("disabled", true)
     hurt_box_node.set_deferred("monitoring", false)
     change_status(BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.IDLE)
     var _phase_name = "未知"
@@ -4811,7 +4819,7 @@ func _mod_boss_apply_phase():
     living_status = BSSoldierConstants.LIVING_STATUS_ENUM.ACTIVE
     # 恢复碰撞和hurt_box
     hurt_box_node.set_deferred("monitoring", true)
-    shape_owner_set_disabled.call_deferred(_body_owner, false)
+    collision_shape_2d_node.set_deferred("disabled", false)
     if mod_boss_phase == 3:
         # 三阶段: 3倍攻击 (50%无视攻击在hurt函数中判定)
         bs_soldier_prop.atk = bs_soldier_prop.atk * 3

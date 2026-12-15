@@ -17,11 +17,6 @@ func animation_play(_effect_name_enum: String):
     self.show()
     effect_name_enum = _effect_name_enum
 
-    stop()
-    play(variant_name(_effect_name_enum))
-
-# 批量绘制和独立特效共用相同的变体选择，随机数调用次数保持一致。
-static func variant_name(_effect_name_enum: String) -> String:
     match _effect_name_enum:
         BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.HURT:
             _effect_name_enum += str(CommonUtils.random_num(1))
@@ -38,7 +33,11 @@ static func variant_name(_effect_name_enum: String) -> String:
         BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.ARROW_SPLASH_EFFECT:
             _effect_name_enum += str(CommonUtils.random_num(1))
 
-    return _effect_name_enum
+    # 池化复位: 回池的动画已停在末尾, 直接play同名动画会"续播"立即结束;
+    # stop()把动画位置归零后再play, 复用与全新实例行为完全一致
+    # (AnimatedSprite2D的动画只驱动帧序列, 不改节点属性, 无需其他复位)
+    self.stop()
+    self.play(_effect_name_enum)
 
 func _on_animation_finished():
     match effect_name_enum:
@@ -48,11 +47,13 @@ func _on_animation_finished():
 
     release_to_pool()
 
-# 回调返回后再摘出池内空闲项，若同帧已复用则保留新父节点。
+# 性能优化: 回池(隐藏+停动画), 不做remove_child——动画结束回调中改树有崩溃风险
+# (池中节点挂在上一任父节点下: 场景级effect_root/士兵BodyEffectRoot/盾牌特效根,
+#  均整场保留; 复用时由CommonUtils.reparent_if_needed换挂)
 # 复位说明: position与flip_h必须回池归零——尘土特效会被设世界坐标、
 # 方向特效会被单向置flip_h=true, 而BSSoldier/LShieldPlace路径从不设置这两项,
 # 不归零则换父复用后特效出现在错误位置/翻转方向;
-
+# scale/rotation/modulate无任何代码路径修改, 无需处理
 func release_to_pool():
     if _pooled:
         return
@@ -62,11 +63,6 @@ func release_to_pool():
     self.flip_h = false
     self.position = Vector2.ZERO
     SoldierBodyEffect.pool.append(self)
-    _detach_if_idle.call_deferred()
-
-func _detach_if_idle() -> void:
-    if _pooled and get_parent() != null:
-        get_parent().remove_child(self)
 
 # 性能优化: 优先从池中取复用节点, 池空或节点已失效时才实例化
 static func get_from_pool(prefab):

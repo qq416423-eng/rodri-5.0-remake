@@ -1,9 +1,9 @@
-[gd_scene load_steps=60 format=3 uid="uid://daebs3sx84t54"]
+[gd_scene load_steps=85 format=3 uid="uid://daebs3sx84t54"]
 
 [ext_resource type="Script" path="res://gd/game/soldier/BSSoldier.gd" id="1"]
-[ext_resource type="Material" uid="uid://co84a4fx8oeyv" path="res://tres/LightNoEffect.tres" id="4"]
 [ext_resource type="Texture2D" uid="uid://0ios16k6ijgr" path="res://resource/bs/soldierPart/weapon/th_bow/th_bow_0001.png" id="2"]
 [ext_resource type="Texture2D" uid="uid://cya15d5cusjpp" path="res://resource/bs/soldierPart/shadow/soldier_shadow.png" id="3"]
+[ext_resource type="Material" uid="uid://co84a4fx8oeyv" path="res://tres/LightNoEffect.tres" id="4"]
 [ext_resource type="Texture2D" uid="uid://cstcx03dg7qti" path="res://resource/bs/soldierPart/chooseEffect/choose_effect.png" id="5"]
 [ext_resource type="Texture2D" uid="uid://dr538slbka33n" path="res://resource/bs/soldierPart/cavalry_water_mask_b.png" id="6"]
 [ext_resource type="Texture2D" uid="uid://dbqi1vu4ew7d" path="res://resource/bs/soldierPart/horse/horse_0001.png" id="7"]
@@ -14,8 +14,25 @@
 [ext_resource type="Texture2D" uid="uid://pojjx6888wkh" path="res://resource/bs/soldierPart/helmet/helmet_0001.png" id="12"]
 [ext_resource type="Texture2D" uid="uid://ceub10ihsu1vf" path="res://resource/bs/soldierPart/infantry_water_mask.png" id="13"]
 [ext_resource type="Texture2D" uid="uid://bpgvdu0dthwb3" path="res://resource/bs/soldierPart/cavalry_water_mask.png" id="14"]
+[ext_resource type="Texture2D" uid="uid://kuy7pxeqkw6k" path="res://resource/bs/soldierPart/die_right_water_mask.png" id="15"]
 [ext_resource type="Texture2D" uid="uid://dbm4g8h30jelu" path="res://resource/bs/soldierPart/weapon/oh_shield/oh_shield_0001.png" id="16"]
 [ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachine.gd" id="18"]
+[ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachineIdle.gd" id="19"]
+[ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachineMove.gd" id="20"]
+[ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachineAttack.gd" id="21"]
+[ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachineMoveAndSE.gd" id="22"]
+[ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachineMoveToEnemy.gd" id="23"]
+[ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachineLanceMove.gd" id="24"]
+[ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachineDie.gd" id="25"]
+[ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachinePrepare.gd" id="26"]
+[ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachineLancePackUp.gd" id="27"]
+[ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachineDieing.gd" id="28"]
+[ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachineStun.gd" id="29"]
+[ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachineFlee.gd" id="30"]
+[ext_resource type="Script" path="res://gd/game/soldier/BSSoldierStatusMachineSetPike.gd" id="31"]
+[ext_resource type="Texture2D" uid="uid://snvn6xstr2de" path="res://resource/bs/soldierEffect/soldier_wait_effect.png" id="32"]
+[ext_resource type="PackedScene" uid="uid://ciptiq68o1wkf" path="res://tscn/game/soldier/SoldierBodyEffect.tscn" id="34"]
+[ext_resource type="Script" path="res://gd/game/bs/TerrainBuffHandler.gd" id="36"]
 [ext_resource type="PackedScene" uid="uid://dpn7bpnwpe1cf" path="res://tscn/game/bs/soldierBuff/SoldierBuffManager.tscn" id="38"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_iu1uh"]
@@ -33,7 +50,7 @@ length = 0.001
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath(".:wait_frame")
+tracks/0/path = NodePath(".:frame")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
@@ -48,7 +65,7 @@ resource_name = "prepare"
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath(".:wait_frame")
+tracks/0/path = NodePath(".:frame")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
@@ -60,7 +77,7 @@ tracks/0/keys = {
 tracks/1/type = "method"
 tracks/1/imported = false
 tracks/1/enabled = true
-tracks/1/path = NodePath(".")
+tracks/1/path = NodePath("../..")
 tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
@@ -203,7 +220,7 @@ tracks/9/keys = {
 tracks/10/type = "value"
 tracks/10/imported = false
 tracks/10/enabled = true
-tracks/10/path = NodePath("BackShape:frame")
+tracks/10/path = NodePath("BackShape/MainWeapon:frame")
 tracks/10/interp = 1
 tracks/10/loop_wrap = true
 tracks/10/keys = {
@@ -215,7 +232,7 @@ tracks/10/keys = {
 tracks/11/type = "value"
 tracks/11/imported = false
 tracks/11/enabled = true
-tracks/11/path = NodePath("BackShape:self_modulate")
+tracks/11/path = NodePath("BackShape/MainWeapon:self_modulate")
 tracks/11/interp = 1
 tracks/11/loop_wrap = true
 tracks/11/keys = {
@@ -353,7 +370,7 @@ tracks/9/keys = {
 tracks/10/type = "value"
 tracks/10/imported = false
 tracks/10/enabled = true
-tracks/10/path = NodePath("BackShape:frame")
+tracks/10/path = NodePath("BackShape/MainWeapon:frame")
 tracks/10/interp = 1
 tracks/10/loop_wrap = true
 tracks/10/keys = {
@@ -508,7 +525,7 @@ tracks/9/keys = {
 tracks/10/type = "value"
 tracks/10/imported = false
 tracks/10/enabled = true
-tracks/10/path = NodePath("BackShape:frame")
+tracks/10/path = NodePath("BackShape/MainWeapon:frame")
 tracks/10/interp = 1
 tracks/10/loop_wrap = true
 tracks/10/keys = {
@@ -662,7 +679,7 @@ tracks/9/keys = {
 tracks/10/type = "value"
 tracks/10/imported = false
 tracks/10/enabled = true
-tracks/10/path = NodePath("BackShape:frame")
+tracks/10/path = NodePath("BackShape/MainWeapon:frame")
 tracks/10/interp = 1
 tracks/10/loop_wrap = true
 tracks/10/keys = {
@@ -817,7 +834,7 @@ tracks/9/keys = {
 tracks/10/type = "value"
 tracks/10/imported = false
 tracks/10/enabled = true
-tracks/10/path = NodePath("BackShape:frame")
+tracks/10/path = NodePath("BackShape/MainWeapon:frame")
 tracks/10/interp = 1
 tracks/10/loop_wrap = true
 tracks/10/keys = {
@@ -960,7 +977,7 @@ tracks/8/keys = {
 tracks/9/type = "value"
 tracks/9/imported = false
 tracks/9/enabled = true
-tracks/9/path = NodePath("BackShape:frame")
+tracks/9/path = NodePath("BackShape/MainWeapon:frame")
 tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
@@ -1073,7 +1090,7 @@ tracks/7/keys = {
 tracks/8/type = "value"
 tracks/8/imported = false
 tracks/8/enabled = true
-tracks/8/path = NodePath("BackShape:frame")
+tracks/8/path = NodePath("BackShape/MainWeapon:frame")
 tracks/8/interp = 1
 tracks/8/loop_wrap = true
 tracks/8/keys = {
@@ -1187,7 +1204,7 @@ tracks/7/keys = {
 tracks/8/type = "value"
 tracks/8/imported = false
 tracks/8/enabled = true
-tracks/8/path = NodePath("BackShape:frame")
+tracks/8/path = NodePath("BackShape/MainWeapon:frame")
 tracks/8/interp = 1
 tracks/8/loop_wrap = true
 tracks/8/keys = {
@@ -1314,7 +1331,7 @@ tracks/7/keys = {
 tracks/8/type = "value"
 tracks/8/imported = false
 tracks/8/enabled = true
-tracks/8/path = NodePath("BackShape:frame")
+tracks/8/path = NodePath("BackShape/MainWeapon:frame")
 tracks/8/interp = 1
 tracks/8/loop_wrap = true
 tracks/8/keys = {
@@ -1454,7 +1471,7 @@ tracks/8/keys = {
 tracks/9/type = "value"
 tracks/9/imported = false
 tracks/9/enabled = true
-tracks/9/path = NodePath("BackShape:frame")
+tracks/9/path = NodePath("BackShape/MainWeapon:frame")
 tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
@@ -1593,7 +1610,7 @@ tracks/9/keys = {
 tracks/10/type = "value"
 tracks/10/imported = false
 tracks/10/enabled = true
-tracks/10/path = NodePath("BackShape:frame")
+tracks/10/path = NodePath("BackShape/MainWeapon:frame")
 tracks/10/interp = 1
 tracks/10/loop_wrap = true
 tracks/10/keys = {
@@ -1605,7 +1622,7 @@ tracks/10/keys = {
 tracks/11/type = "value"
 tracks/11/imported = false
 tracks/11/enabled = true
-tracks/11/path = NodePath("BackShape:self_modulate")
+tracks/11/path = NodePath("BackShape/MainWeapon:self_modulate")
 tracks/11/interp = 1
 tracks/11/loop_wrap = true
 tracks/11/keys = {
@@ -1735,7 +1752,7 @@ tracks/8/keys = {
 tracks/9/type = "value"
 tracks/9/imported = false
 tracks/9/enabled = true
-tracks/9/path = NodePath("BackShape:frame")
+tracks/9/path = NodePath("BackShape/MainWeapon:frame")
 tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
@@ -1876,7 +1893,7 @@ tracks/8/keys = {
 tracks/9/type = "value"
 tracks/9/imported = false
 tracks/9/enabled = true
-tracks/9/path = NodePath("BackShape:frame")
+tracks/9/path = NodePath("BackShape/MainWeapon:frame")
 tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
@@ -2034,7 +2051,7 @@ tracks/9/keys = {
 tracks/10/type = "value"
 tracks/10/imported = false
 tracks/10/enabled = true
-tracks/10/path = NodePath("BackShape:frame")
+tracks/10/path = NodePath("BackShape/MainWeapon:frame")
 tracks/10/interp = 1
 tracks/10/loop_wrap = true
 tracks/10/keys = {
@@ -2178,7 +2195,7 @@ tracks/9/keys = {
 tracks/10/type = "value"
 tracks/10/imported = false
 tracks/10/enabled = true
-tracks/10/path = NodePath("BackShape:frame")
+tracks/10/path = NodePath("BackShape/MainWeapon:frame")
 tracks/10/interp = 1
 tracks/10/loop_wrap = true
 tracks/10/keys = {
@@ -2310,7 +2327,7 @@ tracks/8/keys = {
 tracks/9/type = "value"
 tracks/9/imported = false
 tracks/9/enabled = true
-tracks/9/path = NodePath("BackShape:frame")
+tracks/9/path = NodePath("BackShape/MainWeapon:frame")
 tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
@@ -2442,7 +2459,7 @@ tracks/8/keys = {
 tracks/9/type = "value"
 tracks/9/imported = false
 tracks/9/enabled = true
-tracks/9/path = NodePath("BackShape:frame")
+tracks/9/path = NodePath("BackShape/MainWeapon:frame")
 tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
@@ -2574,7 +2591,7 @@ tracks/8/keys = {
 tracks/9/type = "value"
 tracks/9/imported = false
 tracks/9/enabled = true
-tracks/9/path = NodePath("BackShape:frame")
+tracks/9/path = NodePath("BackShape/MainWeapon:frame")
 tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
@@ -2686,7 +2703,7 @@ tracks/7/keys = {
 tracks/8/type = "value"
 tracks/8/imported = false
 tracks/8/enabled = true
-tracks/8/path = NodePath("BackShape:frame")
+tracks/8/path = NodePath("BackShape/MainWeapon:frame")
 tracks/8/interp = 1
 tracks/8/loop_wrap = true
 tracks/8/keys = {
@@ -2830,7 +2847,7 @@ tracks/9/keys = {
 tracks/10/type = "value"
 tracks/10/imported = false
 tracks/10/enabled = true
-tracks/10/path = NodePath("BackShape:frame")
+tracks/10/path = NodePath("BackShape/MainWeapon:frame")
 tracks/10/interp = 1
 tracks/10/loop_wrap = true
 tracks/10/keys = {
@@ -2974,7 +2991,7 @@ tracks/9/keys = {
 tracks/10/type = "value"
 tracks/10/imported = false
 tracks/10/enabled = true
-tracks/10/path = NodePath("BackShape:frame")
+tracks/10/path = NodePath("BackShape/MainWeapon:frame")
 tracks/10/interp = 1
 tracks/10/loop_wrap = true
 tracks/10/keys = {
@@ -3107,7 +3124,7 @@ tracks/8/keys = {
 tracks/9/type = "value"
 tracks/9/imported = false
 tracks/9/enabled = true
-tracks/9/path = NodePath("BackShape:frame")
+tracks/9/path = NodePath("BackShape/MainWeapon:frame")
 tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
@@ -3254,7 +3271,7 @@ tracks/8/keys = {
 tracks/9/type = "value"
 tracks/9/imported = false
 tracks/9/enabled = true
-tracks/9/path = NodePath("BackShape:frame")
+tracks/9/path = NodePath("BackShape/MainWeapon:frame")
 tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
@@ -3401,7 +3418,7 @@ tracks/8/keys = {
 tracks/9/type = "value"
 tracks/9/imported = false
 tracks/9/enabled = true
-tracks/9/path = NodePath("BackShape:frame")
+tracks/9/path = NodePath("BackShape/MainWeapon:frame")
 tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
@@ -3534,7 +3551,7 @@ tracks/8/keys = {
 tracks/9/type = "value"
 tracks/9/imported = false
 tracks/9/enabled = true
-tracks/9/path = NodePath("BackShape:frame")
+tracks/9/path = NodePath("BackShape/MainWeapon:frame")
 tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
@@ -3667,7 +3684,7 @@ tracks/8/keys = {
 tracks/9/type = "value"
 tracks/9/imported = false
 tracks/9/enabled = true
-tracks/9/path = NodePath("BackShape:frame")
+tracks/9/path = NodePath("BackShape/MainWeapon:frame")
 tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
@@ -3800,7 +3817,7 @@ tracks/8/keys = {
 tracks/9/type = "value"
 tracks/9/imported = false
 tracks/9/enabled = true
-tracks/9/path = NodePath("BackShape:frame")
+tracks/9/path = NodePath("BackShape/MainWeapon:frame")
 tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
@@ -3937,7 +3954,7 @@ tracks/8/keys = {
 tracks/9/type = "value"
 tracks/9/imported = false
 tracks/9/enabled = true
-tracks/9/path = NodePath("BackShape:frame")
+tracks/9/path = NodePath("BackShape/MainWeapon:frame")
 tracks/9/interp = 1
 tracks/9/loop_wrap = true
 tracks/9/keys = {
@@ -3979,12 +3996,49 @@ _data = {
 "th_firearm_attack": SubResource("Animation_hs1y7")
 }
 
+[sub_resource type="Animation" id="Animation_18sd7"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("../Shape/FlyerRoot:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_01ui4"]
+resource_name = "flyerRootDisappear"
+length = 0.3
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("../Shape/FlyerRoot:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_8mn8s"]
+_data = {
+"RESET": SubResource("Animation_18sd7"),
+"flyerRootDisappear": SubResource("Animation_01ui4")
+}
+
 [sub_resource type="Animation" id="Animation_tv1wg"]
 length = 0.001
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("ShapeBottom/Horse:frame")
+tracks/0/path = NodePath("../ShapeBottom/Horse:frame")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
@@ -3996,7 +4050,7 @@ tracks/0/keys = {
 tracks/1/type = "value"
 tracks/1/imported = false
 tracks/1/enabled = true
-tracks/1/path = NodePath("ShapeBottom/Harmour:frame")
+tracks/1/path = NodePath("../ShapeBottom/Harmour:frame")
 tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
@@ -4013,7 +4067,7 @@ loop_mode = 1
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("ShapeBottom/Horse:frame")
+tracks/0/path = NodePath("../ShapeBottom/Horse:frame")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
@@ -4025,7 +4079,7 @@ tracks/0/keys = {
 tracks/1/type = "value"
 tracks/1/imported = false
 tracks/1/enabled = true
-tracks/1/path = NodePath("ShapeBottom/Harmour:frame")
+tracks/1/path = NodePath("../ShapeBottom/Harmour:frame")
 tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
@@ -4037,7 +4091,7 @@ tracks/1/keys = {
 tracks/2/type = "method"
 tracks/2/imported = false
 tracks/2/enabled = true
-tracks/2/path = NodePath(".")
+tracks/2/path = NodePath("..")
 tracks/2/interp = 1
 tracks/2/loop_wrap = true
 tracks/2/keys = {
@@ -4057,7 +4111,7 @@ step = 0.05
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("ShapeBottom/Horse:frame")
+tracks/0/path = NodePath("../ShapeBottom/Horse:frame")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
@@ -4069,7 +4123,7 @@ tracks/0/keys = {
 tracks/1/type = "method"
 tracks/1/imported = false
 tracks/1/enabled = true
-tracks/1/path = NodePath(".")
+tracks/1/path = NodePath("..")
 tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
@@ -4083,7 +4137,7 @@ tracks/1/keys = {
 tracks/2/type = "value"
 tracks/2/imported = false
 tracks/2/enabled = true
-tracks/2/path = NodePath("ShapeBottom/Harmour:frame")
+tracks/2/path = NodePath("../ShapeBottom/Harmour:frame")
 tracks/2/interp = 1
 tracks/2/loop_wrap = true
 tracks/2/keys = {
@@ -4095,7 +4149,7 @@ tracks/2/keys = {
 tracks/3/type = "method"
 tracks/3/imported = false
 tracks/3/enabled = true
-tracks/3/path = NodePath(".")
+tracks/3/path = NodePath("..")
 tracks/3/interp = 1
 tracks/3/loop_wrap = true
 tracks/3/keys = {
@@ -4119,7 +4173,7 @@ length = 0.001
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("ShapeBottom/Horse:modulate")
+tracks/0/path = NodePath("../ShapeBottom/Horse:modulate")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
@@ -4135,7 +4189,7 @@ length = 1.2
 tracks/0/type = "value"
 tracks/0/imported = false
 tracks/0/enabled = true
-tracks/0/path = NodePath("ShapeBottom/Horse:modulate")
+tracks/0/path = NodePath("../ShapeBottom/Horse:modulate")
 tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
@@ -4147,7 +4201,7 @@ tracks/0/keys = {
 tracks/1/type = "method"
 tracks/1/imported = false
 tracks/1/enabled = true
-tracks/1/path = NodePath(".")
+tracks/1/path = NodePath("..")
 tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
@@ -4172,15 +4226,15 @@ motion_mode = 1
 floor_stop_on_slope = false
 floor_block_on_wall = false
 script = ExtResource("1")
-body_shape = SubResource("CircleShape2D_iu1uh")
-horse_shape = SubResource("CircleShape2D_mv2ue")
-hurt_shape = SubResource("RectangleShape2D_wrox5")
-wait_library = SubResource("AnimationLibrary_leq8m")
-horse_fade_library = SubResource("AnimationLibrary_2gyid")
 
-[node name="BackShape" type="Sprite2D" parent="."]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_iu1uh")
+
+[node name="BackShape" type="Node2D" parent="."]
+
+[node name="MainWeapon" type="Sprite2D" parent="BackShape"]
 visible = false
-offset = Vector2(20, -36)
+position = Vector2(20, -36)
 texture = ExtResource("2")
 hframes = 10
 vframes = 6
@@ -4189,9 +4243,11 @@ frame = 8
 [node name="ShapeBottom" type="Node2D" parent="."]
 
 [node name="Shadow" type="Sprite2D" parent="ShapeBottom"]
-show_behind_parent = true
 position = Vector2(16, -32)
 texture = ExtResource("3")
+
+[node name="FocusEffectRoot" type="Node2D" parent="ShapeBottom"]
+material = ExtResource("4")
 
 [node name="ChooseEffect" type="Sprite2D" parent="ShapeBottom"]
 visible = false
@@ -4218,6 +4274,11 @@ collision_mask = 0
 input_pickable = false
 monitoring = false
 monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ShapeBottom/HorseCollisionArea"]
+position = Vector2(16, 0)
+shape = SubResource("CircleShape2D_mv2ue")
+disabled = true
 
 [node name="Shape" type="Node2D" parent="."]
 
@@ -4259,6 +4320,13 @@ hframes = 10
 vframes = 6
 frame = 20
 
+[node name="DieWaterMask" type="Sprite2D" parent="Shape"]
+visible = false
+modulate = Color(1, 1, 1, 0)
+self_modulate = Color(0.0117647, 0.662745, 0.956863, 0.784314)
+position = Vector2(16, -32)
+texture = ExtResource("15")
+
 [node name="ViceWeapon" type="Sprite2D" parent="Shape"]
 position = Vector2(16, -32)
 texture = ExtResource("16")
@@ -4271,6 +4339,10 @@ texture = ExtResource("2")
 hframes = 10
 vframes = 6
 
+[node name="FlyerRoot" type="Node2D" parent="Shape"]
+
+
+
 [node name="HurtBox" type="Area2D" parent="."]
 visible = false
 position = Vector2(0, -16)
@@ -4279,19 +4351,121 @@ collision_mask = 2
 input_pickable = false
 monitorable = false
 
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBox"]
+shape = SubResource("RectangleShape2D_wrox5")
+
 [node name="StatusMachine" type="Node" parent="."]
 script = ExtResource("18")
 
-[node name="ActionAnimation" type="AnimationPlayer" parent="."]
+[node name="StatusMachineIdle" type="Node" parent="StatusMachine"]
+script = ExtResource("19")
+
+[node name="StatusMachineMove" type="Node" parent="StatusMachine"]
+script = ExtResource("20")
+
+[node name="StatusMachineAttack" type="Node" parent="StatusMachine"]
+script = ExtResource("21")
+
+[node name="StatusMachineMoveAndSE" type="Node" parent="StatusMachine"]
+script = ExtResource("22")
+
+[node name="StatusMachineMoveToEnemy" type="Node" parent="StatusMachine"]
+script = ExtResource("23")
+
+[node name="StatusMachineLanceMove" type="Node" parent="StatusMachine"]
+script = ExtResource("24")
+
+[node name="StatusMachineDie" type="Node" parent="StatusMachine"]
+script = ExtResource("25")
+
+[node name="StatusMachinePrepare" type="Node" parent="StatusMachine"]
+script = ExtResource("26")
+
+[node name="StatusMachineLancePackUp" type="Node" parent="StatusMachine"]
+script = ExtResource("27")
+
+[node name="StatusMachineDieing" type="Node" parent="StatusMachine"]
+script = ExtResource("28")
+
+[node name="StatusMachineStun" type="Node" parent="StatusMachine"]
+script = ExtResource("29")
+
+[node name="StatusMachineFlee" type="Node" parent="StatusMachine"]
+script = ExtResource("30")
+
+[node name="StatusMachineSetPike" type="Node" parent="StatusMachine"]
+script = ExtResource("31")
+
+[node name="ChangeWeaponTagRoot" type="Node2D" parent="."]
+material = ExtResource("4")
+position = Vector2(0, -56)
+
+[node name="ChatRoot" type="Node2D" parent="."]
+position = Vector2(-16, -32)
+
+[node name="DamageRoot" type="Node2D" parent="."]
+material = ExtResource("4")
+position = Vector2(0, -36)
+
+[node name="Animation" type="Node2D" parent="."]
+
+[node name="WaitEffect" type="Sprite2D" parent="Animation"]
+visible = false
+material = ExtResource("4")
+position = Vector2(0, -44)
+texture = ExtResource("32")
+hframes = 10
+
+[node name="WaitEffectAnimation" type="AnimationPlayer" parent="Animation/WaitEffect"]
+libraries = {
+"": SubResource("AnimationLibrary_leq8m")
+}
+speed_scale = 1.5
+
+[node name="ActionAnimation" type="AnimationPlayer" parent="Animation"]
+root_node = NodePath("../..")
 libraries = {
 "": SubResource("AnimationLibrary_06axl")
 }
 
-[node name="HorseAnimation" type="AnimationPlayer" parent="."]
+[node name="AppendAnimation" type="AnimationPlayer" parent="Animation"]
+libraries = {
+"": SubResource("AnimationLibrary_8mn8s")
+}
+
+[node name="HorseAnimation" type="AnimationPlayer" parent="Animation"]
 libraries = {
 "": SubResource("AnimationLibrary_c53wf")
 }
 speed_scale = 1.2
+
+[node name="HorseDisappearAnimation" type="AnimationPlayer" parent="Animation"]
+libraries = {
+"": SubResource("AnimationLibrary_2gyid")
+}
+
+
+[node name="BodyEffectRoot" type="Node2D" parent="."]
+position = Vector2(0, -14)
+
+[node name="BuffIconRoot" type="Node2D" parent="."]
+material = ExtResource("4")
+position = Vector2(0, 16)
+
+[node name="BSTerrainBuffHandler" type="Node" parent="."]
+process_mode = 4
+script = ExtResource("36")
+
+
+[node name="SoundRoot" type="Node2D" parent="."]
+
+[node name="MainSFX" type="AudioStreamPlayer2D" parent="SoundRoot"]
+max_distance = 1500.0
+bus = &"SFX"
+
+[node name="SecondarySFX" type="AudioStreamPlayer2D" parent="SoundRoot"]
+max_distance = 1500.0
+bus = &"SFX"
 
 [node name="SoldierBuffManager" parent="." instance=ExtResource("38")]
 

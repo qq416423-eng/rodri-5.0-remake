@@ -14,17 +14,7 @@ func _ready() -> void :
     soldier_node = owner
     set_physics_process(false)
 
-var _terrain_active := false
-
-func set_terrain_active(active: bool) -> void:
-    _terrain_active = active
-    set_physics_process(active or is_active)
-
 func _physics_process(delta: float) -> void :
-    if _terrain_active and soldier_node.counter % BattleSceneConfig.DESERT_BUFF_INTERVAL == 0:
-        soldier_node.handle_terrain_buff()
-    if not is_active:
-        return
     interval_delta += delta
     counter += 1
     if CommonUtils.counter_is_true(counter, COUNTER_INTERVAL):
@@ -45,7 +35,9 @@ func add_buff(
 
         return
 
-    var _buff_node := SoldierBuffUtils.create_buff(_buff_type_enum)
+    var _preload_node: PackedScene = SoldierBuffUtils.get_buff_preload_node(_buff_type_enum)
+    var _buff_node: BuffBase = _preload_node.instantiate()
+    add_child(_buff_node)
     _buff_node.init(soldier_node, _buff_props)
     _buff_node.apply_effect()
 
@@ -58,7 +50,7 @@ func _handle_buff_expire(_interval_delta: float) -> void :
     for _buff_type_enum: String in buff_node_dic.keys():
         var _node: BuffBase = buff_node_dic.get(_buff_type_enum)
         if _node.subtract_time_left_seconds(_interval_delta):
-            _node.remove_effect()
+            _node.remove_effect_and_delete()
             _remove_key_list.append(_buff_type_enum)
 
     for _buff_type_enum: String in _remove_key_list:
@@ -68,7 +60,7 @@ func _handle_buff_expire(_interval_delta: float) -> void :
         _stop()
 
 func _stop() -> void :
-    set_physics_process(_terrain_active)
+    set_physics_process(false)
     is_active = false
 
 func _run() -> void :

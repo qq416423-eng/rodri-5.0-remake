@@ -1,4 +1,9 @@
-extends "res://gd/game/soldier/BSSoldierState.gd"
+extends StatusMachineBase
+
+var soldier_node: BSSoldier = null
+
+func _ready():
+    soldier_node = owner
 
 func enter_status():
     soldier_node.play_animation(BSSoldierConstants.ANIMATION_NAME_ENUM.STUN_IDLE)

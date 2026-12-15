@@ -9,4 +9,6 @@ radius = 6.0
 
 [node name="BSSoldierEnemyHeroOrLeader" instance=ExtResource("1")]
 script = ExtResource("2")
-body_shape = SubResource("CircleShape2D_bjay1")
+
+[node name="CollisionShape2D" parent="." index="0"]
+shape = SubResource("CircleShape2D_bjay1")

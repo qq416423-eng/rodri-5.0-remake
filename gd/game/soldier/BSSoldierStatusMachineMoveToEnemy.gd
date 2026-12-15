@@ -1,4 +1,10 @@
-extends "res://gd/game/soldier/BSSoldierState.gd"
+extends StatusMachineBase
+
+var soldier_node: BSSoldier = null
+
+func _ready():
+    soldier_node = owner
+
 
 func may_lance_move_interrupt() -> bool:
 
