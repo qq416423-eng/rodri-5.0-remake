@@ -24,6 +24,17 @@
 [ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="22"]
 [ext_resource type="PackedScene" uid="uid://bgurh25ksmu3i" path="res://tscn/game/mw/RelationEmoji.tscn" id="23"]
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_specialty_line"]
+content_margin_left = 6.0
+content_margin_top = 4.0
+content_margin_right = 6.0
+content_margin_bottom = 4.0
+bg_color = Color(0, 0, 0, 0.6)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [node name="LocationInfoPanel" type="Control"]
 layout_mode = 3
 anchors_preset = 0
@@ -225,6 +236,19 @@ offset_right = 296.0
 offset_bottom = 208.0
 theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
 text = "TESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTESTTEST"
+autowrap_mode = 1
+
+[node name="SpecialtyLine" parent="InfoRoot" instance=ExtResource("22")]
+visible = false
+layout_mode = 0
+offset_left = -2.0
+offset_top = 262.0
+offset_right = 294.0
+offset_bottom = 312.0
+theme_override_colors/font_color = Color(0.95, 0.95, 0.95, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_specialty_line")
+text = "本地特产（便宜）"
 autowrap_mode = 1
 
 [node name="RelationEmoji" parent="." instance=ExtResource("23")]

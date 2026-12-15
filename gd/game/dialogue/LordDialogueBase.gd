@@ -3,6 +3,9 @@
 class_name LordDialogueBase extends BaseDialogue
 
 
+# 经营支柱 M8: 买一座村庄 — 对话模板和买村逻辑都在这个文件里
+const MOD_BUY_VILLAGE_DIALOGUE = preload("res://gd/game/dialogue/ModBuyVillageDialogue.gd")
+
 const ATTENDANT_HERO_UID: = "minor_hero_0011"
 const LOW_REPUTATION_TIP: = "(声望不足 #{0}/#{1})"
 
@@ -868,7 +871,83 @@ func get_current_dialogue_template() -> Dictionary:
         return ATTENDANT_DIALOGUE
     else:
         # MOD: 好感满100的领主, 会在对话里赠你一件他随身穿戴的装备(每名领主终身一次)
-        return _mod_inject_lord_gift_option(LORD_DEFAULT_DIALOGUE)
+        # 经营支柱 M8: 国王对话里加「买一座村庄」/「村庄守则」入口，退国按钮写明村庄会被收回
+        return _mod_inject_leave_country_note(
+            _mod_inject_buy_village_option(
+                _mod_inject_lord_gift_option(LORD_DEFAULT_DIALOGUE)
+            )
+        )
+
+
+# 经营支柱 M8: 国王对话里的「买一座村庄」/「村庄守则」入口
+# 买之前是「买一座村庄」（到上限变成「买村（已买过：XX 村）」），买之后多一项「村庄守则」。
+# 条件不满足原样返回，不污染 LORD_DEFAULT_DIALOGUE 本体。
+func _mod_inject_buy_village_option(_template: Dictionary) -> Dictionary:
+    if not DialogueCustomUtils.check_b_is_king():
+        return _template
+    if not (_template.has("next") and _template.next.has("option_list")):
+        return _template
+
+    var _country_code: String = DialogueCustomUtils.get_b_country_code()
+    var _king_hero_uid: String = GlobalCountryData.get_king_uid_by_country_code(_country_code)
+
+    var _insert_list: Array = []
+    var _buy_option: Dictionary = MOD_BUY_VILLAGE_DIALOGUE.get_buy_entry_option(
+        _country_code, _king_hero_uid
+    )
+    if not _buy_option.is_empty():
+        _insert_list.append(_buy_option)
+    # 买后的同一个注入位置: 逐条显示守则状态
+    var _rule_option: Dictionary = MOD_BUY_VILLAGE_DIALOGUE.get_village_rules_option(
+        _country_code, _king_hero_uid
+    )
+    if not _rule_option.is_empty():
+        _insert_list.append(_rule_option)
+
+    if _insert_list.is_empty():
+        return _template
+
+    var _custom_template: Dictionary = _template.duplicate(true)
+    var _new_option_list: Array = _custom_template.next.option_list
+    # 插在「离开」前面
+    var _insert_index: int = max(_new_option_list.size() - 1, 0)
+    for _index in range(_insert_list.size()):
+        _new_option_list.insert(_insert_index + _index, _insert_list[_index])
+    _custom_template.next.option_list = _new_option_list
+    return _custom_template
+
+
+# 经营支柱 M8 任务 B: 守则第一条 —— 退国确认按钮写明「XX 村会被国王收回」
+# 只在「这个王国买过村」时才改文案，其余情况原样返回。
+func _mod_inject_leave_country_note(_template: Dictionary) -> Dictionary:
+    if not (_template.has("next") and _template.next.has("option_list")):
+        return _template
+
+    var _country_code: String = SoldierUtils.get_player_belong_country()
+    if not EconomyFiefConstants.has_bought_village(_country_code):
+        return _template
+
+    var _village_code: String = EconomyFiefConstants.get_bought_village_code(_country_code)
+    var _village_name: String = LocationUtils.get_location_name_by_location_code(_village_code)
+
+    var _custom_template: Dictionary = _template.duplicate(true)
+    var _patched: bool = false
+    for _option: Dictionary in _custom_template.next.option_list:
+        if int(_option.get("otype", -1)) != OPTION_TYPE_ENUM.LEAVE_COUNTRY:
+            continue
+        if not (_option.has("next") and _option.next.has("option_list")):
+            continue
+        for _confirm_option: Dictionary in _option.next.option_list:
+            if int(_confirm_option.get("otype", -1)) != OPTION_TYPE_ENUM.LEAVE_COUNTRY:
+                continue
+            _confirm_option["oname"] = EconomyFiefConstants.MSG_LEAVE_COUNTRY_CONFIRM_TAKE_BACK.format(
+                [_village_name]
+            )
+            _patched = true
+
+    if not _patched:
+        return _template
+    return _custom_template
 
 
 # MOD: 领主满好感赠礼 — 把赠礼选项插到选项列表最前面。

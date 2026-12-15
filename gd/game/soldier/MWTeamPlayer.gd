@@ -13,6 +13,9 @@ class_name MWTeamPlayer extends MWTeam
 
 var investigation_area_length: = 0
 
+# MOD(第十一轮性能): 建队时算好的"是否真正的玩家队伍"，供 _custom_init 复用
+var _is_real_player_team: bool = false
+
 var investigation_area_length_mult: = 1.0
 var light_pic_size: = 512.0
 
@@ -384,7 +387,11 @@ func custom_train_end() -> void :
 
     var _exp: = SkillUtils.get_exp_by_skill_train(team_info.skill_train, team_info.total)
     _exp = int(_exp * SkillConfig.CUSTOM_TRAIN_EXP_RATIO * _train_duration_counter / 1.0)
-    TeamUtils.team_add_exp(WSData.get_player_team_simple_json_list(), _exp, false)
+    # MOD(第十六轮修复): 英雄升级只改 hp_max、不改当前 hp。不标脏的话 6 秒定时器
+    # 会因为「hp_percent 还是 100 + 士气/人数没变」直接早退，医疗段永远早退 → 队伍不回血。
+    # 只在真的有人升级时标脏，不能每 tick 无条件标（大队伍训练期会每 tick 全量重算）。
+    if TeamUtils.team_add_exp(WSData.get_player_team_simple_json_list(), _exp, false):
+        mark_team_info_dirty()
     GlobalMessageInterface.add_message(MessageConstants.MESSAGE_ENUM.ACQUIRE_EXP_EXTRA_TRAIN, [_exp])
     GlobalNode.refresh_upgrade_soldier_icon()
 
@@ -415,15 +422,23 @@ func _custom_physics_process(delta):
     if CommonUtils.counter_is_true(counter, 300):
         DialogueCustomUtils.check_and_spawn_village_garrison_teams()
 
-func _custom_init():
-    # MOD: 判断是否为真正的玩家队伍
+# MOD(第十一轮性能): 在 MWTeam.init 的全量刷新之前确定玩家身份。
+# 原先 _custom_init 里才设 is_player=true 并再全量刷新一次，同一帧同一支队伍要算两遍；
+# 提前到刷新之前后只算一遍，算出的 team_info 与原先第二次刷新完全一致。
+func _custom_prepare_team_info() -> void :
     var _player_node = WSData.get_player_team_node()
-    var _is_real_player: bool = (_player_node == null or self == _player_node)
+    _is_real_player_team = (_player_node == null or self == _player_node)
 
-    if _is_real_player:
+    if _is_real_player_team:
         view_level = 3
         is_player = true
-        refresh_team_info(true)
+
+
+func _custom_init():
+    # MOD: 判断是否为真正的玩家队伍（已在 _custom_prepare_team_info 里算好）
+    var _is_real_player: bool = _is_real_player_team
+
+    if _is_real_player:
         self.forbid_choose()
         var _investigation_area_length = SkillUtils.get_investigation_area_length(team_info.skill_investigation)
         investigation_area_length = _investigation_area_length
@@ -524,9 +539,20 @@ func _custom_handle_team_info_color() -> void :
 func _custom_timer_timeout() -> void :
     var _medical_weight: = int(timer_node.wait_time)
 
+    # MOD(第十一轮性能): 医疗段满血会直接早退、士气段也可能不改任何值。
+    # 这两段都没改动时，全量重算的结果必然与现有 team_info 相同，直接跳过。
+    var _hp_percent_before: int = team_info.hp_percent
+    var _morale_before: float = json.morale
+    var _nop_before: int = json.team.size()
 
     _handle_medical_and_operation(_medical_weight)
     _handle_morale_recover(timer_node.wait_time)
+
+    if _hp_percent_before >= 100\
+and json.morale == _morale_before\
+and json.team.size() == _nop_before\
+and not team_info_dirty:
+        return
 
     self.refresh_team_info(false)
 

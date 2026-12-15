@@ -13,6 +13,17 @@ var hero_dic: = {}
 
 var soldier_cache_info: = {}
 
+# F6: 私卫体力上限缓存(装备版本感知)。key = uid#sid, value = {version, hp_max}
+# 见 SoldierUtils._get_guard_hp_max_cached。上限保护: 私卫数量有限, 但换装/重招会留下旧键,
+# 超过阈值就整体清空重来(缓存只是加速, 清空不影响正确性)。
+var mod_guard_hp_max_cache: = {}
+var mod_guard_hp_max_cache_hit: int = 0
+const MOD_GUARD_HP_MAX_CACHE_LIMIT: int = 4000
+
+func _handle_mod_guard_hp_max_cache_limit() -> void :
+    if mod_guard_hp_max_cache.size() > MOD_GUARD_HP_MAX_CACHE_LIMIT:
+        mod_guard_hp_max_cache.clear()
+
 
 
 var refresh_location_hero_uid_dic: = {}
@@ -63,28 +74,10 @@ func reset_hero_dic():
 
     _handle_default_prop()
 
-    # MOD: 注册MOD NPC到hero_dic，防止对话界面加载头像时因找不到UID而崩溃
-    _mod_register_village_npc()
-
-# MOD: 注册MOD NPC — 这些NPC不需要完整英雄数据，只需最小字段避免null引用。
-# 凡是走通用对话流程(DialogueInterface.interact_with_charactar_by_npc_info)的NPC都必须在册，
-# 否则 SoldierUtils.get_json_by_uid 会当作小兵处理, 取不到 name 而报错。
-func _mod_register_village_npc() -> void:
-    var _mod_npc_list: Array = [
-        {"uid": "mod_blacksmith_armour", "name": "盔甲铁匠", "gender": BSSoldierConstants.GENDER_ENUM.MALE},
-        {"uid": "mod_blacksmith_weapon", "name": "武器铁匠", "gender": BSSoldierConstants.GENDER_ENUM.MALE},
-        {"uid": "mod_blacksmith_harmour", "name": "马铠铁匠", "gender": BSSoldierConstants.GENDER_ENUM.MALE},
-        {"uid": "mod_quartermaster", "name": "军需人员", "gender": BSSoldierConstants.GENDER_ENUM.MALE},
-        {"uid": "mod_appraiser", "name": "赌物人", "gender": BSSoldierConstants.GENDER_ENUM.MALE},
-        # DATA-A: 酒馆牌局 NPC 登记 — 不登记的话 SoldierUtils.get_json_by_uid 会当小兵处理, 取不到 name 报错
-        {"uid": "tavern_card_player", "name": "赌狗", "gender": BSSoldierConstants.GENDER_ENUM.MALE},
-    ]
-    for _npc_json: Dictionary in _mod_npc_list:
-        if not hero_dic.has(_npc_json.uid):
-            _npc_json["level"] = 1
-            _npc_json["exp"] = 0
-            _npc_json["attr_point"] = 0
-            hero_dic[_npc_json.uid] = _npc_json
+    # MOD NPC 统一从 ModNpcRegistry 出：英雄名单、读档重盖、对话脚本、立绘同一张表，
+    # 漏登记由 ModNpcRegistry.validate() 报出来，不会再出现「只登记一处就崩」
+    HeroDefaultData.ensure_npc_registry_merged()
+    ModNpcRegistry.apply_to_hero_dic(hero_dic)
 
 func add_hero(_hero_code: String, _hero_json: Dictionary) -> void :
     var _hero_json_d: = _hero_json.duplicate(true)
@@ -109,6 +102,11 @@ const INCOMPLETE_FIELD_SAVE_LIST = [
 
 func load_hero_data(_save_hero_dic: Dictionary) -> void :
     _merge_hero_dic(_save_hero_dic)
+
+    # 老存档里的旧定义字段会盖掉注册表：读档后重盖一次 name/gender，
+    # 等级、经验、装备这些存档字段不动
+    HeroDefaultData.ensure_npc_registry_merged()
+    ModNpcRegistry.apply_to_hero_dic(hero_dic, true)
 
     _handle_override_hero_data()
 

@@ -418,6 +418,8 @@ static func commodity_price_sum(_item_json: Dictionary, _origin: int) -> float:
 
 static func organize_goods(_goods_json_list: Array) -> Array:
     var _result = []
+    # 归并键 -> _result 里的下标
+    var _index_by_key: Dictionary = {}
 
 
     FoodUtils.replace_food_detail_data(_goods_json_list)
@@ -432,21 +434,75 @@ static func organize_goods(_goods_json_list: Array) -> Array:
         _goods_json.item.erase("price_ratio")
         _goods_json.item.erase("commodity_price_ratio")
 
-        var _exist = false
-        for _existing_goods_json in _result:
-            if goods_json_equals(_existing_goods_json.item, _goods_json.item):
-                _exist = true
-                _existing_goods_json.count += _goods_json.count
-                if _existing_goods_json.has("detail"):
-                    _existing_goods_json.detail.append_array(_goods_json.detail)
-                break
-
-        if _exist:
-            pass
+        # F3：老写法是「每来一个栈，就把 _result 里已有的逐个比一遍」，
+        # 背包里东西多、同款少时是平方级（大后期晚上/天亮卡顿的主要来源之一）。
+        # 改成先算归并键、用字典记下这个键在 _result 里的下标，一次查表定位。
+        # 判等字段与 goods_json_equals 完全一致：uid + quality + origin。
+        var _key: String = _make_goods_merge_key(_goods_json.item)
+        if _index_by_key.has(_key):
+            var _existing_goods_json = _result[_index_by_key[_key]]
+            # 老写法里这次比较会给两边都补默认字段，保持一样的副作用
+            _fill_goods_merge_defaults(_existing_goods_json.item)
+            _fill_goods_merge_defaults(_goods_json.item)
+            _existing_goods_json.count += _goods_json.count
+            # 验证2 修复: 老写法是 if _existing_goods_json.has("detail"): append_array(_goods_json.detail)。
+            # 当「先出现的栈带 detail、后出现的同 uid+quality 栈不带」时，会去取不存在的键，
+            # 报 Invalid access to property or key 'detail' 并让整个 organize_goods 返回空数组 ——
+            # 天黑链(FoodUtils.gd:202-203)会把空数组直接 save_my_goods 写进存档，背包清空。
+            # 修法：两边都带 detail 才合并（与老写法逐字相同）；否则不动，不再报错。
+            if _existing_goods_json.has("detail") and _goods_json.has("detail"):
+                _existing_goods_json.detail.append_array(_goods_json.detail)
         else:
+            # 老写法里只有 _result 非空才会发生比较，比较才会补默认字段。
+            # 那时每来一个新栈都会先跟 _result[0] 比一次，所以两边都会被补上；
+            # _result 为空（第一个栈，或前面的栈全被 count <= 0 滤掉）就不补。
+            if not _result.is_empty():
+                _fill_goods_merge_defaults(_result[0].item)
+                _fill_goods_merge_defaults(_goods_json.item)
+            _index_by_key[_key] = _result.size()
             _result.append(_goods_json)
 
     return _result
+
+
+# organize_goods 的归并键：与 goods_json_equals 的判等字段逐字对应（uid、quality、origin）。
+# 缺 quality / origin 时按 goods_json_equals 的默认值算（COMMON / LEFT_GOODS），
+# 但**不写回** item —— 写回是 goods_json_equals 的副作用，改由 _fill_goods_merge_defaults
+# 在真正发生比较时补，保证和老写法逐字节一致。
+# uid 在本项目里只会是字母数字下划线（已核 bs_part 全部 820 个 uid），用 "|" 分隔不会撞键。
+static func _make_goods_merge_key(_item: Dictionary) -> String:
+    var _quality = CommonUtils.get_value(
+        _item, "quality", WeaponTypeConstants.EQUIPMENT_QUALITY_ENUM.COMMON
+    )
+    var _origin = CommonUtils.get_value(
+        _item, "origin", GoodsConstants.GOODS_ORIGIN_ENUM.LEFT_GOODS
+    )
+
+    return (
+        str(_item.uid)
+        + "|" + _goods_merge_key_part(_quality)
+        + "|" + _goods_merge_key_part(_origin)
+    )
+
+
+# 补 goods_json_equals 会给缺字段栈补的那两个默认值（和它内部写法一致）
+static func _fill_goods_merge_defaults(_item: Dictionary) -> void :
+    if not _item.has("quality"):
+        _item.quality = WeaponTypeConstants.EQUIPMENT_QUALITY_ENUM.COMMON
+    if not _item.has("origin"):
+        _item.origin = GoodsConstants.GOODS_ORIGIN_ENUM.LEFT_GOODS
+
+
+# 把数值转成能直接当字典键的字符串：整数值的浮点（2.0）和整数（2）算同一个键，
+# 和 goods_json_equals 里用 == 比较的口径一致，不会把本该合并的栈拆开
+static func _goods_merge_key_part(_value) -> String:
+    if typeof(_value) == TYPE_FLOAT:
+        var _float_value: float = _value
+        if absf(_float_value) < 1e15 and _float_value == floorf(_float_value):
+            return str(int(_float_value))
+        return str(_float_value)
+
+    return str(_value)
 
 
 static func get_weapon_icon(_uid):

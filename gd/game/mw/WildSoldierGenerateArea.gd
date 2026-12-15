@@ -239,7 +239,7 @@ func _maybe_generate_wild():
     if _config.has("team_name"):
         _wild_team_json.team_name = _config.team_name
 
-    GlobalNode.mworld_scene.create_team(
+    TeamUtils.queue_create_team(
         _wild_team_json)
 
 

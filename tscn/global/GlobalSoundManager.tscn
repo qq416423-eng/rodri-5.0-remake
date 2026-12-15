@@ -1,7 +1,8 @@
-[gd_scene load_steps=10 format=3 uid="uid://c4oxg3cpeu66d"]
+[gd_scene load_steps=11 format=3 uid="uid://c4oxg3cpeu66d"]
 
 [ext_resource type="Script" path="res://gd/global/GlobalSoundManager.gd" id="1"]
 [ext_resource type="AudioStream" uid="uid://cbgff8vecb00g" path="res://resource/sound/sfx/button_click_0001.mp3" id="2"]
+[ext_resource type="AudioStream" uid="uid://brxxxwqifngvc" path="res://resource/sound/sfx/coin_0001.wav" id="10"]
 [ext_resource type="AudioStream" uid="uid://diudkesm4ohe" path="res://resource/sound/sfx/button_click_0002_switch.mp3" id="3"]
 [ext_resource type="AudioStream" uid="uid://b11jysabnpax" path="res://resource/sound/sfx/button_click_0003_list.mp3" id="4"]
 [ext_resource type="AudioStream" uid="uid://dyvav5vscisyj" path="res://resource/sound/sfx/button_click_0004_battle.mp3" id="5"]
@@ -45,10 +46,14 @@ bus = &"SFX"
 [node name="ClickRight" type="AudioStreamPlayer" parent="SFX"]
 stream = ExtResource("8")
 bus = &"SFX"
-
 [node name="DrawSword" type="AudioStreamPlayer" parent="SFX"]
 stream = ExtResource("9")
 volume_db = -5.0
+bus = &"SFX"
+
+[node name="Coin0001" type="AudioStreamPlayer" parent="SFX"]
+stream = ExtResource("10")
+volume_db = -6.0
 bus = &"SFX"
 
 [node name="Environment" type="Node" parent="."]

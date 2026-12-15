@@ -42,14 +42,9 @@ func pay_facility_extra_wage(_money_before_wage: int, _lm_workers: Array, _mine_
         return _result  # 原版没扣军饷 (可能队伍为空)
 
     # 统计设施工人数 (不含俘虏, 俘虏不额外收费)
-    var _lm_count: int = 0
-    var _mine_count: int = 0
-    for _worker in _lm_workers:
-        if not bool(_worker.get("is_prisoner", false)):
-            _lm_count += 1
-    for _worker in _mine_workers:
-        if not bool(_worker.get("is_prisoner", false)):
-            _mine_count += 1
+    # 统计设施工人数 (不含俘虏, 俘虏不额外收费)
+    var _lm_count: int = _count_non_prisoner(_lm_workers)
+    var _mine_count: int = _count_non_prisoner(_mine_workers)
     var _facility_count: int = _lm_count + _mine_count
     _result["count"] = _facility_count
     _result["lm_count"] = _lm_count
@@ -59,6 +54,7 @@ func pay_facility_extra_wage(_money_before_wage: int, _lm_workers: Array, _mine_
         _result["reason"] = "no_facility_soldiers"
         return _result
 
+    # 队伍中的士兵数 (原版军饷只覆盖队伍中的士兵)
     # 队伍中的士兵数 (原版军饷只覆盖队伍中的士兵)
     var _team_count: int = WSData.player_data.team.size()
     var _facility_base_wage: int = 0
@@ -93,6 +89,36 @@ func pay_facility_extra_wage(_money_before_wage: int, _lm_workers: Array, _mine_
     _result["paid"] = true
     print("[MapMod] 设施工人军饷: count=", _facility_count, " extra=", _extra, " original_wage=", _original_wage)
     return _result
+
+
+
+# 经营支柱: 统计工人里的非俘虏人数（俘虏不额外收费）
+func _count_non_prisoner(_workers: Array) -> int:
+    var _count: int = 0
+    for _worker in _workers:
+        if not bool(_worker.get("is_prisoner", false)):
+            _count += 1
+    return _count
+
+
+# 经营支柱: 估算设施工人军饷（只算不扣），供发饷预警用。
+# 算法和 pay_facility_extra_wage 一致：队伍 >3 人时按人均军饷推算，否则用星级表兜底。
+# 区别是「原版军饷」用当前周期的随行军饷额度推算，因为非发饷日拿不到实际扣款额。
+func estimate_facility_extra_wage(_lm_workers: Array, _mine_workers: Array) -> int:
+    var _facility_count: int = _count_non_prisoner(_lm_workers) + _count_non_prisoner(_mine_workers)
+    if _facility_count <= 0:
+        return 0
+
+    var _team_count: int = WSData.player_data.team.size()
+    var _facility_base_wage: int = 0
+    const _WAGE_FALLBACK_THRESHOLD: int = 3
+    if _team_count > _WAGE_FALLBACK_THRESHOLD:
+        var _per_soldier_wage: float = float(WSData.get_field_wages_interval()) / float(_team_count)
+        _facility_base_wage = int(_per_soldier_wage * float(_facility_count))
+    else:
+        _facility_base_wage = _estimate_facility_wage_by_star(_lm_workers, _mine_workers)
+
+    return int(float(_facility_base_wage) * 1.2)
 
 
 # 估算设施工人基础军饷 (队伍为空时的兜底方案)

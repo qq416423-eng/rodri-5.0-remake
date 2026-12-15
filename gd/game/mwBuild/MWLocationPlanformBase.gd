@@ -25,7 +25,29 @@ func init_button(_location_code: String) -> void :
     var _button_type_list: = WSLocationData.get_button_type_list(_location_code)
     _build_button_type_list.append_array(_button_type_list)
 
+    _mod_insert_shop_card(_build_button_type_list, _location_code)
+
     location_card_list_node.init(_build_button_type_list)
+
+
+# MOD: 货铺——有杂货铺的城才出这张卡，插在「杂货铺」卡后面；找不到杂货铺就放末尾。
+# 没有杂货铺的城不出这张卡。
+func _mod_insert_shop_card(_type_list: Array, _location_code: String) -> void :
+    if not EconomyPriceUtils.has_grocery(_location_code):
+        return
+
+    var _shop_type: String = LocationConstants.CITY_LOCATION_TYPE_ENUM.SHOP
+    if _type_list.has(_shop_type):
+        return
+
+    var _insert_index: int = _type_list.size()
+    for _index in range(_type_list.size()):
+        if _type_list[_index] == LocationConstants.CITY_LOCATION_TYPE_ENUM.GROCERY:
+            _insert_index = _index + 1
+            break
+
+    _type_list.insert(_insert_index, _shop_type)
+
 
 
 

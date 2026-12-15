@@ -393,6 +393,13 @@ static func get_npc_team_name_by_code(_npc_team_code: String) -> String:
     if _name_map.has(_npc_team_code):
         return _name_map[_npc_team_code]
 
+    # 经营支柱 M3: 悬赏队用自己的队伍代码 econ_bounty_<模板队伍代码>__<悬赏 id>，
+    # 队名沿用原版那伙强盗的名字（不是首领英雄的名字）。前缀用字面量，不引用 EconomyBountyConstants，避免循环依赖
+    if _npc_team_code.begins_with("econ_bounty_"):
+        var _template_code: String = _npc_team_code.trim_prefix("econ_bounty_").split("__")[0]
+        if _name_map.has(_template_code):
+            return _name_map[_template_code]
+
     # 尝试通过team_small_type查找team_name
     var _config: Dictionary = VILLAIN_BOSS_CONFIG.get(_npc_team_code, {})
     if _config.has("team_small_type"):

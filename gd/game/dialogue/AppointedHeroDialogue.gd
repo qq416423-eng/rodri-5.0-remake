@@ -8,6 +8,12 @@ var is_in_battle: bool = false
 
 
 func get_current_dialogue_template() -> Dictionary:
+    return _T_ROOT_MENU(true)
+
+
+# 顶层选项。_with_dispatch_blocks 为假时「派遣」不再带那 4 条公共说明：
+# 说明完要回到顶层，而说明的 next 不能再指回带说明的顶层，否则模板会无限递归。
+func _T_ROOT_MENU(_with_dispatch_blocks: bool) -> Dictionary:
     if appointed_hero_uid == "":
         return {}
 
@@ -36,14 +42,16 @@ func get_current_dialogue_template() -> Dictionary:
             "next": _T_LOOT_COLLECTED(), 
         })
 
+    _option_list.append({
+        "otype": OPTION_TYPE_ENUM.TALK, 
+        "oname": "行动指令", 
+        "turn": DialogueConstants.SPEAKER_ENUM.A, 
+        "content": [{"clist": ["我有新的指令给你。"]}], 
+        "next": _T_ACTION_SUB_MENU(), 
+    })
+    # 经营支柱 M7：派遣入口，插在「行动指令」后面
+    _option_list.append(_econ_dispatch_entry_option(_with_dispatch_blocks))
     _option_list.append_array([
-        {
-            "otype": OPTION_TYPE_ENUM.TALK, 
-            "oname": "行动指令", 
-            "turn": DialogueConstants.SPEAKER_ENUM.A, 
-            "content": [{"clist": ["我有新的指令给你。"]}], 
-            "next": _T_ACTION_SUB_MENU(), 
-        }, 
         {
             "otype": OPTION_TYPE_ENUM.TALK, 
             "oname": "兵力调配", 
@@ -660,3 +668,287 @@ func get_battle_chat_vectory() -> String:
         "一切尽在掌握.", 
         "此番胜利, 全赖将士用命.", 
     ].pick_random()
+
+
+# ================================================================ 经营支柱 M7: 派遣（定稿 §3）
+#
+# 对话引擎的坑：DialogueInterface._choose_content_json 遍历一个 step 的 content 数组，
+# 只显示第一条条件成立的项；选项自己的 next 又优先于 content 的 next
+# （DialogueInterface._on_dialogue_option_interface_choose）。所以：
+#   - 连续几段台词一律一段一个 step，用 next 串起来；
+#   - 三个活和「派遣」只把 next 写在 content 项上，靠它「说明完回到顶层」或「进子菜单」。
+# 不能派的 8 条说明按定稿顺序取第一条成立的，文字全在 EconomyDispatchTextConstants 里。
+
+
+# 顶层那一项：本分队没差事是「派遣」，有差事是「差事」
+func _econ_dispatch_entry_option(_with_dispatch_blocks: bool) -> Dictionary:
+    if DialogueCustomUtils.econ_dispatch_is_active(appointed_hero_uid):
+        return {
+            "otype": OPTION_TYPE_ENUM.TALK, 
+            "oname": EconomyDispatchTextConstants.OPTION_BUSY, 
+            "turn": DialogueConstants.SPEAKER_ENUM.A, 
+            "content": [
+                {
+                    "clist": [
+                        DialogueCustomUtils.econ_dispatch_status_text(appointed_hero_uid)
+                    ], 
+                    "next": _T_DISPATCH_BUSY_MENU(), 
+                }
+            ], 
+        }
+    return {
+        "otype": OPTION_TYPE_ENUM.TALK, 
+        "oname": EconomyDispatchTextConstants.OPTION_DISPATCH, 
+        "turn": DialogueConstants.SPEAKER_ENUM.A, 
+        "content": _econ_dispatch_entry_content(_with_dispatch_blocks), 
+    }
+
+
+# 「派遣」这一项要说的：先 4 条公共说明，都成立才说「给你派个活。」并进子菜单
+func _econ_dispatch_entry_content(_with_dispatch_blocks: bool) -> Array:
+    var _content_list: Array = []
+    if _with_dispatch_blocks:
+        _content_list.append(_econ_dispatch_block_item(
+            "econ_dispatch_busy_elsewhere", [appointed_hero_uid], 
+            EconomyDispatchTextConstants.BLOCK_BUSY
+        ))
+        _content_list.append(_econ_dispatch_block_item(
+            "econ_dispatch_in_battle", [appointed_hero_uid], 
+            EconomyDispatchTextConstants.BLOCK_IN_BATTLE
+        ))
+        _content_list.append(_econ_dispatch_block_item(
+            "econ_dispatch_has_temp_soldier", [appointed_hero_uid], 
+            EconomyDispatchTextConstants.BLOCK_TEMP_SOLDIER
+        ))
+        _content_list.append(_econ_dispatch_block_item(
+            "econ_dispatch_too_few_soldiers", [appointed_hero_uid], 
+            EconomyDispatchTextConstants.BLOCK_TOO_FEW
+        ))
+    _content_list.append({
+        "clist": [EconomyDispatchTextConstants.TEXT_DISPATCH], 
+        "next": _T_DISPATCH_SUB_MENU(_with_dispatch_blocks), 
+    })
+    return _content_list
+
+
+# 一条「不能派」的说明；说完回到顶层选项
+func _econ_dispatch_block_item(_func_name: String, _params: Array, _text: String) -> Dictionary:
+    var _custom_choose_func: Dictionary = {"func_name": _func_name}
+    if not _params.is_empty():
+        _custom_choose_func["params"] = _params
+    return {
+        "custom_choose_func": _custom_choose_func, 
+        "clist": [_text], 
+        "next": _T_ROOT_MENU(false), 
+    }
+
+
+# 派遣子菜单：三个活 + 返回
+func _T_DISPATCH_SUB_MENU(_with_blocks: bool = true):
+    return {
+        "step_type": STEP_TYPE_ENUM.OPTION, 
+        "option_content": DialogueConstants.DIALOGUE_NARRATOR.WHAT_ARE_MY_NEXT_STEPS, 
+        "option_list": [
+            {
+                "otype": OPTION_TYPE_ENUM.TALK, 
+                "oname": EconomyDispatchTextConstants.OPTION_ESCORT, 
+                "turn": DialogueConstants.SPEAKER_ENUM.A, 
+                "content": _econ_dispatch_kind_content(
+                    EconomyDispatchConstants.KIND_ESCORT, _with_blocks
+                ), 
+            }, 
+            {
+                "otype": OPTION_TYPE_ENUM.TALK, 
+                "oname": EconomyDispatchTextConstants.OPTION_GUARD, 
+                "turn": DialogueConstants.SPEAKER_ENUM.A, 
+                "content": _econ_dispatch_kind_content(
+                    EconomyDispatchConstants.KIND_GUARD, _with_blocks
+                ), 
+            }, 
+            {
+                "otype": OPTION_TYPE_ENUM.TALK, 
+                "oname": EconomyDispatchTextConstants.OPTION_CLEAR, 
+                "turn": DialogueConstants.SPEAKER_ENUM.A, 
+                "content": _econ_dispatch_kind_content(
+                    EconomyDispatchConstants.KIND_CLEAR, _with_blocks
+                ), 
+            }, 
+            {
+                "otype": OPTION_TYPE_ENUM.LEAVE, 
+                "turn": DialogueConstants.SPEAKER_ENUM.A, 
+                "oname": EconomyDispatchTextConstants.OPTION_BACK, 
+                "content": [{"clist": [EconomyDispatchTextConstants.TEXT_BACK_DISPATCH]}], 
+            }
+        ]
+    }
+
+
+# 一个活要说的：先它自己的说明，都不成立才说那句话并进列表
+# 说明用的是 econ_dispatch_no_* 反向封装（content 的 custom_choose_func 是成立才显示）
+func _econ_dispatch_kind_content(_kind: String, _with_blocks: bool) -> Array:
+    var _content_list: Array = []
+    if _with_blocks:
+        match _kind:
+            EconomyDispatchConstants.KIND_ESCORT:
+                _content_list.append(_econ_dispatch_block_item(
+                    "econ_dispatch_no_license", [], 
+                    EconomyDispatchTextConstants.BLOCK_NO_LICENSE
+                ))
+                _content_list.append(_econ_dispatch_block_item(
+                    "econ_dispatch_no_escort_option", [appointed_hero_uid], 
+                    EconomyDispatchTextConstants.BLOCK_NO_CITY
+                ))
+            EconomyDispatchConstants.KIND_GUARD:
+                _content_list.append(_econ_dispatch_block_item(
+                    "econ_dispatch_no_shop", [], 
+                    EconomyDispatchTextConstants.BLOCK_NO_SHOP
+                ))
+            EconomyDispatchConstants.KIND_CLEAR:
+                _content_list.append(_econ_dispatch_block_item(
+                    "econ_dispatch_raid_closed", [], 
+                    EconomyDispatchTextConstants.BLOCK_RAID_CLOSED
+                ))
+    _content_list.append({
+        "clist": [_econ_dispatch_kind_text(_kind)], 
+        "next": _econ_dispatch_list_step(_kind), 
+    })
+    return _content_list
+
+
+func _econ_dispatch_kind_text(_kind: String) -> String:
+    match _kind:
+        EconomyDispatchConstants.KIND_ESCORT:
+            return EconomyDispatchTextConstants.TEXT_ESCORT
+        EconomyDispatchConstants.KIND_GUARD:
+            # 台词里带每天多少德里，数字从常量取（不写死）
+            return StringUtils.replace(
+                EconomyDispatchTextConstants.TEXT_GUARD,
+                [EconomyDispatchConstants.GUARD_REWARD_PER_DAY]
+            )
+        EconomyDispatchConstants.KIND_CLEAR:
+            return EconomyDispatchTextConstants.TEXT_CLEAR
+    return ""
+
+
+# 选城 / 选店 / 选村那一屏：每项点一下就派出（custom_func），说完回话就结束
+func _econ_dispatch_list_step(_kind: String) -> Dictionary:
+    var _option_list: Array = []
+    for _option in _econ_dispatch_kind_options(_kind):
+        if not (_option is Dictionary):
+            continue
+        var _name: String = str(_option.get("name", ""))
+        var _location_code: String = str(_option.get("location_code", ""))
+        _option_list.append({
+            "otype": OPTION_TYPE_ENUM.TALK, 
+            "oname": str(_option.get("text", "")), 
+            "turn": DialogueConstants.SPEAKER_ENUM.A, 
+            "custom_func": {
+                "func_name": "econ_dispatch_start", 
+                "params": [appointed_hero_uid, _kind, _location_code]
+            }, 
+            "content": [{"clist": [_econ_dispatch_speech(_kind, _name)]}], 
+            "next": _econ_dispatch_reply_step(_kind, _name), 
+        })
+    # 兜底：一个可选的地点都没有时只留「返回」，别给一屏空选项
+    if _option_list.is_empty():
+        _option_list.append({
+            "otype": OPTION_TYPE_ENUM.LEAVE, 
+            "turn": DialogueConstants.SPEAKER_ENUM.A, 
+            "oname": EconomyDispatchTextConstants.OPTION_BACK, 
+            "content": [{"clist": [EconomyDispatchTextConstants.TEXT_BACK_DISPATCH]}], 
+        })
+    return {
+        "step_type": STEP_TYPE_ENUM.OPTION, 
+        "option_content": DialogueConstants.DIALOGUE_NARRATOR.WHAT_ARE_MY_NEXT_STEPS, 
+        "option_list": _option_list
+    }
+
+
+func _econ_dispatch_kind_options(_kind: String) -> Array:
+    match _kind:
+        EconomyDispatchConstants.KIND_ESCORT:
+            return DialogueCustomUtils.econ_dispatch_get_escort_options(appointed_hero_uid)
+        EconomyDispatchConstants.KIND_GUARD:
+            return DialogueCustomUtils.econ_dispatch_get_guard_options(appointed_hero_uid)
+        EconomyDispatchConstants.KIND_CLEAR:
+            return DialogueCustomUtils.econ_dispatch_get_clear_options(appointed_hero_uid)
+    return []
+
+
+# 选中地点时玩家说的那句
+func _econ_dispatch_speech(_kind: String, _name: String) -> String:
+    match _kind:
+        EconomyDispatchConstants.KIND_ESCORT:
+            return StringUtils.replace(EconomyDispatchTextConstants.SPEECH_ESCORT, [_name])
+        EconomyDispatchConstants.KIND_GUARD:
+            return StringUtils.replace(EconomyDispatchTextConstants.SPEECH_GUARD, [_name])
+        EconomyDispatchConstants.KIND_CLEAR:
+            return StringUtils.replace(EconomyDispatchTextConstants.SPEECH_CLEAR, [_name])
+    return ""
+
+
+# 分队长出发后的回话（单独一段，不跟上一段挤在一个 step 里）
+# 派不出去时（清剿比战力不过）改说那句说明：content 的第一条带 custom_choose_func，
+# 成立就显示它、不成立才说回话（照 DialogueInterface._choose_content_json 取第一条成立的）。
+# 那句说明是运行时拼的（带两个战力数字），所以 clist 写占位符，用 str_from_func 填。
+func _econ_dispatch_reply_step(_kind: String, _name: String) -> Dictionary:
+    return {
+        "step_type": STEP_TYPE_ENUM.DIALOG, 
+        "turn": DialogueConstants.SPEAKER_ENUM.B, 
+        "content": [
+            {
+                "clist": ["#{0}"], 
+                "str_from_func": [
+                    {"func_name": "econ_dispatch_fail_text", "params": [appointed_hero_uid]}
+                ], 
+                "custom_choose_func": {
+                    "func_name": "econ_dispatch_has_fail", "params": [appointed_hero_uid]
+                }, 
+            }, 
+            {"clist": [_econ_dispatch_reply(_kind, _name)]}, 
+        ], 
+    }
+
+
+func _econ_dispatch_reply(_kind: String, _name: String) -> String:
+    match _kind:
+        EconomyDispatchConstants.KIND_ESCORT:
+            return StringUtils.replace(EconomyDispatchTextConstants.REPLY_ESCORT, [_name])
+        EconomyDispatchConstants.KIND_GUARD:
+            return StringUtils.replace(EconomyDispatchTextConstants.REPLY_GUARD, [_name])
+        EconomyDispatchConstants.KIND_CLEAR:
+            return StringUtils.replace(EconomyDispatchTextConstants.REPLY_CLEAR, [_name])
+    return ""
+
+
+# 有差事时的「差事」子菜单：取消差事 / 返回
+func _T_DISPATCH_BUSY_MENU():
+    return {
+        "step_type": STEP_TYPE_ENUM.OPTION, 
+        "option_content": DialogueConstants.DIALOGUE_NARRATOR.WHAT_ARE_MY_NEXT_STEPS, 
+        "option_list": [
+            {
+                "otype": OPTION_TYPE_ENUM.TALK, 
+                "oname": EconomyDispatchTextConstants.OPTION_CANCEL, 
+                "turn": DialogueConstants.SPEAKER_ENUM.A, 
+                "custom_func": {
+                    "func_name": "econ_dispatch_cancel", 
+                    "params": [appointed_hero_uid]
+                }, 
+                "content": [{"clist": [EconomyDispatchTextConstants.TEXT_CANCEL]}], 
+                "next": {
+                    "step_type": STEP_TYPE_ENUM.DIALOG, 
+                    "turn": DialogueConstants.SPEAKER_ENUM.B, 
+                    "content": [
+                        {"clist": [EconomyDispatchTextConstants.TEXT_CANCEL_REPLY]}
+                    ], 
+                }, 
+            }, 
+            {
+                "otype": OPTION_TYPE_ENUM.LEAVE, 
+                "turn": DialogueConstants.SPEAKER_ENUM.A, 
+                "oname": EconomyDispatchTextConstants.OPTION_BACK, 
+                "content": [{"clist": [EconomyDispatchTextConstants.TEXT_BACK]}], 
+            }
+        ]
+    }

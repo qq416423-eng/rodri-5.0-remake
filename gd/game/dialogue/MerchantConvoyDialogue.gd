@@ -71,6 +71,18 @@ const MERCHANT_CONVOY_DIALOGUE_0001: = {
                 "大人, 您好, 我们是来自 [#{b_origin_location_name}] 的商人, 请问大人有何贵干?", 
                 "大人, 您好, 我们是来自 [#{b_origin_location_name}] 的商人, 祝您安康.", 
             ]
+        }, 
+        {
+            # 经营支柱 3b: 能托货时先把这趟的明细念出来（选项按钮太窄，放不下这么长一句）
+            "custom_choose_func": {
+                "func_name": "can_consign_from_dialogue"
+            }, 
+            "str_from_func": [
+                {
+                    "func_name": "consign_option_text"
+                }
+            ], 
+            "clist": ["#{0}"]
         }
     ], 
     "next": {
@@ -80,6 +92,103 @@ const MERCHANT_CONVOY_DIALOGUE_0001: = {
         "step_type": STEP_TYPE_ENUM.OPTION, 
         "option_content": DialogueConstants.DIALOGUE_NARRATOR.WHAT_ARE_OUR_NEXT_STEPS, 
         "option_list": [
+
+            {
+                # 经营支柱 3b: 托商队捎货。背包里没货、这队托过了、勒索过的队都不显示这条。
+                # 明细在上一段正文里念出来，这里只留短选项（原句太长会被按钮截成省略号）
+                "custom_choose_func": {
+                    "func_name": "can_consign_from_dialogue"
+                }, 
+                "otype": OPTION_TYPE_ENUM.TALK, 
+                "oname": "托你们捎点货", 
+                "custom_func": {
+                    "func_name": "consign_from_dialogue"
+                }, 
+                "turn": DialogueConstants.SPEAKER_ENUM.B, 
+                "content": [
+                    {
+                        "str_from_func": [
+                            {
+                                "func_name": "consign_result_text"
+                            }
+                        ], 
+                        "clist": ["#{0}"]
+                    }
+                ]
+            }, 
+            {
+                # 经营支柱 第四轮: 直接打听。商队免费，40% 是编的
+                "otype": OPTION_TYPE_ENUM.TALK, 
+                "oname": "直接打听", 
+                "custom_choose_func": {
+                    "func_name": "can_ask_convoy_market"
+                }, 
+                "turn": DialogueConstants.SPEAKER_ENUM.A, 
+                "content": [
+                    {
+                        "clist": [EconomyIntelConstants.MSG_ASK_DIRECT]
+                    }
+                ], 
+                "next": {
+                    "step_type": STEP_TYPE_ENUM.DIALOG, 
+                    "turn": DialogueConstants.SPEAKER_ENUM.B, 
+                    "content": [
+                        {
+                            "str_from_func": [
+                                {
+                                    "func_name": "convoy_market_direct_text"
+                                }
+                            ], 
+                            "clist": ["#{0}"]
+                        }
+                    ]
+                }
+            }, 
+            {
+                # 经营支柱 第四轮: 付费打听。20~80 德里，一定正确
+                "otype": OPTION_TYPE_ENUM.TALK, 
+                "oname": "付费打听", 
+                "custom_choose_func": {
+                    "func_name": "can_ask_convoy_market"
+                }, 
+                "turn": DialogueConstants.SPEAKER_ENUM.A, 
+                "content": [
+                    {
+                        "clist": [EconomyIntelConstants.MSG_ASK_PAID]
+                    }
+                ], 
+                "next": {
+                    "step_type": STEP_TYPE_ENUM.DIALOG, 
+                    "turn": DialogueConstants.SPEAKER_ENUM.B, 
+                    "content": [
+                        {
+                            "str_from_func": [
+                                {
+                                    "func_name": "convoy_market_paid_fee_text"
+                                }
+                            ], 
+                            "clist": ["#{0}"], 
+                            "custom_func": {
+                                "func_name": "convoy_market_paid_pay"
+                            }
+                        }
+                    ], 
+                    "next": {
+                        "step_type": STEP_TYPE_ENUM.DIALOG, 
+                        "turn": DialogueConstants.SPEAKER_ENUM.B, 
+                        "content": [
+                            {
+                                "str_from_func": [
+                                    {
+                                        "func_name": "convoy_market_paid_text"
+                                    }
+                                ], 
+                                "clist": ["#{0}"]
+                            }
+                        ]
+                    }
+                }
+            }, 
 
             {
                 "custom_choose_func": {

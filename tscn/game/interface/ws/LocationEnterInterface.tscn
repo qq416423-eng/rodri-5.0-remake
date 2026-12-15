@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3 uid="uid://dytcepij14ujw"]
+[gd_scene load_steps=10 format=3 uid="uid://dytcepij14ujw"]
 
 [ext_resource type="Script" path="res://gd/game/interface/ws/LocationEnterInterface.gd" id="1"]
 [ext_resource type="PackedScene" uid="uid://nkrbps501mwa" path="res://tscn/game/interface/base/BIBackground0002.tscn" id="2"]
@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" uid="uid://baebc6gddampb" path="res://tscn/game/interface/button/MenuButtonM.tscn" id="6"]
 [ext_resource type="Texture2D" uid="uid://df4sudntb8rl" path="res://resource/icon/build_icon_40.png" id="7"]
 [ext_resource type="PackedScene" uid="uid://ejowu8sh3jlk" path="res://tscn/game/mwBuild/LocationBuildInterface.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://tscn/game/interface/ws/EconomyMarketInterface.tscn" id="9"]
 
 [node name="LocationEnterInterface" type="Control"]
 layout_mode = 3
@@ -104,6 +105,15 @@ offset_right = -576.0
 offset_bottom = 156.0
 icon = ExtResource("7")
 
+[node name="MarketButton" parent="InfoRoot" instance=ExtResource("3")]
+visible = false
+layout_mode = 0
+offset_left = -322.0
+offset_top = 6.0
+offset_right = -256.0
+offset_bottom = 94.0
+show_icon = false
+
 [node name="FullScreenInterfaceRoot" type="Control" parent="."]
 layout_mode = 1
 anchors_preset = 15
@@ -120,3 +130,7 @@ layout_mode = 1
 [connection signal="pressed" from="ButtonRoot/CloseButton" to="." method="_on_close_button_pressed"]
 [connection signal="pressed" from="InfoRoot/BuildButton" to="." method="_on_build_button_pressed"]
 [connection signal="close_page_sign" from="FullScreenInterfaceRoot/LocationBuildInterface" to="." method="_on_location_build_interface_close_page_sign"]
+
+[node name="MarketInterface" parent="." instance=ExtResource("9")]
+visible = false
+layout_mode = 1

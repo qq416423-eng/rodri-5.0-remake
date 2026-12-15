@@ -4,6 +4,7 @@ const INIT_CHARACTER_SKILL_APTITUDE = 20
 
 const INIT_CHARACTER_INFO = {
     "uid": "", 
+    "reputation_value": 0,  # 经营支柱: 开局英雄要有声望字段，否则加声望和读声望会报脚本错误
     "name": "", 
     "base_strength": 30, 
     "base_agile": 30, 

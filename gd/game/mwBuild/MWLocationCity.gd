@@ -133,5 +133,5 @@ func _on_economic_system_one_turn_sign():
             )
 
 
-            GlobalNode.mworld_scene.create_team(
+            TeamUtils.queue_create_team(
                 _team_json)

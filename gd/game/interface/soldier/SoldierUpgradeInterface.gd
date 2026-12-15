@@ -219,6 +219,13 @@ func _upgrade(_count: int):
         if upgrade_simple_json_list.size() == 0:
             break
 
+    # MOD(验证1修复): 升级换了 uid/base_physical，hp_max 变了但士气与人数没变，
+    # 同上必须标脏，否则满血队伍的 hp_percent 卡在 100、医疗段永远早退。
+    if upgrade_num > 0:
+        var _player_team_node = WSData.get_player_team_node()
+        if _player_team_node != null:
+            _player_team_node.mark_team_info_dirty()
+
     if _cost > 0:
 
         self._update_remain_num(true)

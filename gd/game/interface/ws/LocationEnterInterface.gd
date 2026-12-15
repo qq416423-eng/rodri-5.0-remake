@@ -7,11 +7,168 @@ class_name LocationEnterInterface extends Control
 @onready var build_button_node: CommonButton = $InfoRoot / BuildButton
 @onready var location_build_summary_list_node: LocationBuildSummaryList = $InfoRoot / LocationBuildSummaryList
 
+# 经营支柱 M2: 行情按钮和行情面板
+@onready var market_button_node: CommonButton = $InfoRoot / MarketButton
+@onready var market_interface_node: EconomyMarketInterface = $MarketInterface
+
 # === MOD: 右侧镜像建造按钮（与左侧建造按钮完全相同，水平镜像到右侧同等位置）===
 var build_button_right_node: CommonButton = null
 
+# === 经营支柱 M3: 布告栏入口（按钮在关闭按钮左边，点开是布告栏界面）===
+var bounty_button_node: CommonButton = null
+var bounty_board_interface_node: EconomyBountyBoardInterface = null
+
+# === 经营支柱 第四轮: 匀粮按钮（只在村庄显示，摆在布告栏按钮正上方）===
+var gift_button_node: CommonButton = null
+
+# === 经营支柱 第九轮: 货铺卡 → 独立的货铺界面（挂法照布告栏界面那套）===
+var shop_interface_node: EconomyShopInterface = null
+
 func _ready() -> void:
     _mod_setup_right_build_button()
+    _econ_setup_market_button()
+    _econ_setup_bounty_board()
+    _econ_setup_gift_button()
+    _econ_setup_shop_interface()
+
+
+# 布告栏按钮和界面只建一次。按钮用项目已有的按钮场景，图标用已有的酒馆图标
+func _econ_setup_bounty_board() -> void:
+    if bounty_button_node == null:
+        var _button_scene = load("res://tscn/game/interface/button/MenuButtonM.tscn")
+        if _button_scene != null:
+            bounty_button_node = _button_scene.instantiate() as CommonButton
+            bounty_button_node.name = "BountyBoardButton"
+            bounty_button_node.icon = load("res://resource/icon/locationButtonIcon/tavern_icon.png")
+            bounty_button_node.content = EconomyBountyTextConstants.BTN_BOARD
+            # 放在关闭按钮左边，位置见 _econ_place_bounty_button
+            bounty_button_node.size = Vector2(88, 108)
+            # ButtonRoot 画在城市图片（PlatformRoot）下面，按钮放在关闭按钮左边会被图片盖住，
+            # 所以挂到 InfoRoot：画在图片上面、全屏界面（布告栏、行情面板）下面
+            $InfoRoot.add_child(bounty_button_node)
+            bounty_button_node.pressed.connect(_on_bounty_button_pressed)
+            # 位置等布局算完再摆
+            _econ_place_bounty_button.call_deferred()
+            # 这个按钮场景默认不显示文字，这里把文字打开并摆到按钮正上方
+            _econ_place_button_label(bounty_button_node)
+    if bounty_board_interface_node == null:
+        var _board_scene = load("res://tscn/game/interface/ws/EconomyBountyBoardInterface.tscn")
+        if _board_scene != null:
+            bounty_board_interface_node = _board_scene.instantiate()
+            bounty_board_interface_node.hide()
+            $FullScreenInterfaceRoot.add_child(bounty_board_interface_node)
+            bounty_board_interface_node.close_sign.connect(_on_bounty_board_close_sign)
+
+# 布告栏按钮摆在右下角原版按钮的上面。位置按原版按钮的实际位置算，界面布局变了也不用改数字。
+# （原来摆在关闭按钮左边，正好被原版的队伍菜单按钮压住，实拍只露出「布告栏」三个字）
+func _econ_place_bounty_button() -> void:
+    if bounty_button_node == null or not bounty_button_node.is_inside_tree():
+        return
+    var _close_button: Control = $ButtonRoot / CloseButton
+    var _info_root: Control = $InfoRoot
+    var _anchor: Control = _close_button
+    var _mworld: Node = GlobalNode.mworld_scene
+    if _mworld != null:
+        var _team_button: Control = _mworld.get_node_or_null(
+            "CanvasLayer/ButtonRoot/RBSpace/HBoxContainer/TeamMenuButton"
+        ) as Control
+        if _team_button != null and _team_button.is_visible_in_tree():
+            _anchor = _team_button
+    var _rect: Rect2 = _anchor.get_global_rect()
+    var _target: Vector2 = Vector2(_rect.position.x, _rect.position.y - bounty_button_node.size.y - 8.0)
+    bounty_button_node.position = _info_root.get_global_transform().affine_inverse() * _target
+
+
+func _on_bounty_button_pressed() -> void:
+    if bounty_board_interface_node == null or location_code == "":
+        return
+    bounty_board_interface_node.init(location_code)
+    bounty_board_interface_node.show()
+
+func _on_bounty_board_close_sign() -> void:
+    pass
+
+
+# 经营支柱 第四轮: 匀粮按钮。挂法、图标来源、父节点都照布告栏按钮那套，
+# 摆在布告栏按钮正上方同一列（位置见 _econ_place_gift_button）
+func _econ_setup_gift_button() -> void:
+    if gift_button_node != null:
+        return
+    var _button_scene = load("res://tscn/game/interface/button/MenuButtonM.tscn")
+    if _button_scene == null:
+        return
+    gift_button_node = _button_scene.instantiate() as CommonButton
+    gift_button_node.name = "VillageGiftButton"
+    gift_button_node.icon = load("res://resource/icon/locationButtonIcon/grocery_icon.png")
+    gift_button_node.content = EconomyDistressConstants.BTN_GIFT
+    gift_button_node.size = Vector2(88, 108)
+    # 和布告栏按钮同一个父节点：画在城市图片上面、全屏界面下面
+    $InfoRoot.add_child(gift_button_node)
+    gift_button_node.pressed.connect(_on_gift_button_pressed)
+    # 默认藏着，只有据点界面开在村庄上时才显示
+    gift_button_node.hide()
+    _econ_place_gift_button.call_deferred()
+    # 这个按钮场景默认不显示文字，这里把文字打开并摆到按钮正上方
+    _econ_place_button_label(gift_button_node)
+
+
+# 菜单按钮（MenuButtonM）的文字：按钮贴图从 -8 开始画，默认位置会压在贴图顶边上，
+# 下半截字就看不清了。这里统一摆到按钮正上方：整行在贴图上沿之上、水平居中。
+func _econ_place_button_label(_button: CommonButton) -> void :
+    if _button == null or _button.name_node == null:
+        return
+    var _label: Label = _button.name_node
+    _label.show()
+    _label.position = Vector2(-8.0, -34.0)
+    _label.size = Vector2(88.0, 24.0)
+
+
+# 匀粮按钮摆在布告栏按钮正上方：先让布告栏按钮按原版按钮算出位置，再往上错一格
+func _econ_place_gift_button() -> void:
+    if gift_button_node == null or not gift_button_node.is_inside_tree():
+        return
+    if bounty_button_node == null:
+        return
+    # 布告栏按钮的位置要现算（界面布局可能变了），算完才有它上面的空位
+    _econ_place_bounty_button()
+    # 中间多留 30 像素：布告栏按钮的文字在它正上方（见 _econ_place_button_label），不能被匀粮按钮压住
+    gift_button_node.position = bounty_button_node.position \
+        - Vector2(0.0, gift_button_node.size.y + 38.0)
+
+
+func _on_gift_button_pressed() -> void:
+    if location_code == "":
+        return
+    EconomyDistressUtils.give_gift(location_code)
+
+
+# 经营支柱 第九轮: 货铺界面只建一次，挂在 FullScreenInterfaceRoot 上（照布告栏界面那套）
+func _econ_setup_shop_interface() -> void:
+    if shop_interface_node != null:
+        return
+    var _shop_scene = load("res://tscn/game/interface/ws/EconomyShopInterface.tscn")
+    if _shop_scene == null:
+        return
+    shop_interface_node = _shop_scene.instantiate()
+    shop_interface_node.hide()
+    $FullScreenInterfaceRoot.add_child(shop_interface_node)
+    shop_interface_node.close_sign.connect(_on_shop_interface_close_sign)
+
+
+# 货铺界面关了：把地点卡恢复出来（关面板时卡已经被 hide_button 收走了）
+func _on_shop_interface_close_sign() -> void:
+    if CommonUtils.is_not_null(current_node):
+        current_node.show_button()
+
+
+# 经营支柱 M2: 行情按钮（文字从常量来）和行情面板
+func _econ_setup_market_button() -> void:
+    CommonUtils.set_text(market_button_node.name_node, EconomyTextConstants.BTN_MARKET)
+    market_button_node.name_node.visible = true
+    market_button_node.name_node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    market_button_node.custom_pressed.connect(_on_market_button_custom_pressed)
+    market_interface_node.close_sign.connect(_on_market_interface_close_sign)
+
 
 func _mod_setup_right_build_button() -> void:
     if build_button_right_node != null:
@@ -55,6 +212,15 @@ func init(_location_node: MWLocationBase):
         build_button_right_node.hide()
     location_code = _location_node.get_location_code()
 
+    # 经营支柱 M2: 有杂货铺的据点才显示行情按钮
+    market_interface_node.hide()
+    market_button_node.visible = EconomyPriceUtils.has_grocery(location_code)
+
+    # 经营支柱 第四轮: 匀粮按钮只在村庄显示。init() 的入参就是当前据点
+    # （MWorldScene 传的是 choose_location_node），非村庄的据点整块收起来
+    if gift_button_node != null:
+        gift_button_node.visible = _location_node is MWLocationVillage
+
 
     var _planform_path = LocationUtils.get_planform_node_path(_location_node.scene_file_path)
     var _node = CommonUtils.load(_planform_path)
@@ -83,6 +249,9 @@ func init(_location_node: MWLocationBase):
                 build_button_right_node.hide()
         _refresh_location_build_summary_list()
 
+    # 每次打开据点都重新摆一次布告栏按钮和匀粮按钮（布局可能因为窗口尺寸变了）
+    _econ_place_bounty_button()
+    _econ_place_gift_button()
 func _refresh_location_build_summary_list() -> void :
     location_build_summary_list_node.init(location_code)
 
@@ -96,6 +265,10 @@ func chide():
     _clear_data()
     self.hide()
     location_info_panel_node.hide_emoji_tip()
+    market_interface_node.hide()
+    # 经营支柱 第九轮: 离开据点时货铺界面跟着收起，不留到下一个据点
+    if shop_interface_node != null:
+        shop_interface_node.hide()
 
 func show_button() -> void :
     if self.visible:
@@ -131,12 +304,24 @@ func _on_close_button_pressed():
 
 
 func _on_mw_location_planform_base_enter_city_location(_node: LocationCard):
+    # 经营支柱 第九轮: 「货铺」卡开独立的货铺界面，直接返回，不发信号给 MWorldScene
+    # （MWorldScene 的 match 里没有这张卡，也不能为它改）
+    if _node.get_type() == LocationConstants.CITY_LOCATION_TYPE_ENUM.SHOP:
+        _hide_info()
+        if shop_interface_node != null and location_code != "":
+            shop_interface_node.open(location_code)
+        elif CommonUtils.is_not_null(current_node):
+            # 界面没建起来（场景没加载成功）时不能把卡一直收着，把卡放回来
+            current_node.show_button()
+        return
+
     if _node.get_type() != LocationConstants.CITY_LOCATION_TYPE_ENUM.HOTEL:
         _hide_info()
 
     emit_signal("enter_city_location", _node)
 
 func _on_build_button_pressed() -> void :
+    market_interface_node.hide()
     GlobalTempData.mod_prison_build_mode = false
     location_build_interface_node.show()
     location_build_interface_node.init(location_code)
@@ -144,6 +329,7 @@ func _on_build_button_pressed() -> void :
 
 # MOD: 监狱建造按钮——只显示监狱类建筑
 func _on_prison_build_button_pressed() -> void :
+    market_interface_node.hide()
     GlobalTempData.mod_prison_build_mode = true
     location_build_interface_node.show()
     location_build_interface_node.init(location_code)
@@ -156,3 +342,12 @@ func _on_location_build_interface_close_page_sign() -> void :
     current_node.init_button(location_code)
     _show_info_and_card()
     _refresh_location_build_summary_list()
+
+
+# 经营支柱 M2: 打开行情面板
+func _on_market_button_custom_pressed() -> void:
+    market_interface_node.open(location_code)
+
+
+func _on_market_interface_close_sign() -> void:
+    pass

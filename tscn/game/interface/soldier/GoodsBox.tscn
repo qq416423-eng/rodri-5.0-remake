@@ -24,6 +24,7 @@
 [ext_resource type="Texture2D" uid="uid://8drkoox5n4m5" path="res://resource/button/to_right_button_f.png" id="22"]
 [ext_resource type="Texture2D" uid="uid://blntjhxd4owfl" path="res://resource/icon/smallIcon/to_right_icon_16.png" id="23"]
 [ext_resource type="Texture2D" uid="uid://cb8rnyt7smax3" path="res://resource/icon/smallIcon/lock_icon_20.png" id="24"]
+[ext_resource type="Theme" path="res://tres/fontTheme/font_2.tres" id="25"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_0qiep"]
 texture = ExtResource("3")
@@ -340,6 +341,7 @@ _data = {
 "new_tag": SubResource("Animation_dueis")
 }
 
+
 [node name="GoodsBox" type="Control"]
 custom_minimum_size = Vector2(188, 72)
 layout_mode = 3
@@ -539,6 +541,41 @@ position = Vector2(188, 0)
 libraries = {
 "": SubResource("AnimationLibrary_pg8ih")
 }
+
+
+[node name="MarketMark" type="Control" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 58.0
+offset_bottom = 22.0
+mouse_filter = 2
+
+[node name="Background" type="ColorRect" parent="MarketMark"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0.62)
+
+[node name="Arrow" type="Polygon2D" parent="MarketMark"]
+position = Vector2(4, 6)
+color = Color(0.25, 0.74, 0.25, 1)
+polygon = PackedVector2Array(4, 0, 8, 8, 0, 8)
+
+[node name="Text" type="Label" parent="MarketMark"]
+layout_mode = 0
+offset_left = 14.0
+offset_right = 56.0
+offset_bottom = 20.0
+theme = ExtResource("25")
+theme_override_font_sizes/font_size = 12
+text = "特产"
+vertical_alignment = 1
 
 [connection signal="b_pressed" from="Button" to="." method="_on_button_b_pressed"]
 [connection signal="custom_pressed" from="ExchangeButton" to="." method="_on_exchange_button_custom_pressed"]

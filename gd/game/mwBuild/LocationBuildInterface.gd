@@ -77,6 +77,8 @@ func _on_build_confirm_box_confirm() -> void :
 
     var success = WSData.update_money( - build_spend_money, true)
     if success:
+        # 经营支柱: 记一笔建设支出（只记账，不改钱）
+        EconomyUtils.record_spend(build_spend_money, EconomyConstants.CATEGORY_BUILD)
         build_info_interface_node.build()
 
 
@@ -144,6 +146,9 @@ func _on_destory_confirm_box_confirm() -> void :
 
     WSData.update_money(build_destory_money, false)
 
+    # 经营支柱: 记一笔建设退款（只记账，不改钱）
+    EconomyUtils.record_income(build_destory_money, EconomyConstants.CATEGORY_BUILD_REFUND)
+
     GlobalMessageInterface.add_message(
         MessageConstants.MESSAGE_ENUM.DESTORY_BUILD_SUCCESS, 
         [build_destory_money]
@@ -177,6 +182,9 @@ func _on_upgrade_confirm_box_confirm() -> void :
 
     var success: bool = WSData.update_money( - build_upgrade_interface_node.get_build_upgrade_money(), false)
     if success:
+        # 经营支柱: 记一笔建设支出（升级）
+        EconomyUtils.record_spend(build_upgrade_interface_node.get_build_upgrade_money(), EconomyConstants.CATEGORY_BUILD)
+
 
         WSLocationData.build_upgrade(
             location_code, build_slot_list_interface_node.get_current_slot_code(), 
@@ -231,6 +239,9 @@ func _on_cancel_upgrade_confirm_box_confirm() -> void :
 
 
     WSData.update_money(cancel_upgrade_refund_money, false)
+
+    # 经营支柱: 记一笔建设退款（取消升级）
+    EconomyUtils.record_income(cancel_upgrade_refund_money, EconomyConstants.CATEGORY_BUILD_REFUND)
 
     GlobalMessageInterface.add_message(
         MessageConstants.MESSAGE_ENUM.BUILD_CANCEL_UPGRADE_SUCCESS, 

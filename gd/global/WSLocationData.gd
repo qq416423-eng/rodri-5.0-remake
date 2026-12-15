@@ -2422,8 +2422,11 @@ func get_belong_country(_location_code: String) -> String:
 func get_belong_country_by_city_data(_location_data: Dictionary) -> String:
     return CommonUtils.get_value(_location_data, "belong_country", WSCountryData.COUNTRY_NAME_ENUM.NONE)
 
+# R3-FIX1: 名字解析不出来时的统一说法，情报层和界面都用这一个，别各写一份
+const UNKNOWN_LOCATION_NAME: String = "未知地点"
+
 func get_location_name(_location_code: String) -> String:
-    var _default_name = "未知地点"
+    var _default_name = UNKNOWN_LOCATION_NAME
     if StringUtils.is_empty(_location_code):
         return _default_name
 
@@ -2431,8 +2434,14 @@ func get_location_name(_location_code: String) -> String:
     var _city_system_data = CITY_SYSTEM_DATA.get(_location_code)
     if _city_system_data != null and _city_system_data.has("name"):
         return _city_system_data.get("name")
-    else:
-        return _default_name
+
+    # R3-FIX1: 岛屿城（MWorldScene._place_island_city() 直接塞进 city_data 的 MWCity0009「斯卡」）
+    # 不在 CITY_SYSTEM_DATA 里，名字只存在 city_data 的 name 字段。
+    # 不兜底这一层，情报里会把它念成「未知地点」。
+    var _city_data_name: String = str(get_city_data(_location_code).get("name", ""))
+    if StringUtils.is_not_empty(_city_data_name):
+        return _city_data_name
+    return _default_name
 
 
 func save_city_goods(_city_name: String, _location_type_enum: String, _json: Array):

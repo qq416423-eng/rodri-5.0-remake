@@ -73,6 +73,16 @@ func init(
                 "func_type": "",
                 "npc_name": "赌狗",
             })
+    # 经营支柱 M9: 税务官 — 只出现在玩家自己的村庄厅里（税率入口从账本挪到这里）
+    if _location_type_enum == LocationConstants.CITY_LOCATION_TYPE_ENUM.MOD_VILLAGE_HALL:
+        if EconomyTaxUtils.is_player_village(_location_code):
+            npc_info_list.append({
+                "npc_uid": EconomyTaxUtils.NPC_UID_TAX_OFFICER,
+                "func_type": "",
+                "npc_name": EconomyTextConstants.NPC_NAME_TAX_OFFICER,
+                "hide_portrait": true,
+                "mod_tax_location_code": _location_code,
+            })
 
     location_character_card_list_node.init_by_npc_info(npc_info_list)
     var _config: = LocationConstants.get_city_location_type_config(_location_type_enum)

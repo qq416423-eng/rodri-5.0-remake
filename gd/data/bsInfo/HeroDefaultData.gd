@@ -2,7 +2,10 @@
 
 class_name HeroDefaultData
 
-const hero_default_data = {
+# 经营支柱 M8: const → static var。MOD NPC 的立绘只能并进这里
+# （HeroPortrait.gd 在禁改目录，只认 HeroDefaultData.hero_default_data 这个名字），
+# 而 const 字典运行期只读，加不进去。全仓 7 处引用都在函数内读取，行为不变。
+static var hero_default_data: Dictionary = {
     CreateCharacterConstants.PLAYER_HERO_CODE: {
         "dialogue_gd": "PlayerHeroDialogue", 
     }, 
@@ -408,6 +411,12 @@ const hero_default_data = {
         "use_whole": true,
         "whole_pic": "res://resource/portrait/unknow_male.png",
     },
+    # 经营支柱 M9: 税务官 — 村庄厅里的税率入口（卡片上不显示头像，对话用默认头像）
+    "mod_tax_officer": {
+        "use_whole": true,
+        "whole_pic": "res://resource/portrait/unknow_male.png",
+        "dialogue_gd": "ModTaxOfficerDialogue",
+    },
     # 正在坠机的修改 - 多明尼卡教修女NPC
     "minor_hero_0012": {
         "use_whole": true,
@@ -447,6 +456,7 @@ const hero_default_data = {
 }
 
 static func get_skill_max_info(_hero_uid: String) -> Dictionary:
+    ensure_npc_registry_merged()
     if not hero_default_data.has(_hero_uid):
         return {}
 
@@ -457,6 +467,15 @@ static func get_skill_max_info(_hero_uid: String) -> Dictionary:
 
 
 static func get_dialogue_gd_path(_hero_uid: String) -> String:
+    ensure_npc_registry_merged()
+    # 注册表里的 NPC 以注册表为准：对话脚本和英雄名单同一张表，漏登记由 validate() 报出来
+    if ModNpcRegistry.has_npc(_hero_uid):
+        var _npc: Dictionary = ModNpcRegistry.get_npc(_hero_uid)
+        if str(_npc.get("dialogue_mode", "")) == ModNpcRegistry.DIALOGUE_MODE_FILE:
+            return DialogueUtils.get_dialogue_path(str(_npc.get("dialogue_gd", "")))
+        # 内嵌对话的（铁匠、军需）由 MWorldScene 自己拼模板，这里照旧给空
+        return ""
+
     if not hero_default_data.has(_hero_uid):
         return ""
 
@@ -465,3 +484,14 @@ static func get_dialogue_gd_path(_hero_uid: String) -> String:
 
 
     return DialogueUtils.get_dialogue_path(hero_default_data.get(_hero_uid).dialogue_gd)
+
+
+# 注册表只并一次。启动时 reset_hero_dic() 会先调它，立绘那处读的就是并完的表
+static var _npc_registry_merged: bool = false
+
+
+static func ensure_npc_registry_merged() -> void:
+    if _npc_registry_merged:
+        return
+    _npc_registry_merged = true
+    ModNpcRegistry.apply_to_hero_default_data(hero_default_data)

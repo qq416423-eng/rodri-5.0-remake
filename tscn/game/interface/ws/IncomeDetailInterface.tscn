@@ -1,16 +1,17 @@
-[gd_scene load_steps=12 format=3 uid="uid://ccxxi42lg1vu"]
+[gd_scene load_steps=13 format=3 uid="uid://ccxxi42lg1vu"]
 
 [ext_resource type="Script" path="res://gd/game/interface/ws/IncomeDetailInterface.gd" id="1"]
 [ext_resource type="PackedScene" uid="uid://nkrbps501mwa" path="res://tscn/game/interface/base/BIBackground0002.tscn" id="2"]
 [ext_resource type="PackedScene" uid="uid://bing4kt6w2mbc" path="res://tscn/game/interface/base/BIMessageDarkFrame.tscn" id="3"]
 [ext_resource type="PackedScene" uid="uid://ce2i0jutdnyn3" path="res://tscn/baseModule/BaseLabelCommon.tscn" id="4"]
 [ext_resource type="Theme" uid="uid://c626h8dxiy5nq" path="res://tres/fontTheme/font_title.tres" id="5"]
-[ext_resource type="PackedScene" uid="uid://bftu6ed37p57o" path="res://tscn/game/interface/ws/KeyValueItemInfo.tscn" id="6"]
 [ext_resource type="PackedScene" uid="uid://cjjf6pw3hef2v" path="res://tscn/baseModule/Line.tscn" id="7"]
 [ext_resource type="PackedScene" uid="uid://c0txmjmctd6he" path="res://tscn/baseModule/BaseScrollContainer.tscn" id="8"]
 [ext_resource type="PackedScene" uid="uid://dyloiu3nqgh4u" path="res://tscn/game/interface/base/BIMessageFrame.tscn" id="9"]
 [ext_resource type="PackedScene" uid="uid://ce7pj4ogkdixw" path="res://tscn/baseModule/LabelMid.tscn" id="10"]
 [ext_resource type="PackedScene" uid="uid://ckay82s4ysrer" path="res://tscn/baseModule/BorderButtonM.tscn" id="11"]
+[ext_resource type="PackedScene" uid="uid://ka5orx1nhwa3" path="res://tscn/baseModule/BaseButton02.tscn" id="12"]
+[ext_resource type="Theme" uid="uid://lkpvpjnml427" path="res://tres/fontTheme/font_3.tres" id="13"]
 
 [node name="IncomeDetailInterface" type="Control"]
 layout_mode = 3
@@ -35,51 +36,88 @@ layout_mode = 0
 offset_right = 256.0
 offset_bottom = 48.0
 theme = ExtResource("5")
-text = "税收详情"
+text = "经营账本"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="TotalIncomeInfo" parent="Background" instance=ExtResource("6")]
+[node name="ConclusionRoot" type="HBoxContainer" parent="Background"]
 layout_mode = 0
 offset_left = 24.0
-offset_top = 72.0
-offset_right = 388.0
-offset_bottom = 112.0
-key = "待结算税收"
-value = "0"
+offset_top = 80.0
+offset_right = 400.0
+offset_bottom = 118.0
+mouse_filter = 2
+theme = ExtResource("13")
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="ConclusionHead" type="Label" parent="Background/ConclusionRoot"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+vertical_alignment = 1
+text = "这 20 天净赚"
 
 [node name="Line" parent="Background" instance=ExtResource("7")]
 layout_mode = 0
 offset_left = 24.0
-offset_top = 120.0
+offset_top = 124.0
 offset_right = 400.0
-offset_bottom = 124.0
+offset_bottom = 128.0
 
-[node name="BaseScrollContainer" parent="Background" instance=ExtResource("8")]
+[node name="DetailToggle" parent="Background" instance=ExtResource("12")]
+layout_mode = 0
+offset_left = 288.0
+offset_top = 600.0
+offset_right = 400.0
+offset_bottom = 636.0
+text = "明细"
+
+[node name="SummaryRoot" type="VBoxContainer" parent="Background"]
 layout_mode = 0
 offset_left = 24.0
-offset_top = 136.0
-offset_right = 408.0
-offset_bottom = 568.0
+offset_top = 180.0
+offset_right = 400.0
+offset_bottom = 592.0
+mouse_filter = 2
+theme = ExtResource("13")
+theme_override_constants/separation = 10
+alignment = 1
 
-[node name="VBoxContainer" type="VBoxContainer" parent="Background/BaseScrollContainer"]
+[node name="PendingTaxRoot" type="VBoxContainer" parent="Background/SummaryRoot"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="DetailScroll" parent="Background" instance=ExtResource("8")]
+visible = false
+layout_mode = 0
+offset_left = 24.0
+offset_top = 180.0
+offset_right = 408.0
+offset_bottom = 592.0
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Background/DetailScroll"]
 layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 0
 
-[node name="RemarkRoot" parent="Background" instance=ExtResource("9")]
-layout_mode = 0
-offset_left = 24.0
-offset_top = 576.0
-offset_right = 400.0
-offset_bottom = 648.0
+[node name="RemarkRoot" parent="Background/DetailScroll/VBoxContainer" instance=ExtResource("9")]
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+size_flags_horizontal = 3
 
-[node name="Remark" parent="Background/RemarkRoot" instance=ExtResource("10")]
-layout_mode = 0
-offset_left = 8.0
+[node name="Remark" parent="Background/DetailScroll/VBoxContainer/RemarkRoot" instance=ExtResource("10")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
 offset_top = 8.0
-offset_right = 368.0
-offset_bottom = 64.0
+offset_right = -12.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
 theme_override_colors/font_color = Color(0.243137, 0.152941, 0.137255, 1)
 theme_override_constants/line_spacing = 8
 text = ". 每30天结算一次税收
@@ -105,4 +143,5 @@ alignment = 2
 [node name="CloseButton" parent="ButtonRoot" instance=ExtResource("11")]
 layout_mode = 2
 
+[connection signal="custom_pressed" from="Background/DetailToggle" to="." method="_on_detail_toggle_custom_pressed"]
 [connection signal="custom_pressed" from="ButtonRoot/CloseButton" to="." method="_on_close_button_custom_pressed"]

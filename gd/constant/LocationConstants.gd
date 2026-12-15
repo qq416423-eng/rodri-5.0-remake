@@ -19,6 +19,9 @@ const CITY_LOCATION_TYPE_ENUM = {
 
     GROCERY = "Grocery", 
 
+    # MOD: 货铺——玩家自己租的铺子，独立界面。有杂货铺的城才出这张卡
+    SHOP = "Shop", 
+
     ARMOUR = "Armour", 
 
     HORSE = "Horse", 
@@ -77,6 +80,15 @@ const CITY_LOCATION_TYPE_CONFIG = {
         "sell_etype": [WeaponTypeConstants.EQUIPMENT_TYPE_ENUM.FOOD, WeaponTypeConstants.EQUIPMENT_TYPE_ENUM.COMMODITY], 
         "button_style_type": LOCATION_CARD_STYLE_TYPE_ENUM.SHOP
     }, 
+
+    # MOD: 货铺——玩家自己租的铺子，独立界面，不卖杂货铺的货，所以不写 sell_etype
+    CITY_LOCATION_TYPE_ENUM.SHOP: {
+        "icon": "res://resource/icon/locationButtonIcon/exchange_icon.png", 
+        "big_icon": "", 
+        "button_name": "货铺", 
+        "button_style_type": LOCATION_CARD_STYLE_TYPE_ENUM.SPECIAL
+    }, 
+
     "Horse": {
         "icon": "res://resource/icon/locationButtonIcon/horse_shop_icon.png", 
         "big_icon": "res://resource/icon/locationButtonIcon/big/horse_shop_icon.png", 

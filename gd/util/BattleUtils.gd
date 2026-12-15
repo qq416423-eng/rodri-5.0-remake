@@ -39,6 +39,14 @@ static func handle_battle_end(
     _mw_team_node_list: Array, battle_result_enum: String, 
     _ally_relation_gain_after_battle_factor: float = 0.0, 
 ) -> void :
+    # 经营支柱 3b: 战败的队伍里如果有托了货的商队，通知寄售层标成丢货（要在结算前取，结算后队伍节点可能已删）
+    if battle_result_enum == BattleConstants.BATTLE_RESULT_ENUM.DEFEAT:
+        var _econ_defeated_convoy_uids: Array = []
+        for _econ_team_node: MWTeam in _mw_team_node_list:
+            if _econ_team_node != null and is_instance_valid(_econ_team_node) \
+                    and _econ_team_node.get_team_role() == MWTeamConstants.TEAM_ROLE_ENUM.MERCHANT_CONVOY:
+                _econ_defeated_convoy_uids.append(_econ_team_node.get_uid())
+        EconomyConsignUtils.mark_convoy_destroyed(_econ_defeated_convoy_uids)
     for _mw_team_node: MWTeam in _mw_team_node_list:
         _mw_team_node.handle_battle_end(battle_result_enum, _ally_relation_gain_after_battle_factor)
 

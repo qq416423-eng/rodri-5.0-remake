@@ -18,6 +18,9 @@ class_name LocationInfoPanel extends Control
 @onready var background_02_node: TextureRect = $Background02
 @onready var relation_emoji_node: RelationEmoji = $RelationEmoji
 
+# 经营支柱 M2: 本地特产一行
+@onready var specialty_line_node: Label = $InfoRoot / SpecialtyLine
+
 
 
 
@@ -81,6 +84,7 @@ func init_old(_location_info: Dictionary, is_open_economic_system: bool) -> void
 
 func init(_location_info: Dictionary) -> void :
     CommonUtils.set_text(title_node, _location_info.name)
+    _refresh_specialty_line(_location_info.location_code)
 
     population_total_node.show()
     population_working_age_node.show()
@@ -160,3 +164,28 @@ func init(_location_info: Dictionary) -> void :
 
 func hide_emoji_tip() -> void :
     relation_emoji_node.hide_tip()
+
+
+# 经营支柱 M2: 本地特产（便宜）一行。只有有杂货铺的据点才显示。
+func _refresh_specialty_line(_location_code: String) -> void :
+    if not EconomyPriceUtils.has_grocery(_location_code):
+        specialty_line_node.hide()
+        return
+
+    specialty_line_node.show()
+    var _uid_list: Array = EconomyPriceUtils.get_local_specialty_uid_list(_location_code)
+    if _uid_list.is_empty():
+        CommonUtils.set_text(specialty_line_node, EconomyTextConstants.LOCATION_SPECIALTY_NONE)
+        return
+
+    # 名字最多列 4 个，后面写「等 N 种」
+    var _name_list: PackedStringArray = []
+    for _index in range(mini(_uid_list.size(), 4)):
+        _name_list.append(EconomyPriceUtils.get_goods_name(_uid_list[_index]))
+    var _names: String = "、".join(_name_list)
+    if _uid_list.size() > 4:
+        _names += EconomyTextConstants.LOCATION_SPECIALTY_MORE
+    CommonUtils.set_text(
+        specialty_line_node,
+        StringUtils.replace(EconomyTextConstants.LOCATION_SPECIALTY_LINE, [_names, _uid_list.size()])
+    )

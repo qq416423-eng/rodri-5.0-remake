@@ -308,6 +308,44 @@ const MESSAGE_ENUM = {
         "type": MESSAGE_TYPE_ENUM.WARN, 
     }, 
 
+    # 经营支柱 M6: 临时雇佣兵
+    # 经营支柱 2a: 临时雇佣兵（短雇并进原版野生雇佣兵对话）
+    TEMP_HIRE_SIGNED = {
+        "content": "短雇了 {0} 名{1}：定钱 {2} 德里，每 20 天 {3} 德里，{4} 天后到期", 
+        "color": MESSAGE_COLOR_ENUM.SUCCESS, 
+        "type": MESSAGE_TYPE_ENUM.SUCCESS, 
+    }, 
+    TEMP_HIRE_EXPIRE_WARNING = {
+        "content": "临时兵「{0}」还有 {1} 天到期，佣兵队长会来找您说话", 
+        "color": MESSAGE_COLOR_ENUM.DANGER, 
+        "type": MESSAGE_TYPE_ENUM.WARN, 
+    }, 
+    TEMP_HIRE_EXPIRED = {
+        "content": "临时兵「{0}」租期已到，{1} 人离队", 
+        "color": MESSAGE_COLOR_ENUM.COMMON, 
+        "type": MESSAGE_TYPE_ENUM.COMMON, 
+    }, 
+    TEMP_HIRE_DISMISS = {
+        "content": "放走了 {1} 名临时兵「{0}」", 
+        "color": MESSAGE_COLOR_ENUM.COMMON, 
+        "type": MESSAGE_TYPE_ENUM.COMMON, 
+    }, 
+    TEMP_HIRE_RENEWED = {
+        "content": "临时兵「{0}」续了 {1} 天，每 20 天租金 {2} 德里", 
+        "color": MESSAGE_COLOR_ENUM.COMMON, 
+        "type": MESSAGE_TYPE_ENUM.COMMON, 
+    }, 
+    TEMP_HIRE_BUYOUT = {
+        "content": "买断了 {1} 名{0}，花了 {2} 德里", 
+        "color": MESSAGE_COLOR_ENUM.SUCCESS, 
+        "type": MESSAGE_TYPE_ENUM.SUCCESS, 
+    }, 
+    TEMP_HIRE_BET_REFUND = {
+        "content": "「{0}」打赢 3 场，退定钱 {1} 德里", 
+        "color": MESSAGE_COLOR_ENUM.SUCCESS, 
+        "type": MESSAGE_TYPE_ENUM.SUCCESS, 
+    }, 
+
     GARRISON_LIMIT_EXCEEDED = {
         "content": "驻军点人数已达到上限, 转移士兵失败", 
         "color": MESSAGE_COLOR_ENUM.DANGER, 
@@ -344,6 +382,13 @@ const MESSAGE_ENUM = {
         "type": MESSAGE_TYPE_ENUM.SUCCESS, 
     }, 
 
+    # 守则收回: 和玩家自己攻占的「攻占领地」分开，颜色更醒目
+    KING_TAKE_BACK_VILLAGE = {
+        "content": "国王收回了 {0}", 
+        "color": MESSAGE_COLOR_ENUM.IMPORTANT, 
+        "type": MESSAGE_TYPE_ENUM.WARN, 
+    }, 
+
     UNLOCK_UNIT_TREE = {
         "content": "已解锁兵种树: {0}", 
         "color": MESSAGE_COLOR_ENUM.IMPORTANT, 
@@ -364,6 +409,128 @@ const MESSAGE_ENUM = {
         "content": "已结算税收: 德里数 +{0}", 
         "color": MESSAGE_COLOR_ENUM.COMMON, 
         "type": MESSAGE_TYPE_ENUM.SUCCESS, 
+    }, 
+
+
+    # 经营支柱: 发饷前现金不够的预警
+    WAGE_WARNING = {
+        "content": "{0} 天后发军饷, 预计 {1} 德里, 现有 {2} 德里, 还差 {3} 德里", 
+        "color": MESSAGE_COLOR_ENUM.DANGER, 
+        "type": MESSAGE_TYPE_ENUM.WARN, 
+    }, 
+    # 经营支柱 M2: 一趟跑商赚了多少 / 亏了多少
+    TRIP_PROFIT = {
+        "content": "这一趟赚了 {0} 德里", 
+        "color": MESSAGE_COLOR_ENUM.SUCCESS, 
+        "type": MESSAGE_TYPE_ENUM.SUCCESS, 
+    }, 
+    TRIP_LOSS = {
+        "content": "这一趟亏了 {0} 德里", 
+        "color": MESSAGE_COLOR_ENUM.DANGER, 
+        "type": MESSAGE_TYPE_ENUM.WARN, 
+    }, 
+    # 经营支柱 M3: 悬赏榜
+    BOUNTY_ACCEPTED = {
+        "content": "已接下悬赏：击败{0}", 
+        "color": MESSAGE_COLOR_ENUM.SUCCESS, 
+        "type": MESSAGE_TYPE_ENUM.SUCCESS, 
+    }, 
+
+    BOUNTY_COMPLETED = {
+        "content": "悬赏完成：击败{0}，赏金 {1} 德里", 
+        "color": MESSAGE_COLOR_ENUM.SUCCESS, 
+        "type": MESSAGE_TYPE_ENUM.SUCCESS, 
+    }, 
+
+    BOUNTY_EXPIRED = {
+        "content": "悬赏过期：{0} 的悬赏作废", 
+        "color": MESSAGE_COLOR_ENUM.DANGER, 
+        "type": MESSAGE_TYPE_ENUM.WARN, 
+    }, 
+
+    BOUNTY_TARGET_GONE = {
+        "content": "悬赏作废：{0} 已经离开", 
+        "color": MESSAGE_COLOR_ENUM.DANGER, 
+        "type": MESSAGE_TYPE_ENUM.WARN, 
+    }, 
+
+    BOUNTY_REJECT_FULL = {
+        "content": "手头已有 {0} 条悬赏，先打完再来", 
+        "color": MESSAGE_COLOR_ENUM.DANGER, 
+        "type": MESSAGE_TYPE_ENUM.WARN, 
+    }, 
+
+    BOUNTY_REJECT_ALREADY = {
+        "content": "已经有这支队伍的悬赏在进行中", 
+        "color": MESSAGE_COLOR_ENUM.DANGER, 
+        "type": MESSAGE_TYPE_ENUM.WARN, 
+    }, 
+
+    BOUNTY_REJECT_SPAWN = {
+        "content": "目标队伍暂时找不到落脚点，过几天再来看看", 
+        "color": MESSAGE_COLOR_ENUM.DANGER, 
+        "type": MESSAGE_TYPE_ENUM.WARN, 
+    }, 
+
+    # 经营支柱 M4: 行商订单
+    ORDER_ACCEPTED = {
+        "content": "已接单：把 {0} 件{1}运到{2}，押金 {3} 德里", 
+        "color": MESSAGE_COLOR_ENUM.SUCCESS, 
+        "type": MESSAGE_TYPE_ENUM.SUCCESS, 
+    }, 
+
+    ORDER_PROGRESS = {
+        "content": "已卖 {0}/{1} 件{2}", 
+        "color": MESSAGE_COLOR_ENUM.COMMON, 
+        "type": MESSAGE_TYPE_ENUM.COMMON, 
+    }, 
+
+    ORDER_COMPLETED = {
+        "content": "订单完成！赏金 {0} 德里，押金 {1} 德里退回", 
+        "color": MESSAGE_COLOR_ENUM.SUCCESS, 
+        "type": MESSAGE_TYPE_ENUM.SUCCESS, 
+    }, 
+
+    ORDER_EXPIRED = {
+        "content": "订单过期：{0} 件{1}没送到{2}，押金 {3} 德里不退", 
+        "color": MESSAGE_COLOR_ENUM.DANGER, 
+        "type": MESSAGE_TYPE_ENUM.WARN, 
+    }, 
+
+    ORDER_ABANDONED = {
+        "content": "已放弃订单：{0} 件{1}没送到{2}，押金 {3} 德里不退", 
+        "color": MESSAGE_COLOR_ENUM.DANGER, 
+        "type": MESSAGE_TYPE_ENUM.WARN, 
+    }, 
+
+    ORDER_ARRIVED = {
+        "content": "到{0}了：卖 {1} 件{2}，赏金 {3} 德里", 
+        "color": MESSAGE_COLOR_ENUM.COMMON, 
+        "type": MESSAGE_TYPE_ENUM.COMMON, 
+    }, 
+
+    # 接满时不能再接（订单自己的话，不借悬赏的「手头已有 N 条悬赏」）
+    ORDER_REJECT_FULL = {
+        "content": "手头已有 {0} 张订单，送完再来", 
+        "color": MESSAGE_COLOR_ENUM.DANGER, 
+        "type": MESSAGE_TYPE_ENUM.WARN, 
+    }, 
+
+    # 经营支柱 M4 第 4 步: 急单出现。用词沿用原版：德里、布告栏
+    # {0}=缺货城 {1}=由头（办节庆/闹饥荒/打仗） {2}=货名
+    ORDER_URGENT = {
+        "content": "{0}在{1}，急需{2}", 
+        "color": MESSAGE_COLOR_ENUM.IMPORTANT, 
+        "type": MESSAGE_TYPE_ENUM.WARN, 
+    }, 
+
+    # 经营支柱 M4 第 4 步: 急单卡挂在哪座城。急单卡挂在货源城的布告栏上，缺货城是另一座城，
+    # 只说「某城急需」会让人跑错城，所以出单之后再补这一句。用词沿用原版：布告栏
+    # {0}=挂单的城（货源城）
+    ORDER_URGENT_BOARD = {
+        "content": "急单挂在{0}布告栏", 
+        "color": MESSAGE_COLOR_ENUM.IMPORTANT, 
+        "type": MESSAGE_TYPE_ENUM.WARN, 
     }, 
 
     PLAYER_LOCATION_RELATION_VALUE_INCREASE = {
@@ -470,7 +637,82 @@ const MESSAGE_ENUM = {
         "content": "[{0}] 向 [{1}] 宣战",
         "color": MESSAGE_COLOR_ENUM.IMPORTANT,
         "type": MESSAGE_TYPE_ENUM.WARN,
-    }
+    },
+
+    # === 批次3b 新增 ===
+    # 商队寄售结算：{0}=件数 {1}=货名 {2}=城名 {3}=卖了多少 {4}=商队抽走多少
+    CONSIGN_SETTLE = {
+        "content": "{0} 件{1}运到{2}，卖了 {3} 德里，商队抽走 {4}",
+        "color": MESSAGE_COLOR_ENUM.SUCCESS,
+        "type": MESSAGE_TYPE_ENUM.SUCCESS,
+    },
+    # 商队被打掉、托的货丢了：{0}=件数 {1}=货名 {2}=城名
+    CONSIGN_LOST = {
+        "content": "托商队捎的 {0} 件{1}丢了：商队半路被打掉，没运到{2}",
+        "color": MESSAGE_COLOR_ENUM.DANGER,
+        "type": MESSAGE_TYPE_ENUM.WARN,
+    },
+
+    # === 第五轮 M7 派遣新增（定稿 §3 那张表，一字不差）===
+    # {0}=队长名 {1}=押运 / 守店 / 清剿
+    DISPATCH_START = {
+        "content": "{0} 的分队出发{1}了",
+        "color": MESSAGE_COLOR_ENUM.COMMON,
+        "type": MESSAGE_TYPE_ENUM.COMMON,
+    },
+    # {0}=城名 {1}=领到多少德里
+    DISPATCH_ESCORT_DONE = {
+        "content": "押运到{0}，领到 {1} 德里",
+        "color": MESSAGE_COLOR_ENUM.SUCCESS,
+        "type": MESSAGE_TYPE_ENUM.SUCCESS,
+    },
+    # {0}=城名
+    DISPATCH_ESCORT_FAIL = {
+        "content": "期限到，货没押到{0}",
+        "color": MESSAGE_COLOR_ENUM.DANGER,
+        "type": MESSAGE_TYPE_ENUM.WARN,
+    },
+    # {0}=守了几天 {1}=领到多少德里
+    DISPATCH_GUARD_DONE = {
+        "content": "守店 {0} 天，领到 {1} 德里",
+        "color": MESSAGE_COLOR_ENUM.SUCCESS,
+        "type": MESSAGE_TYPE_ENUM.SUCCESS,
+    },
+    # {0}=城名
+    DISPATCH_GUARD_FAIL = {
+        "content": "守店没到{0}，没领到钱",
+        "color": MESSAGE_COLOR_ENUM.DANGER,
+        "type": MESSAGE_TYPE_ENUM.WARN,
+    },
+    # {0}=这一场领到多少德里
+    DISPATCH_CLEAR_WIN = {
+        "content": "清剿打赢一场，领到 {0} 德里",
+        "color": MESSAGE_COLOR_ENUM.SUCCESS,
+        "type": MESSAGE_TYPE_ENUM.SUCCESS,
+    },
+    DISPATCH_CLEAR_FAIL = {
+        "content": "清剿期限到，没打赢",
+        "color": MESSAGE_COLOR_ENUM.DANGER,
+        "type": MESSAGE_TYPE_ENUM.WARN,
+    },
+    # {0}=队长名
+    DISPATCH_ENDED = {
+        "content": "{0} 的差事到此为止",
+        "color": MESSAGE_COLOR_ENUM.COMMON,
+        "type": MESSAGE_TYPE_ENUM.WARN,
+    },
+    # {0}=队长名
+    DISPATCH_LOST = {
+        "content": "{0} 的分队不见了，去找墨言寻人",
+        "color": MESSAGE_COLOR_ENUM.DANGER,
+        "type": MESSAGE_TYPE_ENUM.WARN,
+    },
+    # {0}=本周期上限多少德里
+    DISPATCH_CAP = {
+        "content": "这周期派遣收入已到上限 {0} 德里",
+        "color": MESSAGE_COLOR_ENUM.IMPORTANT,
+        "type": MESSAGE_TYPE_ENUM.WARN,
+    },
 }
 
 
@@ -480,4 +722,12 @@ const MESSAGE_COLOR_ENUM = {
     SUCCESS = CommonConstants.COLOR_ENUM.GREEN, 
     COMMON = CommonConstants.COLOR_ENUM.WHITE, 
     IMPORTANT = CommonConstants.COLOR_ENUM.VIOLET, 
+}
+
+
+# 板上已经有这条悬赏、原版首领自己先刷出来了（accept_bounty 返回 already_on_map）
+const BOUNTY_REJECT_ON_MAP = {
+    "content": "这伙强盗已经自己出现在附近，先去会会他们",
+    "color": MESSAGE_COLOR_ENUM.DANGER,
+    "type": MESSAGE_TYPE_ENUM.WARN,
 }

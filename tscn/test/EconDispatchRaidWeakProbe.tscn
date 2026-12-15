@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://gd/test/EconDispatchRaidProbe.gd" id="1"]
+
+[node name="EconDispatchRaidWeakProbe" type="Node"]
+script = ExtResource("1")
+probe_tag = "最弱分队（5 名最弱的兵 + 1 英雄）"
+squad_soldier_count = 5
+pick_weakest_soldier = true
+days = 20

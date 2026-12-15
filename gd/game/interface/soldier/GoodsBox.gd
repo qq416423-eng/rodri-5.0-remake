@@ -22,6 +22,11 @@ func _ready():
 
 @onready var select_effect_node: NinePatchRect = $SelectEffect
 
+# 经营支柱 M2: 行情标记（本地特产 / 本地紧俏 + 价格涨跌箭头）
+@onready var market_mark_node: Control = $MarketMark
+@onready var market_mark_arrow_node: Polygon2D = $MarketMark / Arrow
+@onready var market_mark_text_node: Label = $MarketMark / Text
+
 @export var is_right: = false
 
 var goods_json = {}
@@ -40,10 +45,14 @@ var allow_equip: = true
 var is_new: = false
 var city_location_type_enum = ""
 
+# 经营支柱 M2: 价格数字原来的颜色（行情标记取消后恢复成这个）
+var _money_value_base_color: Color = Color.WHITE
+
 signal b_pressed(_node)
 signal exchange(_node)
 
 func init(_ritem_json: Dictionary) -> void :
+    _money_value_base_color = money_value_node.modulate
     ritem_json = _ritem_json
     item_json = _ritem_json.item
     goods_json = GoodsUtils.get_json_by_simple_json(_ritem_json.item, null)
@@ -192,3 +201,28 @@ func _on_button_b_pressed():
 
 func _on_exchange_button_custom_pressed() -> void :
     emit_signal("exchange", self)
+
+
+# 经营支柱 M2: 行情标记。_text 为空就隐藏标记，价格数字恢复原来的颜色。
+# _trend: 1 涨（红 ▲），-1 跌（绿 ▼），0 持平（灰横条）。价格数字跟着上色。
+func set_market_mark(_text: String, _color: Color, _trend: int) -> void:
+    if StringUtils.is_empty(_text) or quality_tag_node.visible:
+        market_mark_node.hide()
+        money_value_node.modulate = _money_value_base_color
+        return
+
+    market_mark_node.show()
+    CommonUtils.set_text(market_mark_text_node, _text)
+    market_mark_text_node.modulate = _color
+    market_mark_arrow_node.color = _color
+    market_mark_arrow_node.polygon = get_market_arrow_points(_trend)
+    money_value_node.modulate = _color
+
+
+# 箭头三角形：涨 = 朝上，跌 = 朝下，平 = 横条（8 像素宽）
+static func get_market_arrow_points(_trend: int) -> PackedVector2Array:
+    if _trend > 0:
+        return PackedVector2Array([Vector2(4, 0), Vector2(8, 8), Vector2(0, 8)])
+    if _trend < 0:
+        return PackedVector2Array([Vector2(0, 0), Vector2(8, 0), Vector2(4, 8)])
+    return PackedVector2Array([Vector2(0, 3), Vector2(8, 3), Vector2(8, 5), Vector2(0, 5)])

@@ -51,7 +51,9 @@ func init(_json_list: Array):
     CommonUtils.set_text(count_node2, team_info.nop)
     CommonUtils.set_text(injured_nop_node, "+" + str(team_info.hurt_nop))
     _update_star_info(soldier_prop.star)
+    _update_star_info(soldier_prop.star)
     refresh_group_num()
+    _econ_refresh_temp_tag(_json_list)
 
     if team_info.hurt_nop > 0:
         injured_soldier_count_background_node.show()
@@ -81,6 +83,34 @@ func refresh_group_num():
         formation_box_value_node, 
         "?" if _group_num == -1 else _group_num
     )
+
+# 经营支柱 M6: 这一行士兵里如果有临时兵，在名字右边打「临时」标记。
+# 只加一个文本节点，不改这一行的其它显示，也不改队伍和战斗逻辑。
+func _econ_refresh_temp_tag(_json_list: Array) -> void:
+    var _temp_count: int = EconomyHireUtils.count_temp_soldiers(_json_list)
+    var _tag_node: Label = get_node_or_null("EconTempTag") as Label
+
+    if _temp_count <= 0:
+        if _tag_node != null:
+            _tag_node.hide()
+        return
+
+    if _tag_node == null:
+        _tag_node = Label.new()
+        _tag_node.name = "EconTempTag"
+        _tag_node.position = Vector2(266, 8)
+        _tag_node.size = Vector2(44, 24)
+        _tag_node.add_theme_font_size_override("font_size", 14)
+        _tag_node.add_theme_color_override("font_color", CommonConstants.COLOR_ENUM.YELLOW)
+        _tag_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        add_child(_tag_node)
+
+    # 整行都是临时兵就只写「临时」，混编时写人数
+    if _temp_count >= _json_list.size():
+        _tag_node.text = EconomyHireTextConstants.TAG_TEMP
+    else:
+        _tag_node.text = StringUtils.replace(EconomyHireTextConstants.TAG_TEMP_COUNT, [_temp_count])
+    _tag_node.show()
 
 func cancel():
     button_node.cancel()

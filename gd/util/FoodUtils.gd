@@ -125,8 +125,12 @@ static func replace_food_detail_data(_goods: Array) -> void :
                 continue
 
             var _detail_item_json = null
-            while (_edible_food.detail.size() != _edible_food.count):
-                if _edible_food.detail.size() > _edible_food.count:
+            # 验证2 修复: 原来条件是 detail.size() != count。count < 0 时 size 永远追不上 count，
+            # pop_front 到空后 0 > -1 仍成立，死循环卡死游戏。改成目标条数 max(count, 0)：
+            # count >= 0 时与原来逐字等价，只有 count < 0 的脏数据会直接清空 detail 后退出。
+            var _target_detail_size: int = maxi(_edible_food.count, 0)
+            while (_edible_food.detail.size() != _target_detail_size):
+                if _edible_food.detail.size() > _target_detail_size:
                     _edible_food.detail.pop_front()
                 else:
                     if _detail_item_json == null:

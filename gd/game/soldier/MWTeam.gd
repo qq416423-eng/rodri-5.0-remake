@@ -164,6 +164,9 @@ func init(_json):
 
     self.global_position = _json.position
 
+    # MOD(第十一轮性能): 建队时先让子类确定队伍身份（如玩家队伍），
+    # 避免 init 用默认身份全量重算一遍、_custom_init 再用正确身份重算第二遍。
+    _custom_prepare_team_info()
 
     refresh_team_info(true)
 
@@ -1051,7 +1054,19 @@ func get_morale() -> int:
 
     return team_info.current_morale
 
+# MOD(验证1修复): 队伍数据被外部改过、但改的地方没有自己刷新时的标记。
+# 6 秒定时器在「满血 + 士气没变 + 人数没变」时会跳过全量重算，但 hp_percent 是上次刷新
+# 算出来的缓存值：私卫换装/升级只改 hp_max，不动机动士气与人数，hp_percent 会永远停在 100，
+# 医疗段就一直走满血早退，士兵再也不会回血。凡是直接改士兵数据又不想立刻全量刷新的地方，
+# 必须调用 mark_team_info_dirty()，让下一次定时器照旧全量重算。
+var team_info_dirty: bool = false
+
+func mark_team_info_dirty() -> void :
+    team_info_dirty = true
+
+
 func refresh_team_info(_need_new = true):
+    team_info_dirty = false
     if _need_new:
         team_info = TeamInfo.new(json, is_player)
         _update_team_name(team_info.team_name)
@@ -1183,6 +1198,8 @@ func plus_money(_plus_value: int) -> void :
 
 func plus_food_stock_value(_plus_value: int) -> void :
     json.food_stock_value += _plus_value
+    # MOD(验证1修复): 食物存量影响 base_morale 与移速，改了就要让定时器重算
+    team_info_dirty = true
 
 func plus_additional_location_resource(_plus_json: Dictionary) -> void :
     if not json.has("additional_location_resource"):
@@ -1197,6 +1214,8 @@ func plus_additional_location_resource(_plus_json: Dictionary) -> void :
 func update_morale(_plus_morale: float) -> void :
     if _plus_morale != 0.0:
         json.morale += _plus_morale
+        # MOD(验证1修复): 士气变了但这里是直接写 json，不标脏会被定时器的跳过条件漏掉
+        team_info_dirty = true
 
 
 
@@ -1887,6 +1906,11 @@ func _custom_to_night():
 func _update_info_color(_color: Color):
     CommonUtils.update_color(name_node, _color)
     CommonUtils.update_color(count_node, _color)
+
+
+# MOD(第十一轮性能): 建队全量刷新之前的准备钩子，默认空实现
+func _custom_prepare_team_info() -> void :
+    pass
 
 
 func _custom_init():

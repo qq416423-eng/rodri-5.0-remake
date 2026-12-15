@@ -226,6 +226,11 @@ func add_message_capture_village(_location_code: String) -> void :
     var _location_name = LocationUtils.get_location_name_by_location_code(_location_code)
     add_message(MessageConstants.MESSAGE_ENUM.CAPTURE_VILLAGE, [_location_name])
 
+# MOD: 守则收回村庄消息（国王按守则收回，和玩家自己攻占分开）
+func add_message_king_take_back_village(_location_code: String) -> void :
+    var _location_name = LocationUtils.get_location_name_by_location_code(_location_code)
+    add_message(MessageConstants.MESSAGE_ENUM.KING_TAKE_BACK_VILLAGE, [_location_name])
+
 func add_message_player_return_fief() -> void :
     add_message(MessageConstants.MESSAGE_ENUM.RETURN_FIEF)
 

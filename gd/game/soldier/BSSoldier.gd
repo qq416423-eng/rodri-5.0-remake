@@ -4691,7 +4691,7 @@ const MOD_FEAR_SET_UIDS = ["armour_0105", "helmet_0132", "shoe_0084", "shoulder_
 const MOD_FEAR_WEAPON_UID = "th_blunt_0006"
 
 # BAL: ①征伐骑士只削数值保关系-100 — 恐惧数值削弱(5.0→6.0)：伤害转化 ÷3.5→÷8.75、击杀恐惧 50→20、逃跑恐惧 125→50
-# 注意：关系值保持 5.0 原样（TeamUtils 的 BLACK_MOON_PAPACY 段全场 -100），征伐骑士仍主动攻击玩家
+# 注意：征伐骑士现在对所有队伍完全中立（TeamUtils 的 BLACK_MOON_PAPACY 段返回 0），不会主动追击玩家
 const MOD_FEAR_SET_DAMAGE_DIVISOR: = 8.75
 const MOD_FEAR_SET_KILL_FEAR_ADD: = 20.0
 const MOD_FEAR_SET_FLEE_FEAR_ADD: = 50.0

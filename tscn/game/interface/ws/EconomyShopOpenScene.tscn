@@ -1,0 +1,307 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://gd/game/interface/ws/EconomyShopOpenScene.gd" id="1_script"]
+[ext_resource type="Theme" path="res://tres/fontTheme/font_3.tres" id="2_theme"]
+[ext_resource type="Texture2D" path="res://resource/icon/economy/shop_v2/bg.png" id="3_bg"]
+[ext_resource type="Texture2D" path="res://resource/icon/economy/shop_v2/counter.png" id="4_counter"]
+[ext_resource type="Texture2D" path="res://resource/icon/economy/shop_v2/shelf.png" id="5_shelf"]
+[ext_resource type="Texture2D" path="res://resource/icon/economy/shop/money_chest_closed.png" id="6_chest_closed"]
+[ext_resource type="Texture2D" path="res://resource/icon/economy/shop/money_chest_open.png" id="7_chest_open"]
+[ext_resource type="PackedScene" path="res://tscn/game/interface/ws/RollingNumberLabel.tscn" id="8_rolling"]
+
+[node name="EconomyShopOpenScene" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 600.0
+offset_bottom = 360.0
+mouse_filter = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_script")
+
+[node name="Frame" type="Panel" parent="."]
+layout_mode = 0
+offset_right = 600.0
+offset_bottom = 360.0
+mouse_filter = 2
+
+[node name="Stage" type="Control" parent="."]
+clip_contents = true
+layout_mode = 0
+offset_left = 6.0
+offset_top = 6.0
+offset_right = 594.0
+offset_bottom = 354.0
+mouse_filter = 2
+
+[node name="Bg" type="TextureRect" parent="Stage"]
+texture_filter = 1
+layout_mode = 0
+offset_left = -6.0
+offset_top = -6.0
+offset_right = 594.0
+offset_bottom = 354.0
+mouse_filter = 2
+texture = ExtResource("3_bg")
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Shelf1" type="Control" parent="Stage"]
+clip_contents = true
+layout_mode = 0
+offset_left = 110.0
+offset_top = 60.0
+offset_right = 206.0
+offset_bottom = 172.0
+mouse_filter = 2
+
+[node name="Img" type="TextureRect" parent="Stage/Shelf1"]
+texture_filter = 1
+layout_mode = 0
+offset_right = 96.0
+offset_bottom = 112.0
+mouse_filter = 2
+texture = ExtResource("5_shelf")
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Shelf2" type="Control" parent="Stage"]
+visible = false
+clip_contents = true
+layout_mode = 0
+offset_left = 206.0
+offset_top = 60.0
+offset_right = 302.0
+offset_bottom = 172.0
+mouse_filter = 2
+
+[node name="Img" type="TextureRect" parent="Stage/Shelf2"]
+texture_filter = 1
+layout_mode = 0
+offset_right = 96.0
+offset_bottom = 112.0
+mouse_filter = 2
+texture = ExtResource("5_shelf")
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Shelf3" type="Control" parent="Stage"]
+visible = false
+clip_contents = true
+layout_mode = 0
+offset_left = 302.0
+offset_top = 60.0
+offset_right = 398.0
+offset_bottom = 172.0
+mouse_filter = 2
+
+[node name="Img" type="TextureRect" parent="Stage/Shelf3"]
+texture_filter = 1
+layout_mode = 0
+offset_right = 96.0
+offset_bottom = 112.0
+mouse_filter = 2
+texture = ExtResource("5_shelf")
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Props" type="Control" parent="Stage"]
+layout_mode = 0
+offset_right = 588.0
+offset_bottom = 348.0
+mouse_filter = 2
+
+[node name="Counter" type="TextureRect" parent="Stage"]
+texture_filter = 1
+layout_mode = 0
+offset_left = 0.0
+offset_top = 290.0
+offset_right = 600.0
+offset_bottom = 354.0
+mouse_filter = 2
+texture = ExtResource("4_counter")
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Chest" type="Control" parent="Stage"]
+layout_mode = 0
+offset_left = 452.0
+offset_top = 220.0
+offset_right = 580.0
+offset_bottom = 348.0
+mouse_filter = 2
+
+[node name="Closed" type="TextureRect" parent="Stage/Chest"]
+texture_filter = 1
+layout_mode = 0
+offset_right = 128.0
+offset_bottom = 128.0
+mouse_filter = 2
+texture = ExtResource("6_chest_closed")
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Open" type="TextureRect" parent="Stage/Chest"]
+visible = false
+texture_filter = 1
+layout_mode = 0
+offset_right = 128.0
+offset_bottom = 128.0
+mouse_filter = 2
+texture = ExtResource("7_chest_open")
+expand_mode = 1
+stretch_mode = 0
+
+[node name="Plate" type="Panel" parent="Stage/Chest"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = -38.0
+offset_right = 128.0
+offset_bottom = -6.0
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="Stage/Chest/Plate"]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 4.0
+offset_right = 44.0
+offset_bottom = 28.0
+theme_override_colors/font_color = Color(0.42, 0.3, 0.2, 1)
+theme_override_font_sizes/font_size = 14
+text = "钱箱"
+vertical_alignment = 1
+
+[node name="Number" parent="Stage/Chest/Plate" instance=ExtResource("8_rolling")]
+layout_mode = 0
+offset_left = 42.0
+offset_top = 2.0
+offset_right = 118.0
+offset_bottom = 30.0
+theme_override_colors/font_color = Color(0.28, 0.17, 0.1, 1)
+theme_override_font_sizes/font_size = 20
+text = "0"
+
+[node name="Fx" type="Control" parent="Stage"]
+layout_mode = 0
+offset_right = 588.0
+offset_bottom = 348.0
+mouse_filter = 2
+
+[node name="KeepHud" type="Control" parent="Stage"]
+visible = false
+layout_mode = 0
+offset_left = 10.0
+offset_top = 6.0
+offset_right = 150.0
+offset_bottom = 46.0
+mouse_filter = 2
+
+[node name="Day" type="Label" parent="Stage/KeepHud"]
+layout_mode = 0
+offset_right = 140.0
+offset_bottom = 20.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.95, 0.92, 0.84, 1)
+theme_override_colors/font_outline_color = Color(0.06, 0.05, 0.04, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 15
+text = "第 1 天"
+
+[node name="Bar" type="Control" parent="Stage/KeepHud"]
+layout_mode = 0
+offset_top = 22.0
+offset_right = 120.0
+offset_bottom = 28.0
+mouse_filter = 2
+
+[node name="Back" type="ColorRect" parent="Stage/KeepHud/Bar"]
+layout_mode = 0
+offset_right = 120.0
+offset_bottom = 6.0
+mouse_filter = 2
+color = Color(0.09, 0.07, 0.06, 0.72)
+
+[node name="Fill" type="ColorRect" parent="Stage/KeepHud/Bar"]
+layout_mode = 0
+offset_right = 0.0
+offset_bottom = 6.0
+mouse_filter = 2
+color = Color(0.93, 0.76, 0.36, 1)
+
+[node name="ResultLabel" type="Label" parent="Stage"]
+visible = false
+layout_mode = 0
+offset_left = 12.0
+offset_top = 306.0
+offset_right = 352.0
+offset_bottom = 334.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.93, 0.9, 0.82, 1)
+theme_override_colors/font_outline_color = Color(0.06, 0.05, 0.04, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 18
+vertical_alignment = 1
+
+[node name="CaravanCard" type="PanelContainer" parent="Stage"]
+visible = false
+layout_mode = 0
+offset_left = 6.0
+offset_top = 6.0
+offset_right = 298.0
+offset_bottom = 122.0
+
+[node name="VBox" type="VBoxContainer" parent="Stage/CaravanCard"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Text" type="Label" parent="Stage/CaravanCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.16, 0.12, 1)
+theme_override_font_sizes/font_size = 15
+text = "商人包圆：多卖 2 件，+84 德里，这场不再出贵客"
+autowrap_mode = 2
+
+[node name="Detail" type="Label" parent="Stage/CaravanCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.42, 0.32, 0.24, 1)
+theme_override_font_sizes/font_size = 13
+text = ""
+autowrap_mode = 2
+
+[node name="Buttons" type="HBoxContainer" parent="Stage/CaravanCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 2
+
+[node name="Accept" type="Button" parent="Stage/CaravanCard/VBox/Buttons"]
+custom_minimum_size = Vector2(72, 32)
+layout_mode = 2
+text = "接"
+
+[node name="Reject" type="Button" parent="Stage/CaravanCard/VBox/Buttons"]
+custom_minimum_size = Vector2(72, 32)
+layout_mode = 2
+text = "不接"
+
+[node name="HaggleCard" type="PanelContainer" parent="Stage"]
+visible = false
+layout_mode = 0
+offset_left = 304.0
+offset_top = 30.0
+offset_right = 582.0
+offset_bottom = 126.0
+
+[node name="VBox" type="VBoxContainer" parent="Stage/HaggleCard"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Button" type="Button" parent="Stage/HaggleCard/VBox"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+text = "押价 65% · 羊毛"
+
+[node name="Count" type="Label" parent="Stage/HaggleCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.16, 0.12, 1)
+theme_override_font_sizes/font_size = 14
+text = "2.0 秒"
+horizontal_alignment = 1

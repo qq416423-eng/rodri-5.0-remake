@@ -36,6 +36,9 @@ func save_new() -> void :
 
 func save(_send_message: = false, is_auto_save_message: = false) -> void :
 
+    # 性能(第十轮): 先把排队待建的队伍建完再存档，避免存档少队伍
+    TeamUtils.flush_queued_teams()
+
     # MOD修复：主存档也用原子写入，防止闪退导致存档损坏
     var _save_data: Dictionary = _get_save_data()
     var _file_path: String = _get_save_file_path(current_save_code)

@@ -106,6 +106,20 @@ func load_save_data(_data: Dictionary) -> void :
 
     spawn_trigger_power_value_data = _data.spawn_trigger_power_value_data
 
+    if WSData.mod_migration_flags.get("buxiao_legacy_team_removed", false):
+        _mod_reset_legacy_buxiao_spawn()
+
+# MOD: 旧存档迁移后, 清掉不笑的"已在场"标记和触发值(不笑改为征伐骑士对话获得)
+func _mod_reset_legacy_buxiao_spawn() -> void:
+    var _code: String = NpcTeamConstants.NPC_TEAM_CODE.BUXIAO
+    if not spawn_trigger_power_value_data.has(_code):
+        return
+    var _data = spawn_trigger_power_value_data.get(_code)
+    if not(_data is Dictionary):
+        return
+    _data["current_value"] = 0
+    _data["is_team_exist"] = false
+
 func get_save_data() -> Dictionary:
     return {
         "spawn_trigger_power_value_data": spawn_trigger_power_value_data, 
@@ -133,10 +147,6 @@ func npc_team_die(_npc_team_code: String) -> void :
 
             spawn_trigger_power_value_data.get(_npc_team_code).hero_captured_data[_hero_uid] = _is_captured
 
-    # MOD: 征伐骑士被击败后, 触发不笑(mod_hero_0003)作为可招募中立单人刷新在玩家周围
-    # 防重由 TeamUtils.generate_buxiao_team_if_not_exist 内部处理(已招募/已在场均不重复刷)
-    if _npc_team_code == NpcTeamConstants.NPC_TEAM_CODE.CONQUEST_KNIGHT:
-        TeamUtils.generate_buxiao_team_if_not_exist()
 
 # MOD: 重置指定NPC队伍的"已在场"标记(如招募不笑后清理其刷新状态, 由对话系统在招募完成时调用)
 func clear_npc_team_exist_flag(_npc_team_code: String) -> void:

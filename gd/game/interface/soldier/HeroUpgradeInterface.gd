@@ -129,6 +129,10 @@ func _save():
     for _key in _dif_value_json.keys():
         _hero_json[_key] += _dif_value_json.get(_key)
 
+    # MOD(第十六轮修复): 加点会抬高 hp_max（体力等），队伍信息不重算的话满血队伍会卡在
+    # hp_percent = 100，医疗段一直早退、再也不会回血。
+    WSData.mark_player_team_info_dirty()
+
 func _reload():
     self.init(soldier_prop.simple_json)
 

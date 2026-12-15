@@ -384,6 +384,11 @@ func _on_confirm_pressed() -> void:
 
 	_message_label.text = "分配完成！共分配 " + str(_total_distributed) + " 件装备给 " + str(_guards.size()) + " 名私卫"
 	_message_label.add_theme_color_override("font_color", Color(0.1, 0.4, 0.1))
+	# MOD(验证1修复): 换装只改 hp_max，不动士气与人数。不标脏的话，满血队伍的 hp_percent
+	# 会一直停在 100，6 秒定时器永远跳过重算，医疗段永远满血早退，这些私卫再也不会回血。
+	var _player_team_node = WSData.get_player_team_node()
+	if _player_team_node != null:
+		_player_team_node.mark_team_info_dirty()
 	_refresh_item_list()
 
 

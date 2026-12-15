@@ -1,6 +1,12 @@
 @tool
 class_name MWorldScene extends Node2D
 
+# 性能(第十一轮): 设施工人军饷脚本预加载。原来每天在天亮链里 load() 一次,
+# 第一次要 71~77 毫秒(当天首次解析编译该脚本), 直接压在天亮帧上。
+const MOD_WAGE_SYSTEM_SCRIPT = preload("res://gd/game/mwBuild/specialBuild/ModWageSystem.gd")
+# 军饷结算对象: 只建一次并复用。挂在世界场景节点上, 离开世界随之销毁, 不跨存档残留。
+var _mod_wage_system_obj = null
+
 @onready var team_root_node = $ObjectRoot / TeamRoot
 @onready var common_camera_node = $CommonCamera as CommonCamera
 @onready var team_manage_interface_node = $CanvasLayer / InterfaceRoot / TeamManageInterface
@@ -60,6 +66,8 @@ var mod_prison_interface_node: Control = null
 var mod_mint_interface_node: Control = null
 # MOD: 骰子赌局界面节点
 var mod_dice_gamble_interface_node: Control = null
+# 经营支柱 2a: 进据点时该不该弹「佣兵队长」（到期前 10 天）
+var _econ_captain_talk_contract_id: String = ""
 var _mod_gambler_dialogue_active: bool = false
 # CARD-B: 牌局入口 — 酒馆牌局(二十一点/比大小/炸金花)界面节点与对话活跃标记
 var tavern_card_game_interface_node: Control = null
@@ -1846,6 +1854,11 @@ const MOD_JOIN_COUNTRY_CG_PATH: Dictionary = {
 @onready var game_info_interface_root_node: Control = $CanvasLayer / InterfaceRoot / GameInfoInterfaceRoot
 @onready var player_rel_info_interface_root_node: Control = $CanvasLayer / InterfaceRoot / PlayerRelInfoInterfaceRoot
 
+# 经营支柱 M3 前置: 追踪面板（大地图左上角常驻）和地图目标标记
+var _econ_track_panel_node: Control = null
+var _econ_track_marker_root_node: Node2D = null
+var _econ_price_sign_root_node: Node2D = null
+
 const GAME_INFO_INTERFACE = preload("res://tscn/game/interface/ws/GameInfoInterface.tscn")
 const PLAYER_REL_INFO_INTERFACE = preload("res://tscn/game/interface/ws/PlayerRelInfoInterface.tscn")
 
@@ -2053,6 +2066,10 @@ func init(_world_data: Dictionary = {}) -> void :
 
     var _team_idx = 0
     for _team_data in WSData.other_team_data.values():
+        # MOD: 旧存档里残留的不笑队伍不再生成(不笑改为征伐骑士对话获得)
+        if str(_team_data.get("npc_team_code", "")) == NpcTeamConstants.NPC_TEAM_CODE.BUXIAO:
+            print("[ModMigration] 世界初始化跳过旧“不笑”队伍")
+            continue
         _mod_log("init: creating team #", _team_idx, "uid=", CommonUtils.get_value(_team_data, "uid", "?"))
         _init_mw_team(_team_data)
         _team_idx += 1
@@ -2178,8 +2195,13 @@ func init(_world_data: Dictionary = {}) -> void :
 
     # 延迟执行新地图初始化, 确保NavigationServer和PhysicsServer完全就绪
     # 避免首次加载存档时修改导航多边形或创建碰撞体导致闪退
+    # 经营支柱 M3 前置: 追踪面板和地图标记（只读 economy_data，不接任何玩法）
+    _econ_track_setup()
+    _mod_log("init: econ track setup done")
+
     call_deferred("_setup_new_map")
     _mod_log("init: DEFERRED setup_new_map queued")
+
 
     # MOD: 存档迁移后强制存档 (如清零昙好感), 延迟确保世界完全就绪后再保存
     if WSData.mod_migration_pending_save:
@@ -2192,6 +2214,29 @@ func init(_world_data: Dictionary = {}) -> void :
             add_child(_mod_migration_save_timer)
         _mod_migration_save_timer.start(1.0)
         _mod_log("init: migration save timer started (1s)")
+
+
+# 经营支柱 M3 前置: 建追踪面板和地图标记（只建一次，读档重进时复用）
+# 面板挂在 CanvasLayer/ModuleRoot 下（和 MWTopBox、Tip 同一层），标记挂在世界坐标下
+func _econ_track_setup() -> void:
+    if _econ_track_panel_node == null:
+        var _panel_scene = load("res://tscn/game/interface/ws/EconomyTrackPanel.tscn")
+        if _panel_scene != null:
+            _econ_track_panel_node = _panel_scene.instantiate()
+            _econ_track_panel_node.name = "EconomyTrackPanel"
+            module_root_node.add_child(_econ_track_panel_node)
+    if _econ_track_marker_root_node == null:
+        var _marker_scene = load("res://tscn/game/map/EconomyTrackMarkerRoot.tscn")
+        if _marker_scene != null:
+            _econ_track_marker_root_node = _marker_scene.instantiate()
+            _econ_track_marker_root_node.name = "EconomyTrackMarkerRoot"
+            add_child(_econ_track_marker_root_node)
+    if _econ_price_sign_root_node == null:
+        var _sign_scene = load("res://tscn/game/map/EconomyPriceSignRoot.tscn")
+        if _sign_scene != null:
+            _econ_price_sign_root_node = _sign_scene.instantiate()
+            _econ_price_sign_root_node.name = "EconomyPriceSignRoot"
+            add_child(_econ_price_sign_root_node)
 
 
 # MOD: 存档迁移后的强制存档回调, 确保清零结果与迁移标志被持久化到存档文件
@@ -2650,7 +2695,13 @@ func generate_imperial_union_army_team(_npc_team_code: String) -> bool:
         return false
 
     var _team_json: Dictionary = TeamUtils.generate_villain_boss_team_json(_npc_team_code, _position)
-    create_team(_team_json)
+
+    # 性能(第十一轮): 430 人的队伍建一支要 80~110 毫秒, 两支队都直接建在天亮帧里就是 365 毫秒。
+    # 改成排队建队: 队伍数据当帧生成(与原来同一时刻、同一随机数消耗), 建队交给每帧一支的队列。
+    # 队伍内容/位置/编号/出现条件都不变, 只是晚几帧出现在世界上。
+    TeamUtils.queue_team_factory(func() -> void:
+        create_team(_team_json)
+    )
 
     GlobalMessageInterface.add_message(
         MessageConstants.MESSAGE_ENUM.VILLAIN_BOSS_APPEAR, 
@@ -2726,6 +2777,15 @@ func generate_neutral_nun_team() -> bool:
 func create_lord_team(_team_json: Dictionary) -> void :
     create_team(_team_json)
     WSData.save_lord_data(_team_json.leader_uid, _team_json.uid)
+
+# 性能(第十一轮): 领主复活建队改走排队(每帧建一支)。复活当天可能一次复活 8~9 支,
+# 每支 13~60 毫秒, 叠在天亮帧里就是 113 毫秒的尖峰。
+# 这里把「建队 + 登记 lord_data」整体排进队列, 执行顺序与 create_lord_team 完全一致
+# (先建队再登记 lord_data), 只是晚几帧。复活日期/地点/队伍内容仍由调用方当帧算好。
+func queue_create_lord_team(_team_json: Dictionary) -> void :
+    TeamUtils.queue_team_factory(func() -> void:
+        create_lord_team(_team_json)
+    )
 
 func get_day_light_color() -> Color:
     return mw_clock_and_day_light_controller_node.get_day_light_color()
@@ -2868,6 +2928,10 @@ func _handle_player_battle_end() -> Dictionary:
 
 
     if GlobalTempData.player_battle_result == BattleConstants.BATTLE_RESULT_ENUM.VICTORY:
+        # 经营支柱 M3: 记下被打败的敌方 NPC 队伍代码（悬赏用）。
+        # 要在原有结算之前取：结算后敌方队伍节点可能已经被删
+        var _econ_defeated_npc_team_codes: Array = EconomyBountyUtils.collect_npc_team_codes(_battle_node_dic.enemy)
+
         BattleUtils.handle_battle_end(
             _battle_node_dic.enemy, 
             BattleConstants.BATTLE_RESULT_ENUM.DEFEAT
@@ -2891,6 +2955,11 @@ func _handle_player_battle_end() -> Dictionary:
 
         GlobalTempData.mw_team_node_to_thank = _dialogue_team_node
         GlobalTempData.ally_relation_gain_after_battle_factor = _ally_relation_gain_after_battle_factor
+
+        # 经营支柱 M3: 悬赏结算。接在原有结算（战利品、俘虏）之后，胜负用上面已有的判定，不另算
+        EconomyBountyUtils.on_player_battle_victory(_econ_defeated_npc_team_codes)
+        # 经营支柱 2a: 临时雇佣兵对赌 — 打赢一场记一场，满 3 场退一半定钱
+        EconomyHireUtils.on_player_battle_victory()
     else:
 
         BattleUtils.handle_battle_end(
@@ -2941,10 +3010,12 @@ func _player_reach_point() -> void :
 
 func _player_enter_location(_location_code: String) -> void :
 
+    # 经营支柱 2a: 临时雇佣兵到期前 10 天，佣兵队长主动找你说话（对话在 _player_in_location 里弹）
+    _econ_captain_talk_contract_id = EconomyHireUtils.get_captain_talk_contract_id()
+
     _forbid_operation()
     _hide_button_module_root()
     player_path_line_node.chide()
-
     var _location_data: Dictionary = WSLocationData.get_location_data(_location_code)
 
     var _content = ""
@@ -2969,6 +3040,9 @@ func _player_enter_location(_location_code: String) -> void :
 
     m_world_left_info_area_node.hide_train_and_camping_button()
 
+    # 经营支柱 3a: 到了这座城，核对一下老板娘说过的行情（不符就退钱、发消息）
+    EconomyIntelUtils.on_player_enter_location(_location_code)
+
 func _player_in_location() -> void :
     GlobalMessageInterface.hide_center_message()
 
@@ -2983,11 +3057,14 @@ func _player_in_location() -> void :
 
     choose_location_node.refresh_npc_info()
 
+    # 经营支柱 2a: 进据点后，佣兵队长该说话就说话（有事件对话时让位，下次进据点再问）
+    _econ_maybe_show_captain_talk()
+
 func _player_exit_location_begin(_location_code: String) -> void :
 
 
-
-
+    # 经营支柱 M2: 离开据点时结算一趟行商（满足条件就弹一次小结）
+    EconomyTripUtils.on_player_leave_location(_location_code)
 
     var _location_data: Dictionary = WSLocationData.get_location_data(_location_code)
 
@@ -3650,6 +3727,40 @@ func _on_mod_mint_panel_close() -> void:
     if mod_mint_interface_node:
         mod_mint_interface_node.hide_interface()
 
+
+# ===================== 经营支柱 2a: 佣兵队长（到期前 10 天主动说话） =====================
+
+# 进据点时弹一次队长对话：放人 / 续 20 天 / 按现等级买断。
+# 有事件对话正在放的时候让位，不抢对话界面。
+func _econ_maybe_show_captain_talk() -> void:
+    var _contract_id: String = _econ_captain_talk_contract_id
+    _econ_captain_talk_contract_id = ""
+    if _contract_id == "":
+        return
+    # 审核（2a）：对话界面的显示动画在 0.01 秒后才调 show()，同一帧里 visible 还是 false，
+    # 进据点事件对话会被这里覆盖掉。所以先等两帧再看有没有别的对话占了位置；有就让位，下次进据点再问
+    await get_tree().process_frame
+    await get_tree().process_frame
+    if not is_inside_tree():
+        return
+    if dialogue_interface_node.visible or _mod_dialogue_active:
+        return
+    if EconomyHireUtils.get_contract_by_id(_contract_id).is_empty():
+        return
+
+    EconomyHireUtils.mark_captain_talked(_contract_id)
+    var _template: Dictionary = MercenaryCommonDialogue.get_captain_dialogue_template(_contract_id)
+    var _right_info: Dictionary = {
+        "leader_uid": EconomyHireConstants.CAPTAIN_UID,
+        "leader_name": EconomyHireConstants.CAPTAIN_NAME,
+        "leader_gender": BSSoldierConstants.GENDER_ENUM.MALE,
+    }
+    dialogue_interface_node.cshow()
+    dialogue_interface_node.init(
+        _template,
+        WSData.get_player_team_node().get_dialogue_info(),
+        _right_info
+    )
 
 # ===================== MOD v19: 铸钱厂经营逻辑 =====================
 
@@ -4557,7 +4668,11 @@ func _on_mw_clock_and_day_light_controller_to_day_sign() -> void :
 
 
         var _exp: = SkillUtils.get_exp_by_skill_train(WSData.get_player_team_node().team_info.skill_train, WSData.get_player_team_node().team_info.total)
-        TeamUtils.team_add_exp(WSData.get_player_team_simple_json_list(), _exp, false)
+        # MOD(第十六轮修复): 同 MWTeamPlayer.custom_train_end —— 英雄升级只改 hp_max，
+        # 不标脏会让 6 秒定时器早退，team_info.hp_percent 卡在 100、队伍不回血。
+        # 只在真的有人升级时标脏，不能每天无条件标。
+        if TeamUtils.team_add_exp(WSData.get_player_team_simple_json_list(), _exp, false):
+            WSData.get_player_team_node().mark_team_info_dirty()
         GlobalMessageInterface.add_message(MessageConstants.MESSAGE_ENUM.ACQUIRE_EXP_DAILY_TRAIN, [_exp])
         _refresh_upgrade_soldier_icon()
 
@@ -4603,20 +4718,31 @@ func _on_mw_clock_and_day_light_controller_to_day_sign() -> void :
     var _mod_money_before_wage: int = WSData.get_player_money()
     WSData.maybe_pay_wage()
 
+    # 经营支柱: 记一笔军饷支出（只记账，不改钱）
+    EconomyUtils.record_spend(_mod_money_before_wage - WSData.get_player_money(), EconomyConstants.CATEGORY_WAGE)
+
     # MOD修复: 设施工人军饷必须在 maybe_pay_wage() 之后【立即】结算
     # 原BUG: 此块原位于每日链末尾, 中间的 _handle_player_income()(领地收入, 与军饷同日入账)
     #        和 _mod_mint_daily_settlement()(铸钱厂槽位对齐退款) 会增加金币,
     #        污染"原版军饷=扣款前-扣款后"的推算 → 收入≥军饷时推算≤0, 设施工人直接免军饷
     # 安全调用: load失败或出错不影响后续每日结算
-    var _wage_script_res = load("res://gd/game/mwBuild/specialBuild/ModWageSystem.gd")
+    # 经营支柱: 设施工人军饷的估算值，交给发饷预警用
+    var _mod_facility_wage_estimate: int = 0
+    if _mod_wage_system_obj == null:
+        _mod_wage_system_obj = MOD_WAGE_SYSTEM_SCRIPT.new()
+    var _wage_script_res = MOD_WAGE_SYSTEM_SCRIPT
     if _wage_script_res != null:
-        var _wage_obj = _wage_script_res.new()
+        var _wage_obj = _mod_wage_system_obj
+        _mod_facility_wage_estimate = _wage_obj.estimate_facility_extra_wage(_mod_lumber_mill_workers, _mod_mine_workers)
         var _wage_result: Dictionary = _wage_obj.pay_facility_extra_wage(_mod_money_before_wage, _mod_lumber_mill_workers, _mod_mine_workers)
         if not _wage_result.get("paid", false) and _wage_result.get("reason", "") == "insufficient_money":
             if _mod_lumber_mill_is_available():
                 _mod_lumber_mill_morale = clampf(_mod_lumber_mill_morale - 15.0, 0.0, 100.0)
             if _mod_mine_is_available():
                 _mod_mine_morale = clampf(_mod_mine_morale - 15.0, 0.0, 100.0)
+        if _wage_result.get("paid", false):
+            # 经营支柱: 记一笔设施工人军饷支出（只记账，不改钱）
+            EconomyUtils.record_spend(int(_wage_result.get("extra", 0)), EconomyConstants.CATEGORY_WAGE_FACILITY)
         _wage_obj.show_wage_message(_wage_result)
     else:
         print("[MapMod] WARNING: ModWageSystem.gd 加载失败, 跳过军饷结算")
@@ -4645,6 +4771,26 @@ func _on_mw_clock_and_day_light_controller_to_day_sign() -> void :
     # MOD: 每20天强制将昙传送回原点
     _mod_teleport_chihiro_home_daily()
 
+    # 经营支柱: 每日账本钩子，放在每日链最后（跨周期就结算上一期账，发饷前现金不够就提示）
+    # 放最后是为了让结算时的现金包含当天所有收支，账本净利润才和实际钱的变化对得上
+    # 经营支柱 3b: 商队寄售到期结算（按目的地城当日价，抽三成）。放在账本结算之前，
+    # 寄售收入才记在它所属的那一期
+    # 经营支柱 第五轮: 货铺每日结算（卖货、进货、掌柜工钱），放在寄售结算之前
+    EconomyShopUtils.on_day_pass()
+    EconomyConsignUtils.on_day_pass()
+    EconomyUtils.on_day_pass(_mod_facility_wage_estimate)
+
+    # 经营支柱 M3 前置: 追踪目标过期检查（过了到期日还在进行中的标成已过期）
+    EconomyTrackUtils.on_day_pass()
+
+    # 经营支柱 M3: 悬赏每日检查（过期的、目标队伍已经不在场的悬赏作废）
+    EconomyBountyUtils.on_day_pass()
+
+    # 经营支柱 M6: 临时雇佣兵每日钩子（发饷日记账、到期自动除名、到期前提醒）
+    # 放在发饷之后，不新建 Timer，不自己扣钱
+    EconomyHireUtils.on_day_pass()
+
+    EconomyDispatchUtils.on_day_pass()
 
 func _mod_teleport_chihiro_home_daily() -> void:
     var _current_day: int = int(WSData.system_counter)
@@ -4700,6 +4846,9 @@ func _handle_player_income() -> void :
         return
 
     WSData.update_money(_pending_income_total, false)
+
+    # 经营支柱: 记一笔税收收入（只记账，不改钱）
+    EconomyUtils.record_income(_pending_income_total, EconomyConstants.CATEGORY_TAX)
 
 
     GlobalMessageInterface.add_settlement_income_message(_pending_income_total)
@@ -4958,6 +5107,9 @@ func _on_special_build_interface_interact_with_charactar_sign(_npc_info: Diction
     # MOD: 赌物人不在此处特殊处理 — 走下面的通用分支,
     # 由 HeroDefaultData 登记的 dialogue_gd(ModAppraiserDialogue.gd)自动加载对话
 
+    # 经营支柱 M9: 税务官 — 先记下是哪座村庄，再走下面的通用分支加载对话（ModTaxOfficerDialogue.gd）
+    if _uid == EconomyTaxUtils.NPC_UID_TAX_OFFICER:
+        DialogueCustomUtils.tax_officer_prepare(str(_npc_info.get("mod_tax_location_code", "")))
     # MOD: 铁匠/军需人员 — 内嵌对话模板，不加载外部.gd文件
     if _uid.begins_with("mod_blacksmith_") or _uid == "mod_quartermaster":
         _mod_blacksmith_dialogue_active = true
@@ -6369,7 +6521,7 @@ func _setup_island_forest_slow_zone(_parent_node: Node) -> void:
     # 为每个矩形创建 CollisionShape2D (和山体空气墙完全相同的方法)
     var _count = 0
     for _rect_str in _rects:
-        if _rect_str.strip() == "":
+        if _rect_str.strip_edges() == "":
             continue
         var _parts = _rect_str.split(",")
         if _parts.size() < 4:

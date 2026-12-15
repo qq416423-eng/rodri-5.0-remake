@@ -8,6 +8,8 @@ extends Node
 @onready var click_left_node: AudioStreamPlayer = $SFX / ClickLeft
 @onready var click_right_node: AudioStreamPlayer = $SFX / ClickRight
 @onready var draw_sword_node: AudioStreamPlayer = $SFX / DrawSword
+# 经营支柱: 金币音效
+@onready var coin_0001_node: AudioStreamPlayer = $SFX / Coin0001
 @onready var rain_sfx_node: AudioStreamPlayer = $Environment / RainSFX
 @onready var bg_music_node: AudioStreamPlayer = $MusicRoot / BGMusic
 
@@ -63,6 +65,7 @@ func _ready() -> void :
         SoundConstants.SFX_NAME.CLICK_LEFT: click_left_node, 
         SoundConstants.SFX_NAME.CLICK_RIGHT: click_right_node, 
         SoundConstants.SFX_NAME.DRAW_SWORD: draw_sword_node, 
+        SoundConstants.SFX_NAME.COIN_0001: coin_0001_node, 
     }
 
 func play_sfx(_sfx_name: SoundConstants.SFX_NAME) -> void :

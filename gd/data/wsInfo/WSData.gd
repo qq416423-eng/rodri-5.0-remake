@@ -111,6 +111,9 @@ var mod_duel_host_data: = {}
 # FIX-B: 弩车任务进度存 WSData —— static var 不参与存档序列化，读档后进度归零
 var mod_crossbow_quest_data: = {}
 
+# 经营支柱: 账本等经营数据（见 util/EconomyUtils.gd）。老存档没有这个键，读取时给空字典
+var economy_data: = {}
+
 
 
 
@@ -400,6 +403,8 @@ func add_my_goods(_simple_json_list: Array):
 
 func save_my_goods(_json):
     player_data.goods = _json
+    # MOD(第十六轮修复): 背包重量影响移速，改完要标脏，否则满血队伍这一 tick 早退、移速停在旧值
+    mark_player_team_info_dirty()
 
 
 func add_soldier(_json_list: Array, _new_soldier_morale = null):
@@ -412,6 +417,9 @@ func add_soldier(_json_list: Array, _new_soldier_morale = null):
         _simple_json.erase("is_leader")
 
     player_data.team.append_array(_json_list)
+    # MOD(第十六轮修复): 队伍人数进 TeamInfo（人数/上限/战力都读），定时器的人数比较是 tick 内前后比，
+    # 看不见外部追加，所以这里无条件标脏
+    mark_player_team_info_dirty()
 
     if player_data.morale < _new_soldier_morale:
         pass
@@ -444,6 +452,14 @@ func set_player_team_node(_node):
 func get_player_team_node() -> MWTeam:
     return player_team_node
 
+# MOD(第十六轮修复): 队伍信息漏标脏的统一入口。
+# 6 秒定时器在「hp_percent >= 100 且士气没变且人数没变且没标脏」时会跳过全量重算，
+# 所以凡是直接改 TeamInfo 读的输入（背包、士气、声望、俘虏…）的写入点，写完都要调这里，
+# 让下一次定时器照旧全量重算。玩家队伍节点还没建时安全跳过。
+func mark_player_team_info_dirty() -> void :
+    if is_instance_valid(player_team_node):
+        player_team_node.mark_team_info_dirty()
+
 func get_player_team_info() -> TeamInfo:
     return player_team_node.team_info
 
@@ -466,6 +482,9 @@ func get_system_counter() -> float:
 
 func update_player_morale(_morale: float):
     player_data.morale = _morale
+    # MOD(第十六轮修复): 这里是直接写 morale，绕过了 MWTeam.update_morale 的标脏；
+    # 定时器的「士气没变」比较是 tick 内前后比，看不见外部写入，所以要自己标脏
+    mark_player_team_info_dirty()
 
 
 func register_wild_generate_area(_node_list: Array) -> void :
@@ -619,6 +638,9 @@ func get_save_data() -> Dictionary:
 
         # FIX-B: 弩车任务进度入存档
         "mod_crossbow_quest_data": mod_crossbow_quest_data,
+
+        # 经营支柱: 账本等经营数据
+        "economy_data": economy_data,
     }
 
 
@@ -681,6 +703,13 @@ func load_save_data(_save_json: Dictionary) -> void :
         mod_crossbow_quest_data = _mod_crossbow_data
     else:
         mod_crossbow_quest_data = {}
+
+    # 经营支柱: 读档恢复账本等经营数据（老存档没有这个键时是空字典）
+    var _economy_data = CommonUtils.get_value(_save_json, "economy_data", {})
+    if _economy_data is Dictionary:
+        economy_data = _economy_data
+    else:
+        economy_data = {}
 
 
 
@@ -813,6 +842,34 @@ func _mod_migrate_reset_chihiro_test_relation() -> void:
         print("[ModMigration] 昙好感已清零 (一次性迁移, 修复测试按钮误发问题)")
 
 
+# MOD: 一次性迁移 — 清掉旧存档里残留的不笑队伍
+# 旧版击败征伐骑士后不笑会刷新在玩家周围; 现在改为征伐骑士对话获得, 场上不再有她的队伍
+func _mod_migrate_remove_legacy_buxiao_team() -> void:
+    var _flag_key: String = "buxiao_legacy_team_removed"
+    if mod_migration_flags.get(_flag_key, false):
+        return
+
+    var _remove_keys: Array = []
+    for _team_uid: String in other_team_data.keys():
+        var _team_json = other_team_data.get(_team_uid, {})
+        if not(_team_json is Dictionary):
+            continue
+        var _code: String = str(_team_json.get("npc_team_code", ""))
+        var _small_type: String = str(_team_json.get("team_small_type", ""))
+        var _leader_uid: String = str(_team_json.get("leader_uid", ""))
+        if _code == NpcTeamConstants.NPC_TEAM_CODE.BUXIAO \
+        or _small_type == MWTeamConstants.TEAM_SMALL_TYPE_ENUM.BUXIAO \
+        or _leader_uid == "mod_hero_0003":
+            _remove_keys.append(_team_uid)
+
+    for _team_uid: String in _remove_keys:
+        other_team_data.erase(_team_uid)
+
+    mod_migration_flags[_flag_key] = true
+    mod_migration_pending_save = true
+    print("[ModMigration] 旧存档“不笑”队伍已清理: ", _remove_keys.size())
+
+
 func _repair_save_data():
 
     # 安全修复: 确保player_data是Dictionary, 防止存档损坏导致崩溃
@@ -885,6 +942,16 @@ func _repair_save_data():
             if last_wage_date_counter < 1.0:
                 last_wage_date_counter = 15.0
 
+    # 安全修复: 经营数据缺字段时补默认值（老存档兼容）
+    if not (economy_data is Dictionary):
+        economy_data = {}
+    if not economy_data.has("version"):
+        economy_data["version"] = EconomyConfig.LEDGER_VERSION
+    if not (economy_data.get("accum") is Dictionary):
+        economy_data["accum"] = {}
+    if not (economy_data.get("ledger") is Array):
+        economy_data["ledger"] = []
+
     # 安全修复: other_team_data中无效队伍清理
     var _clean_other_team_keys: Array = []
     for _team_uid: String in other_team_data.keys():
@@ -937,6 +1004,9 @@ func _repair_save_data():
     # MOD: 一次性迁移 — 清零测试按钮误加的昙好感 (只执行一次, 之后用flag持久化)
     _mod_migrate_reset_chihiro_test_relation()
 
+    # MOD: 一次性迁移 — 清掉旧存档里残留的不笑队伍 (不笑改为征伐骑士对话获得)
+    _mod_migrate_remove_legacy_buxiao_team()
+
 
 func _handle_lord_disappear_bug() -> void :
 
@@ -975,6 +1045,8 @@ func delete_goods_count_ge(_count: int) -> void :
         if player_data.goods[_index].count >= _count:
             player_data.goods.remove_at(_index)
 
+    # MOD(第十六轮修复): 这里是就地删 goods、不经过 save_my_goods，重量变了要标脏
+    mark_player_team_info_dirty()
     GlobalMessageInterface.add_message(MessageConstants.MESSAGE_ENUM.DELETE_GOODS_SUCCESS)
 
 
@@ -984,6 +1056,8 @@ func capture_enemy(_simple_json_list: Array) -> void :
         _player_json.capture = []
 
     _player_json.capture.append_array(_simple_json_list)
+    # MOD(第十六轮修复): 俘虏数进 TeamInfo（移速/吃粮都读），这里没走 update_capture 的刷新，要标脏
+    mark_player_team_info_dirty()
 
 
 func surrender_enemy(_simple_json_list: Array) -> void :
@@ -1039,6 +1113,9 @@ func handle_deleted_capture() -> int:
             player_data.capture.remove_at(_index)
             _count += 1
             continue
+    # MOD(第十六轮修复): 真删了俘虏 → 俘虏数进 TeamInfo（移速/吃粮都读），要标脏
+    if _count > 0:
+        mark_player_team_info_dirty()
 
     return _count
 
@@ -1127,10 +1204,16 @@ func handle_prisoner_surrend_and_flee() -> void :
         GlobalMessageInterface.add_message(MessageConstants.MESSAGE_ENUM.NEW_SURRENDER)
 
     if _is_anyone_flee:
+        var _flee_removed_count: = 0
         for _index: int in range(player_data.capture.size() - 1, -1, -1):
             var _simple_json: Dictionary = player_data.capture[_index]
             if CommonUtils.get_value(_simple_json, "is_flee", false):
                 player_data.capture.remove_at(_index)
+                _flee_removed_count += 1
+
+        # MOD(第十六轮修复): 逃跑真删了俘虏 → 俘虏数进 TeamInfo（移速/吃粮都读），要标脏
+        if _flee_removed_count > 0:
+            mark_player_team_info_dirty()
 
         if _flee_soldier_count > 0:
             GlobalMessageInterface.add_captured_soldier_flee_message(_flee_soldier_count)
@@ -1386,7 +1469,9 @@ func handle_lord_revive() -> void :
         var _team_json: Dictionary = TeamUtils.generate_revive_lord_team_json(
             _hero_uid, _revive_location_code
         )
-        GlobalNode.mworld_scene.create_lord_team(_team_json)
+        # 性能(第十一轮): 复活建队改走排队(每帧一支), 只改执行时机。
+        # 复活判定/复活日期/复活地点/队伍数据都在本帧算好, 与原来一致。
+        GlobalNode.mworld_scene.queue_create_lord_team(_team_json)
 
         _revive_success_hero_uid_list.append(_hero_uid)
 
@@ -1404,7 +1489,12 @@ func plus_player_reputation_value(_plus_reputation_value: float) -> void :
 
 
 
-    SoldierUtils.get_player_hero_json().reputation_value += _plus_reputation_value
+    # 经营支柱: 老存档和新开局英雄可能没有 reputation_value，先补 0 再加，否则这里会报脚本错误
+    var _player_hero_json: Dictionary = SoldierUtils.get_player_hero_json()
+    _player_hero_json["reputation_value"] = CommonUtils.get_value(_player_hero_json, "reputation_value", 0) + _plus_reputation_value
+
+    # MOD(第十六轮修复): 声望进 TeamInfo.nop_limit（人数上限），改了要标脏
+    mark_player_team_info_dirty()
 
     if _plus_reputation_value > 1:
 
@@ -1416,7 +1506,8 @@ func get_player_active_nop() -> int:
     return get_player_team_node().get_count()
 
 func get_player_reputation_value_int() -> int:
-    return int(SoldierUtils.get_player_hero_json().reputation_value)
+    # 经营支柱: 缺字段时按 0 读，老存档不报错
+    return int(CommonUtils.get_value(SoldierUtils.get_player_hero_json(), "reputation_value", 0))
 
 func get_player_nop() -> int:
     return get_player_team_node().get_nop()
@@ -1548,8 +1639,9 @@ func refresh_wages() -> void :
 
 
 func refresh_field_wages() -> void :
+    # 经营支柱 M6: 临时兵的军饷不按普通士兵算（他们按合同付费，见 EconomyHireUtils）
     wages_info_interval.field_wages = TeamUtils.get_wages_by_simple_json_list(
-        get_player_team_simple_json_list(), TeamConfig.WAGES_INTERVAL_DAYS
+        EconomyHireUtils.filter_non_temp_soldiers(get_player_team_simple_json_list()), TeamConfig.WAGES_INTERVAL_DAYS
     )
 
 func get_field_wages_interval() -> float:
@@ -1564,6 +1656,8 @@ func get_field_wages_interval() -> float:
                         _total += TeamUtils.get_wages_by_simple_json_list(
                             _node.json.team, TeamConfig.WAGES_INTERVAL_DAYS
                         )
+    # 经营支柱 M6: 临时雇佣兵的费用随军饷一起结算（按合同实时算，人死了就不再算）
+    _total += EconomyHireUtils.get_temp_wages_interval()
     return _total
 
 func get_garrison_wages_interval() -> int:

@@ -557,6 +557,51 @@ static func get_goods_count(goods_json_list: Array, _uid) -> int:
     return 0
 
 
+# R3-FIX3: 这个据点的杂货铺货架上有没有这种货。
+# 货架上没有的货，EconomyPriceUtils.get_location_base_ratio() 会兜底返回 1.0（原价），
+# 那不是真行情。情报推荐、村民推荐、城头价牌都得先过这一关，
+# 否则「没有数据」会被当成「能卖原价」而排到候选第一。
+static func has_goods_on_grocery_shelf(_location_code: String, _goods_uid: String) -> bool:
+    if StringUtils.is_empty(_location_code) or StringUtils.is_empty(_goods_uid):
+        return false
+    var _shelf = WSLocationData.get_city_data(_location_code).get("goods_grocery", [])
+    if not (_shelf is Array):
+        return false
+    for _goods_json in _shelf:
+        if not (_goods_json is Dictionary):
+            continue
+        var _item = _goods_json.get("item", {})
+        if not (_item is Dictionary):
+            continue
+        if str(_item.get("uid", "")) == _goods_uid:
+            return true
+    return false
+
+
+# R3-FIX1: 据点名解析得出来（不是空、不是「未知地点」）的据点才进推荐。
+static func has_resolved_location_name(_location_code: String) -> bool:
+    var _name: String = WSLocationData.get_location_name(_location_code)
+    if StringUtils.is_empty(_name):
+        return false
+    return _name != WSLocationData.UNKNOWN_LOCATION_NAME
+
+
+# R3-FIX3b: 这个据点对这种货有没有「真价格」。
+# EconomyPriceUtils.get_location_base_ratio() 只在「既不在特产表、货架也没有」时才返回默认的 1.0，
+# 那个 1.0 不是行情。所以「有真价格」= 货架上有，或者在特产表里（正数 = 产得多便宜，
+# 负数 = 缺货贵）。卖得贵的城基本都是「紧俏」（负数），它们本来就不上货架，
+# 只看货架会把「哪里卖得贵」整个堵死。
+static func has_real_grocery_price(_location_code: String, _goods_uid: String) -> bool:
+    if StringUtils.is_empty(_location_code) or StringUtils.is_empty(_goods_uid):
+        return false
+    if has_goods_on_grocery_shelf(_location_code, _goods_uid):
+        return true
+    var _specialty = WSLocationData.get_city_data(_location_code).get("specialty_grocery", {})
+    if not (_specialty is Dictionary):
+        return false
+    return _specialty.has(_goods_uid)
+
+
 static func location_data_repair(_city_data: Dictionary) -> void :
     if _city_data.population_total > _city_data.location_size_max:
         _city_data.population_total = _city_data.location_size_max
@@ -691,6 +736,9 @@ static func reset_pending_income(_location_code: String) -> int:
     _location_data.pending_income = 0
     _location_data.settlement_income_pre = 0
 
+    # 经营支柱 M9: 上期幸福度也清掉，新拿到的领地不显示旧箭头
+    _location_data.erase("settlement_happiness_pre")
+
     return _pending_income
 
 
@@ -705,12 +753,9 @@ static func handle_pending_income(_location_code: String) -> void :
 
 static func get_pending_income_daily(_location_data: Dictionary) -> int:
 
-    var _income = int(_location_data.population_total * 0.15)
-    # MOD: 玩家自己领地的村庄每日收入翻倍
-    var _belong_country = get_belong_country_by_city_data(_location_data)
-    if _belong_country == WSCountryData.COUNTRY_NAME_ENUM.PLAYER_FACTION:
-        _income *= 2
-    return _income
+    # 经营支柱 M9: 人口 × 基础值 × 税率系数 × 幸福系数（公式在 EconomyTaxUtils，参数在 EconomyConfig）
+    # 旧的「玩家势力 ×2」已去掉
+    return EconomyTaxUtils.get_income_daily(_location_data)
 
 
 static func reset_pending_income_and_save_pre(_location_code: String) -> int:
@@ -720,6 +765,9 @@ static func reset_pending_income_and_save_pre(_location_code: String) -> int:
         _location_data.pending_income = 0
 
     _location_data.settlement_income_pre = _location_data.pending_income
+
+    # 经营支柱 M9: 记下结算时的幸福度，界面用它显示涨跌箭头
+    _location_data.settlement_happiness_pre = EconomyTaxUtils.get_happiness_level(_location_data)
     _location_data.pending_income = 0
     return _location_data.settlement_income_pre
 

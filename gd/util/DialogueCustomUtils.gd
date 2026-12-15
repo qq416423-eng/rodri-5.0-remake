@@ -314,29 +314,34 @@ static func handle_player_leave_country() -> void :
 
 
 
+# 经营支柱 M8: 受封选村规则
+# 1. 国王自己封地列表里还有村庄（露西安纳照旧从自己的列表里挑），
+#    但已经封给玩家的村庄不再封第二次。
+# 2. 没有：从「本国无主村庄」里挑离国王城最近的一座。
+#    别国的村、有小领主的村、已经是玩家的村，都不进候选。
+# 候选规则本体在 EconomyFiefConstants（受封和买村共用一套），这里只拿结果并落 GlobalTempData。
 static func check_b_king_has_extra_fief() -> bool:
     var _country_code: String = get_b_country_code()
 
     var _king_hero_uid: String = GlobalCountryData.get_king_uid_by_country_code(_country_code)
-
-    var _fief_info: Array = SoldierUtils.get_json_by_hero_uid(_king_hero_uid).fief_info
-
-    if _fief_info.size() <= 1:
-
+    if StringUtils.is_empty(_king_hero_uid):
         return false
 
+    var _own_village_code_list: Array = EconomyFiefConstants.get_king_own_free_village_code_list(
+        _king_hero_uid
+    )
+    if ArrayUtils.is_not_empty(_own_village_code_list):
+        var _extra_fief_code: String = _own_village_code_list.pick_random()
+        GlobalTempData.set_player_prep_fief_code(_extra_fief_code)
+        return true
 
-    var _village_code_list: = []
-    for _fief_code: String in _fief_info:
-        var _location_type: String = LocationUtils.get_location_type(_fief_code)
-        if _location_type == LocationConstants.LOCATION_TYPE_ENUM.VILLAGE:
-            _village_code_list.append(_fief_code)
-
-    if ArrayUtils.is_empty(_village_code_list):
+    var _free_village_code: String = EconomyFiefConstants.get_nearest_free_village_code(
+        _country_code, _king_hero_uid
+    )
+    if StringUtils.is_empty(_free_village_code):
         return false
 
-    var _extra_fief_code: String = _village_code_list.pick_random()
-    GlobalTempData.set_player_prep_fief_code(_extra_fief_code)
+    GlobalTempData.set_player_prep_fief_code(_free_village_code)
 
     return true
 
@@ -357,6 +362,33 @@ static func player_get_fief() -> String:
 static func get_player_prep_fief_name() -> String:
     var _fief_code: String = GlobalTempData.player_prep_fief_code
     return LocationUtils.get_location_name_by_location_code(_fief_code)
+
+# 经营支柱 M8: 买村的副作用入口
+# 对话系统只能调 DialogueCustomUtils 的 static 函数（DialogueUtils / DialogueInterface 里
+# custom_func 一律是 Callable(DialogueCustomUtils, ...)），所以买村从这里转发一次；
+# 逻辑本体在 gd/game/dialogue/ModBuyVillageDialogue.gd，数值和文案在 EconomyFiefConstants.gd。
+const MOD_BUY_VILLAGE_DIALOGUE = preload("res://gd/game/dialogue/ModBuyVillageDialogue.gd")
+
+
+static func mod_buy_village_buy(
+    _location_code: String, _country_code: String, _king_hero_uid: String
+) -> bool:
+    return MOD_BUY_VILLAGE_DIALOGUE.buy_village(_location_code, _country_code, _king_hero_uid)
+
+
+# MOD: 买村成交后国王那句台词 — 买成了才说「归你了」；没买成不说
+static func mod_buy_village_done_text(
+    _location_code: String, _country_code: String
+) -> String:
+    var _bought_code: String = EconomyFiefConstants.get_bought_village_code(_country_code)
+    if _bought_code == _location_code:
+        var _village_name: String = LocationUtils.get_location_name_by_location_code(_location_code)
+        var _price: int = EconomyFiefConstants.get_buy_price(_location_code)
+        return EconomyFiefConstants.MSG_BUY_VILLAGE_DONE.format([_village_name, str(_price)])
+    if StringUtils.is_not_empty(_bought_code):
+        var _bought_name: String = LocationUtils.get_location_name_by_location_code(_bought_code)
+        return EconomyFiefConstants.MSG_BUY_VILLAGE_LIMIT.format([_bought_name])
+    return EconomyFiefConstants.MSG_BUY_VILLAGE_FAILED
 
 
 # MOD: 攻占村庄 — 谁击败守军村庄属于谁，玩家分队击败则属于玩家
@@ -464,7 +496,10 @@ static func _capture_village_to_player_impl(_location_code: String) -> void :
 
 
 # 领主占领村庄的内部实现
-static func _capture_village_to_lord(_location_code: String, _lord_uid: String, _country: String) -> void :
+# _take_back = true 时是「国王按守则收回买下的村」，消息换成「国王收回了 XX 村」
+static func _capture_village_to_lord(
+    _location_code: String, _lord_uid: String, _country: String, _take_back: = false
+) -> void :
     # 从玩家封地列表中移除（如果之前属于玩家）
     var _player_hero_json: Dictionary = SoldierUtils.get_player_hero_json()
     if _player_hero_json.has("fief_info") and _player_hero_json.fief_info.has(_location_code):
@@ -491,8 +526,11 @@ static func _capture_village_to_lord(_location_code: String, _lord_uid: String, 
     LocationUtils.refresh_country_display(_location_code)
     GlobalLocationData.refresh_location_tag(_location_code)
 
-    # 显示攻占消息
-    GlobalMessageInterface.add_message_capture_village(_location_code)
+    # 显示消息: 守则收回走「国王收回了 XX 村」，其他情况还是攻占
+    if _take_back:
+        GlobalMessageInterface.add_message_king_take_back_village(_location_code)
+    else:
+        GlobalMessageInterface.add_message_capture_village(_location_code)
     # MOD: 守军已被击败、村庄被攻占，重置标记
     _spawned_defender_villages.erase(_location_code)
     var _captured_loc_data: Dictionary = LocationUtils.get_location_data(_location_code)
@@ -4322,186 +4360,80 @@ static func _nun_plus_country_locations_relation(_country_code: String, _plus_va
 
 
 # 酒馆物价情报
+#
+# 批次3a-1b: 老板娘说的都是当下的真实价，不再往玩家英雄 json 里塞随机消息。
+# 钱由对话引擎先扣（PLUS_MONEY -100 / -150），这里只记账本、记情报册。
 
-const TAVERN_PRICE_TIP_COST: = 100
-const TAVERN_PRICE_TIP_COOLDOWN_MIN: = 1.0
-const TAVERN_PRICE_TIP_COOLDOWN_MAX: = 4.0
+# 上一次打听的结果（{location_code, commodity_uid, price}），给对话里的回话用
+static var _econ_intel_buy_tip: Dictionary = {}
+static var _econ_intel_sell_tip: Dictionary = {}
 
 
+# 这条选项的显示条件是挂在 content 分支上的（不是选项本身）：DialogueInterface._choose_content()
+# 取第一个条件成立的分支，所以这个函数返回 true 时，玩家看到的是「最近刚打听过消息…过几天再来吧」，
+# 问价那句反而不会出现。也就是说 true = 现在不能问。
+# 不能问 = 背包里没商品，或者没有任何一种商品在别的据点买得更便宜。
 static func tavern_check_price_tip_in_cooldown() -> bool:
-    var _player_json: Dictionary = SoldierUtils.get_player_hero_json()
-    if not _player_json.has("tavern_price_tip_counter"):
-        return false
-    var _elapsed: float = WSData.get_system_counter() - float(_player_json["tavern_price_tip_counter"])
-    var _cooldown_days: float = float(_player_json.get("tavern_price_tip_cooldown_days", TAVERN_PRICE_TIP_COOLDOWN_MIN))
-    return _elapsed < _cooldown_days
-
-
-static func tavern_generate_price_tip() -> void:
-    var _city_list: Array = WSLocationData.get_city_code_list()
-    if _city_list.is_empty():
-        return
-
-    # 排除玩家当前所在城市，避免提供无用的本地情报
-    var _current_location: String = TeamUtils.get_player_team_current_location_code()
-    if StringUtils.is_not_empty(_current_location) and _city_list.has(_current_location):
-        _city_list.erase(_current_location)
-
-    if _city_list.is_empty():
-        return
-
-    var _commodity_uids: Array = [
-        "commodity_0001", "commodity_0002", "commodity_0003", "commodity_0004",
-        "commodity_0005", "commodity_0008", "commodity_0009", "commodity_0010",
-        "commodity_0011", "commodity_0012", "commodity_0013", "commodity_0014",
-        "commodity_0015", "commodity_0016", "commodity_0017",
-    ]
-
-    # 遍历所有城市+商品组合，找到价格波动最大的一条
-    var _best_tip: Dictionary = {}
-    var _best_abs_modifier: int = 0
-
-    for _city_code in _city_list:
-        var _city_data: Dictionary = WSLocationData.get_location_data(_city_code)
-        var _city_name: String = _city_data.get("name", _city_code)
-
-        if not _city_data.has("specialty_grocery") or not (_city_data["specialty_grocery"] is Dictionary):
-            continue
-
-        var _grocery: Dictionary = _city_data["specialty_grocery"]
-
-        for _commodity_uid in _commodity_uids:
-            if not _grocery.has(_commodity_uid):
-                continue
-
-            var _modifier: int = int(_grocery[_commodity_uid])
-
-            if abs(_modifier) > _best_abs_modifier:
-                _best_abs_modifier = abs(_modifier)
-                var _commodity_name: String = GoodsUtils.get_json_by_uid(_commodity_uid).get("name", _commodity_uid)
-                _best_tip = {
-                    "city_name": _city_name,
-                    "commodity_name": _commodity_name,
-                    "commodity_uid": _commodity_uid,
-                    "modifier": _modifier,
-                }
-
-    if _best_tip.is_empty():
-        _city_list.shuffle()
-        var _city_code: String = _city_list[0]
-        var _city_data: Dictionary = WSLocationData.get_location_data(_city_code)
-        var _fallback_commodity_uid: String = _commodity_uids[0]
-        _best_tip = {
-            "city_name": _city_data.get("name", _city_code),
-            "commodity_name": GoodsUtils.get_json_by_uid(_fallback_commodity_uid).get("name", _fallback_commodity_uid),
-            "commodity_uid": _fallback_commodity_uid,
-            "modifier": 0,
-        }
-
-    var _player_json: Dictionary = SoldierUtils.get_player_hero_json()
-    _player_json["tavern_price_tip"] = _best_tip
-    _player_json["tavern_price_tip_counter"] = WSData.get_system_counter()
-    _player_json["tavern_price_tip_cooldown_days"] = randf_range(TAVERN_PRICE_TIP_COOLDOWN_MIN, TAVERN_PRICE_TIP_COOLDOWN_MAX)
-    _player_json.erase("tavern_deep_inquire_done")
-    _player_json.erase("tavern_deep_price_tip")
-
-
-static func tavern_get_price_tip_text() -> String:
-    var _player_json: Dictionary = SoldierUtils.get_player_hero_json()
-    if not _player_json.has("tavern_price_tip"):
-        return "暂时没有可靠的消息"
-    var _tip: Dictionary = _player_json["tavern_price_tip"]
-    var _city_name: String = _tip.get("city_name", "")
-    var _commodity_name: String = _tip.get("commodity_name", "")
-    var _modifier: int = int(_tip.get("modifier", 0))
-    if _modifier > 50:
-        return "%s的%s目前价格偏高, 运过去卖能赚一笔" % [_city_name, _commodity_name]
-    elif _modifier < -50:
-        return "%s的%s目前价格偏低, 从那里买入很划算" % [_city_name, _commodity_name]
-    else:
-        return "%s的%s价格一般, 没有特别的利润空间" % [_city_name, _commodity_name]
-
-
-const TAVERN_DEEP_INQUIRE_COST: = 150
-
-
-static func tavern_check_can_deep_inquire() -> bool:
-    var _player_json: Dictionary = SoldierUtils.get_player_hero_json()
-    if not _player_json.has("tavern_price_tip"):
-        return false
-    var _tip: Dictionary = _player_json["tavern_price_tip"]
-    var _modifier: int = int(_tip.get("modifier", 0))
-    if _modifier >= -50:
-        return false
-    if _player_json.get("tavern_deep_inquire_done", false):
-        return false
+    var _current_code: String = GlobalTempData.get_current_location_code()
+    for _goods_uid: String in _econ_intel_bag_commodity_uid_list():
+        if not EconomyPriceUtils.get_best_buy_location_list(_current_code, _goods_uid, 1).is_empty():
+            return false
     return true
 
 
-static func tavern_generate_deep_price_tip() -> void:
-    var _player_json: Dictionary = SoldierUtils.get_player_hero_json()
-    if not _player_json.has("tavern_price_tip"):
-        return
-
-    var _tip: Dictionary = _player_json["tavern_price_tip"]
-    var _commodity_uid: String = _tip.get("commodity_uid", "")
-
-    if StringUtils.is_empty(_commodity_uid):
-        return
-
-    var _city_list: Array = WSLocationData.get_city_code_list()
-    var _origin_city_name: String = _tip.get("city_name", "")
-
-    var _best_tip: Dictionary = {}
-    var _best_modifier: int = -9999
-
-    for _city_code in _city_list:
-        var _city_data: Dictionary = WSLocationData.get_location_data(_city_code)
-        var _city_name: String = _city_data.get("name", _city_code)
-
-        if _city_name == _origin_city_name:
-            continue
-
-        if not _city_data.has("specialty_grocery") or not (_city_data["specialty_grocery"] is Dictionary):
-            continue
-
-        var _grocery: Dictionary = _city_data["specialty_grocery"]
-        if not _grocery.has(_commodity_uid):
-            continue
-
-        var _modifier: int = int(_grocery[_commodity_uid])
-
-        if _modifier > _best_modifier:
-            _best_modifier = _modifier
-            _best_tip = {
-                "city_name": _city_name,
-                "commodity_name": _tip.get("commodity_name", _commodity_uid),
-                "modifier": _modifier,
-            }
-
+# 打听进货城：在「背包商品 × 买得最便宜的城」里挑差价最大的一条，记进情报册
+static func tavern_generate_price_tip() -> void :
+    _econ_intel_buy_tip = {}
+    var _best_tip: Dictionary = _econ_intel_pick_best_location(
+        GlobalTempData.get_current_location_code(), true
+    )
     if _best_tip.is_empty():
-        _best_tip = {
-            "city_name": "暂时没有找到合适的",
-            "commodity_name": _tip.get("commodity_name", _commodity_uid),
-            "modifier": 0,
-        }
+        return
 
-    _player_json["tavern_deep_price_tip"] = _best_tip
-    _player_json["tavern_deep_inquire_done"] = true
+    _econ_intel_buy_tip = _best_tip
+    _econ_intel_save_tip(_best_tip, EconomyIntelUtils.KIND_BUY, EconomyIntelConstants.TAVERN_BUY_FEE)
+
+
+static func tavern_get_price_tip_text() -> String:
+    if _econ_intel_buy_tip.is_empty():
+        return EconomyIntelConstants.MSG_TAVERN_NO_TIP
+    return EconomyIntelConstants.MSG_TAVERN_BUY_TIP.format([
+        LocationUtils.get_location_name_by_location_code(str(_econ_intel_buy_tip.get("location_code", ""))),
+        EconomyPriceUtils.get_goods_name(str(_econ_intel_buy_tip.get("commodity_uid", ""))),
+        int(_econ_intel_buy_tip.get("price", 0)),
+    ])
+
+
+# 背包里有商品、而且某种商品在别的据点卖得更贵（这时才显示「打听销路」）
+static func tavern_check_can_deep_inquire() -> bool:
+    var _current_code: String = GlobalTempData.get_current_location_code()
+    for _goods_uid: String in _econ_intel_bag_commodity_uid_list():
+        if not EconomyPriceUtils.get_best_sell_location_list(_current_code, _goods_uid, 1).is_empty():
+            return true
+    return false
+
+
+# 打听销路城：挑卖得最贵、差价最大的那条，记进情报册
+static func tavern_generate_deep_price_tip() -> void :
+    _econ_intel_sell_tip = {}
+    var _best_tip: Dictionary = _econ_intel_pick_best_location(
+        GlobalTempData.get_current_location_code(), false
+    )
+    if _best_tip.is_empty():
+        return
+
+    _econ_intel_sell_tip = _best_tip
+    _econ_intel_save_tip(_best_tip, EconomyIntelUtils.KIND_SELL, EconomyIntelConstants.TAVERN_SELL_FEE)
 
 
 static func tavern_get_deep_price_tip_text() -> String:
-    var _player_json: Dictionary = SoldierUtils.get_player_hero_json()
-    if not _player_json.has("tavern_deep_price_tip"):
-        return "暂时没有找到其他消息"
-    var _tip: Dictionary = _player_json["tavern_deep_price_tip"]
-    var _city_name: String = _tip.get("city_name", "")
-    var _commodity_name: String = _tip.get("commodity_name", "")
-    var _modifier: int = int(_tip.get("modifier", 0))
-    if _modifier > 50:
-        return "%s的%s目前价格偏高, 运过去卖能赚一笔" % [_city_name, _commodity_name]
-    else:
-        return "%s的%s价格一般, 没有特别的利润空间" % [_city_name, _commodity_name]
+    if _econ_intel_sell_tip.is_empty():
+        return EconomyIntelConstants.MSG_TAVERN_NO_TIP
+    return EconomyIntelConstants.MSG_TAVERN_SELL_TIP.format([
+        LocationUtils.get_location_name_by_location_code(str(_econ_intel_sell_tip.get("location_code", ""))),
+        EconomyPriceUtils.get_goods_name(str(_econ_intel_sell_tip.get("commodity_uid", ""))),
+        int(_econ_intel_sell_tip.get("price", 0)),
+    ])
 
 
 # 酒馆悬赏任务
@@ -6241,3 +6173,1070 @@ static func collector_buy_king() -> int:
 # FIX-B: 奴隶王-工具类加载器（延迟 load，避免静态类循环引用）
 static func _slave_king_utils():
     return load("res://gd/util/SlaveKingWagerUtils.gd")
+
+
+# ------------------------------------------------------------------ 经营支柱 M9: 税务官（村庄厅里的税率入口）
+
+# 对话里要改哪座村庄的税率。打开对话前由 MWorldScene 记下来（对话数据本身不带位置参数）
+static var _tax_officer_location_code: String = ""
+
+
+# 打开税务官对话前记下是哪座村庄
+static func tax_officer_prepare(_location_code: String) -> void :
+    _tax_officer_location_code = _location_code
+
+
+# 要改的村庄：优先用打开对话时记下的，取不到再退回玩家当前所在的据点
+static func _tax_officer_get_location_code() -> String:
+    if EconomyTaxUtils.is_player_village(_tax_officer_location_code):
+        return _tax_officer_location_code
+    var _current_location_code: String = GlobalTempData.get_current_location_code()
+    if EconomyTaxUtils.is_player_village(_current_location_code):
+        return _current_location_code
+    return ""
+
+
+# 每期（TeamConfig.WAGES_INTERVAL_DAYS 天）的税金 = 每日税金 × 天数
+static func _tax_officer_tax_per_period(_location_data: Dictionary, _tax_ratio: float) -> int:
+    return EconomyTaxUtils.get_income_daily_at_tax_ratio(_location_data, _tax_ratio) * TeamConfig.WAGES_INTERVAL_DAYS
+
+
+# 幸福度预计每期变化（带正负号）
+static func _tax_officer_happiness_per_period(_location_data: Dictionary, _tax_ratio: float) -> String:
+    var _delta: int = roundi(EconomyTaxUtils.get_happiness_delta_per_period(
+        _tax_ratio, EconomyTaxUtils.get_goods_ratio(_location_data)
+    ))
+    return ("+" if _delta > 0 else "") + str(_delta)
+
+
+# 税务官开场：眼下这一档 + 另外两档各自的每期税金和幸福度预计变化
+# 实测：原版对话框只装得下 3 行半，所以固定 3 行——眼下 1 行 + 另外两档各 1 行
+static func tax_officer_get_state_text() -> String:
+    var _location_code: String = _tax_officer_get_location_code()
+    if StringUtils.is_empty(_location_code):
+        return EconomyTextConstants.TAX_OFFICER_NO_VILLAGE
+
+    var _location_data: Dictionary = LocationUtils.get_location_data(_location_code)
+    var _current_ratio: float = EconomyTaxUtils.get_tax_ratio(_location_data)
+    var _text: String = StringUtils.replace(
+        EconomyTextConstants.TAX_OFFICER_STATE_HEAD, 
+        [
+            EconomyTaxUtils.get_tax_ratio_text(_current_ratio), 
+            str(_tax_officer_tax_per_period(_location_data, _current_ratio)), 
+            _tax_officer_happiness_per_period(_location_data, _current_ratio), 
+        ]
+    )
+    var _tier_list: Array = EconomyTaxUtils.get_tax_tier_list()
+    for _tier_index in range(_tier_list.size()):
+        var _tier_ratio: float = float(_tier_list[_tier_index])
+        if is_equal_approx(_tier_ratio, _current_ratio):
+            continue
+        _text += "\n" + StringUtils.replace(
+            EconomyTextConstants.TAX_OFFICER_TIER_LINE, 
+            [
+                EconomyTaxUtils.get_tax_ratio_text(_tier_ratio), 
+                str(_tax_officer_tax_per_period(_location_data, _tier_ratio)), 
+                _tax_officer_happiness_per_period(_location_data, _tier_ratio), 
+            ]
+        )
+    return _text
+
+
+# 选完税率后回一句：现在是多少、每期税金多少、幸福度每期变化
+static func tax_officer_get_changed_text() -> String:
+    var _location_code: String = _tax_officer_get_location_code()
+    if StringUtils.is_empty(_location_code):
+        return EconomyTextConstants.TAX_OFFICER_NO_VILLAGE
+
+    var _location_data: Dictionary = LocationUtils.get_location_data(_location_code)
+    var _tax_ratio: float = EconomyTaxUtils.get_tax_ratio(_location_data)
+    return StringUtils.replace(
+        EconomyTextConstants.TAX_OFFICER_CHANGED, 
+        [
+            EconomyTaxUtils.get_tax_ratio_text(_tax_ratio), 
+            str(EconomyTaxUtils.get_income_daily(_location_data) * TeamConfig.WAGES_INTERVAL_DAYS), 
+            _tax_officer_happiness_per_period(_location_data, _tax_ratio), 
+        ]
+    )
+
+
+static func tax_officer_set_tier_10() -> void :
+    _tax_officer_set_tax_tier(0)
+
+
+static func tax_officer_set_tier_20() -> void :
+    _tax_officer_set_tax_tier(1)
+
+
+static func tax_officer_set_tier_30() -> void :
+    _tax_officer_set_tax_tier(2)
+
+
+# 改税率：只改玩家自己的村庄，改不了就什么也不做
+static func _tax_officer_set_tax_tier(_tier_index: int) -> void :
+    var _location_code: String = _tax_officer_get_location_code()
+    if StringUtils.is_empty(_location_code):
+        return
+    EconomyTaxUtils.set_tax_tier(_location_code, _tier_index)
+
+
+# ================================================================ 批次2a: 临时雇佣兵（短雇）
+
+# 上一次短雇的结果（"" / "ok" / 失败原因），给对话里的回话用
+static var _econ_hire_last_result: String = ""
+
+# 上一次买断的结果，给对话里的回话用
+static var _econ_hire_last_buyout_ok: bool = false
+static var _econ_hire_last_buyout_count: int = 0
+
+
+# 当前在说话的这路野生雇佣兵的信息（DialogueInterface 在搭话时把 npc_info 并进 b 方对话信息）
+static func _econ_hire_npc_info() -> Dictionary:
+    var _info = GlobalTempData.b_team_dialogue_info
+    if not (_info is Dictionary):
+        return {}
+    if StringUtils.is_empty(str(_info.get("npc_uid", ""))):
+        return {}
+    return _info
+
+
+# 这路人马的兵种、人数；拿不到时返回空字典
+static func _econ_hire_offer() -> Dictionary:
+    var _info: Dictionary = _econ_hire_npc_info()
+    if _info.is_empty():
+        return {}
+    var _soldier_uid: String = str(_info.get("npc_uid", ""))
+    var _count: int = int(_info.get("soldier_count", 0))
+    if _count <= 0:
+        return {}
+    return EconomyHireUtils.get_offer(_soldier_uid, _count)
+
+
+# 定钱（选项名上要写，拿不到时给 0）
+static func econ_hire_get_deposit() -> int:
+    return int(_econ_hire_offer().get("deposit_total", 0))
+
+
+# 开场台词：几个人、买断多少、短雇怎么付、装备归谁
+static func econ_hire_get_meet_text(_address: String = "大人") -> String:
+    var _offer: Dictionary = _econ_hire_offer()
+    if _offer.is_empty():
+        return EconomyTextConstants.HIRE_MEET_FALLBACK
+    var _info: Dictionary = _econ_hire_npc_info()
+    return StringUtils.replace(
+        EconomyTextConstants.HIRE_MEET_TEXT, 
+        [
+            int(_offer.get("count", 0)), 
+            str(_info.get("leader_name", "")), 
+            int(_offer.get("buyout_total", 0)), 
+            int(_offer.get("deposit_total", 0)), 
+            int(_offer.get("rent_per_period", 0)), 
+            int(_offer.get("days", 0)), 
+            _address, 
+        ]
+    )
+
+
+# 选了「短雇」：真签约（扣定钱、进队伍、合同入库），成功时这路人马离开酒馆
+static func econ_hire_do_short_hire() -> void :
+    _econ_hire_last_result = ""
+    var _info: Dictionary = _econ_hire_npc_info()
+    if _info.is_empty():
+        _econ_hire_last_result = EconomyHireConstants.REASON_EMPTY
+        return
+
+    var _soldier_uid: String = str(_info.get("npc_uid", ""))
+    var _count: int = int(_info.get("soldier_count", 0))
+    var _result: Dictionary = EconomyHireUtils.hire(_soldier_uid, _count)
+    if not bool(_result.get("ok", false)):
+        _econ_hire_last_result = str(_result.get("reason", ""))
+        if _econ_hire_last_result == EconomyHireConstants.REASON_NO_MONEY:
+            GlobalMessageInterface.add_message(MessageConstants.MESSAGE_ENUM.INSUFFICIENT_FUNDS)
+        return
+
+    # 签了短雇，这路人马离场（和买断一样，不留在酒馆里）
+    WSLocationData.remove_npc_info(_info)
+    _econ_hire_last_result = "ok"
+
+
+# 短雇选完以后那句回话（成功/失败都走这里）
+static func econ_hire_get_short_hire_result_text() -> String:
+    match _econ_hire_last_result:
+        "ok":
+            var _offer: Dictionary = _econ_hire_offer()
+            return StringUtils.replace(
+                EconomyTextConstants.HIRE_SHORT_OK, 
+                [
+                    int(_offer.get("count", 0)), 
+                    int(_offer.get("deposit_total", 0)), 
+                    int(_offer.get("rent_per_period", 0)), 
+                    int(_offer.get("days", 0)), 
+                ]
+            )
+        EconomyHireConstants.REASON_NO_MONEY:
+            return EconomyTextConstants.HIRE_SHORT_NO_MONEY
+        EconomyHireConstants.REASON_TROOP_LIMIT:
+            return EconomyTextConstants.HIRE_SHORT_NO_TROOP
+        _:
+            return EconomyTextConstants.HIRE_SHORT_FAIL
+
+
+# ------------------------------------------------------------------ 佣兵队长（到期前 10 天）
+
+# 队长开场：还剩几天、续约后每期租金、按现等级买断要多少
+static func econ_hire_get_captain_text(_contract_id: String) -> String:
+    var _contract: Dictionary = EconomyHireUtils.get_contract_by_id(_contract_id)
+    if _contract.is_empty():
+        return EconomyTextConstants.HIRE_SHORT_FAIL
+    return StringUtils.replace(
+        EconomyTextConstants.HIRE_CAPTAIN_TEXT, 
+        [
+            maxi(EconomyHireUtils.get_days_left(_contract), 0), 
+            EconomyHireUtils.get_renew_rent_per_period(_contract), 
+            EconomyHireUtils.get_buyout_price_now(_contract_id), 
+        ]
+    )
+
+
+# 选「放人」：人走，合同作废
+static func econ_hire_captain_dismiss(_contract_id: String) -> void :
+    EconomyHireUtils.dismiss(_contract_id)
+
+
+# 选「续 20 天」：租金加两成、租期加一期，都写进合同（hire() 里改价）
+static func econ_hire_captain_renew(_contract_id: String) -> void :
+    EconomyHireUtils.hire("", 0, _contract_id)
+
+
+# 续约以后的回话：新的每期租金
+static func econ_hire_get_captain_renew_text(_contract_id: String) -> String:
+    var _contract: Dictionary = EconomyHireUtils.get_contract_by_id(_contract_id)
+    if _contract.is_empty():
+        return EconomyTextConstants.HIRE_SHORT_FAIL
+    return StringUtils.replace(
+        EconomyTextConstants.HIRE_CAPTAIN_RENEWED, 
+        [EconomyHireUtils.get_contract_cost_per_period(_contract)]
+    )
+
+
+# 选「买断」：按现等级重算的价钱付掉，人留下
+static func econ_hire_captain_buyout(_contract_id: String) -> void :
+    var _result: Dictionary = EconomyHireUtils.buyout(_contract_id)
+    _econ_hire_last_buyout_count = int(_result.get("count", 0))
+    _econ_hire_last_buyout_ok = bool(_result.get("ok", false))
+    if _econ_hire_last_buyout_ok:
+        return
+    if str(_result.get("reason", "")) == EconomyHireConstants.REASON_NO_MONEY:
+        GlobalMessageInterface.add_message(MessageConstants.MESSAGE_ENUM.INSUFFICIENT_FUNDS)
+    # 没买成时把提醒标记清掉，下次进据点还能再问一次
+    EconomyHireUtils.clear_captain_talked(_contract_id)
+
+
+# 买断以后的回话
+static func econ_hire_get_captain_buyout_text(_contract_id: String) -> String:
+    if _econ_hire_last_buyout_ok:
+        return StringUtils.replace(
+            EconomyTextConstants.HIRE_CAPTAIN_BUYOUT_DONE, 
+            ["", _econ_hire_last_buyout_count]
+        )
+    return EconomyTextConstants.HIRE_CAPTAIN_BUYOUT_NO_MONEY
+
+
+
+# === 批次3b 新增 ===
+# 商队寄售的对话入口：这里只做转发，逻辑全在 EconomyConsignUtils（对话分发只认本类，
+# 所以必须留这几个薄壳）。签名和 MerchantConvoyDialogue 里的 func_name 一一对应。
+
+static func can_consign_from_dialogue() -> bool:
+    return EconomyConsignUtils.can_consign_from_dialogue()
+
+
+static func consign_option_text() -> String:
+    return EconomyConsignUtils.get_option_text()
+
+
+static func consign_from_dialogue() -> void :
+    EconomyConsignUtils.consign_from_dialogue()
+
+
+static func consign_result_text() -> String:
+    return EconomyConsignUtils.get_result_text()
+
+
+# === 批次3a1b 新增 ===
+# 三个情报来源里，商队和村民的对话钩子（老板娘那 6 个函数在文件前面「酒馆物价情报」一节）。
+# 情报册只认 EconomyIntelUtils；这里只挑货、挑城、拼回话，钱和计时都不碰。
+#   - 商队：免费说来源城那边的精确价（来源城的价 ÷ 原价 >= 1 就说卖价，否则说买价）
+#   - 村民：免费，只说贵 / 平 / 贱，没有数字，也不把城标成已知
+
+
+# 背包里的商品（只算 GoodsUtils.is_commodity() 为真的，装备不算），每种只出现一次
+static func _econ_intel_bag_commodity_uid_list() -> Array:
+    var _result: Array = []
+    for _bag_json in WSData.get_player_goods():
+        if not (_bag_json is Dictionary):
+            continue
+        var _item = _bag_json.get("item")
+        if not (_item is Dictionary):
+            continue
+        var _goods_uid: String = str(_item.get("uid", ""))
+        if StringUtils.is_empty(_goods_uid) or _result.has(_goods_uid):
+            continue
+        # R3-FIX4: 功能道具（遗忘之水这类）不进行情推荐：它不在任何货架上，比例恒为 1.0
+        if EconomyIntelConstants.INTEL_EXCLUDED_GOODS_UID_LIST.has(_goods_uid):
+            continue
+        # 装备不算；原价 <= 0 的货（比如发霉的食物）也不算：它的买卖价都是 0，问了只会得到「0 德里」
+        if not GoodsUtils.is_commodity(_goods_uid) or EconomyPriceUtils.get_goods_base_price(_goods_uid) <= 0:
+            continue
+        if _econ_intel_bag_count(_goods_uid) <= 0:
+            continue
+        _result.append(_goods_uid)
+    return _result
+
+
+# 背包里这种货有几件（同名货分好几格时都算上）
+static func _econ_intel_bag_count(_goods_uid: String) -> int:
+    var _count: int = 0
+    for _bag_json in WSData.get_player_goods():
+        if not (_bag_json is Dictionary):
+            continue
+        var _item = _bag_json.get("item")
+        if not (_item is Dictionary):
+            continue
+        if str(_item.get("uid", "")) != _goods_uid:
+            continue
+        _count += int(_bag_json.get("count", 0))
+    return _count
+
+
+# 在「背包商品 × 别的据点」里挑差价最大的那条。
+# _is_buy 为真：挑买得最便宜的城（价是买入价）；否则挑卖得最贵的城（价是收购价）。
+# 返回 {location_code, commodity_uid, price, diff_ratio}；挑不出来时返回空字典。
+static func _econ_intel_pick_best_location(_current_code: String, _is_buy: bool) -> Dictionary:
+    var _price_key: String = "buy_price" if _is_buy else "sell_price"
+    var _best_tip: Dictionary = {}
+    var _best_diff: float = 0.0
+
+    for _goods_uid: String in _econ_intel_bag_commodity_uid_list():
+        var _location_list: Array = []
+        if _is_buy:
+            _location_list = EconomyPriceUtils.get_best_buy_location_list(_current_code, _goods_uid, 1)
+        else:
+            _location_list = EconomyPriceUtils.get_best_sell_location_list(_current_code, _goods_uid, 1)
+
+        for _item in _location_list:
+            if not (_item is Dictionary):
+                continue
+            var _diff: float = float(_item.get("diff_ratio", 0.0))
+            if not _best_tip.is_empty() and _diff <= _best_diff:
+                continue
+            _best_diff = _diff
+            _best_tip = {
+                "location_code": str(_item.get("location_code", "")),
+                "commodity_uid": _goods_uid,
+                "price": int(_item.get(_price_key, 0)),
+                "diff_ratio": _diff,
+            }
+
+    return _best_tip
+
+
+# 记一条打听来的行情：写进情报册、把城标成已知、把这笔情报费记进账本。
+# 同城同货同 kind 会被 add_intel() 覆盖，所以反复问不会堆条目。
+static func _econ_intel_save_tip(_tip: Dictionary, _kind: String, _fee: int) -> void:
+    var _location_code: String = str(_tip.get("location_code", ""))
+    if StringUtils.is_empty(_location_code):
+        return
+
+    EconomyIntelUtils.add_intel({
+        "kind": _kind,
+        "location_code": _location_code,
+        "commodity_uid": str(_tip.get("commodity_uid", "")),
+        "price": int(_tip.get("price", 0)),
+        "hint": str(_tip.get("hint", "")),
+        "day": int(WSData.system_counter),
+        "source": str(_tip.get("source", EconomyIntelUtils.SOURCE_TAVERN)),
+        "fee": _fee,
+    })
+    EconomyIntelUtils.mark_market_known(_location_code)
+    EconomyUtils.record_spend(_fee, EconomyConstants.CATEGORY_OTHER_SPEND)
+
+
+# ------------------------------------------------------------------ 第四轮：每队当天锁定一条说法
+#
+# 「打听行情」拆成「直接打听 / 付费打听」两个选项，村民和商队共用这一套状态：
+#   WSData.economy_data["intel_ask"][队伍 uid] = {
+#       kind, day, goods_uid, location_code, is_local,
+#       real_ratio, real_hint, real_is_sell, real_price,
+#       fake_ratio, fake_hint, fake_is_sell, fake_price,
+#       is_wrong, paid, fee,
+#   }
+# 物品和说法当天不再变，跨天（WSData.system_counter 的天数变了）重新抽。
+# 队伍 uid 从当前对话的队伍信息里取（DialogueInterface 搭话时把 MWTeam.get_dialogue_info()
+# 并进 b 方对话信息，uid 就是那支队伍的 json.uid）；取不到就不显示这两个选项。
+
+
+# 当前对话队伍的 uid。取不到返回空串（调用方据此不显示选项，不拿村代码凑数）
+static func _econ_intel_ask_team_uid() -> String:
+    var _info = GlobalTempData.b_team_dialogue_info
+    if not (_info is Dictionary):
+        return ""
+    return str(_info.get("uid", ""))
+
+
+# intel_ask 这一层（老存档没有这个键，读写前先补上）
+static func _econ_intel_ask_map() -> Dictionary:
+    if not (WSData.economy_data is Dictionary):
+        WSData.economy_data = {}
+    if not (WSData.economy_data.get("intel_ask") is Dictionary):
+        WSData.economy_data["intel_ask"] = {}
+    return WSData.economy_data["intel_ask"]
+
+
+# 比例 → 贵 / 平 / 贱。村货架上的货用村民门槛（便宜一成也算贱），城的货用共用门槛
+static func _econ_intel_ask_dir_hint(_is_local: bool, _ratio: float) -> String:
+    if _is_local:
+        return _econ_intel_villager_dir_hint(_ratio)
+    return _econ_intel_dir_hint(_ratio)
+
+
+# 取这支队伍今天的说法；没有 / 跨天了就现抽一个并锁住。抽不出来（没候选）返回空字典
+static func _econ_intel_ask_state(_kind: String) -> Dictionary:
+    var _team_uid: String = _econ_intel_ask_team_uid()
+    if StringUtils.is_empty(_team_uid):
+        return {}
+    var _map: Dictionary = _econ_intel_ask_map()
+    var _old = _map.get(_team_uid)
+    var _today: int = int(WSData.system_counter)
+    if (_old is Dictionary) and str(_old.get("kind", "")) == _kind \
+            and int(_old.get("day", -1)) == _today \
+            and not StringUtils.is_empty(str(_old.get("goods_uid", ""))):
+        return _old
+    var _state: Dictionary = _econ_intel_ask_build(_kind, _today)
+    if _state.is_empty():
+        return {}
+    # 当天的说法只今天有用：顺手把前几天的旧记录清掉，存档里不会越攒越多
+    for _uid in _map.keys():
+        var _entry = _map[_uid]
+        if not (_entry is Dictionary) or int(_entry.get("day", -1)) != _today:
+            _map.erase(_uid)
+    _map[_team_uid] = _state
+    return _state
+
+
+# 现抽一条说法：物品随机，真 / 假两套说法一起定下来，当天不再变
+static func _econ_intel_ask_build(_kind: String, _today: int) -> Dictionary:
+    if _kind == EconomyIntelConstants.ASK_KIND_VILLAGER:
+        return _econ_intel_ask_build_villager(_today)
+    if _kind == EconomyIntelConstants.ASK_KIND_CONVOY:
+        return _econ_intel_ask_build_convoy(_today)
+    return {}
+
+
+static func _econ_intel_ask_build_villager(_today: int) -> Dictionary:
+    var _village_code: String = _econ_intel_villager_village_code()
+    if StringUtils.is_empty(_village_code):
+        return {}
+    # 村名解析不出来就不给说法（免得先收钱再听兜底话）
+    if not LocationUtils.has_resolved_location_name(_village_code):
+        return {}
+    var _candidates: Array = _econ_intel_villager_candidate_list(_village_code)
+    if _candidates.is_empty():
+        return {}
+    var _pick: Dictionary = _candidates[randi() % _candidates.size()]
+    var _goods_uid: String = str(_pick.get("uid", ""))
+    var _location_code: String = str(_pick.get("code", ""))
+    if StringUtils.is_empty(_goods_uid) or StringUtils.is_empty(_location_code):
+        return {}
+    var _is_local: bool = _location_code == _village_code
+    if not _is_local and not LocationUtils.has_resolved_location_name(_location_code):
+        return {}
+    var _real_ratio: float = EconomyPriceUtils.get_location_price_ratio(_location_code, _goods_uid)
+    var _real_hint: String = _econ_intel_ask_dir_hint(_is_local, _real_ratio)
+    # 报假价：真实比例乘 0.7~1.3，再按这个假比例判方向。
+    # 村民只说方向不说数字：假比例要是碰巧和真比例落在同一个字上，玩家就碰不到假话，
+    # 所以同字就重抽；8 次还同字就直接给一个不同的方向
+    var _fake_ratio: float = _real_ratio * randf_range(
+        EconomyIntelConstants.FAKE_PRICE_MIN_RATIO, EconomyIntelConstants.FAKE_PRICE_MAX_RATIO
+    )
+    var _fake_hint: String = _econ_intel_ask_dir_hint(_is_local, _fake_ratio)
+    for _try in range(8):
+        if _fake_hint != _real_hint:
+            break
+        _fake_ratio = _real_ratio * randf_range(
+            EconomyIntelConstants.FAKE_PRICE_MIN_RATIO, EconomyIntelConstants.FAKE_PRICE_MAX_RATIO
+        )
+        _fake_hint = _econ_intel_ask_dir_hint(_is_local, _fake_ratio)
+    if _fake_hint == _real_hint:
+        if _real_hint == EconomyIntelConstants.HINT_FLAT:
+            _fake_ratio = 1.3
+        else:
+            _fake_ratio = 1.0
+        _fake_hint = _econ_intel_ask_dir_hint(_is_local, _fake_ratio)
+    return {
+        "kind": EconomyIntelConstants.ASK_KIND_VILLAGER,
+        "day": _today,
+        "goods_uid": _goods_uid,
+        "location_code": _location_code,
+        "is_local": _is_local,
+        "real_ratio": _real_ratio,
+        "real_hint": _real_hint,
+        "fake_ratio": _fake_ratio,
+        "fake_hint": _fake_hint,
+        "is_wrong": randf() < EconomyIntelConstants.DIRECT_WRONG_RATIO,
+        "paid": false,
+        "fee": 0,
+    }
+
+static func _econ_intel_ask_build_convoy(_today: int) -> Dictionary:
+    var _origin_code: String = _econ_intel_convoy_origin_code()
+    if StringUtils.is_empty(_origin_code) or not EconomyPriceUtils.has_grocery(_origin_code):
+        return {}
+    # 城名解析不出来就不给说法（免得先收钱再听兜底话）
+    if not LocationUtils.has_resolved_location_name(_origin_code):
+        return {}
+    var _candidates: Array = _econ_intel_convoy_candidate_list(_origin_code)
+    if _candidates.is_empty():
+        return {}
+    var _pick: Dictionary = _candidates[randi() % _candidates.size()]
+    var _goods_uid: String = str(_pick.get("uid", ""))
+    if StringUtils.is_empty(_goods_uid):
+        return {}
+    # 真说法：比例高过 1.0 说卖价，否则说买价（和第三轮同一个判法）
+    var _real_is_sell: bool = EconomyPriceUtils.get_location_price_ratio(_origin_code, _goods_uid) > 1.0
+    var _real_price: int = _econ_intel_convoy_unit_price(_origin_code, _goods_uid, _real_is_sell)
+    # 假说法：买 / 卖方向随机编（不按真实方向），价再乘 0.7~1.3
+    var _fake_is_sell: bool = (randi() % 2) == 0
+    var _fake_price: int = int(round(
+        float(_econ_intel_convoy_unit_price(_origin_code, _goods_uid, _fake_is_sell))
+        * randf_range(
+            EconomyIntelConstants.FAKE_PRICE_MIN_RATIO, EconomyIntelConstants.FAKE_PRICE_MAX_RATIO
+        )
+    ))
+    return {
+        "kind": EconomyIntelConstants.ASK_KIND_CONVOY,
+        "day": _today,
+        "goods_uid": _goods_uid,
+        "location_code": _origin_code,
+        "real_is_sell": _real_is_sell,
+        "real_price": _real_price,
+        "fake_is_sell": _fake_is_sell,
+        "fake_price": _fake_price,
+        "is_wrong": randf() < EconomyIntelConstants.DIRECT_WRONG_RATIO,
+        "paid": false,
+        "fee": 0,
+    }
+
+
+# 这次该说真话吗：付过钱就一定真；没付过钱看这条说法是不是编的
+static func _econ_intel_ask_use_real(_state: Dictionary) -> bool:
+    return bool(_state.get("paid", false)) or not bool(_state.get("is_wrong", false))
+
+
+# 付费打听第一步的台词：报金额 / 已经付过 / 钱不够。同时把这次要收的钱记进状态
+static func _econ_intel_ask_fee_text(_kind: String) -> String:
+    var _state: Dictionary = _econ_intel_ask_state(_kind)
+    if _state.is_empty():
+        return _econ_intel_ask_no_tip_text(_kind)
+    if bool(_state.get("paid", false)):
+        return EconomyIntelConstants.MSG_ASK_ALREADY_PAID
+    var _fee: int = randi_range(EconomyIntelConstants.PAID_FEE_MIN, EconomyIntelConstants.PAID_FEE_MAX)
+    _state["fee"] = _fee
+    _econ_intel_ask_map()[_econ_intel_ask_team_uid()] = _state
+    if WSData.get_player_money() < _fee:
+        return EconomyIntelConstants.MSG_ASK_NO_MONEY.format([_fee])
+    return EconomyIntelConstants.MSG_ASK_FEE.format([_fee])
+
+
+# 付费打听的扣钱：挂在对方谢过心意、说出钱数那一句的 custom_func 上（台词先出、钱后扣）。
+# 已经付过、钱不够、状态是空，都不扣钱
+static func _econ_intel_ask_pay(_kind: String) -> void:
+    var _state: Dictionary = _econ_intel_ask_state(_kind)
+    if _state.is_empty():
+        return
+    if bool(_state.get("paid", false)):
+        return
+    var _fee: int = int(_state.get("fee", 0))
+    if _fee <= 0:
+        return
+    if WSData.get_player_money() < _fee:
+        return
+    if not WSData.update_money(-_fee):
+        return
+    # 记账类别沿用老板娘的情报费
+    EconomyUtils.record_spend(_fee, EconomyConstants.CATEGORY_OTHER_SPEND)
+    _state["paid"] = true
+    _econ_intel_ask_map()[_econ_intel_ask_team_uid()] = _state
+
+
+static func _econ_intel_ask_no_tip_text(_kind: String) -> String:
+    if _kind == EconomyIntelConstants.ASK_KIND_VILLAGER:
+        return EconomyIntelConstants.MSG_VILLAGER_NO_TIP
+    return EconomyIntelConstants.MSG_CONVOY_NO_TIP
+
+
+# 付费打听第二步：没付过钱只说一句等凑钱，付过钱给正确版本
+static func _econ_intel_ask_paid_text(_kind: String) -> String:
+    var _state: Dictionary = _econ_intel_ask_state(_kind)
+    if _state.is_empty():
+        return _econ_intel_ask_no_tip_text(_kind)
+    if not bool(_state.get("paid", false)):
+        return EconomyIntelConstants.MSG_ASK_NO_MONEY_WAIT
+    if _kind == EconomyIntelConstants.ASK_KIND_VILLAGER:
+        return _econ_intel_ask_villager_text(_state)
+    return _econ_intel_ask_convoy_text(_state)
+
+
+# ------------------------------------------------------------------ 商队（直接打听免费 / 付费打听正确）
+
+# 这支商队从哪来（DialogueInterface 搭话时把队伍信息并进 b 方对话信息）
+static func _econ_intel_convoy_origin_code() -> String:
+    var _info = GlobalTempData.b_team_dialogue_info
+    if not (_info is Dictionary):
+        return ""
+    return str(_info.get("origin_location_code", ""))
+
+
+# 来源城有杂货铺、背包里有货、队伍 uid 拿得到，才显示「直接打听 / 付费打听」。
+# 货架上一种都对不上背包时选项照旧显示，点了走兜底话、不扣钱（和第三轮一样）
+static func can_ask_convoy_market() -> bool:
+    if StringUtils.is_empty(_econ_intel_ask_team_uid()):
+        return false
+    var _origin_code: String = _econ_intel_convoy_origin_code()
+    if StringUtils.is_empty(_origin_code):
+        return false
+    if not EconomyPriceUtils.has_grocery(_origin_code):
+        return false
+    return not _econ_intel_bag_commodity_uid_list().is_empty()
+
+
+# 商队当天的候选货：来源城货架上真有、玩家背包里也有的货（第四轮起从里面随机抽一个）
+static func _econ_intel_convoy_candidate_list(_origin_code: String) -> Array:
+    var _result: Array = []
+    for _goods_uid: String in _econ_intel_goods_on_shelf_list(_origin_code, _econ_intel_bag_commodity_uid_list()):
+        _result.append({"uid": _goods_uid, "code": _origin_code})
+    return _result
+
+
+# 来源城那边这种货「卖一件 / 买一件」是多少德里（公式没动，还是 EconomyPriceUtils 那三个）
+static func _econ_intel_convoy_unit_price(_origin_code: String, _goods_uid: String, _is_sell: bool) -> int:
+    if _is_sell:
+        # 卖一件：和杂货铺左边列表一样多算一件货进货架
+        return EconomyPriceUtils.get_sell_unit_price(
+            _goods_uid, EconomyPriceUtils.get_location_price_ratio(_origin_code, _goods_uid, 1)
+        )
+    return EconomyPriceUtils.get_buy_unit_price(
+        _goods_uid, EconomyPriceUtils.get_location_price_ratio(_origin_code, _goods_uid)
+    )
+
+
+# 商队「直接打听」：免费，40% 是编的
+static func convoy_market_direct_text() -> String:
+    return _econ_intel_ask_convoy_text(_econ_intel_ask_state(EconomyIntelConstants.ASK_KIND_CONVOY))
+
+
+# 商队「付费打听」第一步：先报这次要多少钱（钱在这一步之后才扣）
+static func convoy_market_paid_fee_text() -> String:
+    return _econ_intel_ask_fee_text(EconomyIntelConstants.ASK_KIND_CONVOY)
+
+
+# 商队「付费打听」第二步：付过钱就给正确版本
+static func convoy_market_paid_text() -> String:
+    return _econ_intel_ask_paid_text(EconomyIntelConstants.ASK_KIND_CONVOY)
+
+
+# 付费打听的扣钱（挂在对方说出钱数那一句的 custom_func 上）
+static func convoy_market_paid_pay() -> void :
+    _econ_intel_ask_pay(EconomyIntelConstants.ASK_KIND_CONVOY)
+
+
+# 商队把当天那条说法说出来：付过钱或本来没错就说真的，否则说编的那套
+static func _econ_intel_ask_convoy_text(_state: Dictionary) -> String:
+    if _state.is_empty():
+        return EconomyIntelConstants.MSG_CONVOY_NO_TIP
+    var _use_real: bool = _econ_intel_ask_use_real(_state)
+    var _is_sell: bool = bool(_state.get("real_is_sell" if _use_real else "fake_is_sell", false))
+    var _price: int = int(_state.get("real_price" if _use_real else "fake_price", 0))
+    var _location_code: String = str(_state.get("location_code", ""))
+    var _goods_uid: String = str(_state.get("goods_uid", ""))
+    if StringUtils.is_empty(_location_code) or StringUtils.is_empty(_goods_uid):
+        return EconomyIntelConstants.MSG_CONVOY_NO_TIP
+    # 玩家问到的每一句都照原样记进情报册（编的也记），不然翻情报册就能看出哪句是假的
+    var _fee: int = 0
+    if bool(_state.get("paid", false)):
+        _fee = int(_state.get("fee", 0))
+    _econ_intel_save_convoy_intel(_location_code, _goods_uid, _price, _is_sell, _fee)
+    var _text: String = EconomyIntelConstants.MSG_CONVOY_BUY
+    if _is_sell:
+        _text = EconomyIntelConstants.MSG_CONVOY_SELL
+    return _text.format([
+        LocationUtils.get_location_name_by_location_code(_location_code),
+        EconomyPriceUtils.get_goods_name(_goods_uid),
+        _price,
+    ])
+
+
+# 记一条商队说的行情进情报册（真话假话都记）。
+# 问商队不再把城标成已知：城头价牌挂的是真价，标了就能拿价牌去对真假。
+# 钱已经在 _econ_intel_ask_pay() 里扣过、记过账了，这里只记条目不重复记账
+static func _econ_intel_save_convoy_intel(
+    _location_code: String, _goods_uid: String, _price: int, _is_sell: bool, _fee: int
+) -> void :
+    EconomyIntelUtils.add_intel({
+        "kind": EconomyIntelUtils.KIND_SELL if _is_sell else EconomyIntelUtils.KIND_BUY,
+        "location_code": _location_code,
+        "commodity_uid": _goods_uid,
+        "price": _price,
+        "hint": "",
+        "day": int(WSData.system_counter),
+        "source": EconomyIntelUtils.SOURCE_CONVOY,
+        "fee": _fee,
+    })
+
+# ------------------------------------------------------------------ 村民（免费，只说方向）
+
+# 村民所属的城：村庄节点上挂着的 master_location_name
+# （和 EconomyDistressUtils._get_village_owner_code() 一样的取法）
+static func _econ_intel_village_owner_code(_village_code: String) -> String:
+    var _node = GlobalLocationData.get_location_node(_village_code)
+    if _node != null and is_instance_valid(_node) and _node is MWLocationVillage:
+        return str(_node.master_location_name)
+    return ""
+
+
+# 这支村民队伍从哪个村来
+static func _econ_intel_villager_village_code() -> String:
+    var _info = GlobalTempData.b_team_dialogue_info
+    if not (_info is Dictionary):
+        return ""
+    return str(_info.get("origin_location_code", ""))
+
+
+# 能问到所属城、背包里有货，才显示「直接打听 / 付费打听」。
+# 本村 / 附近城货架上一种都对不上背包时选项照旧显示，点了走兜底话、不扣钱
+static func can_ask_villager_market() -> bool:
+    if StringUtils.is_empty(_econ_intel_ask_team_uid()):
+        return false
+    var _village_code: String = _econ_intel_villager_village_code()
+    if StringUtils.is_empty(_econ_intel_village_owner_code(_village_code)):
+        return false
+    return not _econ_intel_bag_commodity_uid_list().is_empty()
+
+
+# 比例对应的方向：高过 DIR_HIGH_RATIO 说「贵」，低过 DIR_LOW_RATIO 说「贱」，中间说「平」
+static func _econ_intel_dir_hint(_ratio: float) -> String:
+    if _ratio >= EconomyIntelConstants.DIR_HIGH_RATIO:
+        return EconomyIntelConstants.HINT_HIGH
+    if _ratio <= EconomyIntelConstants.DIR_LOW_RATIO:
+        return EconomyIntelConstants.HINT_LOW
+    return EconomyIntelConstants.HINT_FLAT
+
+# R3-FIX7: 村民看比例说方向。先用共用门槛（贵 / 贱）；落在中间那一段时，
+# 再看村民自己的便宜门槛（≤ VILLAGER_CHEAP_RATIO 也算便宜，说「贱」）。
+# 老板娘 / 商队不调这个，仍用 _econ_intel_dir_hint。
+static func _econ_intel_villager_dir_hint(_ratio: float) -> String:
+    var _hint: String = _econ_intel_dir_hint(_ratio)
+    if _hint == EconomyIntelConstants.HINT_FLAT \
+            and _ratio <= EconomyIntelConstants.VILLAGER_CHEAP_RATIO:
+        return EconomyIntelConstants.HINT_LOW
+    return _hint
+
+# 村民当天的候选货：本村货架货 ∪ 附近有杂货铺的城货架货，都要求玩家背包里有。
+# 同一种货两边都有时只留本村那条（说「我们村…」更自然）。
+static func _econ_intel_villager_candidate_list(_village_code: String) -> Array:
+    var _result: Array = []
+    var _seen: Array = []
+    var _bag_list: Array = _econ_intel_bag_commodity_uid_list()
+    # 村名解析不出来（空或「未知地点」）时不说地名，免得念出「我们未知地点…」
+    if LocationUtils.has_resolved_location_name(_village_code):
+        for _goods_uid: String in _econ_intel_goods_on_shelf_list(_village_code, _bag_list):
+            _result.append({"uid": _goods_uid, "code": _village_code})
+            _seen.append(_goods_uid)
+    # 附近有杂货铺的城（城堡没杂货铺，不会出现在这里），沿用第三轮的地点解析
+    var _city_code: String = _econ_intel_nearest_grocery_city(_village_code, _bag_list)
+    if StringUtils.is_empty(_city_code) or not LocationUtils.has_resolved_location_name(_city_code):
+        return _result
+    for _goods_uid: String in _econ_intel_goods_on_shelf_list(_city_code, _bag_list):
+        if _seen.has(_goods_uid):
+            continue
+        _result.append({"uid": _goods_uid, "code": _city_code})
+    return _result
+
+
+# 村民「直接打听」：免费，40% 是编的（比例乘 0.7~1.3 再判方向）
+static func villager_market_direct_text() -> String:
+    return _econ_intel_ask_villager_text(_econ_intel_ask_state(EconomyIntelConstants.ASK_KIND_VILLAGER))
+
+
+# 村民「付费打听」第一步：先报这次要多少钱（钱在这一步之后才扣）
+static func villager_market_paid_fee_text() -> String:
+    return _econ_intel_ask_fee_text(EconomyIntelConstants.ASK_KIND_VILLAGER)
+
+
+# 村民「付费打听」第二步：付过钱就给正确版本
+static func villager_market_paid_text() -> String:
+    return _econ_intel_ask_paid_text(EconomyIntelConstants.ASK_KIND_VILLAGER)
+
+
+# 付费打听的扣钱（挂在对方说出钱数那一句的 custom_func 上）
+static func villager_market_paid_pay() -> void :
+    _econ_intel_ask_pay(EconomyIntelConstants.ASK_KIND_VILLAGER)
+
+
+# 村民把当天那条说法说出来：付过钱或本来没错就说真的，否则说编的那套。
+# 只说方向，不给数字；说的每个方向都记进情报册（编的也记），不把城标成已知
+static func _econ_intel_ask_villager_text(_state: Dictionary) -> String:
+    if _state.is_empty():
+        return EconomyIntelConstants.MSG_VILLAGER_NO_TIP
+    var _village_code: String = _econ_intel_villager_village_code()
+    var _location_code: String = str(_state.get("location_code", ""))
+    var _goods_uid: String = str(_state.get("goods_uid", ""))
+    var _is_local: bool = bool(_state.get("is_local", false))
+    if StringUtils.is_empty(_goods_uid) or not LocationUtils.has_resolved_location_name(_village_code):
+        return EconomyIntelConstants.MSG_VILLAGER_NO_TIP
+    if not _is_local and not LocationUtils.has_resolved_location_name(_location_code):
+        return EconomyIntelConstants.MSG_VILLAGER_NO_TIP
+    var _use_real: bool = _econ_intel_ask_use_real(_state)
+    var _hint: String = str(
+        _state.get("real_hint" if _use_real else "fake_hint", EconomyIntelConstants.HINT_FLAT)
+    )
+    _econ_intel_save_villager_intel(_location_code, _goods_uid, _hint)
+    var _village_name: String = LocationUtils.get_location_name_by_location_code(_village_code)
+    if _is_local:
+        return EconomyIntelConstants.MSG_VILLAGER_LOCAL.format([
+            _village_name,
+            EconomyPriceUtils.get_goods_name(_goods_uid),
+            _hint,
+        ])
+    return EconomyIntelConstants.MSG_VILLAGER_NEAR.format([
+        _village_name,
+        LocationUtils.get_location_name_by_location_code(_location_code),
+        EconomyPriceUtils.get_goods_name(_goods_uid),
+        _hint,
+    ])
+
+
+
+
+# 背包里这些货当中，目标据点货架上真有的（按背包顺序，结果稳定）
+static func _econ_intel_goods_on_shelf_list(_location_code: String, _uid_list: Array) -> Array:
+    var _result: Array = []
+    for _goods_uid: String in _uid_list:
+        if LocationUtils.has_goods_on_grocery_shelf(_location_code, _goods_uid):
+            _result.append(_goods_uid)
+    return _result
+
+
+# 背包里这些货当中，目标据点「有真价格」的（货架上有，或者在特产表里）。
+# 村民说贵 / 平 / 贱时用这一份：卖得贵的城基本都是「紧俏」，它们本来就不上货架。
+static func _econ_intel_goods_with_price_list(_location_code: String, _uid_list: Array) -> Array:
+    var _result: Array = []
+    for _goods_uid: String in _uid_list:
+        if LocationUtils.has_real_grocery_price(_location_code, _goods_uid):
+            _result.append(_goods_uid)
+    return _result
+
+
+# 离这个村最近的、有杂货铺、且背包里至少有一样它货架上真有的货的城。
+# 城堡没杂货铺，不会出现在这里。村庄本来就挨着所属城，所以所属城是城、且有货时就是它；
+# 所属城是城堡（没杂货铺）或它的货架上都对不上背包时，按据点节点位置从近到远找。
+static func _econ_intel_nearest_grocery_city(_village_code: String, _uid_list: Array) -> String:
+    var _owner_code: String = _econ_intel_village_owner_code(_village_code)
+    if _econ_intel_is_grocery_city(_owner_code) \
+            and not _econ_intel_goods_with_price_list(_owner_code, _uid_list).is_empty():
+        return _owner_code
+
+    var _village_node = GlobalLocationData.get_location_node(_village_code)
+    if _village_node != null and is_instance_valid(_village_node):
+        var _candidates: Array = []
+        for _city_code: String in EconomyPriceUtils.get_grocery_location_code_list():
+            if not _econ_intel_is_grocery_city(_city_code):
+                continue
+            if _econ_intel_goods_with_price_list(_city_code, _uid_list).is_empty():
+                continue
+            var _city_node = GlobalLocationData.get_location_node(_city_code)
+            if _city_node == null or not is_instance_valid(_city_node):
+                continue
+            _candidates.append([
+                CommonUtils.get_distance_square(_village_node, _city_node), _city_code
+            ])
+        _candidates.sort_custom(func(_a: Array, _b: Array) -> bool:
+            return float(_a[0]) < float(_b[0])
+        )
+        if not _candidates.is_empty():
+            return str(_candidates[0][1])
+
+    # 没有据点节点（纯数据环境）时按据点代码顺序取第一个能说的城，保证有答案且稳定
+    var _code_list: Array = EconomyPriceUtils.get_grocery_location_code_list()
+    _code_list.sort()
+    for _city_code: String in _code_list:
+        if not _econ_intel_is_grocery_city(_city_code):
+            continue
+        if _econ_intel_goods_with_price_list(_city_code, _uid_list).is_empty():
+            continue
+        return _city_code
+    return ""
+
+
+# 是城市、有杂货铺、名字也解析得出来
+static func _econ_intel_is_grocery_city(_location_code: String) -> bool:
+    if StringUtils.is_empty(_location_code):
+        return false
+    if not EconomyPriceUtils.has_grocery(_location_code):
+        return false
+    if LocationUtils.get_location_type(_location_code) != LocationConstants.LOCATION_TYPE_ENUM.CITY:
+        return false
+    return LocationUtils.has_resolved_location_name(_location_code)
+
+
+# 记一条村民说的方向
+# 没有精确价，不 mark_market_known：村民说的方向不算「知道这座城的行情」
+static func _econ_intel_save_villager_intel(
+    _location_code: String, _goods_uid: String, _hint: String
+) -> void :
+    EconomyIntelUtils.add_intel({
+        "kind": EconomyIntelUtils.KIND_DIR,
+        "location_code": _location_code,
+        "commodity_uid": _goods_uid,
+        "price": -1,
+        "hint": _hint,
+        "day": int(WSData.system_counter),
+        "source": EconomyIntelUtils.SOURCE_VILLAGER,
+        "fee": 0,
+    })
+
+
+# ------------------------------------------------------------------ 每天每种只问一次
+# 小孩连点两下就白丢 100 德里：同一天问过进货城 / 销路城后，再点只回一句话，不扣钱。
+# 靠情报册里已有的条目判断（来源是老板娘、种类对、记于今天），不另存字段。
+static func _econ_intel_asked_today(_kind: String) -> bool:
+    var _today: int = int(WSData.system_counter)
+    for _entry in EconomyIntelUtils.get_intel_list():
+        if not (_entry is Dictionary):
+            continue
+        if str(_entry.get("source", "")) != EconomyIntelUtils.SOURCE_TAVERN:
+            continue
+        if str(_entry.get("kind", "")) != _kind:
+            continue
+        if int(_entry.get("day", -1)) == _today:
+            return true
+    return false
+
+
+static func tavern_check_buy_asked_today() -> bool:
+    return _econ_intel_asked_today(EconomyIntelUtils.KIND_BUY)
+
+
+static func tavern_check_sell_asked_today() -> bool:
+    return _econ_intel_asked_today(EconomyIntelUtils.KIND_SELL)
+
+
+# ================================================================ 经营支柱 M7: 派遣
+
+# 对话的 custom_func / custom_choose_func 只能解析成本类的静态函数
+# （DialogueInterface._handle_custom_func / DialogueUtils.condition_match），
+# 所以这里只做一层薄封装：规则、数值、文案全在 EconomyDispatchUtils 里，这里不另写逻辑。
+
+
+# 这个分队有差事（「差事」入口和状态台词都用它判断）
+static func econ_dispatch_is_active(_hero_uid: String) -> bool:
+    return EconomyDispatchUtils.get_status_text(_hero_uid) != ""
+
+
+# 有差事的不是这个分队（全图同时只 1 件）
+static func econ_dispatch_busy_elsewhere(_hero_uid: String) -> bool:
+    if not EconomyDispatchUtils.has_active_dispatch():
+        return false
+    var _active: Dictionary = EconomyDispatchUtils.get_active_dispatch()
+    return str(_active.get(EconomyDispatchConstants.FIELD_HERO_UID, "")) != _hero_uid
+
+
+static func econ_dispatch_in_battle(_hero_uid: String) -> bool:
+    return EconomyDispatchUtils.is_team_in_battle(
+        EconomyDispatchUtils.get_hero_team_node(_hero_uid)
+    )
+
+
+static func econ_dispatch_has_temp_soldier(_hero_uid: String) -> bool:
+    return EconomyDispatchUtils.has_temp_soldier(
+        EconomyDispatchUtils.get_hero_team_node(_hero_uid)
+    )
+
+
+static func econ_dispatch_too_few_soldiers(_hero_uid: String) -> bool:
+    var _node = EconomyDispatchUtils.get_hero_team_node(_hero_uid)
+    if not EconomyDispatchUtils.is_node_alive(_node):
+        return false
+    return EconomyDispatchUtils.count_soldiers(_node) < EconomyDispatchConstants.MIN_SOLDIERS
+
+
+static func econ_dispatch_license_ok() -> bool:
+    return EconomyOrderUtils.get_license_tier() >= EconomyDispatchConstants.ESCORT_LICENSE_TIER
+
+
+static func econ_dispatch_has_escort_option(_hero_uid: String) -> bool:
+    return EconomyDispatchUtils.has_escort_option(_hero_uid)
+
+
+static func econ_dispatch_has_shop() -> bool:
+    return EconomyDispatchUtils.has_shop_city()
+
+
+static func econ_dispatch_raid_open() -> bool:
+    return EconomyDispatchUtils.is_raid_open()
+
+
+# 派出 / 取消：对话里的 custom_func 只认 void，结果由 EconomyDispatchUtils 自己发消息
+static func econ_dispatch_start(
+    _hero_uid: String, _kind: String, _location_code: String
+) -> void:
+    EconomyDispatchUtils.start_dispatch(_hero_uid, _kind, _location_code)
+
+
+static func econ_dispatch_cancel(_hero_uid: String) -> void:
+    EconomyDispatchUtils.cancel_dispatch(_hero_uid)
+
+
+static func econ_dispatch_get_escort_options(_hero_uid: String) -> Array:
+    return EconomyDispatchUtils.get_escort_options(_hero_uid)
+
+
+static func econ_dispatch_get_guard_options(_hero_uid: String) -> Array:
+    return EconomyDispatchUtils.get_guard_options(_hero_uid)
+
+
+static func econ_dispatch_get_clear_options(_hero_uid: String) -> Array:
+    return EconomyDispatchUtils.get_clear_options(_hero_uid)
+
+
+static func econ_dispatch_status_text(_hero_uid: String) -> String:
+    return EconomyDispatchUtils.get_status_text(_hero_uid)
+
+
+# 派出被拒时的说明（目前只有「清剿比战力不过」这一种）。
+# 对话里点完列表项后，回话那一屏先用它判断该说哪句，再用 econ_dispatch_fail_text 取那句话。
+static func econ_dispatch_has_fail(_hero_uid: String) -> bool:
+    return EconomyDispatchUtils.has_fail_text(_hero_uid)
+
+
+static func econ_dispatch_fail_text(_hero_uid: String) -> String:
+    return EconomyDispatchUtils.get_fail_text(_hero_uid)
+
+
+# 反向的 4 条：对话里 content 的 custom_choose_func 是「成立才显示这条」，
+# 而「不能派」的说明要在这件事不成立时才显示，所以这 4 个是上面 4 个的取反。
+# 名字带 not 的意思，别再拿正向的去当拦截条件。
+static func econ_dispatch_no_license() -> bool:
+    return not econ_dispatch_license_ok()
+
+
+static func econ_dispatch_no_escort_option(_hero_uid: String) -> bool:
+    return not econ_dispatch_has_escort_option(_hero_uid)
+
+
+static func econ_dispatch_no_shop() -> bool:
+    return not econ_dispatch_has_shop()
+
+
+static func econ_dispatch_raid_closed() -> bool:
+    return not econ_dispatch_raid_open()

@@ -9,4 +9,6 @@ enum SFX_NAME{
     CLICK_LEFT, 
     CLICK_RIGHT, 
     DRAW_SWORD, 
+    # 经营支柱: 金币音效（自己合成的素材，不涉及外部授权）
+    COIN_0001, 
 }

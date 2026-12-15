@@ -29,6 +29,9 @@ var city_data = {}
 
 var speed = 4.0
 
+# 经营支柱 M9: 上次更新幸福度时的世界天数（-1 表示还没更新过）。只存在节点上，不进存档
+var _happiness_update_day: float = -1.0
+
 
 
 signal one_turn_sign()
@@ -47,6 +50,7 @@ func init(_city_data):
 
 
     city_data = _city_data
+    _happiness_update_day = -1.0
 
     _update_debuf_info()
 
@@ -164,11 +168,36 @@ func _one_turn():
     var _actual_plus_consumption_goods = _origin_plus_consumption_goods * _ratio
     city_data.consumption_goods -= _actual_plus_consumption_goods
 
+    # 经营支柱 M9: 幸福度更新（税高下降，税低和物资充足时恢复）。只加这一小段，计时方式不变
+    _update_happiness_level(_ratio)
+
 
     LocationUtils.location_data_repair(city_data)
 
     _update_debuf_info()
     one_turn_sign.emit()
+
+
+# 经营支柱 M9: 幸福度更新规则
+# 每回合按「距上次更新过了几个游戏日」结算，计时只用 WSData.system_counter，不新建计时器
+func _update_happiness_level(_goods_ratio: float) -> void :
+    var _now_day: float = WSData.get_system_counter()
+    if _happiness_update_day < 0.0:
+        _happiness_update_day = _now_day
+        return
+
+    var _days: float = minf(_now_day - _happiness_update_day, EconomyConfig.HAPPINESS_MAX_DAYS_PER_TURN)
+    _happiness_update_day = _now_day
+    if _days <= 0.0:
+        return
+
+    var _plus_happiness_level: float = (
+        EconomyTaxUtils.get_happiness_delta_per_day(EconomyTaxUtils.get_tax_ratio(city_data), _goods_ratio) * _days
+    )
+    city_data.happiness_level = EconomyTaxUtils.clamp_happiness_level(
+        EconomyTaxUtils.get_happiness_level(city_data) + _plus_happiness_level
+    )
+
 
 func _one_turn_old():
 

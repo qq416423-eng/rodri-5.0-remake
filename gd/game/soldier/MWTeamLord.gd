@@ -250,6 +250,14 @@ const SUPPORT_FOLLOW_OFFSET_SQUARE: = 20 * 20
 func maybe_handle_mw_team_node_collision() -> void :
     if is_supporting_player():
         return
+    # MOD: 征伐骑士完全中立 — 不追击任何队伍: 到达目标后直接停下,
+    #      不再把碰撞转交给对方(否则会追着玩家反复弹对话)。
+    #      旧存档里已经在追击的队伍, 走到玩家身边时也会在这里终止。
+    if get_team_small_type() == MWTeamConstants.TEAM_SMALL_TYPE_ENUM.BLACK_MOON_PAPACY:
+        if CommonUtils.is_not_null(move_target_node):
+            reset_move_target_node()
+            change_status_to_thinking()
+        return
     super.maybe_handle_mw_team_node_collision()
 
 

@@ -21,7 +21,6 @@
 [ext_resource type="PackedScene" uid="uid://brth3rfb8yu67" path="res://tscn/game/SettingsInterface.tscn" id="19"]
 [ext_resource type="PackedScene" uid="uid://n8lj7vxhhc2g" path="res://tscn/game/SponsorInfo.tscn" id="20"]
 [ext_resource type="PackedScene" uid="uid://cln2ybtdvhem" path="res://tscn/game/SponsorInterface.tscn" id="21"]
-[ext_resource type="Script" path="res://gd/game/StressTestButtons.gd" id="23"]
 [ext_resource type="PackedScene" uid="uid://byy1pqbbbbac2" path="res://tscn/game/interface/CustomTeamInterface.tscn" id="22"]
 
 [sub_resource type="FontVariation" id="FontVariation_6jl7o"]
@@ -1104,8 +1103,6 @@ layout_mode = 1
 libraries = {
 "": SubResource("AnimationLibrary_r1ya5")
 }
-[node name="StressTestButtons" type="Node" parent="CanvasLayer"]
-script = ExtResource("23")
 
 [connection signal="pressed" from="CanvasLayer/HeartAvatarButton" to="." method="_on_heart_avatar_button_pressed"]
 [connection signal="pressed" from="CanvasLayer/LeftRoot/ButtonRoot/StartGameButton" to="." method="_on_start_game_button_pressed"]

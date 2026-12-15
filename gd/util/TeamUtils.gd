@@ -426,16 +426,15 @@ static func get_team_rel_value(_mw_team_node1: MWTeam, _mw_team_node2: MWTeam) -
     if _mw_team_node2.get_leader_uid() == "mod_hero_0003":
         return 0
 
-    # MOD: 黑月教廷(征伐骑士)对所有非同阵营队伍敌对
-    # 技术必要性: 征伐骑士belong_country为空(NONE), 不走国家关系判定;
-    # team_role为LORD, 但TEAM_ROLE_REL_INFO[LORD]没有RONIN条目, 默认返回0(中立)
-    # 导致玩家与征伐骑士碰撞时不开战、加入战斗时被分配到征伐骑士一方
+    # MOD: 黑月教廷(征伐骑士)对所有队伍完全中立
+    # 需求: 征伐骑士不追击任何敌人(包括玩家), 也不会被任何队伍攻击。
+    # 原来对所有非同阵营队伍返回 -100(敌对): 领主 AI 会把玩家当 hostile 目标追击,
+    # 追上后把碰撞转交给玩家队伍 → 反复弹出对话, 玩家被围住走不掉。
+    # 想开战仍可通过碰撞对话里的「应战」(join_battle 直接把双方放到对立两侧, 不看关系值)。
     var _node1_is_black_moon: bool = _mw_team_node1.get_team_small_type() == MWTeamConstants.TEAM_SMALL_TYPE_ENUM.BLACK_MOON_PAPACY
     var _node2_is_black_moon: bool = _mw_team_node2.get_team_small_type() == MWTeamConstants.TEAM_SMALL_TYPE_ENUM.BLACK_MOON_PAPACY
-    if _node1_is_black_moon and _node2_is_black_moon:
-        return 100
     if _node1_is_black_moon or _node2_is_black_moon:
-        return -100
+        return 0
 
     # 盗贼阵营关系判断（belong_robber_faction系统）
     var _node1_robber_faction: bool = _mw_team_node1.get_belong_robber_faction()
@@ -861,13 +860,32 @@ static func team_add_exp_old(_team_json: Array, _exp: int, _injured_allow = true
 
 
 
+# F4：队伍里有没有「停止升级」技能已经升满的英雄（skill_stop_leveling >= 1）。
+# 判据和原来循环里那段逐字一致：扫 WSData 的玩家队伍，只看英雄。
+# team_add_exp 一次调用里结果不会变，所以只查一次就够，不用每个满级英雄扫一遍。
+static func _has_hero_stop_leveling() -> bool:
+    var _player_team = WSData.get_player_team_simple_json_list()
+    for _pj in _player_team:
+        if _pj.htype == BSSoldierConstants.H_TYPE_ENUM.HERO:
+            var _ph = SoldierUtils.get_json2(_pj)
+            if CommonUtils.get_value(_ph, "skill_stop_leveling", 0) >= 1:
+                return true
+
+    return false
+
+
 static func team_add_exp(
     _team_json: Array, 
     _exp: int, 
     _need_message: = true
-):
+) -> bool:
+    # MOD(第十六轮修复): 返回值 = 这次有没有英雄升级。
+    # 升级只改 hp_max、不改当前 hp，队伍信息必须重算；两个训练调用方靠这个返回值
+    # 决定要不要 mark_team_info_dirty()。不能无条件标脏，否则大队伍训练期每 tick 全量重算。
+    var _any_upgraded: bool = false
+
     if _exp <= 0:
-        return
+        return false
 
     if _need_message:
         GlobalMessageInterface.add_message(MessageConstants.MESSAGE_ENUM.ACQUIRE_EXP, [_exp])
@@ -879,7 +897,8 @@ static func team_add_exp(
 
     var _pre_exp = _exp / _handle_nop
 
-
+    # F4：满级英雄的「队伍里有没有停止升级英雄」检查，整个函数只查一次（null = 还没查过）
+    var _hero_stopped_cache = null
 
     var _group_soldier_simple_json_dic = {}
 
@@ -901,15 +920,13 @@ static func team_add_exp(
 
                 # 正在坠机的修改 - 停止升级技能升满后等级上限变为100
                 if _hero_json.level >= 100:
-                    var _player_team = WSData.get_player_team_simple_json_list()
-                    var _stopped2: bool = false
-                    for _pj in _player_team:
-                        if _pj.htype == BSSoldierConstants.H_TYPE_ENUM.HERO:
-                            var _ph = SoldierUtils.get_json2(_pj)
-                            if CommonUtils.get_value(_ph, "skill_stop_leveling", 0) >= 1:
-                                _stopped2 = true
-                                break
-                    if _stopped2:
+                    # F4：这段原来在循环里，每个满级英雄都重扫一遍全队。
+                    # skill_stop_leveling 在整个 team_add_exp 期间不会变（唯一写入点是
+                    # SoldierUtils 学技能那条路径，这里不会走到），所以扫一次缓存起来就够。
+                    # 缓存是本函数内的局部变量，不跨帧、不跨调用。
+                    if _hero_stopped_cache == null:
+                        _hero_stopped_cache = _has_hero_stop_leveling()
+                    if _hero_stopped_cache:
                         continue
 
                 _hero_json.exp += _pre_exp
@@ -922,6 +939,7 @@ static func team_add_exp(
 
 
                     _handle_hero_upgrade_points(_hero_json)
+                    _any_upgraded = true
 
                     _upgrade_exp = SoldierUtils.get_upgrade_need_exp_by_level(_hero_json.level)
 
@@ -960,6 +978,9 @@ static func team_add_exp(
 
             if _total_get_exp <= 0:
                 break
+
+    return _any_upgraded
+
 
 static func _handle_hero_upgrade_points(_hero_json: Dictionary) -> void :
 
@@ -1059,8 +1080,10 @@ static func get_team_info(_simple_json_list: Array) -> Dictionary:
             match _simple_json.living_status:
                 BSSoldierConstants.LIVING_STATUS_ENUM.ACTIVE:
 
-                    _hp_item = SoldierUtils.get_hp_by_simple_json(_simple_json)
-                    _hp_max_item = SoldierUtils.get_hp_max_by_simple_json(_simple_json)
+                    # F1+F2: 上限只算一次再交给 get_hp_by_simple_json2（原来 get_hp_by_simple_json
+                    # 内部会再算一遍上限）；完整数据 _unit_json 在循环开头已构建，直接传进去复用。
+                    _hp_max_item = SoldierUtils.get_hp_max_by_simple_json(_simple_json, _unit_json)
+                    _hp_item = SoldierUtils.get_hp_by_simple_json2(_simple_json, _hp_max_item)
 
                     _nop += 1
                     _hp += _hp_item
@@ -1112,8 +1135,9 @@ static func get_team_info(_simple_json_list: Array) -> Dictionary:
 
                 BSSoldierConstants.LIVING_STATUS_ENUM.SERIOUS_INJURY:
                     _hurt_nop += 1
-                    _hp += SoldierUtils.get_hp_by_simple_json(_simple_json)
-                    _hp_max += SoldierUtils.get_hp_max_by_simple_json(_simple_json)
+                    var _hurt_hp_max: int = SoldierUtils.get_hp_max_by_simple_json(_simple_json, _unit_json)
+                    _hp += SoldierUtils.get_hp_by_simple_json2(_simple_json, _hurt_hp_max)
+                    _hp_max += _hurt_hp_max
 
                     match _arms_small_type_enum:
                         BSSoldierConstants.ARMS_SMALL_TYPE_ENUM.CAVALRY_REMOTE:
@@ -1339,6 +1363,8 @@ static func get_team_skill_level_sum(_hero_json_list: Array, _skill_field) -> in
 
 static func player_team_add_learn_skill_exp():
     var _hero_simple_json = list_hero_simple_json(WSData.get_player_team_simple_json_list())
+    # MOD(第十六轮修复): 有人升了技能等级才标脏，不能每次都标（否则每 tick 全量重算）
+    var _is_skill_upgraded: = false
     for _simple_json in _hero_simple_json:
 
 
@@ -1346,7 +1372,11 @@ static func player_team_add_learn_skill_exp():
 or not SoldierUtils.is_living_by_json(_simple_json):
             continue
 
-        SoldierUtils.hero_add_learn_skill_exp(_simple_json)
+        if SoldierUtils.hero_add_learn_skill_exp(_simple_json):
+            _is_skill_upgraded = true
+
+    if _is_skill_upgraded:
+        WSData.mark_player_team_info_dirty()
 
 
 static func get_morale_value(_node_list: Array) -> int:
@@ -2183,6 +2213,8 @@ static func _generate_slave_duel_host_team(_mworld_scene) -> bool:
 # 击败征伐骑士后刷新在玩家周围: 中立(不被攻击)/不移动/单英雄/对话招募
 # 入口带防重检查: 已招募不刷、已在场不刷、重进丢队伍后补刷
 static func generate_buxiao_team_if_not_exist(_mworld_scene = null) -> void:
+    # 已废弃：不笑改为征伐骑士对话获得，禁止再调用
+    return
     if _mworld_scene == null:
         _mworld_scene = GlobalNode.mworld_scene
     if _mworld_scene == null or not is_instance_valid(_mworld_scene):
@@ -2383,3 +2415,78 @@ static func _verify_duel_host_node_deferred(_mworld_scene) -> void:
     print("[MapMod] 斗奴主节点丢失, 重置标记后重新生成")
     _slave_duel_host_spawn_retries = 0
     generate_slave_duel_host_if_not_exist(_mworld_scene)
+
+
+# 性能(第十轮): 各据点的经济定时器和野怪区定时器是同时启动的, 到点时会在同一帧连建好几支队伍。
+# 建一支队伍要十几毫秒, 叠在一帧里就是一次明显卡顿(实测每 2 秒卡 100~235 毫秒)。
+# 这里给"建完就不再立刻操作"的队伍排队: 同一帧的第一支当场建, 后面的排进队列, 之后每帧最多建一支。
+# 先入先出, 顺序不变, 队伍只是晚几帧出现。读档和需要马上操作队伍的地方仍然走原来的 create_team。
+static var _queued_team_json_list: Array = []
+static var _queued_team_pump_ready: bool = false
+static var _queued_team_create_frame: int = -1
+
+# 性能(第十一轮): 有些建队调用方的「生成队伍数据」本身也很贵(帝国联盟军 430 人), 光排队建队不够,
+# 生成也要挪到后续帧。这里收「建队工厂」(Callable), 每帧只执行一个, 工厂内部自己做
+# 「生成 json + 建队 + 后续登记」, 执行顺序与原来完全一致, 只是晚几帧。
+static var _queued_team_factory_list: Array = []
+
+static func queue_team_factory(_factory: Callable) -> void:
+    var _mworld_scene: Node = GlobalNode.mworld_scene
+    if _mworld_scene == null or not is_instance_valid(_mworld_scene):
+        return
+    _queued_team_factory_list.append(_factory)
+    _connect_team_queue_pump()
+
+static func queue_create_team(_team_json: Dictionary) -> void:
+    var _mworld_scene: Node = GlobalNode.mworld_scene
+    if _mworld_scene == null or not is_instance_valid(_mworld_scene):
+        return
+    # 这一帧还没建过: 当场建; 这一帧已经建过一支: 排队
+    if _queued_team_json_list.is_empty() and _queued_team_create_frame != Engine.get_process_frames():
+        _queued_team_create_frame = Engine.get_process_frames()
+        _mworld_scene.create_team(_team_json)
+        _connect_team_queue_pump()
+        return
+    _queued_team_json_list.append(_team_json)
+
+static func _connect_team_queue_pump() -> void:
+    if _queued_team_pump_ready:
+        return
+    var _tree: SceneTree = Engine.get_main_loop() as SceneTree
+    if _tree == null:
+        return
+    _tree.process_frame.connect(_pump_queued_team)
+    _queued_team_pump_ready = true
+
+static func _pump_queued_team() -> void:
+    if _queued_team_factory_list.is_empty() and _queued_team_json_list.is_empty():
+        return
+    var _mworld_scene: Node = GlobalNode.mworld_scene
+    if _mworld_scene == null or not is_instance_valid(_mworld_scene):
+        _queued_team_factory_list.clear()
+        _queued_team_json_list.clear()
+        return
+    _queued_team_create_frame = Engine.get_process_frames()
+    # 工厂优先: 工厂里通常就是一次完整的「生成 + 建队」, 先入先出
+    if not _queued_team_factory_list.is_empty():
+        var _factory: Callable = _queued_team_factory_list.pop_front()
+        _factory.call()
+        return
+    _mworld_scene.create_team(_queued_team_json_list.pop_front())
+
+
+# 存档前把队列里还没建的队伍全部建完: 入队的队伍在 create_team 之前不在存档数据里，
+# 而调用方已经扣过物资，不排空的话这几帧内存档会少队伍、读回后物资凭空消失。
+static func flush_queued_teams() -> void:
+    if _queued_team_factory_list.is_empty() and _queued_team_json_list.is_empty():
+        return
+    var _mworld_scene: Node = GlobalNode.mworld_scene
+    if _mworld_scene == null or not is_instance_valid(_mworld_scene):
+        _queued_team_factory_list.clear()
+        _queued_team_json_list.clear()
+        return
+    while not _queued_team_factory_list.is_empty():
+        var _factory: Callable = _queued_team_factory_list.pop_front()
+        _factory.call()
+    while not _queued_team_json_list.is_empty():
+        _mworld_scene.create_team(_queued_team_json_list.pop_front())

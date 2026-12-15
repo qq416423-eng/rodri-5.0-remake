@@ -20,6 +20,7 @@
 [ext_resource type="Texture2D" uid="uid://8v8x4awae0ms" path="res://resource/icon/save_icon_32.png" id="18"]
 [ext_resource type="PackedScene" uid="uid://brl2ygs4s0lds" path="res://tscn/game/interface/soldier/EquipmentDetailInterface.tscn" id="19"]
 [ext_resource type="PackedScene" uid="uid://dy7tukol4qhtn" path="res://tscn/game/interface/other/ConfirmBox.tscn" id="20"]
+[ext_resource type="PackedScene" path="res://tscn/game/interface/ws/EconomyMarketInterface.tscn" id="21"]
 
 [node name="GoodsExchangeInterface" type="Control"]
 layout_mode = 3
@@ -256,6 +257,11 @@ alignment = 2
 layout_mode = 2
 icon = ExtResource("14")
 
+[node name="MarketButton" parent="ButtonRoot" instance=ExtResource("13")]
+visible = false
+layout_mode = 2
+show_icon = false
+
 [node name="BuyAllButton" parent="ButtonRoot" instance=ExtResource("13")]
 layout_mode = 2
 icon = ExtResource("15")
@@ -329,6 +335,10 @@ content = "尚有未取走的战利品, 是否直接丢弃?"
 cancel_button_text = "再想想"
 confirm_button_text = "直接丢弃"
 show_background = true
+
+[node name="MarketInterface" parent="." instance=ExtResource("21")]
+visible = false
+layout_mode = 1
 
 [connection signal="bchoose" from="LeftGoodsListInterface" to="." method="_on_left_goods_list_interface_bchoose"]
 [connection signal="change_goods_category_show_sign" from="LeftGoodsListInterface" to="." method="_on_left_goods_list_interface_change_goods_category_show_sign"]

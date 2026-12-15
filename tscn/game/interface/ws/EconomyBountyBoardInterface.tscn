@@ -1,0 +1,87 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://gd/game/interface/ws/EconomyBountyBoardInterface.gd" id="1"]
+[ext_resource type="Theme" path="res://tres/fontTheme/font_3.tres" id="2"]
+[ext_resource type="PackedScene" path="res://tscn/game/interface/base/BoardBackground.tscn" id="3"]
+
+[node name="EconomyBountyBoardInterface" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2")
+script = ExtResource("1")
+
+[node name="Mask" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.8)
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -520.0
+offset_top = -250.0
+offset_right = 520.0
+offset_bottom = 250.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Board" parent="Panel" instance=ExtResource("3")]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Margin" type="MarginContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 16
+
+[node name="VBox" type="VBoxContainer" parent="Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleRow" type="HBoxContainer" parent="Panel/Margin/VBox"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Panel/Margin/VBox/TitleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "布告栏"
+horizontal_alignment = 1
+
+[node name="CloseButton" type="Button" parent="Panel/Margin/VBox/TitleRow"]
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "关闭"
+
+[node name="Hint" type="Label" parent="Panel/Margin/VBox"]
+layout_mode = 2
+text = "接下悬赏后，目标队伍会出现在大地图上，追踪面板会记下它。"
+horizontal_alignment = 1
+
+[node name="EmptyHint" type="Label" parent="Panel/Margin/VBox"]
+visible = false
+layout_mode = 2
+text = "这阵子没人挂悬赏，路上去问问"
+horizontal_alignment = 1
+
+[node name="CardsRoot" type="HBoxContainer" parent="Panel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+alignment = 1
+
+[connection signal="gui_input" from="Mask" to="." method="_on_mask_gui_input"]
+[connection signal="pressed" from="Panel/Margin/VBox/TitleRow/CloseButton" to="." method="_on_close_button_pressed"]

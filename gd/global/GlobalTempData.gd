@@ -115,16 +115,30 @@ func update_grocery_price_info(_uid: String, _plus_count: int) -> bool:
     return true
 
 
-func get_commodity_price_ratio(_uid: String, _plus_count: int = 0) -> float:
-    if grocery_price_info == null or not grocery_price_info.has(_uid):
-        return 1.0
-
-    var _info = grocery_price_info.get(_uid)
-    var _plus_ratio = - _info.real_production_capacity * 0.0005 - (_info.count + _plus_count) * 0.017
+# 经营支柱 M2: 折扣公式只有这一份（特产折扣 + 库存压价，最低 GoodsConfig.COMMODITY_MIN_DISCOUNT）。
+# get_commodity_price_ratio() 用它算当前据点，EconomyPriceUtils 用它算别的据点的行情。
+static func compute_commodity_discount_ratio(
+    _real_production_capacity: int, _count: int, _plus_count: int = 0
+) -> float:
+    var _plus_ratio = - _real_production_capacity * 0.0005 - (_count + _plus_count) * 0.017
     var _result_ratio = 1.0 + _plus_ratio
 
     if _result_ratio < GoodsConfig.COMMODITY_MIN_DISCOUNT:
         _result_ratio = GoodsConfig.COMMODITY_MIN_DISCOUNT
+
+    return _result_ratio
+
+
+func get_commodity_price_ratio(_uid: String, _plus_count: int = 0) -> float:
+    var _result_ratio: float = 1.0
+
+    if grocery_price_info != null and grocery_price_info.has(_uid):
+        var _info = grocery_price_info.get(_uid)
+        _result_ratio = compute_commodity_discount_ratio(_info.real_production_capacity, _info.count, _plus_count)
+
+    # 经营支柱 M2: 临时价格修正。只在原折扣公式的结果上乘一个系数，原公式一行没动。
+    # 据点取玩家当前所在据点；不在据点里（空字符串）时没有修正
+    _result_ratio = EconomyPriceUtils.apply_temp_price_modifier(get_current_location_code(), _uid, _result_ratio)
 
     return _result_ratio
 

@@ -248,10 +248,13 @@ static var UNIT_TREE_DATA = {
     "JUDICATOR_OF_THE_SHACKLE_KING": {
         "name": "枷王裁决者", 
         "data": {
-            "wild_soldier_0026": [], 
+            "wild_soldier_0019": [
+                "wild_soldier_0026"
+            ], 
         }, 
         "default_unlock": false, 
         "remark": "奴隶收藏家·图格训练出的专属兵种.", 
+        "unlock_instructions": "把[奴隶王]卖给图格后解锁.", 
     }, 
 
     "GOLDEN_ARBALEST_GUARD": {

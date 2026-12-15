@@ -1,4 +1,4 @@
-[gd_scene load_steps=146 format=3 uid="uid://chnm5jtq0py6u"]
+[gd_scene load_steps=147 format=3 uid="uid://chnm5jtq0py6u"]
 
 [ext_resource type="Script" path="res://gd/game/MWorldScene.gd" id="1"]
 [ext_resource type="PackedScene" uid="uid://he06c582eeuc" path="res://tscn/game/common/PathLine.tscn" id="2"]
@@ -138,6 +138,7 @@
 [ext_resource type="PackedScene" uid="uid://xt7fsku7cisl" path="res://tscn/game/mw/WeatherExecutor.tscn" id="136"]
 [ext_resource type="PackedScene" uid="uid://nvjo63iwiu3v" path="res://tscn/game/interface/ws/HandleNpcBattleTool.tscn" id="137"]
 [ext_resource type="PackedScene" uid="uid://7cl1y243ym0j" path="res://tscn/game/mw/DayAndNightSync.tscn" id="138"]
+[ext_resource type="PackedScene" path="res://tscn/game/interface/ws/EconomyDebugInterface.tscn" id="139"]
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_efjdf"]
 resource_local_to_scene = true
@@ -2351,6 +2352,8 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+
+[node name="EconomyDebugInterface" parent="CanvasLayer" instance=ExtResource("139")]
 
 [node name="SoldierInfoInterface" parent="CanvasLayer/InterfaceRoot" instance=ExtResource("135")]
 visible = false

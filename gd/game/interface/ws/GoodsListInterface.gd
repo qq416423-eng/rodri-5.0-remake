@@ -43,6 +43,7 @@ var goods_count: = -1
 
 var need_refresh_goods_count: = false
 
+
 signal bchoose(_node)
 signal exchange_sign(_node)
 
@@ -259,6 +260,7 @@ func refresh_commodity_price(_uid) -> void :
 
             var _commodity_price_ratio = GlobalTempData.get_commodity_price_ratio(_node.item_json.uid, _plus_count)
             _node.refresh_commodity_price(_commodity_price_ratio)
+            _apply_market_mark(_node)
 
 func get_origin_shop_money():
     return shop_money_origin
@@ -347,6 +349,7 @@ func _create_node(_ritem_json, _show_new_tag_animation = false):
 
     _goods_box_instance.init(_ritem_json)
     _connect_goods_box_sign(_goods_box_instance)
+    _apply_market_mark(_goods_box_instance)
 
     if consider_sell_etype and ArrayUtils.is_not_empty(sell_etype_list):
         var _etype = WeaponTypeConstants.get_etype(_ritem_json.item.uid)
@@ -476,3 +479,9 @@ func _on_goods_category_button_list_change_hide_category_sign(_hide_category_lis
 
 
     change_goods_category_show_sign.emit()
+
+
+# 经营支柱 第三轮：货架不再标「特产 / 紧俏 / 涨 / 跌」，价格也不再变色（行情面板里仍有两栏）。
+# 这里只负责把每个格子上的旧标记清掉，保证左边的背包和右边的货架都干净。
+func _apply_market_mark(_node) -> void :
+    _node.set_market_mark("", Color.WHITE, EconomyConstants.PRICE_TREND_FLAT)

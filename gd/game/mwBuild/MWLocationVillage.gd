@@ -42,8 +42,9 @@ func _on_economic_system_one_turn_sign():
             )
 
 
-            GlobalNode.mworld_scene.create_team(
+            TeamUtils.queue_create_team(
                 _team_json)
+
 
 func _costom_ready() -> void :
     location_tag_list_node.global_position = location_info_tag_node.global_position - Vector2( - location_tag_list_node.size.x, -48)

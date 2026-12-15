@@ -583,7 +583,10 @@ static func get_hero_json_dic(_team_json_list):
 
 
 
-static func get_hp_max_by_simple_json(_simple_json) -> int:
+static func get_hp_max_by_simple_json(_simple_json, _complete_json = null) -> int:
+    # F2: 可选参数 _complete_json —— 传入已经用 get_json2 构建好的完整数据，
+    # 同一次队伍刷新里就不必再构建一遍（私卫每件装备都要深拷贝，重复构建是主要开销）。
+    # 不传（null）时行为与改动前完全一致。本函数只读 _complete_json，不修改它。
 
     # MOD修复(私卫装备体力白加): 缓存值来自兵种数据表基础值, 不含玩家分配的装备。
     # 私卫(mod_player_guard*)穿上加体力装备(护甲的base_physical_plus/战马的ahp)后,
@@ -594,21 +597,78 @@ static func get_hp_max_by_simple_json(_simple_json) -> int:
     # 修复: 私卫不走缓存, 按完整json计算(含装备加成), 与战斗内口径一致;
     # 普通士兵保留原版缓存行为(其装备为成军时随机生成, 原版即按基础值回复, 不改动)。
     if str(_simple_json.get("uid", "")).begins_with("mod_player_guard"):
+        if _complete_json != null:
+            return _get_guard_hp_max_cached(_complete_json)
         var _mod_guard_json: Dictionary = get_json2(_simple_json)
-        return get_hp_max_by_complete_json(_mod_guard_json)
+        return _get_guard_hp_max_cached(_mod_guard_json)
 
     # BUGFIX-双注册血量: 英雄不走小兵缓存 —— imperial_union_commander 同名双注册(英雄表体力300/小兵表70),
     # 缓存只由小兵表写入, 英雄在大世界命中缓存会被按小兵算(hp_max 1940 vs 实际7000, 差5060血),
     # 且战斗内上限与地图上限不一致, 回血会把血反向压回。
     if is_hero2(_simple_json):
+        if _complete_json != null:
+            return get_hp_max_by_complete_json(_complete_json)
         var _hero_hp_json: Dictionary = get_json2(_simple_json)
         return get_hp_max_by_complete_json(_hero_hp_json)
 
     if GlobalSoldierInfo.soldier_cache_info.has(_simple_json.uid):
         return GlobalSoldierInfo.soldier_cache_info.get(_simple_json.uid).hp_max
 
+    if _complete_json != null:
+        return get_hp_max_by_complete_json(_complete_json)
     var _json = get_json2(_simple_json)
     return get_hp_max_by_complete_json(_json)
+
+# F6: 私卫体力上限的「装备版本感知」缓存。
+# 为什么需要: 私卫每件装备都要 GoodsUtils 深拷贝一次(5 个槽位, 每次约 60-75us),
+# 一次队伍刷新里 100 名私卫就有 30ms 左右花在重复算同一个上限上。
+# 为什么不能沿用 soldier_cache_info: 那张表按兵种 uid 建键, 而私卫的 uid 全都是
+# "mod_player_guard"(同 uid 多实例, 靠 sid 区分), 按 uid 缓存会让不同私卫互相串味。
+# 这里按 uid#sid 建键, 并把「所有影响结果的输入」做成指纹一起存: 装备换了指纹就变,
+# 缓存自动失效, 不会出现装备变了还返回旧上限的情况。
+static func _get_guard_hp_max_cached(_guard_json: Dictionary) -> int:
+    var _uid: String = str(CommonUtils.get_value(_guard_json, "uid", ""))
+    var _sid: String = str(CommonUtils.get_value(_guard_json, "sid", ""))
+    if StringUtils.is_empty(_sid):
+        # 没有 sid 就分不清同 uid 的不同私卫, 宁可不缓存
+        return get_hp_max_by_complete_json(_guard_json)
+
+    var _cache_key: String = _uid + "#" + _sid
+    var _version: String = _get_hp_max_version(_guard_json)
+    var _cached = GlobalSoldierInfo.mod_guard_hp_max_cache.get(_cache_key)
+    if _cached != null and _cached.version == _version:
+        GlobalSoldierInfo.mod_guard_hp_max_cache_hit += 1
+        return _cached.hp_max
+
+    var _hp_max: int = get_hp_max_by_complete_json(_guard_json)
+    GlobalSoldierInfo._handle_mod_guard_hp_max_cache_limit()
+    GlobalSoldierInfo.mod_guard_hp_max_cache[_cache_key] = {"version": _version, "hp_max": _hp_max}
+    return _hp_max
+
+# 影响 get_hp_max_by_complete_json 结果的全部输入: 基础体力、技能体力、五个装备槽的实际生效数据。
+# 装备槽按 _get_equipment_json 的取值规则取(显式字段优先, 其次 random_part_* 的第一个),
+# 整份子字典都进指纹 —— GoodsUtils.get_json_by_simple_json 里的 cover_json 会把子字典的所有键
+# 盖到装备表上, 所以子字典里任何一个键都可能影响 base_physical_plus / ahp。
+static func _get_hp_max_version(_soldier_json: Dictionary) -> String:
+    return var_to_str([
+        CommonUtils.get_value(_soldier_json, "base_physical", 0), 
+        CommonUtils.get_value(_soldier_json, "skill_physical", 0), 
+        _get_equipment_input(_soldier_json, "horse"), 
+        _get_equipment_input(_soldier_json, "armour"), 
+        _get_equipment_input(_soldier_json, "helmet"), 
+        _get_equipment_input(_soldier_json, "shoulder"), 
+        _get_equipment_input(_soldier_json, "shoe"), 
+    ])
+
+static func _get_equipment_input(_soldier_json: Dictionary, _equipment_field: String):
+    if _soldier_json.has(_equipment_field):
+        return _soldier_json[_equipment_field]
+
+    var _random_equipment_field: String = "random_part_" + _equipment_field
+    if _soldier_json.has(_random_equipment_field) and ArrayUtils.is_not_empty(_soldier_json[_random_equipment_field]):
+        return _soldier_json[_random_equipment_field][0]
+
+    return null
 
 static func get_hp_max_by_complete_json(_soldier_json: Dictionary) -> int:
     # FIX-A: 防御取值 — 缺 base_physical 键时按 0 计算，不再直接下标导致运行时报错
@@ -881,8 +941,9 @@ static func repair_simple_json(_simple_json):
         BSSoldierConstants.H_TYPE_ENUM.HERO:
             pass
 
-static func get_hp_by_simple_json(_simple_json):
-    var _hp_max = get_hp_max_by_simple_json(_simple_json)
+static func get_hp_by_simple_json(_simple_json, _complete_json = null):
+    # F2: 同样接受已构建好的完整数据，转交给 get_hp_max_by_simple_json 复用
+    var _hp_max = get_hp_max_by_simple_json(_simple_json, _complete_json)
 
     return get_hp_by_simple_json2(_simple_json, _hp_max)
 
@@ -1072,14 +1133,17 @@ static func get_practise_name(_practise_field: String) -> String:
     return _name
 
 
-static func hero_add_learn_skill_exp(_simple_json):
+# MOD(第十六轮修复): 改成返回 bool —— 真的升了一级才返回 true，调用方据此标脏。
+# 技能等级进 TeamInfo（skill_medical / skill_motility / skill_manage …），
+# 不标脏的话满血队伍的技能值会一直停在旧值。
+static func hero_add_learn_skill_exp(_simple_json) -> bool:
     var _prop: BSSoldierProp = get_bs_soldier_prop(_simple_json)
     var _learn_skill_name = _prop.learn_skill
     var _origin_skill_level: = _prop.get_origin_skill_level(_learn_skill_name)
 
 
     if _origin_skill_level >= _prop.get_skill_max(_learn_skill_name):
-        return
+        return false
 
     var _hero_json = _prop.json
 
@@ -1108,6 +1172,9 @@ static func hero_add_learn_skill_exp(_simple_json):
             _prop.name, _learn_skill_name, 
             _prop.get_skill_level(_learn_skill_name)
         )
+        return true
+
+    return false
 
 
 static func get_skill_exp_field(_skill_name):

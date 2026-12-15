@@ -1,0 +1,516 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://gd/game/interface/ws/EconomyShopInterface.gd" id="1"]
+[ext_resource type="Theme" path="res://tres/fontTheme/font_3.tres" id="2"]
+[ext_resource type="PackedScene" path="res://tscn/game/interface/ws/RollingNumberLabel.tscn" id="3"]
+[ext_resource type="Texture2D" path="res://resource/icon/smallIcon/money_icon_16.png" id="4"]
+[ext_resource type="PackedScene" path="res://tscn/game/interface/other/ConfirmBox.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://tscn/game/interface/ws/EconomyShopOpenScene.tscn" id="6"]
+[ext_resource type="Texture2D" path="res://resource/icon/economy/marker_flag.png" id="7"]
+
+[node name="EconomyShopInterface" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2")
+script = ExtResource("1")
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.1, 0.07, 0.03, 0.55)
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -640.0
+offset_top = -320.0
+offset_right = 640.0
+offset_bottom = 320.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TitleRow" type="HBoxContainer" parent="Panel/VBox"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Panel/VBox/TitleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "货铺"
+vertical_alignment = 1
+
+[node name="MarketLabel" type="Label" parent="Panel/VBox/TitleRow"]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.8, 0.38, 1)
+theme_override_font_sizes/font_size = 16
+text = "明日行情：羊毛 涨"
+horizontal_alignment = 2
+vertical_alignment = 1
+clip_text = true
+
+[node name="CloseButton" type="Button" parent="Panel/VBox/TitleRow"]
+custom_minimum_size = Vector2(76, 36)
+layout_mode = 2
+size_flags_vertical = 4
+text = "关闭"
+
+[node name="GoalRow" type="HBoxContainer" parent="Panel/VBox"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="GoalFlag" type="TextureRect" parent="Panel/VBox/GoalRow"]
+custom_minimum_size = Vector2(20, 20)
+layout_mode = 2
+size_flags_vertical = 4
+texture_filter = 1
+texture = ExtResource("7")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="GoalLabel" type="Label" parent="Panel/VBox/GoalRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.95, 0.8, 0.38, 1)
+theme_override_font_sizes/font_size = 16
+text = "目标：雇掌柜，还差 500 德里"
+vertical_alignment = 1
+clip_text = true
+
+[node name="TrafficLabel" type="Label" parent="Panel/VBox/GoalRow"]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.66, 0.6, 1)
+theme_override_font_sizes/font_size = 16
+text = "今日客流 0 位，还卖得动 0 件"
+horizontal_alignment = 2
+vertical_alignment = 1
+clip_text = true
+
+[node name="TodayRow" type="HBoxContainer" parent="Panel/VBox"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CoinIcon" type="TextureRect" parent="Panel/VBox/TodayRow"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+size_flags_vertical = 4
+texture_filter = 1
+texture = ExtResource("4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TodayLabel" type="Label" parent="Panel/VBox/TodayRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.8, 0.38, 1)
+theme_override_font_sizes/font_size = 20
+text = "今天收入"
+vertical_alignment = 1
+
+[node name="TodayIncome" parent="Panel/VBox/TodayRow" instance=ExtResource("3")]
+custom_minimum_size = Vector2(170, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.8, 0.38, 1)
+theme_override_font_sizes/font_size = 24
+suffix = " 德里"
+
+[node name="TodayDetail" type="Label" parent="Panel/VBox/TodayRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.68, 0.66, 0.6, 1)
+theme_override_font_sizes/font_size = 15
+text = "卖出 0 件，进货 0 件"
+vertical_alignment = 1
+clip_text = true
+
+[node name="InfoRow" type="HBoxContainer" parent="Panel/VBox"]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CashCard" type="PanelContainer" parent="Panel/VBox/InfoRow"]
+custom_minimum_size = Vector2(300, 64)
+layout_mode = 2
+
+[node name="HBox" type="HBoxContainer" parent="Panel/VBox/InfoRow/CashCard"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Label" type="Label" parent="Panel/VBox/InfoRow/CashCard/HBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.66, 0.6, 1)
+theme_override_font_sizes/font_size = 16
+text = "钱箱"
+vertical_alignment = 1
+
+[node name="Cash" parent="Panel/VBox/InfoRow/CashCard/HBox" instance=ExtResource("3")]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.93, 0.9, 0.82, 1)
+theme_override_font_sizes/font_size = 22
+suffix = " 德里"
+
+[node name="DepositButton" type="Button" parent="Panel/VBox/InfoRow/CashCard/HBox"]
+custom_minimum_size = Vector2(64, 32)
+layout_mode = 2
+size_flags_vertical = 4
+text = "存入"
+
+[node name="WithdrawButton" type="Button" parent="Panel/VBox/InfoRow/CashCard/HBox"]
+custom_minimum_size = Vector2(64, 32)
+layout_mode = 2
+size_flags_vertical = 4
+text = "取出"
+
+[node name="ClerkCard" type="PanelContainer" parent="Panel/VBox/InfoRow"]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="HBox" type="HBoxContainer" parent="Panel/VBox/InfoRow/ClerkCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="VBox" type="VBoxContainer" parent="Panel/VBox/InfoRow/ClerkCard/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="LineRow" type="HBoxContainer" parent="Panel/VBox/InfoRow/ClerkCard/HBox/VBox"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Label" type="Label" parent="Panel/VBox/InfoRow/ClerkCard/HBox/VBox/LineRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.66, 0.6, 1)
+theme_override_font_sizes/font_size = 16
+text = "掌柜"
+vertical_alignment = 1
+
+[node name="ClerkLine" type="Label" parent="Panel/VBox/InfoRow/ClerkCard/HBox/VBox/LineRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "还没雇掌柜"
+vertical_alignment = 1
+clip_text = true
+
+[node name="ClerkStatus" type="Label" parent="Panel/VBox/InfoRow/ClerkCard/HBox/VBox/LineRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "货摆着不卖"
+vertical_alignment = 1
+
+[node name="ButtonRow" type="HBoxContainer" parent="Panel/VBox/InfoRow/ClerkCard/HBox/VBox"]
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ClerkButton" type="Button" parent="Panel/VBox/InfoRow/ClerkCard/HBox/VBox/ButtonRow"]
+custom_minimum_size = Vector2(136, 26)
+layout_mode = 2
+size_flags_vertical = 4
+text = "雇掌柜 500 德里"
+
+[node name="RestockButton" type="Button" parent="Panel/VBox/InfoRow/ClerkCard/HBox/VBox/ButtonRow"]
+custom_minimum_size = Vector2(152, 26)
+layout_mode = 2
+size_flags_vertical = 4
+toggle_mode = true
+text = "允许掌柜进货：开"
+
+[node name="OpenButton" type="Button" parent="Panel/VBox/InfoRow"]
+custom_minimum_size = Vector2(160, 44)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 22
+text = "开张"
+
+[node name="ShelfCard" type="PanelContainer" parent="Panel/VBox/InfoRow"]
+custom_minimum_size = Vector2(320, 64)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Panel/VBox/InfoRow/ShelfCard"]
+layout_mode = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="CountRow" type="HBoxContainer" parent="Panel/VBox/InfoRow/ShelfCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Label" type="Label" parent="Panel/VBox/InfoRow/ShelfCard/VBox/CountRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.66, 0.6, 1)
+theme_override_font_sizes/font_size = 16
+text = "货架"
+vertical_alignment = 1
+
+[node name="ShelfCount" type="Label" parent="Panel/VBox/InfoRow/ShelfCard/VBox/CountRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 22
+text = "0 / 20 件"
+vertical_alignment = 1
+clip_text = true
+
+[node name="CapacityButton" type="Button" parent="Panel/VBox/InfoRow/ShelfCard/VBox/CountRow"]
+custom_minimum_size = Vector2(132, 28)
+layout_mode = 2
+size_flags_vertical = 4
+text = "扩容货架"
+
+[node name="HaggleHint" type="Label" parent="Panel/VBox/InfoRow/ShelfCard/VBox"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.66, 0.6, 1)
+theme_override_font_sizes/font_size = 11
+text = "押 42 · 对了多赚 42 · 错了亏 42"
+vertical_alignment = 1
+clip_text = true
+
+[node name="Body" type="HBoxContainer" parent="Panel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="StageBox" type="Control" parent="Panel/VBox/Body"]
+custom_minimum_size = Vector2(600, 360)
+layout_mode = 2
+size_flags_vertical = 0
+mouse_filter = 2
+
+[node name="Stage" parent="Panel/VBox/Body/StageBox" instance=ExtResource("6")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="CrowdLine" type="Label" parent="Panel/VBox/Body/StageBox"]
+visible = false
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = -28.0
+offset_right = 340.0
+offset_bottom = -4.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.93, 0.9, 0.82, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 14
+text = "今日 矿石客，明天 纺织客"
+vertical_alignment = 1
+
+[node name="OpenLeft" type="Label" parent="Panel/VBox/Body/StageBox"]
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -180.0
+offset_top = 6.0
+offset_right = -8.0
+offset_bottom = 26.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.98, 0.86, 0.45, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 15
+text = "还剩 30 秒"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="RightBox" type="VBoxContainer" parent="Panel/VBox/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="BagTitleRow" type="HBoxContainer" parent="Panel/VBox/Body/RightBox"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+
+[node name="BagTitle" type="Label" parent="Panel/VBox/Body/RightBox/BagTitleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.95, 0.8, 0.38, 1)
+theme_override_font_sizes/font_size = 18
+text = "背包里的货"
+
+[node name="AddAllButton" type="Button" parent="Panel/VBox/Body/RightBox/BagTitleRow"]
+custom_minimum_size = Vector2(64, 24)
+layout_mode = 2
+text = "全摆"
+
+[node name="BagScroll" type="ScrollContainer" parent="Panel/VBox/Body/RightBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="BagGrid" type="GridContainer" parent="Panel/VBox/Body/RightBox/BagScroll"]
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+columns = 3
+
+[node name="ShelfTitleRow" type="HBoxContainer" parent="Panel/VBox/Body/RightBox"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+
+[node name="ShelfTitle" type="Label" parent="Panel/VBox/Body/RightBox/ShelfTitleRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.95, 0.8, 0.38, 1)
+theme_override_font_sizes/font_size = 18
+text = "货架上的货"
+
+[node name="ShelfScroll" type="ScrollContainer" parent="Panel/VBox/Body/RightBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ShelfGrid" type="GridContainer" parent="Panel/VBox/Body/RightBox/ShelfScroll"]
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+columns = 3
+
+[node name="BottomRow" type="HBoxContainer" parent="Panel/VBox"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="AmountBox" type="HBoxContainer" parent="Panel/VBox/BottomRow"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="AmountTitle" type="Label" parent="Panel/VBox/BottomRow/AmountBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.8, 0.38, 1)
+theme_override_font_sizes/font_size = 16
+text = "存入（钱包 0 德里）"
+vertical_alignment = 1
+
+[node name="Amount100" type="Button" parent="Panel/VBox/BottomRow/AmountBox"]
+custom_minimum_size = Vector2(64, 32)
+layout_mode = 2
+size_flags_vertical = 4
+text = "100"
+
+[node name="Amount500" type="Button" parent="Panel/VBox/BottomRow/AmountBox"]
+custom_minimum_size = Vector2(64, 32)
+layout_mode = 2
+size_flags_vertical = 4
+text = "500"
+
+[node name="Amount1000" type="Button" parent="Panel/VBox/BottomRow/AmountBox"]
+custom_minimum_size = Vector2(64, 32)
+layout_mode = 2
+size_flags_vertical = 4
+text = "1000"
+
+[node name="AmountAll" type="Button" parent="Panel/VBox/BottomRow/AmountBox"]
+custom_minimum_size = Vector2(64, 32)
+layout_mode = 2
+size_flags_vertical = 4
+text = "全部"
+
+[node name="AmountCancel" type="Button" parent="Panel/VBox/BottomRow/AmountBox"]
+custom_minimum_size = Vector2(64, 32)
+layout_mode = 2
+size_flags_vertical = 4
+text = "取消"
+
+[node name="Feedback" type="Label" parent="Panel/VBox/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.68, 0.66, 0.6, 1)
+theme_override_font_sizes/font_size = 14
+text = "卖货收入先进钱箱，工钱和进货从钱箱扣。"
+vertical_alignment = 1
+clip_text = true
+
+[node name="CloseShopButton" type="Button" parent="Panel/VBox/BottomRow"]
+custom_minimum_size = Vector2(96, 36)
+layout_mode = 2
+size_flags_vertical = 4
+text = "退租"
+
+[node name="RentBox" type="VBoxContainer" parent="Panel/VBox"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="RentHead" type="Label" parent="Panel/VBox/RentBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "这里还没租货铺"
+horizontal_alignment = 1
+
+[node name="RentInfo" type="Label" parent="Panel/VBox/RentBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "租金 0 德里（一次性，从钱包扣）"
+horizontal_alignment = 1
+
+[node name="RentReason" type="Label" parent="Panel/VBox/RentBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.36, 0.3, 1)
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+
+[node name="RentButton" type="Button" parent="Panel/VBox/RentBox"]
+custom_minimum_size = Vector2(140, 40)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "租货铺"
+
+[node name="PopupRoot" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ConfirmBox" parent="." instance=ExtResource("5")]
+visible = false
+layout_mode = 1
+content = "退租后，货架上的货退回背包，钱箱的钱退回钱包。"
+cancel_button_text = "再想想"
+confirm_button_text = "退租"
+show_background = true

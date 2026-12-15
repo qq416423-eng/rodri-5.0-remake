@@ -236,8 +236,12 @@ static var FIRST_MEET = {
                 "turn": DialogueConstants.SPEAKER_ENUM.A,
                 "content": [
                     {
+                        "custom_choose_func": {"func_name": "tavern_check_buy_asked_today"},
+                        "clist": ["今天已经打听过了，明天再来。"]
+                    },
+                    {
                         "custom_choose_func": {"func_name": "tavern_check_price_tip_in_cooldown"},
-                        "clist": ["最近刚打听过消息, 线人都需要时间活动, 过几天再来吧。"]
+                        "clist": ["你手里没货，或者这儿已经是买得最便宜的地方了，带上货再来问我。"]
                     },
                     {
                         "condition": CONTENT_CONDITION_ENUM.MONEY_NOT_ENOUGH,
@@ -252,7 +256,7 @@ static var FIRST_MEET = {
                         "execute": DialogueConstants.EXECUTE_TYPE_ENUM.PLUS_MONEY,
                         "execute_value": -100,
                         "execute_side": DialogueConstants.SPEAKER_ENUM.A,
-                        "clist": ["帮我打听一下各城的行情(支付100德里)"],
+                        "clist": ["帮我打听哪里买得便宜(支付100德里)"],
                         "next": {
                             "step_type": STEP_TYPE_ENUM.DIALOG,
                             "turn": DialogueConstants.SPEAKER_ENUM.B,
@@ -273,10 +277,14 @@ static var FIRST_MEET = {
                                         "option_list": [
                                             {
                                                 "otype": OPTION_TYPE_ENUM.PAY,
-                                                "oname": "打听哪里卖高价(花费150德里)",
+                                                "oname": "打听销路(花费150德里)",
                                                 "turn": DialogueConstants.SPEAKER_ENUM.A,
                                                 "custom_choose_func": {"func_name": "tavern_check_can_deep_inquire"},
                                                 "content": [
+                                                    {
+                                                        "custom_choose_func": {"func_name": "tavern_check_sell_asked_today"},
+                                                        "clist": ["今天已经打听过了，明天再来。"]
+                                                    },
                                                     {
                                                         "condition": CONTENT_CONDITION_ENUM.MONEY_NOT_ENOUGH,
                                                         "condition_value": 150,
@@ -817,8 +825,12 @@ static var COMMON = {
                 "turn": DialogueConstants.SPEAKER_ENUM.A,
                 "content": [
                     {
+                        "custom_choose_func": {"func_name": "tavern_check_buy_asked_today"},
+                        "clist": ["今天已经打听过了，明天再来。"]
+                    },
+                    {
                         "custom_choose_func": {"func_name": "tavern_check_price_tip_in_cooldown"},
-                        "clist": ["最近刚打听过消息, 线人都需要时间活动, 过几天再来吧。"]
+                        "clist": ["你手里没货，或者这儿已经是买得最便宜的地方了，带上货再来问我。"]
                     },
                     {
                         "condition": CONTENT_CONDITION_ENUM.MONEY_NOT_ENOUGH,
@@ -833,7 +845,7 @@ static var COMMON = {
                         "execute": DialogueConstants.EXECUTE_TYPE_ENUM.PLUS_MONEY,
                         "execute_value": -100,
                         "execute_side": DialogueConstants.SPEAKER_ENUM.A,
-                        "clist": ["帮我打听一下各城的行情(支付100德里)"],
+                        "clist": ["帮我打听哪里买得便宜(支付100德里)"],
                         "next": {
                             "step_type": STEP_TYPE_ENUM.DIALOG,
                             "turn": DialogueConstants.SPEAKER_ENUM.B,
@@ -848,10 +860,14 @@ static var COMMON = {
                                         "option_list": [
                                             {
                                                 "otype": OPTION_TYPE_ENUM.PAY,
-                                                "oname": "打听哪里卖高价(花费150德里)",
+                                                "oname": "打听销路(花费150德里)",
                                                 "turn": DialogueConstants.SPEAKER_ENUM.A,
                                                 "custom_choose_func": {"func_name": "tavern_check_can_deep_inquire"},
                                                 "content": [
+                                                    {
+                                                        "custom_choose_func": {"func_name": "tavern_check_sell_asked_today"},
+                                                        "clist": ["今天已经打听过了，明天再来。"]
+                                                    },
                                                     {
                                                         "condition": CONTENT_CONDITION_ENUM.MONEY_NOT_ENOUGH,
                                                         "condition_value": 150,
@@ -1021,8 +1037,12 @@ static var COMMON_WITH_GOSSIP = {
                 "turn": DialogueConstants.SPEAKER_ENUM.A,
                 "content": [
                     {
+                        "custom_choose_func": {"func_name": "tavern_check_buy_asked_today"},
+                        "clist": ["今天已经打听过了，明天再来。"]
+                    },
+                    {
                         "custom_choose_func": {"func_name": "tavern_check_price_tip_in_cooldown"},
-                        "clist": ["最近刚打听过消息, 线人都需要时间活动, 过几天再来吧。"]
+                        "clist": ["你手里没货，或者这儿已经是买得最便宜的地方了，带上货再来问我。"]
                     },
                     {
                         "condition": CONTENT_CONDITION_ENUM.MONEY_NOT_ENOUGH,
@@ -1037,7 +1057,7 @@ static var COMMON_WITH_GOSSIP = {
                         "execute": DialogueConstants.EXECUTE_TYPE_ENUM.PLUS_MONEY,
                         "execute_value": -100,
                         "execute_side": DialogueConstants.SPEAKER_ENUM.A,
-                        "clist": ["帮我打听一下各城的行情(支付100德里)"],
+                        "clist": ["帮我打听哪里买得便宜(支付100德里)"],
                         "next": {
                             "step_type": STEP_TYPE_ENUM.DIALOG,
                             "turn": DialogueConstants.SPEAKER_ENUM.B,
@@ -1052,10 +1072,14 @@ static var COMMON_WITH_GOSSIP = {
                                         "option_list": [
                                             {
                                                 "otype": OPTION_TYPE_ENUM.PAY,
-                                                "oname": "打听哪里卖高价(花费150德里)",
+                                                "oname": "打听销路(花费150德里)",
                                                 "turn": DialogueConstants.SPEAKER_ENUM.A,
                                                 "custom_choose_func": {"func_name": "tavern_check_can_deep_inquire"},
                                                 "content": [
+                                                    {
+                                                        "custom_choose_func": {"func_name": "tavern_check_sell_asked_today"},
+                                                        "clist": ["今天已经打听过了，明天再来。"]
+                                                    },
                                                     {
                                                         "condition": CONTENT_CONDITION_ENUM.MONEY_NOT_ENOUGH,
                                                         "condition_value": 150,
@@ -1255,8 +1279,12 @@ static var ORDERING_DIALOGUE = {
                 "turn": DialogueConstants.SPEAKER_ENUM.A,
                 "content": [
                     {
+                        "custom_choose_func": {"func_name": "tavern_check_buy_asked_today"},
+                        "clist": ["今天已经打听过了，明天再来。"]
+                    },
+                    {
                         "custom_choose_func": {"func_name": "tavern_check_price_tip_in_cooldown"},
-                        "clist": ["最近刚打听过消息, 线人都需要时间活动, 过几天再来吧。"]
+                        "clist": ["你手里没货，或者这儿已经是买得最便宜的地方了，带上货再来问我。"]
                     },
                     {
                         "condition": CONTENT_CONDITION_ENUM.MONEY_NOT_ENOUGH,
@@ -1271,7 +1299,7 @@ static var ORDERING_DIALOGUE = {
                         "execute": DialogueConstants.EXECUTE_TYPE_ENUM.PLUS_MONEY,
                         "execute_value": -100,
                         "execute_side": DialogueConstants.SPEAKER_ENUM.A,
-                        "clist": ["帮我打听一下各城的行情(支付100德里)"],
+                        "clist": ["帮我打听哪里买得便宜(支付100德里)"],
                         "next": {
                             "step_type": STEP_TYPE_ENUM.DIALOG,
                             "turn": DialogueConstants.SPEAKER_ENUM.B,
@@ -1286,10 +1314,14 @@ static var ORDERING_DIALOGUE = {
                                         "option_list": [
                                             {
                                                 "otype": OPTION_TYPE_ENUM.PAY,
-                                                "oname": "打听哪里卖高价(花费150德里)",
+                                                "oname": "打听销路(花费150德里)",
                                                 "turn": DialogueConstants.SPEAKER_ENUM.A,
                                                 "custom_choose_func": {"func_name": "tavern_check_can_deep_inquire"},
                                                 "content": [
+                                                    {
+                                                        "custom_choose_func": {"func_name": "tavern_check_sell_asked_today"},
+                                                        "clist": ["今天已经打听过了，明天再来。"]
+                                                    },
                                                     {
                                                         "condition": CONTENT_CONDITION_ENUM.MONEY_NOT_ENOUGH,
                                                         "condition_value": 150,
@@ -1410,8 +1442,12 @@ static var NIECE_HIRED = {
                 "turn": DialogueConstants.SPEAKER_ENUM.A,
                 "content": [
                     {
+                        "custom_choose_func": {"func_name": "tavern_check_buy_asked_today"},
+                        "clist": ["今天已经打听过了，明天再来。"]
+                    },
+                    {
                         "custom_choose_func": {"func_name": "tavern_check_price_tip_in_cooldown"},
-                        "clist": ["最近刚打听过消息, 线人都需要时间活动, 过几天再来吧。"]
+                        "clist": ["你手里没货，或者这儿已经是买得最便宜的地方了，带上货再来问我。"]
                     },
                     {
                         "condition": CONTENT_CONDITION_ENUM.MONEY_NOT_ENOUGH,
@@ -1426,7 +1462,7 @@ static var NIECE_HIRED = {
                         "execute": DialogueConstants.EXECUTE_TYPE_ENUM.PLUS_MONEY,
                         "execute_value": -100,
                         "execute_side": DialogueConstants.SPEAKER_ENUM.A,
-                        "clist": ["帮我打听一下各城的行情(支付100德里)"],
+                        "clist": ["帮我打听哪里买得便宜(支付100德里)"],
                         "next": {
                             "step_type": STEP_TYPE_ENUM.DIALOG,
                             "turn": DialogueConstants.SPEAKER_ENUM.B,
@@ -1441,10 +1477,14 @@ static var NIECE_HIRED = {
                                         "option_list": [
                                             {
                                                 "otype": OPTION_TYPE_ENUM.PAY,
-                                                "oname": "打听哪里卖高价(花费150德里)",
+                                                "oname": "打听销路(花费150德里)",
                                                 "turn": DialogueConstants.SPEAKER_ENUM.A,
                                                 "custom_choose_func": {"func_name": "tavern_check_can_deep_inquire"},
                                                 "content": [
+                                                    {
+                                                        "custom_choose_func": {"func_name": "tavern_check_sell_asked_today"},
+                                                        "clist": ["今天已经打听过了，明天再来。"]
+                                                    },
                                                     {
                                                         "condition": CONTENT_CONDITION_ENUM.MONEY_NOT_ENOUGH,
                                                         "condition_value": 150,

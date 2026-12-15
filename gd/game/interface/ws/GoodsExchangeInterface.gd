@@ -23,6 +23,14 @@ class_name GoodsExchangeInterface
 @onready var change_category_confirm_box_node: ConfirmBox = $SubPageRoot / ChangeCategoryConfirmBox
 @onready var soldier_prop_with_background_interface_node: SoldierPropWithBackgroundInterface = $RightGoodsListInterface / SoldierPropWithBackgroundInterface
 
+# 经营支柱 M2: 行情按钮和行情面板
+@onready var market_button_node: CommonButton = $ButtonRoot / MarketButton
+@onready var market_interface_node: EconomyMarketInterface = $MarketInterface
+
+# 经营支柱 第五轮: 原版这几块的根节点（第九轮起货铺不再挂在这里，保留给旧探针用）
+@onready var hero_info_root_node: Control = $HeroInfoRoot
+@onready var other_node: Control = $Other
+
 
 @export var right_goods_title: String = ""
 
@@ -41,6 +49,10 @@ var change_money = 0
 var expected_change_money = 0
 
 var init_change_money = 0
+
+# 经营支柱 M2: 这次交易里买入花了多少、卖出得了多少（给一趟行商记账用）
+var buy_cost_change_money: int = 0
+var sell_income_change_money: int = 0
 var left_price_ratio: = 1.0
 
 var location_type_enum: String = ""
@@ -86,6 +98,18 @@ func _custom_ready() -> void :
     # DATA-C: 接线-英雄滚动列表 — 开启英雄选择列表的滚动模式（HERO_LIST_VISIBLE_COUNT=6，超出滚动）；
     # HeroSelectInterface 默认关闭该特性，必须在此显式开启才生效（v60x 同位置）
     soldier_equipment_interface_node.hero_select_interface_node.enable_hero_list_scroll()
+
+    # 经营支柱 M2: 行情按钮（文字从常量来）和行情面板
+    CommonUtils.set_text(market_button_node.name_node, EconomyTextConstants.BTN_MARKET)
+    market_button_node.name_node.visible = true
+    market_button_node.name_node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    market_button_node.custom_pressed.connect(_on_market_button_custom_pressed)
+    market_interface_node.close_sign.connect(_on_market_interface_close_sign)
+    market_interface_node.price_modifier_changed.connect(_on_market_interface_price_modifier_changed)
+
+    # 经营支柱 第九轮: 货铺界面从这里搬到据点界面（地点卡「货铺」→ EconomyShopInterface），
+    # 杂货铺界面不再挂货铺按钮和货铺面板
+
 
 
 
@@ -144,6 +168,10 @@ func init_location_shop(_location_code: String, _location_type_enum: String):
     left_goods_list_interface_node.set_sell_etype_list(sell_etype_list)
 
     init(WSLocationData.get_goods_json(_location_code, _location_type_enum))
+
+    # 经营支柱 M2: 只有杂货铺显示行情按钮。第三轮起货架不再标「特产 / 紧俏 / 涨 / 跌」
+    var _is_grocery: bool = location_type_enum == LocationConstants.CITY_LOCATION_TYPE_ENUM.GROCERY
+    market_button_node.visible = _is_grocery
 
 
     right_goods_list_interface_node.update_flag_style(_location_type_enum)
@@ -326,6 +354,8 @@ func _maybe_compute_price_and_update_node():
 func _compute_price():
     var _left_change_money = left_goods_list_interface_node.compute_price()
     var _right_change_money = right_goods_list_interface_node.compute_price()
+    buy_cost_change_money = _left_change_money
+    sell_income_change_money = _right_change_money
     var _mid_change_money = soldier_equipment_interface_node.compute_price()
     change_money = init_change_money + _right_change_money - _left_change_money - _mid_change_money
     expected_change_money = change_money
@@ -351,12 +381,32 @@ func _refresh():
 
 func _save() -> bool:
 
+    # 经营支柱 3a: 这次从货架买进来的货（货 uid -> {"count": 件数, "cost": 实付总额}），只有据点买卖那一支会填
+    var _intel_purchase: Dictionary = {}
+    # 经营支柱 3a: 交易前的背包件数（货 uid -> 件数），用来算这次卖掉了多少件
+    var _bag_before: Dictionary = _get_bag_count_dic()
+
     match goods_exchange_type_enum:
         CommonConstants.GOODS_EXCHANGE_TYPE.LOCATION:
+            var _money_before: int = WSData.get_player_money()
             var _success = WSData.update_money(change_money, true)
             if not _success:
 
                 return false
+
+            # 经营支柱 M2: 记一笔行商账（只读钱，不改钱）
+            var _trip_buy_cost: int = buy_cost_change_money
+            var _trip_sell_income: int = sell_income_change_money
+            if expected_change_money > 0 and change_money < expected_change_money:
+                # 店铺余额不够，净额被截断：按实际成交的净额等比例缩小卖出收入，利润才和现金对得上
+                _trip_sell_income = int(_trip_sell_income * float(change_money) / float(expected_change_money))
+            EconomyTripUtils.on_trade_saved(
+                current_location_code, _trip_buy_cost, _trip_sell_income, _money_before
+            )
+
+            # 经营支柱 3a: 记下这次从货架买进来的货和实付的钱（只读，不改价、不改界面）
+            _intel_purchase = _get_shelf_purchase()
+
 
 
             WSLocationData.save_shop_money(current_location_code, location_type_enum, - change_money)
@@ -386,10 +436,15 @@ func _save() -> bool:
     right_goods_list_interface_node.json = _right_goods_json_list
 
     WSData.save_my_goods(_left_goods_json_list)
+    # 经营支柱 3a: 卖掉的货离开背包，买入均价只算货架买来的那些件
+    _record_intel_leave(_bag_before, _left_goods_json_list, _intel_purchase)
 
     match goods_exchange_type_enum:
         CommonConstants.GOODS_EXCHANGE_TYPE.LOCATION:
             WSLocationData.save_city_goods(current_location_code, location_type_enum, _right_goods_json_list)
+
+            # 经营支柱 3a: 按实付记买入均价
+            _record_intel_purchase(_intel_purchase)
         CommonConstants.GOODS_EXCHANGE_TYPE.MY_ITEMS:
             pass
         CommonConstants.GOODS_EXCHANGE_TYPE.TROPHY:
@@ -405,9 +460,84 @@ func _save() -> bool:
     expected_change_money = 0
     return true
 
+
+# 经营支柱 3a: 这次从货架上买进左栏的货（货 uid -> {"count": 件数, "cost": 实付总额}）。
+# 和 GoodsListInterface.compute_price() 同一口径：左栏里 origin 是 RIGHT_GOODS 的条目才算买进来的，
+# 每一行用 GoodsUtils.compute_price() 算，所以这笔实付加起来就是界面上算出来的买入总额。
+func _get_shelf_purchase() -> Dictionary:
+    var _result: Dictionary = {}
+    for _item_json in GoodsUtils.get_goods_json_list(
+            left_goods_list_interface_node.json, GoodsConstants.GOODS_ORIGIN_ENUM.RIGHT_GOODS):
+        if not (_item_json is Dictionary):
+            continue
+        var _item = _item_json.get("item")
+        if not (_item is Dictionary):
+            continue
+        var _uid: String = str(_item.get("uid", ""))
+        var _count: int = int(_item_json.get("count", 0))
+        if StringUtils.is_empty(_uid) or _count <= 0:
+            continue
+        var _cost: int = int(round(GoodsUtils.compute_price(
+            [_item_json], GoodsConstants.GOODS_ORIGIN_ENUM.RIGHT_GOODS
+        )))
+        var _row: Dictionary = _result.get(_uid, {"count": 0, "cost": 0})
+        _row["count"] = int(_row.get("count", 0)) + _count
+        _row["cost"] = int(_row.get("cost", 0)) + _cost
+        _result[_uid] = _row
+
+    return _result
+
+
+# 经营支柱 3a: 背包里每种货多少件（货 uid -> 件数）
+func _get_bag_count_dic() -> Dictionary:
+    var _result: Dictionary = {}
+    for _json in WSData.get_player_goods():
+        if not (_json is Dictionary):
+            continue
+        var _item = _json.get("item")
+        if not (_item is Dictionary):
+            continue
+        var _uid: String = str(_item.get("uid", ""))
+        if StringUtils.is_empty(_uid):
+            continue
+        _result[_uid] = int(_result.get(_uid, 0)) + int(_json.get("count", 0))
+    return _result
+
+
+# 经营支柱 3a: 货离开背包（卖掉）时告诉情报层一声：买来的件数跟着减，均价不变
+func _record_intel_leave(_before: Dictionary, _after_list: Array, _shelf_purchase: Dictionary = {}) -> void:
+    var _after: Dictionary = {}
+    for _json in _after_list:
+        if not (_json is Dictionary):
+            continue
+        var _item = _json.get("item")
+        if not (_item is Dictionary):
+            continue
+        var _uid: String = str(_item.get("uid", ""))
+        if StringUtils.is_empty(_uid):
+            continue
+        _after[_uid] = int(_after.get(_uid, 0)) + int(_json.get("count", 0))
+    for _uid: String in _before.keys():
+        var _diff: int = int(_before.get(_uid, 0)) - int(_after.get(_uid, 0))
+        if _diff > 0:
+            EconomyIntelUtils.record_leave(_uid, _diff)
+
+    # 经营支柱 M4: 卖掉的货告诉订单层一声（只在杂货铺交易时通知，仓库和战利品不算）
+    if goods_exchange_type_enum == CommonConstants.GOODS_EXCHANGE_TYPE.LOCATION:
+        EconomyOrderUtils.on_goods_sold(current_location_code, _before, _after, _shelf_purchase)
+
+
+# 经营支柱 3a: 按实付记买入均价。件数用货架条目的件数，不用「买前买后的背包件数差」：
+# 同一笔里既买又卖同一种货时，件数差会偏小、均价会记高
+func _record_intel_purchase(_purchase: Dictionary) -> void :
+    for _uid: String in _purchase.keys():
+        var _row: Dictionary = _purchase[_uid]
+        EconomyIntelUtils.record_purchase(_uid, int(_row.get("count", 0)), int(_row.get("cost", 0)))
+
 func _close():
     self.hide()
-    self._clear()
+    market_interface_node.hide()
+    _clear()
     equipment_detail_interface_node.close()
     soldier_equipment_interface_node.reset_hero_select_interface()
     close_sign.emit()
@@ -1009,3 +1139,23 @@ func _on_soldier_prop_with_background_interface_hide_sign() -> void :
 func _on_soldier_equipment_interface_change_equipment_sign() -> void :
 
     _refresh_soldier_prop_with_background_interface_node(true)
+
+
+# 经营支柱 M2: 打开行情面板
+func _on_market_button_custom_pressed() -> void :
+    market_interface_node.open(current_location_code)
+
+
+func _on_market_interface_close_sign() -> void :
+    pass
+
+
+# 经营支柱 M2: 临时价格修正变了，货架和背包里的价格都要重算
+func _on_market_interface_price_modifier_changed() -> void :
+    _maybe_refresh_commodity_price(null)
+    _maybe_compute_price_and_update_node()
+
+
+# 经营支柱 第九轮: 货铺的入口、开关和互斥整页都搬到了据点界面
+# （地点卡「货铺」→ EconomyShopInterface，见 LocationEnterInterface）。
+# 杂货铺界面不再带货铺按钮、货铺面板和互斥整页的四个函数。
