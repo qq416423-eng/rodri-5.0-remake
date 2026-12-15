@@ -22,6 +22,9 @@ var _is_open: bool = false
 
 func _ready() -> void :
     frame_node.add_theme_stylebox_override("panel", EconomyUiKit.frame_style())
+    # 点小框外面 = 取消（原来写了没接上）
+    if not gui_input.is_connected(_on_gui_input):
+        gui_input.connect(_on_gui_input)
     visible = _is_open
 
 
@@ -45,6 +48,20 @@ func open(_title: String, _button_list: Array, _extra_text: String = "") -> void
         var _extra_button: Button = EconomyUiKit.make_button(_extra_text, Vector2(96, 40))
         _extra_button.pressed.connect(_on_extra_button_pressed)
         button_row_node.add_child(_extra_button)
+
+    if StringUtils.is_not_empty(_extra_text):
+        # 「亏本清掉」和「取消」都是 96×40，中间隔开一截，触屏上别手滑点串
+        var _gap: Control = Control.new()
+        _gap.custom_minimum_size = Vector2(16, 0)
+        _gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        button_row_node.add_child(_gap)
+
+    # 固定的取消按钮：触屏上不能只靠「点框外」这种看不见的退出
+    var _cancel_button: Button = EconomyUiKit.make_button(
+        EconomyShopTextConstants.BTN_CANCEL, Vector2(96, 40)
+    )
+    _cancel_button.pressed.connect(_on_cancel_button_pressed)
+    button_row_node.add_child(_cancel_button)
 
     show()
 
@@ -77,3 +94,9 @@ func _on_amount_button_pressed(_amount: int) -> void :
 func _on_extra_button_pressed() -> void :
     close_popup()
     extra_pressed.emit()
+
+
+# 固定的取消按钮：只关小框，不做事
+func _on_cancel_button_pressed() -> void :
+    close_popup()
+    cancelled.emit()

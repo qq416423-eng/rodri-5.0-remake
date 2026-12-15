@@ -24,6 +24,10 @@ var gift_button_node: CommonButton = null
 # === 经营支柱 第九轮: 货铺卡 → 独立的货铺界面（挂法照布告栏界面那套）===
 var shop_interface_node: EconomyShopInterface = null
 
+# 信息按钮（布告栏 / 匀粮 / 行情 / 建造 / 城市信息面板）的淡入淡出 tween。
+# 只留一条：收起和恢复必须成对，两条 tween 同时改同一个 alpha 会互相打架（关货铺后按钮可能又变透明）
+var _info_tween: Tween = null
+
 func _ready() -> void:
     _mod_setup_right_build_button()
     _econ_setup_market_button()
@@ -155,10 +159,11 @@ func _econ_setup_shop_interface() -> void:
     shop_interface_node.close_sign.connect(_on_shop_interface_close_sign)
 
 
-# 货铺界面关了：把地点卡恢复出来（关面板时卡已经被 hide_button 收走了）
+# 货铺界面关了：把地点卡和信息按钮都恢复（开面板时 _hide_info 收走过）
 func _on_shop_interface_close_sign() -> void:
     if CommonUtils.is_not_null(current_node):
         current_node.show_button()
+    _show_info()
 
 
 # 经营支柱 M2: 行情按钮（文字从常量来）和行情面板
@@ -207,6 +212,8 @@ signal close()
 signal enter_city_location(_node)
 
 func init(_location_node: MWLocationBase):
+    # 进据点先把信息按钮恢复成不透明：上一处据点里货铺开着就离开，InfoRoot 会留下半透明的残留
+    _reset_info_instant()
     build_button_node.hide()
     if build_button_right_node != null:
         build_button_right_node.hide()
@@ -256,6 +263,7 @@ func _refresh_location_build_summary_list() -> void :
     location_build_summary_list_node.init(location_code)
 
 func _clear_data():
+    _reset_info_instant()
     current_node = null
     location_code = ""
     CommonUtils.clear_node(platform_root_node)
@@ -276,14 +284,27 @@ func show_button() -> void :
         _show_info()
 
 func _hide_info() -> void :
-    var _tween = get_tree().create_tween()
-    _tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-    _tween.tween_property(info_root_node, "modulate:a", 0.0, 0.2)
+    if _info_tween != null and _info_tween.is_valid():
+        _info_tween.kill()
+    _info_tween = null
+    _info_tween = get_tree().create_tween()
+    _info_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+    _info_tween.tween_property(info_root_node, "modulate:a", 0.0, 0.2)
 
 func _show_info() -> void :
-    var _tween = get_tree().create_tween()
-    _tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-    _tween.tween_property(info_root_node, "modulate:a", 1, 0.2)
+    if _info_tween != null and _info_tween.is_valid():
+        _info_tween.kill()
+    _info_tween = null
+    _info_tween = get_tree().create_tween()
+    _info_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+    _info_tween.tween_property(info_root_node, "modulate:a", 1, 0.2)
+
+# 立刻恢复成不透明（不渐变）：杀掉正在跑的 tween，防止「收起」那条在收起之后才把 alpha 落到 0
+func _reset_info_instant() -> void :
+    if _info_tween != null and _info_tween.is_valid():
+        _info_tween.kill()
+    _info_tween = null
+    info_root_node.modulate.a = 1.0
 
 func _hide_info_and_card() -> void :
     _hide_info()
@@ -313,6 +334,7 @@ func _on_mw_location_planform_base_enter_city_location(_node: LocationCard):
         elif CommonUtils.is_not_null(current_node):
             # 界面没建起来（场景没加载成功）时不能把卡一直收着，把卡放回来
             current_node.show_button()
+            _show_info()
         return
 
     if _node.get_type() != LocationConstants.CITY_LOCATION_TYPE_ENUM.HOTEL:

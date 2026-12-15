@@ -521,14 +521,20 @@ func _check_player_held_row() -> void:
     await get_tree().process_frame
     var _button_text: Array = []
     for _button in _panel._popup_node.button_row_node.get_children():
-        _button_text.append(_button.text)
+        # 按钮行里可能夹着纯间隔节点（「取消」和「亏本清掉」之间的空隙），只认按钮
+        if _button is Button:
+            _button_text.append(_button.text)
     print(
         "PROBE player_held popup=", _panel.popup_root_node.visible, " buttons=", _button_text,
         " parent=", _panel._popup_node.get_parent().name
     )
     _check("小框挂在 $PopupRoot 下", _panel._popup_node.get_parent() == _panel.popup_root_node)
     _check("点货架格弹出小框", _panel.popup_root_node.visible and _panel._popup_node.visible)
-    _check("小框四个按钮（取回 1/5/全部 + 亏本清掉）", _button_text.size() == 4, str(_button_text))
+    _check("小框五个按钮（取回 1/5/全部 + 亏本清掉 + 取消）", _button_text.size() == 5, str(_button_text))
+    _check(
+        "小框固定有「取消」",
+        _button_text.has(EconomyShopTextConstants.BTN_CANCEL), str(_button_text)
+    )
     _check(
         "小框按钮写「取回 1」「取回 5」「全部」",
         _button_text.has("取回 1") and _button_text.has("取回 5") and _button_text.has("全部"),
@@ -575,7 +581,9 @@ func _check_shop_actions() -> void:
     await get_tree().process_frame
     var _button_text: Array = []
     for _button in _panel._popup_node.button_row_node.get_children():
-        _button_text.append(_button.text)
+        # 按钮行里可能夹着纯间隔节点（「取消」和「亏本清掉」之间的空隙），只认按钮
+        if _button is Button:
+            _button_text.append(_button.text)
     _check(
         "压着格小框出「亏本清掉」",
         _button_text.has(EconomyShopTextConstants.BTN_CLEAR), str(_button_text)
@@ -603,7 +611,9 @@ func _check_shop_actions() -> void:
     await get_tree().process_frame
     _button_text.clear()
     for _button in _panel._popup_node.button_row_node.get_children():
-        _button_text.append(_button.text)
+        # 按钮行里可能夹着纯间隔节点（「取消」和「亏本清掉」之间的空隙），只认按钮
+        if _button is Button:
+            _button_text.append(_button.text)
     _check(
         "确认后小框按钮变「取消清掉」",
         _button_text.has(EconomyShopTextConstants.BTN_CLEAR_CANCEL), str(_button_text)

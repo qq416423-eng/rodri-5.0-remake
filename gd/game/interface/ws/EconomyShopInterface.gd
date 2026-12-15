@@ -246,6 +246,8 @@ func open(_location_code: String) -> void:
     _shop_left_shown = -1
     amount_box_node.visible = false
     confirm_box_node.hide()
+    # 小框也一并收干净：_is_open 不复位的话，下次弹框前它以为自己还开着
+    _popup_node.close_popup()
     popup_root_node.hide()
     open_left_node.visible = false
     show()
@@ -261,6 +263,12 @@ func open(_location_code: String) -> void:
 # 关面板 = 自动打烊：正在开张的停下，余量留给掌柜在下个日结卖
 func close_panel() -> void:
     _stop_show()
+    # 面板收起来时把弹层一起收掉：小框、确认框、取钱输入别留在屏幕外接着挡
+    _popup_node.close_popup()
+    popup_root_node.hide()
+    confirm_box_node.close()
+    amount_box_node.visible = false
+    _confirm_mode = CONFIRM_NONE
     hide()
     close_sign.emit()
 
@@ -932,7 +940,11 @@ func _maybe_show_caravan() -> void:
         return
     _caravan_shown = true
     stage_node.show_caravan_offer(_caravan_offer, _get_goods_name_map(_caravan_offer))
-    _shop_set_card_pause(true, "caravan")
+    # 卡片没开出来就不暂停世界
+    if stage_node.is_caravan_open():
+        _shop_set_card_pause(true, "caravan")
+    else:
+        _caravan_shown = false
 
 
 # 铺面要下一位客人（每 2 秒一位；世界暂停时铺面不会要）
@@ -976,8 +988,12 @@ func _on_sale_started(_index: int, _goods_uid: String) -> void:
         var _view: Dictionary = EconomyShopOpenUtils.get_haggle_view(location_code, _goods_uid)
         stage_node.open_haggle(_view, EconomyPriceUtils.get_goods_name(_goods_uid), HAGGLE_SECONDS)
         # 押价窗开着：世界停住，客人也不进
-        _shop_set_card_pause(true, "haggle")
-        return
+        if stage_node.is_haggle_open():
+            _shop_set_card_pause(true, "haggle")
+            return
+        # 押价窗没开出来就不暂停世界：这位客人按普通买卖结算，押价名额还回去
+        _haggle_index = -1
+        _haggle_used_map.erase(_goods_uid)
     _serve_and_play(_index, _goods_uid)
 
 
@@ -1208,6 +1224,11 @@ func _on_cell_pressed(_goods_uid: String, _side: int) -> void:
         # 掌柜的货取不回来：玩家自己没摆这件，就不给取回按钮
         if _get_player_count(_goods_uid) <= 0:
             _button_list = []
+            # 掌柜的货取不回来：没有任何按钮时不弹框（弹了就是全屏挡板，点什么都没用），
+            # 底部写一句；有「亏本清掉」入口的照常弹
+            if StringUtils.is_empty(_extra_text):
+                _show_reason(EconomyShopConstants.REASON_PLAYER_ONLY)
+                return
     _popup_node.open(_get_popup_title(_goods_uid, _side), _button_list, _extra_text)
     popup_root_node.show()
     # 数量小框开着：守店停表
@@ -1280,6 +1301,8 @@ func _get_clear_button_text(_goods_uid: String) -> String:
 
 
 func _on_popup_amount_chosen(_amount: int) -> void:
+    # 先让小框自己复位（_is_open），再收弹层，不然它以为自己还开着
+    _popup_node.close_popup()
     popup_root_node.hide()
     _shop_set_card_pause(false, "popup")
     if _popup_side == SIDE_BAG:
@@ -1288,13 +1311,15 @@ func _on_popup_amount_chosen(_amount: int) -> void:
         _remove_goods(_popup_goods_uid, _amount)
 
 func _on_popup_extra_pressed() -> void:
+    _popup_node.close_popup()
     popup_root_node.hide()
     _shop_set_card_pause(false, "popup")
     _set_clear_order(_popup_goods_uid)
 
 
-# 点小框外面：只关小框，不做事
+# 点小框外面 / 按小框上的「取消」：只关小框，不做事
 func _on_popup_cancelled() -> void:
+    _popup_node.close_popup()
     popup_root_node.hide()
     _shop_set_card_pause(false, "popup")
 

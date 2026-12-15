@@ -205,7 +205,9 @@ func _check_keep() -> void:
 func _popup_buttons() -> Array:
     var _list: Array = []
     for _button in _panel._popup_node.button_row_node.get_children():
-        _list.append((_button as Button).text)
+        # 按钮行里可能夹着纯间隔节点（「取消」和「亏本清掉」之间的空隙），只认按钮
+        if _button is Button:
+            _list.append((_button as Button).text)
     return _list
 
 
@@ -234,7 +236,9 @@ func _check_popups() -> void:
         _panel._on_popup_cancelled()
         await get_tree().process_frame
 
-    # 2) 掌柜的货：不给取回
+    # 2) 掌柜的货：不给取回。压着的货有「亏本清掉」入口才弹小框；
+    #    没有入口就只写一句原因，不弹框（第十八轮：弹了就是没有按钮的死框）
+    var _clear_text: String = _panel._get_clear_button_text(UID_CLERK)
     _panel._on_cell_pressed(UID_CLERK, EconomyShopInterface.SIDE_SHELF)
     await get_tree().process_frame
     var _clerk_buttons: Array = _popup_buttons()
@@ -242,14 +246,29 @@ func _check_popups() -> void:
     for _text: String in _clerk_buttons:
         if _text.find("取回") >= 0:
             _has_take = true
-    print("PROBE popup 掌柜的货 buttons=", _clerk_buttons)
-    _check("掌柜的货的小框没有取回选项", not _has_take, str(_clerk_buttons))
-    _check(
-        "掌柜的货的小框照样弹出来",
-        _panel.popup_root_node.visible and _panel._popup_node.visible
+    print(
+        "PROBE popup 掌柜的货 clear_text=", _clear_text, " buttons=", _clerk_buttons,
+        " visible=", _panel.popup_root_node.visible
     )
-    _panel._on_popup_cancelled()
-    await get_tree().process_frame
+    _check("掌柜的货的小框没有取回选项", not _has_take, str(_clerk_buttons))
+    if StringUtils.is_empty(_clear_text):
+        _check("掌柜的货没有清掉入口时不弹小框", not _panel.popup_root_node.visible)
+        _check(
+            "底部写「只能取回你自己摆的货」",
+            _panel.message_label_node.text == EconomyShopConstants.REASON_PLAYER_ONLY,
+            _panel.message_label_node.text
+        )
+    else:
+        _check(
+            "掌柜的压着的货有「亏本清掉」入口，照样弹小框",
+            _panel.popup_root_node.visible and _panel._popup_node.visible
+        )
+        _check(
+            "小框里有「取消」",
+            _clerk_buttons.has(EconomyShopTextConstants.BTN_CANCEL), str(_clerk_buttons)
+        )
+        _panel._on_popup_cancelled()
+        await get_tree().process_frame
 
 
 # ------------------------------------------------------------------ 小框标题不再印「赚 会亏」
