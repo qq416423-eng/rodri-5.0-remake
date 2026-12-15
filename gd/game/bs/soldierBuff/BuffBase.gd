@@ -1,4 +1,4 @@
-class_name BuffBase extends Node
+class_name BuffBase extends Resource
 
 @export var buff_icon: Texture2D
 
@@ -31,16 +31,9 @@ func subtract_time_left_seconds(_subtract_time_seconds: float) -> bool:
     time_left_seconds -= _subtract_time_seconds
     return time_left_seconds <= 0
 
-func remove_effect_and_delete() -> void :
-    remove_effect()
-    _delete()
-
 func update(_buff_props: Dictionary) -> void :
     if _buff_props.has("time_left_seconds"):
         time_left_seconds = _buff_props.time_left_seconds
-
-func _delete() -> void :
-    self.queue_free()
 
 func _custom_init(_buff_props: Dictionary) -> void :
     pass

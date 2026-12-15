@@ -1,9 +1,4 @@
-extends StatusMachineBase
-
-var soldier_node: BSSoldier = null
-
-func _ready():
-    soldier_node = owner
+extends "res://gd/game/soldier/BSSoldierState.gd"
 
 func enter_status():
 

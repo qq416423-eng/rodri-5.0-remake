@@ -392,8 +392,6 @@ func _exit_tree():
     _restore_physics_fps()
     Flyer.clear_pool()
     SoldierBodyEffect.clear_pool()
-    # 缺陷修复: DamageLabel无class_name注册, 经CommonUtils中转清池
-    CommonUtils.node_pool_clear("damage_label")
     FlyerAdhering.clear_pool()
 
 func _physics_process(_delta):
@@ -694,12 +692,13 @@ func _warm_up_textures_before_battle() -> void:
                     _warm_texture_path(_real_blood_path)
 
     # 场景里一直隐藏、首次显示才上传 GPU 的贴图: 同一张只强制建一次纹理
+    BSSoldier.WAIT_TEXTURE.get_rid()
     var _rid_set: Dictionary = {}
     for _soldier_list in [living_player_soldier_node_list, living_enemy_soldier_node_list, living_teammate_soldier_node_list]:
         for _soldier_node: BSSoldier in _soldier_list:
             if not is_instance_valid(_soldier_node):
                 continue
-            for _hidden_node in [_soldier_node.wait_effect_node, _soldier_node.b_shield_node, _soldier_node.blood_node, _soldier_node.bmain_weapon_node]:
+            for _hidden_node in [_soldier_node.b_shield_node, _soldier_node.blood_node, _soldier_node.bmain_weapon_node]:
                 if _hidden_node != null and is_instance_valid(_hidden_node) and _hidden_node.texture != null:
                     var _tex_id: int = _hidden_node.texture.get_instance_id()
                     if not _rid_set.has(_tex_id):
@@ -1387,8 +1386,6 @@ func _goto_battle_end(_battle_result_enum: String) -> void :
     _restore_physics_fps()
     Flyer.clear_pool()
     SoldierBodyEffect.clear_pool()
-    # 缺陷修复: DamageLabel无class_name注册, 经CommonUtils中转清池
-    CommonUtils.node_pool_clear("damage_label")
     FlyerAdhering.clear_pool()
 
     if is_battle_end:

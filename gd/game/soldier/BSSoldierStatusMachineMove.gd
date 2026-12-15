@@ -1,9 +1,4 @@
-extends StatusMachineBase
-
-var soldier_node: BSSoldier = null
-
-func _ready():
-    soldier_node = owner
+extends "res://gd/game/soldier/BSSoldierState.gd"
 
 func enter_necessary():
     soldier_node.target_origin_vector = soldier_node.move_target - soldier_node.global_position
@@ -16,7 +11,7 @@ func enter_necessary():
 func enter_status():
 
     if soldier_node.l_shield_place_instance != null and not soldier_node.l_shield_place_instance.is_break:
-        soldier_node.call_deferred("_effect_add", BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.PICK_SHIELD, soldier_node.buff_icon_root_node)
+        soldier_node.call_deferred("_effect_add", BSSoldierConstants.SOLDIER_BODY_EFFECT_NAME_ENUM.PICK_SHIELD, BSSoldier.Feedback.BUFF)
         soldier_node.prepare_action = BSSoldierConstants.PREPARE_ACTION_ENUM.PICK_L_SHIELD
         soldier_node.change_status(BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.PREPARE)
         return

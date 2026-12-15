@@ -13,9 +13,7 @@ script = ExtResource("2")
 enemy_group_list = ["bs_enemy"]
 select_collision_mask = 32
 bs_group = "bs_teammate"
+body_shape = SubResource("CircleShape2D_clxdg")
 
-[node name="CollisionShape2D" parent="." index="0"]
-shape = SubResource("CircleShape2D_clxdg")
-
-[node name="HorseCollisionArea" parent="ShapeBottom" index="6"]
+[node name="HorseCollisionArea" parent="ShapeBottom" index="4"]
 collision_mask = 32

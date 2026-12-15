@@ -1,7 +1,8 @@
 extends Line2D
 class_name TargetLine
 
-@onready var animation_player_node = $AnimationPlayer
+var _elapsed := 0.0
+var _started := false
 
 var target_global_point: Vector2
 
@@ -19,14 +20,28 @@ func _physics_process(_delta):
 func start(_target_global_point: Vector2, _line_color: Color = CommonConstants.COLOR_ENUM.WHITE):
     target_global_point = _target_global_point
     self.set_physics_process(true)
-    animation_player_node.seek(0)
-    animation_player_node.play("start")
+    _elapsed = 0.0
+    _started = false
+    set_process(true)
     self.points[1] = target_global_point - self.global_position
 
     self.self_modulate = _line_color
 
     self.show()
 
+# 原 start 动画为线性插值，物理帧的终点更新仍独立执行。
+func _process(delta: float) -> void:
+    if _started:
+        _elapsed += delta
+    _started = true
+    if _elapsed >= 1.5:
+        stop()
+    elif _elapsed < 1.2:
+        modulate.a = lerpf(0.392157, 0.588235, _elapsed / 1.2)
+    else:
+        modulate.a = lerpf(0.588235, 0.0, (_elapsed - 1.2) / 0.3)
+
 func stop():
+    set_process(false)
     self.set_physics_process(false)
     self.hide()

@@ -13,15 +13,10 @@ script = ExtResource("2")
 enemy_group_list = ["bs_player", "bs_teammate"]
 bs_bgroup = "ENEMY"
 bs_group = "bs_enemy"
+body_shape = SubResource("CircleShape2D_7bdeg")
 
-[node name="CollisionShape2D" parent="." index="0"]
-shape = SubResource("CircleShape2D_7bdeg")
-
-[node name="HorseCollisionArea" parent="ShapeBottom" index="6"]
+[node name="HorseCollisionArea" parent="ShapeBottom" index="4"]
 collision_mask = 1
 
-[node name="HurtBox" parent="." index="5"]
+[node name="HurtBox" parent="." index="3"]
 collision_mask = 4
-
-[node name="ChatRoot" parent="." index="8"]
-position = Vector2(16, -32)

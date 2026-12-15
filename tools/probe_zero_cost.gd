@@ -105,7 +105,7 @@ func _run_checks() -> void:
 		_check(_cav.cavalry_water_mask_node.get_parent() == _cav.shape_node, "骑兵水面遮罩父节点为 Shape")
 		_check(_cav.cavalry_water_mask_node.position == Vector2(16, -32) - _cav._cavalry_position_update, "骑兵水面遮罩位置正确")
 		var _children: Array = _cav.shape_node.get_children()
-		_check(_children.find(_cav.cavalry_water_mask_node) < _children.find(_cav.shape_node.get_node("DieWaterMask")), "骑兵水面遮罩绘制顺序正确")
+		_check(_children.find(_cav.cavalry_water_mask_node) < _children.find(_cav.shape_node.get_node("ViceWeapon")), "骑兵水面遮罩绘制顺序正确")
 	if _cav.b_cavalry_water_mask_node != null:
 		_check(_cav.b_cavalry_water_mask_node.get_parent() == _cav.shape_bottom_node, "骑兵底部遮罩父节点为 ShapeBottom")
 		_check(_cav.b_cavalry_water_mask_node.position == Vector2(16, -32) - _cav._cavalry_position_update, "骑兵底部遮罩位置正确")

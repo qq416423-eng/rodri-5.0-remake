@@ -93,7 +93,7 @@ static func _frame_part_index(_path: String)-> int:
         return 2
     if _path == "Shape/BShield:frame":
         return 3
-    if _path == "BackShape/MainWeapon:frame":
+    if _path == "BackShape:frame":
         return 4
     if _path == "Shape/Blood:frame":
         return 5
