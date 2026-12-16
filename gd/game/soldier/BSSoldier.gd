@@ -264,7 +264,27 @@ const VISIBILITY_HYSTERESIS_MARGIN: float = 64.0
 signal soldier_die_sign(_bs_group, _simple_json, _murderer_bgroup, _is_flee_success, _soldier_node)
 signal hurt_sign()
 
+# 只合并同一动画中相同的换帧轨道。每个部件仍由原 AnimationPlayer 同步驱动。
+var _body_frame: int:
+    set(value):
+        _body_frame = value
+        body_node.frame = value
+        hair_node.frame = value
+        armour_node.frame = value
+        helmet_node.frame = value
+        vice_weapon_node.frame = value
+        b_shield_node.frame = value
+
+var _shared_frame: int:
+    set(value):
+        _shared_frame = value
+        _body_frame = value
+        main_weapon_node.frame = value
+        blood_node.frame = value
+        bmain_weapon_node.frame = value
+
 func _ready():
+    SOLDIER_ANIMATION_OPTIMIZER.optimize(action_animation_node)
     _spawn_process_frame = Engine.get_process_frames()
     # MOD: 确保 collision_mask 包含 bit 1，使 StaticBody2D 障碍物能被 move_and_slide 检测
     self.collision_mask |= 1
@@ -2636,7 +2656,8 @@ func stop_service():
     SOLDIER_CROWD_PHYSICS.notify_soldier_stopped(self)
 
     hurt_box_node.set_deferred("monitoring", false)
-    hurt_box_node.get_node("CollisionShape2D").disabled = true
+    # 冲锋接触的物理信号内可能结算死亡，与外层碰撞体一起延后禁用。
+    hurt_box_node.get_node("CollisionShape2D").set_deferred("disabled", true)
     collision_shape_2d_node.set_deferred("disabled", true)
 
 
@@ -4510,26 +4531,35 @@ func _physics_shape_search(_search_range):
 
 
     if is_charge:
-
-
+        # 同一次索敌期间，己方的位置和攻击范围固定。按原顺序选取范围内
+        # 第一个存活目标，范围外仍以整型距离和围攻人数计算权重。
+        var _origin := global_position
+        var _range: int = get_attack_range()
+        var _range_sq := _range * _range
         var _target_soldier_node_list: Array = GlobalNode.battle_scene.list_search_target_soldier_node(enemy_group_list)
-        for _soldier_node in _target_soldier_node_list:
-            if SoldierUtils.is_living_by_soldier_node(_soldier_node):
-
-
-                if CommonUtils.in_scope(self, _soldier_node, get_attack_range()):
-                    return _soldier_node
-
-                # 性能优化: 原写法每个候选调用两次字符串get()反射——索敌单次
-                # 最多遍历1000个碰撞体, 全场士兵按间隔反复索敌时开销可观;
-                # 单次get()存变量后判null, 语义与原三元完全一致(null→0)
-                var _eic2 = _soldier_node.get("enemy_attack_intent_count")
-                if _eic2 == null:
-                    _eic2 = 0
-                _temp_attack_inverse_weight = _get_attack_inverse_weight(_eic2, _soldier_node.global_position)
-                if _temp_attack_inverse_weight < _min_attack_inverse_weight:
-                    _target_node = _soldier_node
-                    _min_attack_inverse_weight = _temp_attack_inverse_weight
+        for _candidate in _target_soldier_node_list:
+            var _position: Vector2
+            var _count: int
+            if _candidate is BSSoldier:
+                var _unit: BSSoldier = _candidate
+                if _unit.living_status != BSSoldierConstants.LIVING_STATUS_ENUM.ACTIVE:
+                    continue
+                _position = _unit.global_position
+                _count = _unit.enemy_attack_intent_count
+            else:
+                # 墙体等特殊对象仍按原有规则判断。
+                if not SoldierUtils.is_living_by_soldier_node(_candidate):
+                    continue
+                _position = _candidate.global_position
+                var _intent = _candidate.get("enemy_attack_intent_count")
+                _count = 0 if _intent == null else _intent
+            if _origin.distance_squared_to(_position) < _range_sq:
+                return _candidate
+            var _penalty := maxi(0, _count - 2) * 250
+            _temp_attack_inverse_weight = int(_penalty + _origin.distance_to(_position))
+            if _temp_attack_inverse_weight < _min_attack_inverse_weight:
+                _target_node = _candidate
+                _min_attack_inverse_weight = _temp_attack_inverse_weight
     else:
 
         search_physics_shape_query_parameters2d_node.set_shape(search_circle_shape)

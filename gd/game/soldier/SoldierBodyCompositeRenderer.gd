@@ -7,46 +7,56 @@
 #         本文件与 SoldierBodyComposite.gdshader 都不再持有盾牌采样器（采样器数量 9 → 8）。
 extends Node
 
-
-
-
-
-
-
-
-
-
-
 const ENABLED: = true
 
 const SHADER = preload("res://gd/game/soldier/SoldierBodyComposite.gdshader")
 
 const BODY_PART_NAMES: Array[String] = ["Body", "Hair", "Armour", "Helmet", "Blood"]
 
-const BODY_UNIFORM_TEX: Array[String] = ["body_tex", "hair_tex", "armour_tex", "helmet_tex", "blood_tex"]
+# 顺序与 Entry.layers 一致，前五层共用 Body 帧，后三层独立取帧。
+const TEX := [&"body_tex", &"hair_tex", &"armour_tex", &"helmet_tex", &"blood_tex", &"shadow_tex", &"vice_weapon_tex", &"main_weapon_tex"]
+const TINT := [&"body_color", &"hair_color", &"armour_color", &"helmet_color", &"blood_color", &"shadow_color", &"vice_weapon_color", &"main_weapon_color"]
+const ON := [&"body_on", &"hair_on", &"armour_on", &"helmet_on", &"blood_on", &"shadow_on", &"vice_weapon_on", &"main_weapon_on"]
+const FRAME_RECT := [&"body_rect", &"shadow_rect", &"vice_weapon_rect", &"main_weapon_rect"]
+const WEAPON_OFFSET := [&"vice_weapon_offset", &"main_weapon_offset"]
 
-const BODY_UNIFORM_COLOR: Array[String] = ["body_color", "hair_color", "armour_color", "helmet_color", "blood_color"]
+# 每名士兵只分配一次。保存输入值，避免给每次刷新分配临时数组或拼接哈希。
+class Entry:
+    var id: int
+    var soldier: Node2D
+    var shape: Node2D
+    var body: Sprite2D
+    var parts: Array
+    var shadow: Sprite2D
+    var vice_weapon: Sprite2D
+    var main_weapon: Sprite2D
+    var comp: Sprite2D
+    var material: ShaderMaterial
+    var layers: Array[Sprite2D] = []
+    var textures: Array[Texture2D] = []
+    var grids: Array[Vector2i] = []
+    var colors: Array = []
+    var bounds: Array = []
+    var drawn: Array[int] = []
+    var frames: Array[int] = [-1, -1, -1, -1]
+    var offsets: Array[Vector2] = [Vector2.INF, Vector2.INF]
+    var on_flags: Array = []
+    var any_on := -1
+    var parts_hidden := false
+    var layout_dirty := true
+    var crop_enabled := false
+    var body_frame_size := Vector2.ZERO
+    var crop := Rect2()
+    var last_region := Rect2(-1, -1, -1, -1)
+    var last_offset := Vector2.INF
+    var body_offset := Vector2.INF
 
-const BODY_UNIFORM_ON: Array[String] = ["body_on", "hair_on", "armour_on", "helmet_on", "blood_on"]
-
-const WEAPON_SLOTS: Array = [
-    {
-        "path": "Shape/ViceWeapon",
-        "tex": "vice_weapon_tex",
-        "color": "vice_weapon_color",
-        "on": "vice_weapon_on",
-        "rect": "vice_weapon_rect",
-        "offset": "vice_weapon_offset",
-    },
-    {
-        "path": "Shape/MainWeapon",
-        "tex": "main_weapon_tex",
-        "color": "main_weapon_color",
-        "on": "main_weapon_on",
-        "rect": "main_weapon_rect",
-        "offset": "main_weapon_offset",
-    },
-]
+    func _init():
+        textures.resize(8)
+        grids.resize(8)
+        colors.resize(8)
+        bounds.resize(8)
+        on_flags.resize(8)
 
 const SCAN_INTERVAL: = 30
 
@@ -54,11 +64,6 @@ const SCAN_INTERVAL: = 30
 const REFRESH_DIVISOR: = 4
 
 const MERGE_WEAPONS: = true
-
-const TEXTURE_UNIFORM_LIST: Array[String] = [
-    "shadow_tex", "body_tex", "hair_tex", "armour_tex", "helmet_tex",
-    "blood_tex", "vice_weapon_tex", "main_weapon_tex",
-]
 
 static var _enabled: = ENABLED
 
@@ -110,6 +115,7 @@ func set_runtime_enabled(_value: bool)-> void:
         if _comp == null or not is_instance_valid(_comp):
             continue
         if _value:
+            _entry.layout_dirty = true
             _refresh_entry(_entry)
         else:
             _comp.visible = false
@@ -119,7 +125,7 @@ func set_runtime_enabled(_value: bool)-> void:
 func is_runtime_enabled()-> bool:
     return _enabled
 
-func _restore_parts(_entry: Dictionary)-> void:
+func _restore_parts(_entry: Entry)-> void:
     _sync_layer_frames(_entry.soldier)
     for _part in _entry.parts:
         if is_instance_valid(_part):
@@ -148,13 +154,11 @@ static var _texture_bbox_cache: Dictionary = {}
 
 var _battle = null
 
-var _entry_list: Array = []
+var _entry_list: Array[Entry] = []
 
 # 士兵 instance_id -> true。与 _entry_list 同步维护，让 _has_entry 从线性扫变成哈希查。
 # 原来每 30 帧的全量扫描对每个士兵要线性扫两遍 _entry_list，600 名士兵约 36 万次比较。
 var _entry_ids: Dictionary = {}
-
-
 
 var _plain_soldiers: Dictionary = {}
 
@@ -182,7 +186,7 @@ func _process(_delta)-> void:
     var _phase: int = _refresh_phase
     _refresh_phase =(_refresh_phase + 1) % REFRESH_DIVISOR
     for _index in range(_entry_list.size() - 1, -1, -1):
-        var _entry: Dictionary = _entry_list[_index]
+        var _entry: Entry = _entry_list[_index]
         var _soldier = _entry.soldier
         var _comp: Sprite2D = _entry.comp
         if _soldier == null or not is_instance_valid(_soldier) \
@@ -240,7 +244,7 @@ func _scan_soldiers()-> void:
 
 func remove_soldier(_soldier)-> void:
     for _index in range(_entry_list.size() - 1, -1, -1):
-        var _entry: Dictionary = _entry_list[_index]
+        var _entry: Entry = _entry_list[_index]
         if _entry.soldier != _soldier:
             continue
         var _comp = _entry.comp
@@ -266,8 +270,6 @@ func _register_soldier(_soldier)-> void:
 
     var _body: Sprite2D = _parts[0]
 
-
-
     for _each in _parts:
         if _each.material != null or _each.use_parent_material:
             _log_skip(_soldier, "part_material")
@@ -291,8 +293,8 @@ func _register_soldier(_soldier)-> void:
         if _frame_size(_part_check) != _body_frame:
             _log_skip(_soldier, "frame_size_mismatch:" + str(BODY_PART_NAMES[_index]))
             return
-    var _vice_weapon = _soldier.get_node_or_null(WEAPON_SLOTS[0].path)
-    var _main_weapon = _soldier.get_node_or_null(WEAPON_SLOTS[1].path)
+    var _vice_weapon = _soldier.get_node_or_null("Shape/ViceWeapon")
+    var _main_weapon = _soldier.get_node_or_null("Shape/MainWeapon")
 
     var _comp: Sprite2D = Sprite2D.new()
     _comp.name = "BodyComposite"
@@ -315,7 +317,7 @@ func _register_soldier(_soldier)-> void:
     var _material: ShaderMaterial = ShaderMaterial.new()
     _material.shader = SHADER
     var _empty_tex = _get_empty_texture()
-    for _uniform_name in TEXTURE_UNIFORM_LIST:
+    for _uniform_name in TEX:
         _material.set_shader_parameter(_uniform_name, _empty_tex)
     _comp.material = _material
 
@@ -327,65 +329,23 @@ func _register_soldier(_soldier)-> void:
     _vice_weapon = _merge_weapon(_vice_weapon, _body)
     _main_weapon = _merge_weapon(_main_weapon, _body)
 
-    var _on_flags: Array = []
-    for _part in _parts:
-        _on_flags.append(bool(_part.visible) and _part.texture != null)
-    _on_flags.append(_shadow != null and bool(_shadow.visible) and _shadow.texture != null)
-    _on_flags.append(_vice_weapon != null and bool(_vice_weapon.visible) and _vice_weapon.texture != null)
-    _on_flags.append(_main_weapon != null and bool(_main_weapon.visible) and _main_weapon.texture != null)
-
-    _entry_ids[_soldier.get_instance_id()] = true
-    _entry_list.append({
-        "id": _soldier.get_instance_id(),
-        "soldier": _soldier,
-        "shape": _shape,
-        "body": _body,
-        "parts": _parts,
-        "shadow": _shadow,
-        "vice_weapon": _vice_weapon,
-        "main_weapon": _main_weapon,
-        "comp": _comp,
-        "material": _material,
-        "on_flags": _on_flags,
-        "any_on": -1,
-        "last_texture": [null, null, null, null, null],
-        "last_color": [null, null, null, null, null],
-        "last_on": [-1.0, -1.0, -1.0, -1.0, -1.0],
-        "last_body_rect": Vector4(-1, -1, -1, -1),
-        "last_shadow_tex": null,
-        "last_shadow_color": null,
-        "last_shadow_on": -1.0,
-        "last_shadow_rect": Vector4(-1, -1, -1, -1),
-        "last_vice_tex": null,
-        "last_vice_color": null,
-        "last_vice_on": -1.0,
-        "last_vice_rect": Vector4(-1, -1, -1, -1),
-        "last_vice_offset": Vector2(999999, 999999),
-        "last_main_tex": null,
-        "last_main_color": null,
-        "last_main_on": -1.0,
-        "last_main_rect": Vector4(-1, -1, -1, -1),
-        "last_main_offset": Vector2(999999, 999999),
-        "crop": Rect2(),
-        "crop_ready": false,
-        "crop_texture_key": 0,
-        "last_region": Rect2(-1, -1, -1, -1),
-        "last_offset": Vector2(999999, 999999),
-        "last_flip": Vector2(-1, -1),
-        "parts_hidden": false,
-        "grid_key": -1,
-        "layer_match": [false, false, false, false, false, false, false, false],
-        "body_frame_size": Vector2.ZERO,
-        "flags_texture_key": -1,
-        "flags_ready": false,
-        "cache_tick": 0,
-        "last_centered": false,
-        "last_comp_position": Vector2(999999, 999999),
-        "last_comp_rotation": 999999.0,
-        "last_comp_scale": Vector2(999999, 999999),
-        "last_comp_skew": 999999.0,
-    })
-    var _entry: Dictionary = _entry_list[_entry_list.size() - 1]
+    var _entry := Entry.new()
+    _entry.id = _soldier.get_instance_id()
+    _entry.soldier = _soldier
+    _entry.shape = _shape
+    _entry.body = _body
+    _entry.parts = _parts
+    _entry.shadow = _shadow
+    _entry.vice_weapon = _vice_weapon
+    _entry.main_weapon = _main_weapon
+    _entry.comp = _comp
+    _entry.material = _material
+    _entry.layers.assign(_parts)
+    _entry.layers.append(_shadow)
+    _entry.layers.append(_vice_weapon)
+    _entry.layers.append(_main_weapon)
+    _entry_ids[_entry.id] = true
+    _entry_list.append(_entry)
 
     var _bind_index: int = 0
     for _part in _parts:
@@ -467,12 +427,6 @@ func _texture_frame_data(_sprite: Sprite2D):
     _texture_bbox_cache[_key] = _data
     return _data
 
-func _texture_bbox(_sprite: Sprite2D):
-    var _data = _texture_frame_data(_sprite)
-    if _data == null:
-        return null
-    return _data.rect
-
 func _build_texture_frame_rects(_texture: Texture2D, _cols: int, _rows: int):
     var _img: Image = _texture.get_image()
     if _img == null:
@@ -495,85 +449,32 @@ func _build_texture_frame_rects(_texture: Texture2D, _cols: int, _rows: int):
             _list.append(Rect2(Vector2(_used.position) / _frame_size, Vector2(_used.size) / _frame_size))
     return _list
 
-# RND-A: O2 裁剪：默认按当前帧的包围盒裁剪；LIGHT_OFF=1 时退回按全部帧并集裁剪
-#         （低配机可关掉逐帧 bbox 计算，避免每帧重算 8 层纹理的包围盒）。
-func _update_crop(_entry: Dictionary)-> void:
-    var _layers: Array = [
-        _entry.body,
-        _entry.parts[1],
-        _entry.parts[2],
-        _entry.parts[3],
-        _entry.parts[4],
-        _entry.shadow,
-        _entry.vice_weapon,
-        _entry.main_weapon,
-    ]
-    var _key: int = 0
-    var _body: Sprite2D = _entry.body
-    var _body_frame_index: int = max(0, _body.frame)
-    var _body_frame_size: Vector2 = _entry.body_frame_size
-    var _drawn: Array = []
-    for _index in range(_layers.size()):
-        var _layer = _layers[_index]
-        var _is_drawn: bool = _layer != null and is_instance_valid(_layer) and _layer.texture != null and bool(_entry.on_flags[_index])
-        if _is_drawn and _index != 5:
-
-            _is_drawn = _entry.layer_match[_index]
-        _drawn.append(_is_drawn)
-        if not _is_drawn:
-            continue
-        _key =(_key * 31 + _layer.texture.get_instance_id()) % 1000000007
-        if _crop_per_frame:
-            var _crop_frame: int = _body_frame_index
-            if _index >= 5:
-                _crop_frame = max(0, _layer.frame)
-            _key =(_key * 31 + _crop_frame) % 1000000007
-            if _index >= 6:
-
-                var _off_key: Vector2 = _weapon_offset(_layer, _body)
-                _key =(_key * 31 + int(round(_off_key.x * 100.0))) % 1000000007
-                _key =(_key * 31 + int(round(_off_key.y * 100.0))) % 1000000007
-    if _entry.crop_ready and _entry.crop_texture_key == _key and _crop_enabled:
-        return
-    _entry.crop_texture_key = _key
-    _entry.crop_ready = true
-    if not _crop_enabled:
-        _entry.crop = Rect2()
-        return
-    var _union: Rect2 = Rect2()
-    var _has: bool = false
-    for _index in range(_layers.size()):
-        if not _drawn[_index]:
-            continue
-        var _layer = _layers[_index]
-        var _bbox
-        if _crop_per_frame:
-            var _data = _texture_frame_data(_layer)
+# 可见层与包围盒按贴图及网格保存。这里只合并当前帧已预计算的矩形。
+func _update_crop(_entry: Entry)-> void:
+    var _union := Rect2()
+    if _entry.crop_enabled:
+        for _index in _entry.drawn:
+            var _data = _entry.bounds[_index]
             if _data == null:
                 _entry.crop = Rect2()
                 return
-            var _crop_frame: int = _body_frame_index
-            if _index >= 5:
-                _crop_frame = max(0, _layer.frame)
-            if _crop_frame >= _data.rects.size():
-                continue
-            _bbox = _data.rects[_crop_frame]
-            if _index >= 6 and _bbox.size.x > 0.0 and _bbox.size.y > 0.0:
-                var _off: Vector2 = _weapon_offset(_layer, _body)
-                if _off != Vector2.ZERO:
-                    _bbox = Rect2(_bbox.position + _off, _bbox.size).intersection(Rect2(Vector2.ZERO, Vector2.ONE))
-        else:
-            _bbox = _texture_bbox(_layer)
-            if _bbox == null:
-                _entry.crop = Rect2()
-                return
-        if _bbox.size.x <= 0.0 or _bbox.size.y <= 0.0:
-            continue
-        _union = _bbox if not _has else _union.merge(_bbox)
-        _has = true
-    _entry.crop = _union if _has else Rect2()
+            var _box: Rect2
+            if _crop_per_frame:
+                var _frame: int = _entry.frames[0 if _index < 5 else _index - 4]
+                if _frame < 0 or _frame >= _data.rects.size():
+                    continue
+                _box = _data.rects[_frame]
+                if _index >= 6 and _box.has_area():
+                    var _off: Vector2 = _entry.offsets[_index - 6]
+                    if _off != Vector2.ZERO:
+                        _box = Rect2(_box.position + _off, _box.size).intersection(Rect2(Vector2.ZERO, Vector2.ONE))
+            else:
+                _box = _data.rect
+            if _box.has_area():
+                _union = _union.merge(_box) if _union.has_area() else _box
+    _entry.crop = _union
 
-func _apply_crop_rect(_entry: Dictionary)-> void:
+func _apply_crop_rect(_entry: Entry)-> void:
     var _body: Sprite2D = _entry.body
     var _comp: Sprite2D = _entry.comp
     var _frame_size: Vector2 = _entry.body_frame_size
@@ -613,27 +514,18 @@ func _apply_crop_rect(_entry: Dictionary)-> void:
         _comp.offset = _offset
         _entry.last_offset = _offset
 
-func _weapon_offset(_weapon: Sprite2D, _body: Sprite2D)-> Vector2:
-    var _size: Vector2 = _frame_size(_body)
-    if _size.x <= 0.0 or _size.y <= 0.0:
-        return Vector2.ZERO
-    if _weapon.centered != _body.centered:
-        return Vector2.ZERO
-    return(_weapon.position - _body.position) / _size
-
-func _bind_part(_part: Sprite2D, _entry: Dictionary, _index: int)-> void:
+func _bind_part(_part: Sprite2D, _entry: Entry, _index: int)-> void:
     _part.set_meta("body_composite_want_visible", _part.visible)
     _part.set_meta("body_composite_hiding", false)
     if not _part.has_meta("body_composite_bound"):
         _part.set_meta("body_composite_bound", true)
         _part.visibility_changed.connect(_on_part_visibility_changed.bind(_part, _entry, _index))
 
-func _on_part_visibility_changed(_part: Sprite2D, _entry: Dictionary, _index: int)-> void:
+func _on_part_visibility_changed(_part: Sprite2D, _entry: Entry, _index: int)-> void:
     if bool(_part.get_meta("body_composite_hiding", false)):
         return
     _part.set_meta("body_composite_want_visible", _part.visible)
-    _entry.on_flags[_index] = bool(_part.visible) and _part.texture != null
-    _entry.any_on = -1
+    _entry.layout_dirty = true
     if _part.visible:
         _hide_part(_part)
 
@@ -643,74 +535,41 @@ func _hide_part(_part: Sprite2D)-> void:
     _part.visible = false
     _part.set_meta("body_composite_hiding", false)
 
-func _refresh_entry_caches(_entry: Dictionary)-> void:
-    _entry.cache_tick = int(_entry.cache_tick) + 1
-
-
-    if _entry.cache_tick <= 10 or(_entry.cache_tick % 120) == 0:
-        _entry.grid_key = -1
-        _entry.flags_ready = false
-    var _body: Sprite2D = _entry.body
-    var _key: int = _texture_grid_key(_body)
-    var _flags_key: int = _texture_ref_key(_body)
-    var _parts: Array = _entry.parts
-    for _index in range(_parts.size()):
-        _key =(_key * 1000003 + _texture_grid_key(_parts[_index])) & 0
-        _flags_key =(_flags_key * 1000003 + _texture_ref_key(_parts[_index])) & 0
-    var _weapons: Array = [_entry.shadow, _entry.vice_weapon, _entry.main_weapon]
-    for _index2 in range(_weapons.size()):
-        _key =(_key * 1000003 + _texture_grid_key(_weapons[_index2])) & 0
-        _flags_key =(_flags_key * 1000003 + _texture_ref_key(_weapons[_index2])) & 0
-    if _key != _entry.grid_key:
-        _entry.grid_key = _key
-        _entry.body_frame_size = _frame_size(_body)
-        for _index3 in range(_parts.size()):
-            _entry.layer_match[_index3] = _layer_frame_match(_parts[_index3], _body, _entry.body_frame_size)
-        _entry.layer_match[5] = _entry.shadow != null and _texture_ready(_entry.shadow.texture)
-        _entry.layer_match[6] = _layer_frame_match(_entry.vice_weapon, _body, _entry.body_frame_size)
-        _entry.layer_match[7] = _layer_frame_match(_entry.main_weapon, _body, _entry.body_frame_size)
-    if not _entry.flags_ready or _flags_key != _entry.flags_texture_key:
-        _entry.flags_texture_key = _flags_key
-        _entry.flags_ready = true
-        _refresh_on_flags(_entry)
-
-func _texture_ref_key(_sprite: Sprite2D)-> int:
-    if _sprite == null or not is_instance_valid(_sprite) or _sprite.texture == null:
-        return 0
-    return _sprite.texture.get_instance_id()
-
-func _texture_grid_key(_sprite: Sprite2D)-> int:
-    if _sprite == null or not is_instance_valid(_sprite) or _sprite.texture == null:
-        return 0
-    var _size: Vector2 = _sprite.texture.get_size()
-    return(_sprite.texture.get_instance_id() * 1000003 \
-    + max(1, _sprite.hframes) * 10007 + max(1, _sprite.vframes) * 101 \
-    + int(_size.x) * 13 + int(_size.y)) & 0
-
-func _refresh_on_flags(_entry: Dictionary)-> void:
-    var _parts: Array = _entry.parts
-    for _index in range(_parts.size()):
-        var _part: Sprite2D = _parts[_index]
-        var _want: bool = bool(_part.get_meta("body_composite_want_visible", _part.visible))
-        _entry.on_flags[_index] = _want and _part.texture != null
-    var _weapons: Array = [_entry.shadow, _entry.vice_weapon, _entry.main_weapon]
-    for _index in range(_weapons.size()):
-        var _weapon = _weapons[_index]
-        if _weapon == null or not is_instance_valid(_weapon):
-            _entry.on_flags[5 + _index] = false
-            continue
-        var _weapon_want: bool = bool(_weapon.get_meta("body_composite_want_visible", _weapon.visible))
-        _entry.on_flags[5 + _index] = _weapon_want and _weapon.texture != null
+# 部件显隐、图集或分帧网格改变时才重建。在同一轮刷新中同步更新着色器和裁剪。
+func _refresh_entry_caches(_entry: Entry)-> void:
+    _entry.layout_dirty = false
+    _entry.crop_enabled = _crop_enabled
+    _entry.body_frame_size = _frame_size(_entry.body)
+    _entry.drawn.clear()
     _entry.any_on = -1
+    _entry.frames.fill(-1)
+    for i in 8:
+        var layer: Sprite2D = _entry.layers[i]
+        # 未合并的部件沿用着色器默认值；由原有 Sprite2D 独立显示。
+        if not is_instance_valid(layer):
+            if _entry.on_flags[i]:
+                _entry.material.set_shader_parameter(ON[i], 0.0)
+            _entry.on_flags[i] = false
+            _entry.bounds[i] = null
+            continue
+        var wanted := layer.texture != null and bool(layer.get_meta("body_composite_want_visible", layer.visible))
+        _entry.on_flags[i] = wanted
+        var draw := wanted and (i == 5 or _layer_frame_match(layer, _entry.body, _entry.body_frame_size))
+        _entry.material.set_shader_parameter(ON[i], 1.0 if draw else 0.0)
+        _entry.bounds[i] = null
+        if draw:
+            _entry.drawn.append(i)
+            if _crop_enabled:
+                _entry.bounds[i] = _texture_frame_data(layer)
 
-func _hide_all_parts(_entry: Dictionary)-> void:
+func _hide_all_parts(_entry: Entry)-> void:
     for _part in _entry.parts:
         _hide_part(_part)
     for _part in[_entry.shadow, _entry.vice_weapon, _entry.main_weapon]:
         if _part != null and is_instance_valid(_part):
             _hide_part(_part)
 
-func _any_on(_entry: Dictionary)-> bool:
+func _any_on(_entry: Entry)-> bool:
     if _entry.any_on >= 0:
         return _entry.any_on == 1
     var _flags: Array = _entry.on_flags
@@ -722,140 +581,84 @@ func _any_on(_entry: Dictionary)-> bool:
     _entry.any_on = 1 if _result else 0
     return _result
 
-func _refresh_entry(_entry: Dictionary)-> void:
+# 保留原先每四帧一次的轮转频率。颜色可由 Tween/AnimationPlayer 连续写入，
+# 仍在每轮读取，不能仅用 Body.frame 判断整名士兵是否需要刷新。
+func _refresh_entry(_entry: Entry)-> void:
+    var body := _entry.body
+    var comp := _entry.comp
+    var material := _entry.material
+    for i in 8:
+        var layer: Sprite2D = _entry.layers[i]
+        if not is_instance_valid(layer):
+            if _entry.textures[i] != null:
+                _entry.textures[i] = null
+                material.set_shader_parameter(TEX[i], _get_empty_texture())
+                _entry.layout_dirty = true
+            continue
+        var texture := layer.texture
+        var grid := Vector2i(layer.hframes, layer.vframes)
+        if _entry.textures[i] != texture or _entry.grids[i] != grid:
+            _entry.textures[i] = texture
+            _entry.grids[i] = grid
+            material.set_shader_parameter(TEX[i], _safe_texture(texture))
+            _entry.layout_dirty = true
+        var tint := layer.modulate * layer.self_modulate
+        if _entry.colors[i] != tint:
+            _entry.colors[i] = tint
+            material.set_shader_parameter(TINT[i], tint)
 
-    _refresh_entry_caches(_entry)
-    var _parts: Array = _entry.parts
-    var _comp: Sprite2D = _entry.comp
-    var _material: ShaderMaterial = _entry.material
-    var _body: Sprite2D = _entry.body
-
-    var _body_frame: Vector2 = _entry.body_frame_size
-    if not _texture_ready(_body.texture) or _body_frame.x <= 0.0 or _body_frame.y <= 0.0:
-
-        _comp.visible = false
+    var recrop := _entry.layout_dirty or _entry.crop_enabled != _crop_enabled
+    if recrop:
+        _refresh_entry_caches(_entry)
+    var size := _entry.body_frame_size
+    if not _texture_ready(body.texture) or size.x <= 0.0 or size.y <= 0.0:
+        comp.visible = false
         if _entry.parts_hidden:
             _restore_parts(_entry)
             _entry.parts_hidden = false
+        _entry.layout_dirty = true
         return
 
-    _comp.visible = _entry.shape.visible and _any_on(_entry) and bool(_entry.soldier.is_visible_in_tree())
+    comp.visible = _entry.shape.visible and _any_on(_entry) and _entry.soldier.is_visible_in_tree()
+    if comp.texture != body.texture:
+        comp.texture = body.texture
+    var align := comp.centered != body.centered or comp.flip_h != body.flip_h or comp.flip_v != body.flip_v or _entry.body_offset != body.offset
+    if align:
+        comp.centered = body.centered
+        comp.flip_h = body.flip_h
+        comp.flip_v = body.flip_v
+        _entry.body_offset = body.offset
+    if comp.position != body.position:
+        comp.position = body.position
+    if comp.rotation != body.rotation:
+        comp.rotation = body.rotation
+    if comp.scale != body.scale:
+        comp.scale = body.scale
+    if comp.skew != body.skew:
+        comp.skew = body.skew
 
-    if _comp.texture != _body.texture:
-        _comp.texture = _body.texture
-
-    var _body_rect: Vector4 = _frame_rect(_body)
-    if _entry.last_body_rect != _body_rect:
-        _material.set_shader_parameter("body_rect", _body_rect)
-        _entry.last_body_rect = _body_rect
-
-    _comp.centered = _body.centered
-    if _entry.last_flip != Vector2(1.0 if _body.flip_h else 0.0, 1.0 if _body.flip_v else 0.0):
-        _entry.last_flip = Vector2(1.0 if _body.flip_h else 0.0, 1.0 if _body.flip_v else 0.0)
-        _comp.flip_h = _body.flip_h
-        _comp.flip_v = _body.flip_v
-    if _entry.last_comp_position != _body.position:
-        _entry.last_comp_position = _body.position
-        _comp.position = _body.position
-    if _entry.last_comp_rotation != _body.rotation:
-        _entry.last_comp_rotation = _body.rotation
-        _comp.rotation = _body.rotation
-    if _entry.last_comp_scale != _body.scale:
-        _entry.last_comp_scale = _body.scale
-        _comp.scale = _body.scale
-    if _entry.last_comp_skew != _body.skew:
-        _entry.last_comp_skew = _body.skew
-        _comp.skew = _body.skew
-
-    _update_crop(_entry)
-    _apply_crop_rect(_entry)
-
-    for _index in range(BODY_PART_NAMES.size()):
-        var _part: Sprite2D = _parts[_index]
-        if _entry.last_texture[_index] != _part.texture:
-            _material.set_shader_parameter(BODY_UNIFORM_TEX[_index], _safe_texture(_part.texture))
-            _entry.last_texture[_index] = _part.texture
-
-        var _color: Color = _part.modulate * _part.self_modulate
-        if _entry.last_color[_index] != _color:
-            _material.set_shader_parameter(BODY_UNIFORM_COLOR[_index], _color)
-            _entry.last_color[_index] = _color
-
-        var _on: float = 1.0 if _entry.on_flags[_index] and _entry.layer_match[_index] else 0.0
-        if _entry.last_on[_index] != _on:
-            _material.set_shader_parameter(BODY_UNIFORM_ON[_index], _on)
-            _entry.last_on[_index] = _on
-
-    var _shadow: Sprite2D = _entry.shadow
-    if _shadow != null and is_instance_valid(_shadow):
-        if _entry.last_shadow_tex != _shadow.texture:
-            _material.set_shader_parameter("shadow_tex", _safe_texture(_shadow.texture))
-            _entry.last_shadow_tex = _shadow.texture
-        var _shadow_color: Color = _shadow.modulate * _shadow.self_modulate
-        if _entry.last_shadow_color != _shadow_color:
-            _material.set_shader_parameter("shadow_color", _shadow_color)
-            _entry.last_shadow_color = _shadow_color
-        var _shadow_on: float = 1.0 if _entry.on_flags[5] else 0.0
-        if _shadow.texture == null:
-            _shadow_on = 0.0
-        if _entry.last_shadow_on != _shadow_on:
-            _material.set_shader_parameter("shadow_on", _shadow_on)
-            _entry.last_shadow_on = _shadow_on
-        var _shadow_rect: Vector4 = _frame_rect(_shadow)
-        if _entry.last_shadow_rect != _shadow_rect:
-            _material.set_shader_parameter("shadow_rect", _shadow_rect)
-            _entry.last_shadow_rect = _shadow_rect
-
-    var _vice: Sprite2D = _entry.vice_weapon
-    if _vice != null and is_instance_valid(_vice):
-        var _slot: Dictionary = WEAPON_SLOTS[0]
-        if _entry.last_vice_tex != _vice.texture:
-            _material.set_shader_parameter(_slot.tex, _safe_texture(_vice.texture))
-            _entry.last_vice_tex = _vice.texture
-        var _vice_color: Color = _vice.modulate * _vice.self_modulate
-        if _entry.last_vice_color != _vice_color:
-            _material.set_shader_parameter(_slot.color, _vice_color)
-            _entry.last_vice_color = _vice_color
-        var _vice_on: float = 1.0 if _entry.on_flags[6] and _entry.layer_match[6] else 0.0
-        if _entry.last_vice_on != _vice_on:
-            _material.set_shader_parameter(_slot.on, _vice_on)
-            _entry.last_vice_on = _vice_on
-        var _vice_rect: Vector4 = _frame_rect(_vice)
-        if _entry.last_vice_rect != _vice_rect:
-            _material.set_shader_parameter(_slot.rect, _vice_rect)
-            _entry.last_vice_rect = _vice_rect
-        var _vice_offset: Vector2 = _weapon_offset(_vice, _body)
-        if _entry.last_vice_offset != _vice_offset:
-            _material.set_shader_parameter(_slot.offset, _vice_offset)
-            _entry.last_vice_offset = _vice_offset
-
-    var _main: Sprite2D = _entry.main_weapon
-    if _main != null and is_instance_valid(_main):
-        var _slot: Dictionary = WEAPON_SLOTS[1]
-        if _entry.last_main_tex != _main.texture:
-            _material.set_shader_parameter(_slot.tex, _safe_texture(_main.texture))
-            _entry.last_main_tex = _main.texture
-        var _main_color: Color = _main.modulate * _main.self_modulate
-        if _entry.last_main_color != _main_color:
-            _material.set_shader_parameter(_slot.color, _main_color)
-            _entry.last_main_color = _main_color
-        var _main_on: float = 1.0 if _entry.on_flags[7] and _entry.layer_match[7] else 0.0
-        if _entry.last_main_on != _main_on:
-            _material.set_shader_parameter(_slot.on, _main_on)
-            _entry.last_main_on = _main_on
-        var _main_rect: Vector4 = _frame_rect(_main)
-        if _entry.last_main_rect != _main_rect:
-            _material.set_shader_parameter(_slot.rect, _main_rect)
-            _entry.last_main_rect = _main_rect
-        var _main_offset: Vector2 = _weapon_offset(_main, _body)
-        if _entry.last_main_offset != _main_offset:
-            _material.set_shader_parameter(_slot.offset, _main_offset)
-            _entry.last_main_offset = _main_offset
-
-
-
-
-    if not _entry.parts_hidden and _body.texture != null and _any_on(_entry):
+    # 身体、影子、两层装备的关键帧和相对位置可独立变化。
+    for slot in 4:
+        var index := 0 if slot == 0 else slot + 4
+        var sprite: Sprite2D = _entry.layers[index]
+        if not is_instance_valid(sprite):
+            continue
+        var frame := sprite.frame
+        if _entry.frames[slot] != frame:
+            _entry.frames[slot] = frame
+            material.set_shader_parameter(FRAME_RECT[slot], _frame_rect(sprite))
+            recrop = true
+        if slot >= 2:
+            var offset := (sprite.position - body.position) / size if sprite.centered == body.centered else Vector2.ZERO
+            if _entry.offsets[slot - 2] != offset:
+                _entry.offsets[slot - 2] = offset
+                material.set_shader_parameter(WEAPON_OFFSET[slot - 2], offset)
+                recrop = true
+    if recrop:
+        _update_crop(_entry)
+    if recrop or align:
+        _apply_crop_rect(_entry)
+    if not _entry.parts_hidden and _any_on(_entry):
         _hide_all_parts(_entry)
         _entry.parts_hidden = true
 

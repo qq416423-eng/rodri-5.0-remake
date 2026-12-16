@@ -1835,13 +1835,17 @@ static func random_soldier_team(_money: int) -> Array:
     var _simple_json_count_dic_list: = []
     _money = _money / _category_count
     for _uid in _uid_list:
-        var _soldier_json: Dictionary = SoldierUtils.get_json_by_uid(_uid)
+        # 菜单演示只抽普通兵。英雄与兵种可能同 UID，取价和生成时都明确使用兵种。
+        var _price := SoldierUtils.get_price(_uid)
+        if _price <= 0:
+            continue
         _simple_json_count_dic_list.append(
             {
                 "soldier": {
-                    "uid": _uid
-                }, 
-                "count": _money / _soldier_json.price
+                    "uid": _uid,
+                    "htype": BSSoldierConstants.H_TYPE_ENUM.SOLDIER
+                },
+                "count": _money / _price
             }
         )
 

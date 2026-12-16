@@ -9,7 +9,8 @@ extends Node
 #   STRESS_SHOT_DIR      给了就截图到该目录
 #   STRESS_START_ONLY    非空时只截开始界面就退出
 #   STRESS_BATTLE_FRAMES 开打后再跑多少帧（默认 120）
-#   STRESS_START_FRAME    开始界面跑多少帧后按按钮 / 拍截图（默认 200；软件渲染下可调小）
+#   STRESS_START_FRAME    开始界面跑多少帧后按按钮 / 拍截图（默认 360，等待片头结束）
+#   STRESS_TOUCH         非空时发送屏幕触摸事件，同时检查战斗中返回菜单
 #   STRESS_PRINT_EVERY   等待开打阶段每隔多少帧打印一次进度（默认 30）
 #   STRESS_ABORT_FRAMES  等待开打阶段跑满这么多帧就提前结束（默认 0=不提前结束）
 # 帧计数用 SceneTree.process_frame 信号、节点设成始终处理：游戏暂停或本节点被禁用时也能看出卡在哪。
@@ -27,7 +28,8 @@ var _direct_count := 20
 var _game: Node = null
 var _pos_begin := {}
 var _print_every := 30
-var _start_frame := 200
+var _start_frame := 360
+var _touch := OS.get_environment("STRESS_TOUCH") != ""
 var _visible_reported := false
 var _end_reported := false
 
@@ -96,7 +98,7 @@ func _on_frame() -> void:
 		if not _visible_reported:
 			var _b1 := get_tree().root.find_child("StressCavalryButton", true, false)
 			var _b2 := get_tree().root.find_child("StressArcherButton", true, false)
-			if _b1 != null and _b2 != null:
+			if _b1 != null and _b2 != null and _b1.is_visible_in_tree() and _b2.is_visible_in_tree():
 				_visible_reported = true
 				var _vis: Rect2 = get_viewport().get_visible_rect()
 				for _pair in [["StressCavalryButton", _b1], ["StressArcherButton", _b2]]:
@@ -113,8 +115,8 @@ func _on_frame() -> void:
 				return
 			var _button_name := "StressCavalryButton" if _which == "cavalry" else "StressArcherButton"
 			var _button := get_tree().root.find_child(_button_name, true, false)
-			if _button == null:
-				print("STRESS_FAIL 找不到按钮 ", _button_name)
+			if _button == null or not _button.is_visible_in_tree():
+				print("STRESS_FAIL 找不到可见按钮 ", _button_name)
 				get_tree().quit(1)
 				return
 			print("STRESS press ", _button_name)
@@ -129,7 +131,10 @@ func _on_frame() -> void:
 			print("STRESS_FAIL 点击没有触发按钮（可能被其它界面元素挡住）")
 			get_tree().quit(1)
 			return
-		if _bs != null and _bs.is_ready:
+		if _bs != null and _bs.is_ready and _bs.scene_mode == BattleConstants.BATTLE_SCENE_MODE_ENUM.BATTLE_MODE:
+			if _direct.is_empty() and not _check_teams(_bs):
+				get_tree().quit(1)
+				return
 			_record_positions()
 			_report("battle_ready")
 			_shot("battle_ready")
@@ -154,12 +159,51 @@ func _on_frame() -> void:
 		if _frame == _battle_frames:
 			_report("battle_end")
 			_shot("battle_end")
+			if _touch and _direct.is_empty():
+				var stats := _bs2.get_node("CanvasLayer/StressStats") as Label
+				print("STRESS stats ", stats.text.replace("\n", " "))
+				_real_click(_bs2.back_to_main_menu_button_node)
+				_phase = 3
+				_frame = 0
+			else:
+				get_tree().quit(0)
+	elif _phase == 3:
+		var again := get_tree().root.find_child("StressCavalryButton", true, false)
+		if again != null and again.is_visible_in_tree():
+			print("STRESS returned")
 			get_tree().quit(0)
+		elif _frame > 600:
+			print("STRESS_FAIL 未能返回菜单")
+			get_tree().quit(1)
+
+
+func _check_teams(battle: Node) -> bool:
+	for team in [battle.living_player_soldier_node_list, battle.living_enemy_soldier_node_list]:
+		if team.size() != 300:
+			print("STRESS_FAIL 人数错误 ", team.size())
+			return false
+		for soldier in team:
+			var prop = soldier.bs_soldier_prop
+			if _which == "cavalry":
+				if not soldier.is_cavalry() or prop.star != 5 or prop.uid != "regular_soldier_0053" or prop.weapon1_json.uid != "oh_lance_0016":
+					print("STRESS_FAIL 骑兵配置错误 ", prop.uid, " star=", prop.star)
+					return false
+			elif prop.uid != "regular_soldier_0013" or prop.weapon1_json.uid != "th_bow_0001":
+				print("STRESS_FAIL 弓兵配置错误 ", prop.uid)
+				return false
+	print("STRESS teams_ok ", _which, " 300 vs 300")
+	return true
 
 
 func _real_click(_button: Control) -> void:
 	var _pos: Vector2 = get_viewport().get_final_transform() * _button.get_global_rect().get_center()
 	for _is_pressed in [true, false]:
+		if _touch:
+			var touch := InputEventScreenTouch.new()
+			touch.position = _pos
+			touch.pressed = _is_pressed
+			Input.parse_input_event(touch)
+			continue
 		var _ev := InputEventMouseButton.new()
 		_ev.button_index = MOUSE_BUTTON_LEFT
 		_ev.pressed = _is_pressed

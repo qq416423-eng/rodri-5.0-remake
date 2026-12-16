@@ -27,6 +27,7 @@ const START_INTERFACE_BATTLE_NODE_PRE = preload("res://tscn/game/StartInterfaceB
 @onready var button_root_node: Control = $CanvasLayer / LeftRoot / ButtonRoot
 @onready var battle_scene_mask_node: Control = $CanvasLayer / BattleSceneMask
 @onready var left_root_node: Control = $CanvasLayer / LeftRoot
+@onready var stress_buttons = preload("res://gd/game/StressTestButtons.gd").new()
 
 
 var conent = "目前游戏处于开发初期阶段\n许多功能尚未完善, 敬请谅解"
@@ -49,6 +50,8 @@ signal recover_animation_part01_finish_sign(_is_to_world: bool)
 
 func _ready() -> void :
     create_battle_scene()
+    stress_buttons.hide()
+    $CanvasLayer.add_child(stress_buttons)
 
     wall_pic_list = wall_extend_node.get_children()
     CommonUtils.set_text(title_node, title)
@@ -156,6 +159,7 @@ func _camera_move_left() -> void :
 
 func _start_animation_end() -> void :
     mask_node.hide()
+    stress_buttons.show()
 
 func _change_wall_pic():
     if current_wall_pic_index > -1:
@@ -181,6 +185,7 @@ func _ani_enter_world_part01_finish() -> void :
 
 
 func _menu_button_disable(_disable: = true) -> void :
+    stress_buttons.visible = not _disable
     for _button_node: CommonButton in button_root_node.get_children():
         _button_node.disabled = _disable
 

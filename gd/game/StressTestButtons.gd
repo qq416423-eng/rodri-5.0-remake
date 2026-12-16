@@ -1,4 +1,4 @@
-extends Node
+extends VBoxContainer
 # 压力测试入口：开始界面顶部居中两个按钮，各开一场 300 对 300 的测试战斗。
 # - 骑兵场：教廷高级骑士（regular_soldier_0053，五星），显式给马和骑枪（教廷圣白骑枪 oh_lance_0016）
 # - 弓兵场：罗奥弓箭手（regular_soldier_0013），显式给弓，保证全员弓兵
@@ -22,43 +22,37 @@ const CAVALRY_ARMY_DISTANCE := 3000
 
 
 func _ready() -> void:
-	var _root := Control.new()
-	_root.name = "StressTestButtonRoot"
-	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# 铺满视口，这样按钮的锚点能跟着屏幕尺寸走
-	_root.anchor_left = 0.0
-	_root.anchor_top = 0.0
-	_root.anchor_right = 1.0
-	_root.anchor_bottom = 1.0
-	_root.offset_left = 0.0
-	_root.offset_top = 0.0
-	_root.offset_right = 0.0
-	_root.offset_bottom = 0.0
-	add_child(_root)
-	# 画在最上层。点击按节点顺序从上往下派发，排在后面的全屏控件（BattleSceneMask 等）会先拿到点击，
-	# 所以场景文件里本节点必须放在 CanvasLayer 的最后一个子节点（见 StartInterface.tscn）；这里再把绘制层级调高
-	_root.z_index = 100
-	# 位置：屏幕顶部居中，离上边和左右两边都远，不压左侧菜单，也不落在手机曲面和手势区
-	_add_button(_root, "StressCavalryButton", "骑兵 300 对 300", -266.0, 72.0, _on_cavalry_pressed)
-	_add_button(_root, "StressArcherButton", "弓兵 300 对 300", 10.0, 72.0, _on_archer_pressed)
+	name = "StressTestButtonRoot"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	grow_horizontal = Control.GROW_DIRECTION_BOTH
+	offset_top = 32.0
+	add_theme_constant_override("separation", 8)
+
+	var title := Label.new()
+	title.theme = preload("res://tres/fontTheme/font_title.tres")
+	title.text = "压力测试"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_color", Color("fff1bc"))
+	title.add_theme_constant_override("outline_size", 6)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(title)
+
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 20)
+	add_child(row)
+	_add_button(row, "StressCavalryButton", "五星骑兵 300 vs 300", _on_cavalry_pressed)
+	_add_button(row, "StressArcherButton", "弓兵 300 vs 300", _on_archer_pressed)
 
 
-func _add_button(_parent: Control, _node_name: String, _text: String, _left: float, _top: float, _callback: Callable) -> void:
-	var _button: TextureButton = BUTTON_SCENE.instantiate() as TextureButton
-	_button.name = _node_name
-	_button.content = _text
-	_parent.add_child(_button)
-	# 锚点放在父节点顶部正中，偏移量决定位置。
-	# 不用 position / set_anchors_preset：后者默认保持原有矩形不动，容易把按钮放到屏幕外
-	_button.anchor_left = 0.5
-	_button.anchor_right = 0.5
-	_button.anchor_top = 0.0
-	_button.anchor_bottom = 0.0
-	_button.offset_left = _left
-	_button.offset_right = _left + 256.0
-	_button.offset_top = _top
-	_button.offset_bottom = _top + 56.0
-	_button.pressed.connect(_callback)
+func _add_button(parent: Control, button_name: String, caption: String, callback: Callable) -> void:
+	var button = BUTTON_SCENE.instantiate()
+	button.name = button_name
+	button.custom_minimum_size = button.size
+	button.content = caption
+	button.pressed.connect(callback)
+	parent.add_child(button)
 
 
 func _on_cavalry_pressed() -> void:
@@ -70,10 +64,18 @@ func _on_archer_pressed() -> void:
 
 
 func _start_stress_test(_kind: String, _soldier_json: Dictionary) -> void:
+	if auto_start_battle:
+		return
 	stress_kind = _kind
 	TestTeamData.soldier_json_player_list = [{"soldier": _soldier_json.duplicate(true), "count": COUNT}]
 	TestTeamData.soldier_json_enemy_list = [{"soldier": _soldier_json.duplicate(true), "count": COUNT}]
 	TestTeamData.soldier_hero_list = []
 	TestTeamData.soldier_hero_enemy_list = []
 	auto_start_battle = true
-	get_tree().change_scene_to_file(TEST_BATTLE_SCENE)
+	# 600 人同步创建会占用主线程，先显示已有的加载页，同时挡住重复点击。
+	GlobalLoadPage.load_open()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if get_tree().change_scene_to_file(TEST_BATTLE_SCENE) != OK:
+		auto_start_battle = false
+		GlobalLoadPage.load_close()
