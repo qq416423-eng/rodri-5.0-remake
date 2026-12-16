@@ -1999,6 +1999,11 @@ func handle_firearm_trajectory_detect_area() -> void :
     )
 
 func check_enemy_die() -> bool:
+    if not is_instance_valid(attack_target):
+        return true
+    if attack_target is BSSoldier:
+        var target: BSSoldier = attack_target
+        return target.living_status != BSSoldierConstants.LIVING_STATUS_ENUM.ACTIVE
     return SoldierUtils.is_not_living_by_soldier_node(attack_target)
 
 
@@ -2759,7 +2764,7 @@ func search_enemy():
                 _set_attack_target(_wall_target)
                 return true
 
-    var _enemy_node = _physics_shape_search(get_want_attack_range())
+    var _enemy_node = _physics_shape_search(0 if is_charge else get_want_attack_range())
     # MOD: 障碍物过滤 — 箭塔和小城墙不自动攻击（需移动攻击选中），大城墙由上方逻辑处理
     if _enemy_node != null and is_instance_valid(_enemy_node) and _enemy_node.has_meta("is_wooden_wall"):
         if _enemy_node.has_meta("is_arrow_tower") or _enemy_node.has_meta("is_small_wooden_wall"):
@@ -4208,6 +4213,8 @@ func _prepare_finish_reset_data():
     prep_change_weapon_user_type = null
 
 func _set_attack_target(_node):
+    if _node == attack_target:
+        return
     if CommonUtils.is_not_null(attack_target):
         if attack_target.has_method("enemy_attack_intent_count_subtract"):
             attack_target.enemy_attack_intent_count_subtract()
@@ -4521,69 +4528,154 @@ func _init_weapon_skin(_change_weapon_uid = null):
 
 
 
+# 附近两三人可以合击，更多人时把同一战线上的空闲对手让给后续士兵。
+# 分值以像素为单位。真正能打到的目标始终优先，避免近战转身去追远敌。
+const MELEE_LOCAL_RADIUS := 88.0
+const TARGET_ENEMIES := ["bs_enemy"]
+const TARGET_ALLIES := ["bs_player", "bs_teammate"]
+
+func _nearby_melee_target(origin: Vector2, reach: float, radius: float, enemy_side: bool) -> BSSoldier:
+    var battle: BattleScene = GlobalNode.battle_scene
+    var grid := battle.get_melee_grid(enemy_side)
+    # 只对本阵营的有效敌人保留锁定。贴身可直接出手时不再绕行。
+    # 还在行军且目标在前排时，沿原方向接近。进入冲锋准备距离后重新评估。
+    if is_charge and is_instance_valid(attack_target) and attack_target is BSSoldier:
+        var current: BSSoldier = attack_target
+        if current.living_status == BSSoldierConstants.LIVING_STATUS_ENUM.ACTIVE \
+        and current.enemy_attack_intent_count <= 3 and enemy_group_list.has(current.bs_group):
+            var distance := origin.distance_to(current.global_position)
+            if distance < reach and current.attack_target == self:
+                return current
+            var front := origin.distance_to(origin.clamp(grid.bounds.position, grid.bounds.end))
+            if front > BSSoldierConfig.LANCE_MOVE_MAX_DISTANCE + 60.0 \
+            and distance <= front + 190.0:
+                return current
+    var key := Vector2i((origin / BattleScene.MeleeGrid.CELL).floor())
+    # 近敌条件接近时往敌军主力一侧靠。彼此锁定的骑兵可使用现有的近距离转向规则。
+    var toward_line := (grid.center - origin).normalized()
+    var limit_sq := radius * radius
+    var reach_sq := reach * reach
+    var best: BSSoldier = null
+    var best_score := INF
+    for dx in range(-1, 2):
+        for dy in range(-1, 2):
+            var bucket = grid.cells.get(key + Vector2i(dx, dy))
+            if bucket == null:
+                continue
+            for enemy: BSSoldier in bucket:
+                if not is_instance_valid(enemy) or enemy.living_status != BSSoldierConstants.LIVING_STATUS_ENUM.ACTIVE:
+                    continue
+                var d2 := origin.distance_squared_to(enemy.global_position)
+                if d2 >= limit_sq:
+                    continue
+                if not is_charge and ((enemy.collision_layer & select_collision_mask) == 0 or enemy.collision_shape_2d_node.disabled):
+                    continue
+                var same: bool = enemy == attack_target
+                var others: int = enemy.enemy_attack_intent_count - int(same)
+                var score := sqrt(d2)
+                if d2 >= reach_sq:
+                    score += MELEE_LOCAL_RADIUS * 3.0
+                score -= (enemy.global_position - origin).dot(toward_line) * 0.6
+                if enemy.attack_target == self:
+                    score -= 38.0
+                if same:
+                    score -= 12.0
+                if others == 1 or others == 2:
+                    score -= 8.0
+                elif others >= 3:
+                    score += mini(others - 2, 3) * 16.0
+                if score < best_score:
+                    best = enemy
+                    best_score = score
+    return best
+
+func _can_search_nearby(reach: int) -> bool:
+    if not is_use_melee_weapon() or is_mobile_shooting_action or reach > MELEE_LOCAL_RADIUS \
+    or guard_rect.has_area() or GlobalNode._mod_is_wooden_wall_alive():
+        return false
+    return (select_collision_mask == 32 and enemy_group_list == TARGET_ENEMIES) \
+        or (select_collision_mask == 1 and enemy_group_list == TARGET_ALLIES)
+
+# 15 Hz 下两次完整索敌相隔 4 秒。追击途中仅检查一次身边的敌人，
+# 找不到时继续原目标，不扩大搜索，也不切换状态或播放动画。
+func check_nearby_opponent() -> void:
+    if not (attack_target is BSSoldier):
+        return
+    var d2 := global_position.distance_squared_to(attack_target.global_position)
+    if d2 < 150.0 * 150.0 or d2 > 550.0 * 550.0:
+        return
+    var reach: int = get_attack_range()
+    if not _can_search_nearby(reach) or get_main_weapon_json().btype == WeaponTypeConstants.WEAPON_BTYPE_ENUM.OH_LANCE:
+        return
+    var radius := MELEE_LOCAL_RADIUS if is_charge else minf(MELEE_LOCAL_RADIUS, get_want_attack_range())
+    var opponent := _nearby_melee_target(global_position, reach, radius, select_collision_mask == 32)
+    if opponent != null and opponent != attack_target:
+        _set_attack_target(opponent)
+
 func _physics_shape_search(_search_range):
-    var _target_node = null
+    var _origin := global_position
+    var _range: int = get_attack_range()
+    var use_grid := _can_search_nearby(_range)
+    if use_grid:
+        var radius := MELEE_LOCAL_RADIUS if is_charge else minf(MELEE_LOCAL_RADIUS, _search_range)
+        var local := _nearby_melee_target(_origin, _range, radius, select_collision_mask == 32)
+        if local != null:
+            return local
 
-
-    var _min_attack_inverse_weight = CommonConstants.INT_MAX
-
-    var _temp_attack_inverse_weight = CommonConstants.INT_MAX
-
-
+    # 近处无合适对手时，沿用原搜索范围、碰撞层与围攻人数权重。
+    var candidates: Array
     if is_charge:
-        # 同一次索敌期间，己方的位置和攻击范围固定。按原顺序选取范围内
-        # 第一个存活目标，范围外仍以整型距离和围攻人数计算权重。
-        var _origin := global_position
-        var _range: int = get_attack_range()
-        var _range_sq := _range * _range
-        var _target_soldier_node_list: Array = GlobalNode.battle_scene.list_search_target_soldier_node(enemy_group_list)
-        for _candidate in _target_soldier_node_list:
-            var _position: Vector2
-            var _count: int
-            if _candidate is BSSoldier:
-                var _unit: BSSoldier = _candidate
-                if _unit.living_status != BSSoldierConstants.LIVING_STATUS_ENUM.ACTIVE:
-                    continue
-                _position = _unit.global_position
-                _count = _unit.enemy_attack_intent_count
-            else:
-                # 墙体等特殊对象仍按原有规则判断。
-                if not SoldierUtils.is_living_by_soldier_node(_candidate):
-                    continue
-                _position = _candidate.global_position
-                var _intent = _candidate.get("enemy_attack_intent_count")
-                _count = 0 if _intent == null else _intent
-            if _origin.distance_squared_to(_position) < _range_sq:
-                return _candidate
-            var _penalty := maxi(0, _count - 2) * 250
-            _temp_attack_inverse_weight = int(_penalty + _origin.distance_to(_position))
-            if _temp_attack_inverse_weight < _min_attack_inverse_weight:
-                _target_node = _candidate
-                _min_attack_inverse_weight = _temp_attack_inverse_weight
+        var battle: BattleScene = GlobalNode.battle_scene
+        if enemy_group_list == TARGET_ENEMIES:
+            candidates = battle.living_enemy_soldier_node_list
+        elif enemy_group_list == TARGET_ALLIES and battle.living_teammate_soldier_node_list.is_empty():
+            candidates = battle.living_player_soldier_node_list
+        else:
+            candidates = battle.list_search_target_soldier_node(enemy_group_list)
     else:
-
         search_physics_shape_query_parameters2d_node.set_shape(search_circle_shape)
         search_physics_shape_query_parameters2d_node.collision_mask = select_collision_mask
         search_circle_shape.radius = _search_range
-        search_physics_shape_query_parameters2d_node.transform = Transform2D(0, global_position)
-        var _selected_list = direct_space_state.intersect_shape(search_physics_shape_query_parameters2d_node, 1000)
-        for _unit in _selected_list:
-            var _soldier_node = _unit.collider
-            if (SoldierUtils.is_living_by_soldier_node(_soldier_node)
+        search_physics_shape_query_parameters2d_node.transform = Transform2D(0, _origin)
+        candidates = direct_space_state.intersect_shape(search_physics_shape_query_parameters2d_node, 1000)
 
-
-                ):
-
-                # 性能优化: 同上方冲锋分支——单次get()存变量判null, 免去重复反射
-                var _eic = _soldier_node.get("enemy_attack_intent_count")
-                if _eic == null:
-                    _eic = 0
-                _temp_attack_inverse_weight = _get_attack_inverse_weight(_eic, _soldier_node.global_position)
-                if _temp_attack_inverse_weight < _min_attack_inverse_weight:
-                    _target_node = _soldier_node
-                    _min_attack_inverse_weight = _temp_attack_inverse_weight
-
-    return _target_node
+    var toward_line := Vector2.ZERO
+    if use_grid:
+        var grid: BattleScene.MeleeGrid = GlobalNode.battle_scene.get_melee_grid(select_collision_mask == 32)
+        toward_line = (grid.center - _origin).normalized()
+    var reach_sq := _range * _range
+    var best = null
+    var best_score := INF
+    for entry in candidates:
+        var candidate = entry if is_charge else entry.collider
+        var pos: Vector2
+        var intent: int
+        if candidate is BSSoldier:
+            var unit: BSSoldier = candidate
+            if unit.living_status != BSSoldierConstants.LIVING_STATUS_ENUM.ACTIVE:
+                continue
+            pos = unit.global_position
+            intent = unit.enemy_attack_intent_count
+        else:
+            if not SoldierUtils.is_living_by_soldier_node(candidate):
+                continue
+            pos = candidate.global_position
+            var count_value = candidate.get("enemy_attack_intent_count")
+            intent = 0 if count_value == null else count_value
+        var d2 := _origin.distance_squared_to(pos)
+        if is_charge and d2 < reach_sq:
+            return candidate
+        # 围攻惩罚非负，光是距离就已不占优时跳过开方。相同整数分数保留原顺序。
+        if d2 >= best_score * best_score:
+            continue
+        var score := int(sqrt(d2)) + maxi(0, intent - 2) * 250
+        if use_grid:
+            # 只给脱离主战团的追击增加代价，不缩小索敌范围。
+            score += clampi(int(-(pos - _origin).dot(toward_line)), 0, 220)
+        if score < best_score:
+            best = candidate
+            best_score = score
+    return best
 
 
 func _get_attack_inverse_weight(enemy_attack_intent_count: int, _position: Vector2) -> int:

@@ -41,18 +41,16 @@ func enter_status():
 
 func action():
 
-    if (
-
-            soldier_node.check_enemy_die()
-            or CommonUtils.counter_is_true(soldier_node.counter, BSSoldierConfig.SEARCH_ENEMY_INTERVAL)
-        ):
+    var phase: int = soldier_node.counter % BSSoldierConfig.SEARCH_ENEMY_INTERVAL
+    if soldier_node.check_enemy_die() or phase == 0:
 
         soldier_node.handle_search_enemy()
         soldier_node.maybe_change_weapon_remote()
         # 索敌/切武器可能已经切走状态；仍在本状态才继续走位，避免每 60 帧丢一帧
         if soldier_node.get_action_status() != BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.MOVE_TO_ENEMY:
             return
-
+    elif phase == BSSoldierConfig.SEARCH_ENEMY_INTERVAL / 2 and Engine.physics_ticks_per_second <= 30:
+        soldier_node.check_nearby_opponent()
 
     if may_lance_move_interrupt():
         return

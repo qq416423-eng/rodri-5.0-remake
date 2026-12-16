@@ -1034,6 +1034,7 @@ and WSData.get_player_terrain_type() == MWorldConstants.TERRAIN_TYPE_ENUM.DESERT
         all_soldier_node.append(_bs_soldier_player_instance)
         control_soldier_node_list.append(_bs_soldier_player_instance)
         living_player_soldier_node_list.append(_bs_soldier_player_instance)
+        _ally_grid.refresh_frame = -1
         _handle_group_soldier_node_dic(_bs_soldier_player_instance)
 
     player_center_point = Vector2(
@@ -1087,6 +1088,7 @@ and WSData.get_player_terrain_type() == MWorldConstants.TERRAIN_TYPE_ENUM.DESERT
             _bs_soldier_teammate_instance.init(_ally_simple_json_list[_index], is_day, _weather)
 
             living_teammate_soldier_node_list.append(_bs_soldier_teammate_instance)
+            _ally_grid.refresh_frame = -1
             if SoldierUtils.is_hero_or_leader2(_bs_soldier_teammate_instance):
                 teammate_hero_total += 1
 
@@ -1135,6 +1137,7 @@ and WSData.get_player_terrain_type() == MWorldConstants.TERRAIN_TYPE_ENUM.DESERT
         _bs_soldier_enemy_instance.init(_enemy_simple_json_list[_index], is_day, _weather)
 
         living_enemy_soldier_node_list.append(_bs_soldier_enemy_instance)
+        _enemy_grid.refresh_frame = -1
         if SoldierUtils.is_hero_or_leader2(_bs_soldier_enemy_instance):
             enemy_hero_total += 1
 
@@ -1612,6 +1615,49 @@ or _position.y < 0 + _a or _position.y > _map_size.y - _a:
 
     return false
 
+
+# 只缓存大致位置。每次选择仍读取实时坐标、阵亡状态和锁定人数。
+# 以战场为生命周期，避免在士兵身上各自维护一份敌军列表。
+class MeleeGrid:
+    const CELL := 124.0
+    var cells := {}
+    var bounds := Rect2()
+    var center := Vector2.ZERO
+    var refresh_frame := -1
+
+    func add_army(army: Array) -> void:
+        for soldier: BSSoldier in army:
+            var pos := soldier.global_position
+            center += pos
+            bounds = Rect2(pos, Vector2.ZERO) if cells.is_empty() else bounds.expand(pos)
+            var key := Vector2i((pos / CELL).floor())
+            var bucket = cells.get(key)
+            if bucket == null:
+                cells[key] = [soldier]
+            else:
+                bucket.append(soldier)
+
+var _enemy_grid := MeleeGrid.new()
+var _ally_grid := MeleeGrid.new()
+
+func get_melee_grid(search_enemy: bool) -> MeleeGrid:
+    var grid := _enemy_grid if search_enemy else _ally_grid
+    var frame := Engine.get_physics_frames()
+    if frame >= grid.refresh_frame:
+        grid.cells.clear()
+        grid.center = Vector2.ZERO
+        # 两军错开重建。15 Hz 每 3 帧、60 Hz 每 6 帧一次。只在有查询时工作。
+        var period := clampi(ceili(Engine.physics_ticks_per_second * 0.1), 3, 6)
+        var offset := period >> 1 if search_enemy else 0
+        grid.refresh_frame = frame + period - (frame + offset) % period
+        if search_enemy:
+            grid.add_army(living_enemy_soldier_node_list)
+            grid.center /= maxi(1, living_enemy_soldier_node_list.size())
+        else:
+            grid.add_army(living_player_soldier_node_list)
+            grid.add_army(living_teammate_soldier_node_list)
+            grid.center /= maxi(1, living_player_soldier_node_list.size() + living_teammate_soldier_node_list.size())
+    return grid
 
 func list_search_target_soldier_node(_enemy_group_list: Array):
     var _result: = []
@@ -2205,6 +2251,8 @@ func _show_or_hide_button():
         charge_button_node.hide()
 
 func _clear_data():
+    _enemy_grid = MeleeGrid.new()
+    _ally_grid = MeleeGrid.new()
     animation_player_node.play("RESET")
 
     CommonUtils.clear_node(soldier_root_node)
