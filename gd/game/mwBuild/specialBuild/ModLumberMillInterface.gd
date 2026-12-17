@@ -1,10 +1,12 @@
-# MOD: 伐木场经营界面（原生像素双栏重做版）
-# 完整兼容 MWorldScene 全部 6 条信号与 update_status() 数据结构：
+# MOD: 伐木场经营界面（原生像素双栏 + 三段式演进玩法版）
+# 完整兼容 MWorldScene 全部 6 条原有信号 + 新增 4 条托管/风口信号，兼容 update_status() / update_data()：
 #   - 100% 复用 EconomyUiKit 原版铆钉皮框/石板灰卡/米色羊皮纸/米色浮雕按钮 + 原版木材与小图标
-#   - 双栏「林场看板 + 提木调度台」，消灭文字墙；详细规则默认折叠
-#   - 取出木材支持 25%/50%/75%/全部 一键快选 + 细调滑条 + 普通/稀有木材实景图标预览 + 金币音效与飘字
+#   - 顶部「金色风口横幅 + 一键趁势赶工 + 商队快售」：连日晴好/老林带/急收原木一眼看懂
+#   - 中部「三段式托管栏」（手动 / 防停产 / 工头 20/日 / 全托管 35/日）：白话说明 + 拍板提醒
+#   - 双栏「林场看板 + 提木调度台」：25%/50%/75%/全部快选 + 细调滑条 + Q弹反馈/飘字/音效
 extends Control
 
+# 原有 6 条信号（完整保留）
 signal close_page_sign
 signal manage_workers_sign
 signal manage_food_sign
@@ -12,15 +14,38 @@ signal take_wood_confirm_sign(ratio: float)
 signal supply_tools_sign
 signal talk_manager_sign
 
+# 新增 4 条三段式演进玩法信号
+signal sprint_requested
+signal quick_sell_requested
+signal auto_mode_changed(mode: String)
+signal reserve_toggle_requested(enabled: bool)
+
 const ICON_WOOD: Texture2D = preload("res://resource/bs/soldierPart/commodity/cover/commodity_0013.png")
 const ICON_RARE_WOOD: Texture2D = preload("res://resource/bs/soldierPart/commodity/cover/commodity_0014.png")
 const ICON_WARN: Texture2D = preload("res://resource/icon/smallIcon/message_warn_icon_24.png")
+const ICON_STAR: Texture2D = preload("res://resource/icon/smallIcon/star_icon_14_03.png")
 
 var _fx_layer: Control = null
+var _active_wrap: VBoxContainer = null
 var _active_body: Control = null
 var _idle_card: PanelContainer = null
 var _idle_hint_lbl: Label = null
 
+# 风口横幅 + 赶工/快售
+var _windfall_banner: PanelContainer = null
+var _windfall_title_lbl: Label = null
+var _windfall_desc_lbl: Label = null
+var _sprint_btn: Button = null
+var _quick_sell_btn: Button = null
+
+# 三段式托管栏
+var _auto_bar: PanelContainer = null
+var _auto_hint_lbl: Label = null
+var _mode_btns: Dictionary = {}        # "manual"/"foreman"/"full" -> Button
+var _reserve_btn: Button = null
+var _auto_state_cache: Dictionary = {}
+
+# 左栏状态看板
 var _warn_wrap: PanelContainer = null
 var _warn_lbl: Label = null
 var _stat_grid: GridContainer = null
@@ -31,6 +56,7 @@ var _detail_panel: PanelContainer = null
 var _detail_lbl: Label = null
 var _detail_expanded: bool = false
 
+# 右栏提木与管护
 var _wood_take_card: PanelContainer = null
 var _wood_slider: HSlider = null
 var _wood_pct_lbl: Label = null
@@ -58,6 +84,10 @@ func hide_interface() -> void:
     visible = false
 
 
+func update_data(_data) -> void:
+    update_status(_data)
+
+
 func update_status(_core, _detail = null) -> void:
     if _core is Dictionary:
         _apply_rich(_core)
@@ -78,22 +108,22 @@ func _build_ui() -> void:
     _panel.anchor_right = 0.5
     _panel.anchor_top = 0.5
     _panel.anchor_bottom = 0.5
-    _panel.offset_left = -560.0
-    _panel.offset_right = 560.0
-    _panel.offset_top = -325.0
-    _panel.offset_bottom = 325.0
+    _panel.offset_left = -575.0
+    _panel.offset_right = 575.0
+    _panel.offset_top = -340.0
+    _panel.offset_bottom = 340.0
     _panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     var _fst: StyleBoxTexture = EconomyUiKit.frame_style()
-    _fst.content_margin_left = 24.0
-    _fst.content_margin_right = 24.0
-    _fst.content_margin_top = 18.0
-    _fst.content_margin_bottom = 18.0
+    _fst.content_margin_left = 22.0
+    _fst.content_margin_right = 22.0
+    _fst.content_margin_top = 14.0
+    _fst.content_margin_bottom = 14.0
     _panel.add_theme_stylebox_override("panel", _fst)
     add_child(_panel)
 
     var _root_vb: VBoxContainer = VBoxContainer.new()
     _root_vb.clip_contents = true
-    _root_vb.add_theme_constant_override("separation", 10)
+    _root_vb.add_theme_constant_override("separation", 8)
     _panel.add_child(_root_vb)
 
     # 顶栏
@@ -101,16 +131,16 @@ func _build_ui() -> void:
     _top.add_theme_constant_override("separation", 10)
     _root_vb.add_child(_top)
 
-    _top.add_child(EconomyUiKit.make_icon(ICON_WOOD, Vector2(30, 30)))
-    var _title: Label = EconomyPixelUiHelper.make_label("主伐木场 · 林场调度", 24, EconomyUiKit.COLOR_ACCENT)
+    _top.add_child(EconomyUiKit.make_icon(ICON_WOOD, Vector2(28, 28)))
+    var _title: Label = EconomyPixelUiHelper.make_label("主伐木场 · 林场调度", 22, EconomyUiKit.COLOR_ACCENT)
     _title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _top.add_child(_title)
 
-    _detail_toggle_btn = EconomyPixelUiHelper.make_native_btn("? 详情", Vector2(88, 38), 15)
+    _detail_toggle_btn = EconomyPixelUiHelper.make_native_btn("? 详情", Vector2(84, 34), 14)
     _detail_toggle_btn.pressed.connect(_on_toggle_detail)
     _top.add_child(_detail_toggle_btn)
 
-    var _close_btn: Button = EconomyPixelUiHelper.make_native_btn("关闭", Vector2(80, 38), 15)
+    var _close_btn: Button = EconomyPixelUiHelper.make_native_btn("关闭", Vector2(76, 34), 14)
     _close_btn.pressed.connect(func():
         EconomyPixelUiHelper.play_leather_close()
         close_page_sign.emit()
@@ -152,35 +182,128 @@ func _build_ui() -> void:
     _idle_btn_row.add_child(_idle_talk)
     _idle_vb.add_child(_idle_btn_row)
 
+    # 运行态主容器（风口横幅 + 托管栏 + 双栏内容）
+    _active_wrap = VBoxContainer.new()
+    _active_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    _active_wrap.add_theme_constant_override("separation", 8)
+    _root_vb.add_child(_active_wrap)
+
+    # === 顶部：金色风口横幅 + 趁势赶工 + 商队快售 ===
+    _windfall_banner = PanelContainer.new()
+    _windfall_banner.name = "LumberWindfallBanner"
+    _windfall_banner.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    var _wf_st: StyleBoxTexture = EconomyUiKit.paper_style()
+    _wf_st.content_margin_left = 14.0
+    _wf_st.content_margin_right = 14.0
+    _wf_st.content_margin_top = 8.0
+    _wf_st.content_margin_bottom = 8.0
+    _windfall_banner.add_theme_stylebox_override("panel", _wf_st)
+    _active_wrap.add_child(_windfall_banner)
+
+    var _wf_hb: HBoxContainer = HBoxContainer.new()
+    _wf_hb.add_theme_constant_override("separation", 10)
+    _windfall_banner.add_child(_wf_hb)
+
+    _wf_hb.add_child(EconomyUiKit.make_icon(ICON_STAR, Vector2(26, 26)))
+
+    var _wf_text_vb: VBoxContainer = VBoxContainer.new()
+    _wf_text_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _wf_text_vb.add_theme_constant_override("separation", 2)
+    _wf_hb.add_child(_wf_text_vb)
+
+    _windfall_title_lbl = EconomyPixelUiHelper.make_label("现场风口 · 平稳期", 16, Color(0.32, 0.17, 0.08, 1.0), false)
+    _wf_text_vb.add_child(_windfall_title_lbl)
+
+    _windfall_desc_lbl = EconomyPixelUiHelper.make_label("趁风口点击赶工可获 +50% 产出，急收期快售可达 90% 折现", 13, Color(0.38, 0.24, 0.14, 1.0), false)
+    _wf_text_vb.add_child(_windfall_desc_lbl)
+
+    _sprint_btn = EconomyPixelUiHelper.make_native_btn("趁势赶工 120金", Vector2(154, 40), 15)
+    _sprint_btn.pressed.connect(_on_sprint_pressed)
+    _wf_hb.add_child(_sprint_btn)
+
+    _quick_sell_btn = EconomyPixelUiHelper.make_native_btn("商队快售 (80%)", Vector2(168, 40), 15)
+    _quick_sell_btn.pressed.connect(_on_quick_sell_pressed)
+    _wf_hb.add_child(_quick_sell_btn)
+
+    # === 中部：三段式托管栏 ===
+    _auto_bar = PanelContainer.new()
+    _auto_bar.name = "LumberAutoBar"
+    _auto_bar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    var _ab_st: StyleBoxTexture = EconomyUiKit.dark_frame_style()
+    _ab_st.content_margin_left = 12.0
+    _ab_st.content_margin_right = 12.0
+    _ab_st.content_margin_top = 6.0
+    _ab_st.content_margin_bottom = 6.0
+    _auto_bar.add_theme_stylebox_override("panel", _ab_st)
+    _active_wrap.add_child(_auto_bar)
+
+    var _ab_vb: VBoxContainer = VBoxContainer.new()
+    _ab_vb.add_theme_constant_override("separation", 4)
+    _auto_bar.add_child(_ab_vb)
+
+    var _ab_row: HBoxContainer = HBoxContainer.new()
+    _ab_row.add_theme_constant_override("separation", 8)
+    _ab_vb.add_child(_ab_row)
+
+    var _ab_lbl: Label = EconomyPixelUiHelper.make_label("托管模式", 14, EconomyUiKit.COLOR_ACCENT)
+    _ab_row.add_child(_ab_lbl)
+
+    var _btn_manual: Button = EconomyPixelUiHelper.make_native_btn("手动", Vector2(90, 32), 14)
+    _btn_manual.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _btn_manual.pressed.connect(_on_mode_btn_pressed.bind(EconomyFacilityAutoUtils.MODE_MANUAL))
+    _ab_row.add_child(_btn_manual)
+    _mode_btns[EconomyFacilityAutoUtils.MODE_MANUAL] = _btn_manual
+
+    _reserve_btn = EconomyPixelUiHelper.make_native_btn("防停产:关", Vector2(118, 32), 14)
+    _reserve_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _reserve_btn.pressed.connect(_on_reserve_toggle_pressed)
+    _ab_row.add_child(_reserve_btn)
+
+    var _btn_foreman: Button = EconomyPixelUiHelper.make_native_btn("工头 20/日", Vector2(120, 32), 14)
+    _btn_foreman.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _btn_foreman.pressed.connect(_on_mode_btn_pressed.bind(EconomyFacilityAutoUtils.MODE_FOREMAN))
+    _ab_row.add_child(_btn_foreman)
+    _mode_btns[EconomyFacilityAutoUtils.MODE_FOREMAN] = _btn_foreman
+
+    var _btn_full: Button = EconomyPixelUiHelper.make_native_btn("全托管 35/日", Vector2(132, 32), 14)
+    _btn_full.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _btn_full.pressed.connect(_on_mode_btn_pressed.bind(EconomyFacilityAutoUtils.MODE_FULL))
+    _ab_row.add_child(_btn_full)
+    _mode_btns[EconomyFacilityAutoUtils.MODE_FULL] = _btn_full
+
+    _auto_hint_lbl = EconomyPixelUiHelper.make_label("手动精玩：亲手维护最省钱，开启「防停产」可在工具告急时自动急购(115%)防停工", 13, Color(0.96, 0.91, 0.78, 1.0))
+    _auto_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _ab_vb.add_child(_auto_hint_lbl)
+
     # 双栏主内容区
     _active_body = HBoxContainer.new()
     _active_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
     (_active_body as HBoxContainer).add_theme_constant_override("separation", 12)
-    _root_vb.add_child(_active_body)
+    _active_wrap.add_child(_active_body)
 
     # === 左栏 (60%): 林场工况看板 ===
     var _left_panel: PanelContainer = PanelContainer.new()
     _left_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _left_panel.size_flags_stretch_ratio = 1.45
     _left_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-    _left_panel.add_theme_stylebox_override("panel", EconomyUiKit.slate_style(12.0))
+    _left_panel.add_theme_stylebox_override("panel", EconomyUiKit.slate_style(10.0))
     _active_body.add_child(_left_panel)
 
     var _left_vb: VBoxContainer = VBoxContainer.new()
-    _left_vb.add_theme_constant_override("separation", 8)
+    _left_vb.add_theme_constant_override("separation", 6)
     _left_panel.add_child(_left_vb)
 
     _warn_wrap = PanelContainer.new()
     _warn_wrap.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-    _warn_wrap.add_theme_stylebox_override("panel", EconomyPixelUiHelper.red_frame_style(8.0))
+    _warn_wrap.add_theme_stylebox_override("panel", EconomyPixelUiHelper.red_frame_style(6.0))
     _warn_wrap.hide()
     _left_vb.add_child(_warn_wrap)
 
     var _warn_hb: HBoxContainer = HBoxContainer.new()
     _warn_hb.add_theme_constant_override("separation", 8)
     _warn_wrap.add_child(_warn_hb)
-    _warn_hb.add_child(EconomyUiKit.make_icon(ICON_WARN, Vector2(20, 20)))
-    _warn_lbl = EconomyPixelUiHelper.make_label("", 15, Color(1.0, 0.94, 0.88, 1.0))
+    _warn_hb.add_child(EconomyUiKit.make_icon(ICON_WARN, Vector2(18, 18)))
+    _warn_lbl = EconomyPixelUiHelper.make_label("", 14, Color(1.0, 0.94, 0.88, 1.0))
     _warn_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _warn_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     _warn_hb.add_child(_warn_lbl)
@@ -188,14 +311,14 @@ func _build_ui() -> void:
     _stat_grid = GridContainer.new()
     _stat_grid.columns = 2
     _stat_grid.add_theme_constant_override("h_separation", 8)
-    _stat_grid.add_theme_constant_override("v_separation", 6)
+    _stat_grid.add_theme_constant_override("v_separation", 5)
     _left_vb.add_child(_stat_grid)
 
     _gauge_grid = GridContainer.new()
     _gauge_grid.columns = 2
     _gauge_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    _gauge_grid.add_theme_constant_override("h_separation", 10)
-    _gauge_grid.add_theme_constant_override("v_separation", 10)
+    _gauge_grid.add_theme_constant_override("h_separation", 8)
+    _gauge_grid.add_theme_constant_override("v_separation", 8)
     _left_vb.add_child(_gauge_grid)
 
     _chip_row = HFlowContainer.new()
@@ -216,40 +339,40 @@ func _build_ui() -> void:
     var _right_vb: VBoxContainer = VBoxContainer.new()
     _right_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _right_vb.size_flags_stretch_ratio = 1.0
-    _right_vb.add_theme_constant_override("separation", 10)
+    _right_vb.add_theme_constant_override("separation", 8)
     _active_body.add_child(_right_vb)
 
     _wood_take_card = PanelContainer.new()
     _wood_take_card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     var _pst: StyleBoxTexture = EconomyUiKit.paper_style()
-    _pst.content_margin_left = 16.0
-    _pst.content_margin_right = 16.0
-    _pst.content_margin_top = 12.0
-    _pst.content_margin_bottom = 12.0
+    _pst.content_margin_left = 14.0
+    _pst.content_margin_right = 14.0
+    _pst.content_margin_top = 10.0
+    _pst.content_margin_bottom = 10.0
     _wood_take_card.add_theme_stylebox_override("panel", _pst)
     _right_vb.add_child(_wood_take_card)
 
     var _wt_vb: VBoxContainer = VBoxContainer.new()
-    _wt_vb.add_theme_constant_override("separation", 8)
+    _wt_vb.add_theme_constant_override("separation", 6)
     _wood_take_card.add_child(_wt_vb)
 
     var _wt_hdr: HBoxContainer = HBoxContainer.new()
-    var _wt_title: Label = EconomyPixelUiHelper.make_label("木场提货", 18, Color(0.24, 0.15, 0.11, 1.0), false)
+    var _wt_title: Label = EconomyPixelUiHelper.make_label("木场提货", 17, Color(0.24, 0.15, 0.11, 1.0), false)
     _wt_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _wt_hdr.add_child(_wt_title)
-    _wood_pct_lbl = EconomyPixelUiHelper.make_label("100%", 18, Color(0.56, 0.24, 0.12, 1.0), false)
+    _wood_pct_lbl = EconomyPixelUiHelper.make_label("100%", 17, Color(0.56, 0.24, 0.12, 1.0), false)
     _wt_hdr.add_child(_wood_pct_lbl)
     _wt_vb.add_child(_wt_hdr)
 
     _wood_counts_row = HBoxContainer.new()
     _wood_counts_row.alignment = BoxContainer.ALIGNMENT_CENTER
-    _wood_counts_row.add_theme_constant_override("separation", 20)
+    _wood_counts_row.add_theme_constant_override("separation", 18)
     _wt_vb.add_child(_wood_counts_row)
 
     var _qrow: HBoxContainer = HBoxContainer.new()
     _qrow.add_theme_constant_override("separation", 6)
     for _pct in [25, 50, 75, 100]:
-        var _qb: Button = EconomyPixelUiHelper.make_native_btn("全部" if _pct == 100 else "%d%%" % _pct, Vector2(0, 34), 14)
+        var _qb: Button = EconomyPixelUiHelper.make_native_btn("全部" if _pct == 100 else "%d%%" % _pct, Vector2(0, 30), 13)
         _qb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         _qb.pressed.connect(_on_quick_pct.bind(_pct))
         _qrow.add_child(_qb)
@@ -264,27 +387,27 @@ func _build_ui() -> void:
     _wood_slider.value_changed.connect(_on_wood_slider_changed)
     _wt_vb.add_child(_wood_slider)
 
-    _wood_take_btn = EconomyPixelUiHelper.make_native_btn("取出木材入包", Vector2(0, 44), 17)
+    _wood_take_btn = EconomyPixelUiHelper.make_native_btn("取出木材入包", Vector2(0, 38), 16)
     _wood_take_btn.pressed.connect(_on_take_wood_pressed)
     _wt_vb.add_child(_wood_take_btn)
 
     var _act_panel: PanelContainer = PanelContainer.new()
     _act_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
     _act_panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-    _act_panel.add_theme_stylebox_override("panel", EconomyUiKit.slate_style(12.0))
+    _act_panel.add_theme_stylebox_override("panel", EconomyUiKit.slate_style(10.0))
     _right_vb.add_child(_act_panel)
 
     var _act_vb: VBoxContainer = VBoxContainer.new()
-    _act_vb.add_theme_constant_override("separation", 10)
+    _act_vb.add_theme_constant_override("separation", 8)
     _act_panel.add_child(_act_vb)
 
-    _act_vb.add_child(EconomyPixelUiHelper.make_label("林场日常管护", 16, EconomyUiKit.COLOR_ACCENT))
+    _act_vb.add_child(EconomyPixelUiHelper.make_label("林场日常管护", 15, EconomyUiKit.COLOR_ACCENT))
 
     var _grid: GridContainer = GridContainer.new()
     _grid.columns = 2
     _grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    _grid.add_theme_constant_override("h_separation", 10)
-    _grid.add_theme_constant_override("v_separation", 10)
+    _grid.add_theme_constant_override("h_separation", 8)
+    _grid.add_theme_constant_override("v_separation", 8)
     _act_vb.add_child(_grid)
 
     _add_action_btn(_grid, "workers", "管工人", manage_workers_sign)
@@ -299,9 +422,9 @@ func _build_ui() -> void:
 
 
 func _add_action_btn(_grid: GridContainer, _key: String, _text: String, _sig: Signal) -> void:
-    var _btn: Button = EconomyPixelUiHelper.make_native_btn(_text, Vector2(0, 68), 17)
+    var _btn: Button = EconomyPixelUiHelper.make_native_btn(_text, Vector2(0, 52), 16)
     _btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    _btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    _btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
     _btn.pressed.connect(func():
         EconomyPixelUiHelper.play_sfx(SoundConstants.SFX_NAME.BUTTON_CLICK_0001)
         EconomyPixelUiHelper.pop_float(_fx_layer, _btn, _text, 0)
@@ -312,7 +435,7 @@ func _add_action_btn(_grid: GridContainer, _key: String, _text: String, _sig: Si
 
 
 func _apply_idle(_hint: String) -> void:
-    _active_body.hide()
+    _active_wrap.hide()
     _detail_toggle_btn.hide()
     _idle_card.show()
     _idle_hint_lbl.text = _hint if _hint != "" else "伐木场空闲，可向管事租用或买断"
@@ -323,8 +446,22 @@ func _apply_rich(_data: Dictionary) -> void:
         _apply_idle(str(_data.get("idle_hint", "")))
         return
     _idle_card.hide()
-    _active_body.show()
+    _active_wrap.show()
     _detail_toggle_btn.show()
+
+    # 0. 读取或自动补全 auto_state，确保旧调用绝不崩溃
+    var _wood_in: float = float(_data.get("wood_stock", 0.0))
+    var _auto: Dictionary = {}
+    if _data.has("auto_state") and _data.get("auto_state") is Dictionary:
+        _auto = _data.get("auto_state", {})
+    else:
+        _auto = EconomyFacilityAutoUtils.get_ui_snapshot(
+            EconomyFacilityAutoUtils.FACILITY_LUMBER,
+            bool(_data.get("owned", false)),
+            int(_data.get("capacity", 0)),
+            _wood_in
+        )
+    _apply_auto_state(_auto)
 
     var _warns: Array = _data.get("warnings", [])
     if _warns.size() > 0:
@@ -344,14 +481,14 @@ func _apply_rich(_data: Dictionary) -> void:
         var _dst: StyleBoxTexture = EconomyUiKit.dark_frame_style()
         _dst.content_margin_left = 10.0
         _dst.content_margin_right = 10.0
-        _dst.content_margin_top = 6.0
-        _dst.content_margin_bottom = 6.0
+        _dst.content_margin_top = 4.0
+        _dst.content_margin_bottom = 4.0
         _tile.add_theme_stylebox_override("panel", _dst)
         var _hb: HBoxContainer = HBoxContainer.new()
         _hb.add_theme_constant_override("separation", 6)
         _tile.add_child(_hb)
         _hb.add_child(EconomyPixelUiHelper.make_label(str(_s.get("k", "")), 14, EconomyUiKit.COLOR_DIM))
-        var _vl: Label = EconomyPixelUiHelper.make_label(str(_s.get("v", "")), 15, EconomyPixelUiHelper.color_by_name(str(_s.get("c", "white"))))
+        var _vl: Label = EconomyPixelUiHelper.make_label(str(_s.get("v", "")), 14, EconomyPixelUiHelper.color_by_name(str(_s.get("c", "white"))))
         _vl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         _vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
         _hb.add_child(_vl)
@@ -390,10 +527,10 @@ func _apply_rich(_data: Dictionary) -> void:
         var _cst: StyleBoxTexture = EconomyUiKit.dark_frame_style()
         _cst.content_margin_left = 8.0
         _cst.content_margin_right = 8.0
-        _cst.content_margin_top = 3.0
-        _cst.content_margin_bottom = 3.0
+        _cst.content_margin_top = 2.0
+        _cst.content_margin_bottom = 2.0
         _cp.add_theme_stylebox_override("panel", _cst)
-        _cp.add_child(EconomyPixelUiHelper.make_label(str(_c.get("text", "")), 13, EconomyPixelUiHelper.color_by_name(str(_c.get("c", "dim")))))
+        _cp.add_child(EconomyPixelUiHelper.make_label(str(_c.get("text", "")), 12, EconomyPixelUiHelper.color_by_name(str(_c.get("c", "dim")))))
         _chip_row.add_child(_cp)
 
     _detail_lbl.text = str(_data.get("detail", ""))
@@ -407,6 +544,94 @@ func _apply_rich(_data: Dictionary) -> void:
         _wood_take_card.hide()
 
 
+func _apply_auto_state(_auto: Dictionary) -> void:
+    _auto_state_cache = _auto.duplicate(true)
+    var _win_id: String = str(_auto.get("window_id", ""))
+    var _win_name: String = str(_auto.get("window_name", ""))
+    var _win_desc: String = str(_auto.get("window_desc", ""))
+    var _win_days: int = int(_auto.get("window_days_left", 0))
+    var _win_cd: int = int(_auto.get("window_cooldown", 0))
+    var _sprint_days: int = int(_auto.get("sprint_days_left", 0))
+    var _sprint_cost: int = int(_auto.get("sprint_cost", EconomyFacilityAutoUtils.SPRINT_COST))
+    var _qs_rate_pct: int = int(round(float(_auto.get("quick_sell_rate", 0.80)) * 100.0))
+    var _qs_payout: int = int(_auto.get("quick_sell_payout", 0))
+    var _qs_units: int = int(_auto.get("quick_sell_units", 0))
+
+    if _win_id != "":
+        _windfall_banner.modulate = Color(1.06, 1.01, 0.88, 1.0)
+        _windfall_title_lbl.text = "金色风口 · %s（剩%d天）" % [_win_name, _win_days]
+        var _sub: String = _win_desc
+        if _sprint_days > 0:
+            _sub += "  |  赶工中（剩%d天 · 产出+50%%）" % _sprint_days
+        else:
+            _sub += "  |  趁势赶工可额外 +50% 产出"
+        _windfall_desc_lbl.text = _sub
+    else:
+        _windfall_banner.modulate = Color(0.92, 0.90, 0.86, 1.0)
+        _windfall_title_lbl.text = "林场平稳 · 距下轮风口约 %d 天" % maxi(_win_cd, 1)
+        if _sprint_days > 0:
+            _windfall_desc_lbl.text = "赶工中（剩%d天 · 产出+30%% · 工具损耗×1.35）" % _sprint_days
+        else:
+            _windfall_desc_lbl.text = "可随时点「商队快售」当场折现，或等风口开启后趁势赶工"
+
+    if _sprint_days > 0:
+        _sprint_btn.disabled = true
+        _sprint_btn.text = "赶工中 剩%d天" % _sprint_days
+        _sprint_btn.modulate = Color(1.08, 0.98, 0.72, 1.0)
+    else:
+        _sprint_btn.disabled = false
+        _sprint_btn.text = "趁势赶工 %d金" % _sprint_cost
+        _sprint_btn.modulate = Color(1.18, 1.05, 0.74, 1.0) if _win_id != "" else Color.WHITE
+
+    _quick_sell_btn.disabled = (_qs_units <= 0)
+    if _qs_units > 0:
+        _quick_sell_btn.text = "快售 +%d金(%d%%)" % [_qs_payout, _qs_rate_pct]
+        _quick_sell_btn.modulate = Color(1.18, 1.05, 0.72, 1.0) if _qs_rate_pct >= 90 else Color(1.06, 1.02, 0.90, 1.0)
+    else:
+        _quick_sell_btn.text = "商队快售(%d%%)" % _qs_rate_pct
+        _quick_sell_btn.modulate = Color(0.84, 0.82, 0.80, 1.0)
+
+    var _mode: String = str(_auto.get("mode", EconomyFacilityAutoUtils.MODE_MANUAL))
+    var _reserve_on: bool = bool(_auto.get("reserve_auto_repair", false))
+    var _foreman_ok: bool = bool(_auto.get("foreman_unlocked", false))
+    var _full_ok: bool = bool(_auto.get("full_unlocked", false))
+
+    var _b_manual: Button = _mode_btns[EconomyFacilityAutoUtils.MODE_MANUAL]
+    var _b_foreman: Button = _mode_btns[EconomyFacilityAutoUtils.MODE_FOREMAN]
+    var _b_full: Button = _mode_btns[EconomyFacilityAutoUtils.MODE_FULL]
+
+    _b_manual.text = "● 手动" if _mode == EconomyFacilityAutoUtils.MODE_MANUAL else "手动(接管)"
+    _b_manual.modulate = Color(1.16, 1.04, 0.76, 1.0) if _mode == EconomyFacilityAutoUtils.MODE_MANUAL else Color(0.86, 0.85, 0.82, 1.0)
+
+    _reserve_btn.text = "防停产:开" if _reserve_on else "防停产:关"
+    _reserve_btn.modulate = Color(0.88, 1.14, 0.88, 1.0) if _reserve_on else Color(0.84, 0.84, 0.82, 1.0)
+
+    _b_foreman.text = ("● 工头 20/日" if _mode == EconomyFacilityAutoUtils.MODE_FOREMAN else "工头 20/日") if _foreman_ok else "锁·工头 20/日"
+    _b_foreman.modulate = Color(1.16, 1.04, 0.76, 1.0) if _mode == EconomyFacilityAutoUtils.MODE_FOREMAN else (Color.WHITE if _foreman_ok else Color(0.72, 0.72, 0.72, 1.0))
+
+    _b_full.text = ("● 全托管 35/日" if _mode == EconomyFacilityAutoUtils.MODE_FULL else "全托管 35/日") if _full_ok else "锁·全托管 35/日"
+    _b_full.modulate = Color(1.16, 1.04, 0.76, 1.0) if _mode == EconomyFacilityAutoUtils.MODE_FULL else (Color.WHITE if _full_ok else Color(0.72, 0.72, 0.72, 1.0))
+
+    var _pending: String = str(_auto.get("pending_decision", ""))
+    var _pending_txt: String = str(_auto.get("pending_decision_text", ""))
+    if _pending != "" and _pending_txt != "":
+        _auto_hint_lbl.text = "★ " + _pending_txt
+        _auto_hint_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_ACCENT)
+    else:
+        _auto_hint_lbl.add_theme_color_override("font_color", Color(0.96, 0.91, 0.78, 1.0))
+        match _mode:
+            EconomyFacilityAutoUtils.MODE_FOREMAN:
+                var _fdays: int = int(_auto.get("foreman_days", 0))
+                _auto_hint_lbl.text = "工头代管(20金/日 · 已%d天)：105%%自动护工具 + 85%%超阈清仓，风口开启留你拍板" % _fdays
+            EconomyFacilityAutoUtils.MODE_FULL:
+                _auto_hint_lbl.text = "全权托管(35金/日+10%清仓抽成)：风口健康自动赶工 + 全自动维护折现，点「手动」随时接管"
+            _:
+                if _reserve_on:
+                    _auto_hint_lbl.text = "手动+防停产：工具耐久<20时自动按115%急购补齐，绝不白停工"
+                else:
+                    _auto_hint_lbl.text = "手动精玩：亲手维护最省钱；开启「防停产」可防忘点停工；买断且容量≥80解锁工头"
+
+
 func _make_gauge_cell(_label: String, _val_text: String, _ratio: float, _color: Color) -> Control:
     var _card: PanelContainer = PanelContainer.new()
     _card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -417,25 +642,72 @@ func _make_gauge_cell(_label: String, _val_text: String, _ratio: float, _color: 
     _st.border_width_right = 2
     _st.border_width_bottom = 2
     _st.border_color = Color(0.24, 0.28, 0.31, 0.90)
-    _st.content_margin_left = 10
-    _st.content_margin_right = 10
-    _st.content_margin_top = 8
-    _st.content_margin_bottom = 8
+    _st.content_margin_left = 8
+    _st.content_margin_right = 8
+    _st.content_margin_top = 6
+    _st.content_margin_bottom = 6
     _card.add_theme_stylebox_override("panel", _st)
 
     var _vb: VBoxContainer = VBoxContainer.new()
-    _vb.add_theme_constant_override("separation", 6)
+    _vb.add_theme_constant_override("separation", 5)
     _card.add_child(_vb)
     var _row: HBoxContainer = HBoxContainer.new()
-    var _l1: Label = EconomyPixelUiHelper.make_label(_label, 15, EconomyUiKit.COLOR_TEXT)
+    var _l1: Label = EconomyPixelUiHelper.make_label(_label, 14, EconomyUiKit.COLOR_TEXT)
     _l1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _row.add_child(_l1)
-    var _l2: Label = EconomyPixelUiHelper.make_label(_val_text, 14, _color)
+    var _l2: Label = EconomyPixelUiHelper.make_label(_val_text, 13, _color)
     _row.add_child(_l2)
     _vb.add_child(_row)
-    var _bar: Dictionary = EconomyPixelUiHelper.make_beveled_bar(_ratio, _color, 18.0)
+    var _bar: Dictionary = EconomyPixelUiHelper.make_beveled_bar(_ratio, _color, 16.0)
     _vb.add_child(_bar["wrap"])
     return _card
+
+
+func _on_sprint_pressed() -> void:
+    EconomyPixelUiHelper.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
+    EconomyPixelUiHelper.punch(_windfall_banner, 1.05, 0.18)
+    EconomyPixelUiHelper.flash(_windfall_banner, Color(1.22, 1.12, 0.78, 1.0))
+    EconomyPixelUiHelper.pop_float(_fx_layer, _sprint_btn, "趁势赶工启动!", 1, Vector2(0, -20))
+    sprint_requested.emit()
+
+
+func _on_quick_sell_pressed() -> void:
+    var _payout: int = int(_auto_state_cache.get("quick_sell_payout", 0))
+    EconomyPixelUiHelper.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
+    EconomyPixelUiHelper.punch(_quick_sell_btn, 1.14, 0.18)
+    EconomyPixelUiHelper.pop_float(_fx_layer, _quick_sell_btn, "商队快售 +%d金!" % _payout if _payout > 0 else "商队快售!", 1, Vector2(0, -20))
+    quick_sell_requested.emit()
+
+
+func _on_mode_btn_pressed(_mode: String) -> void:
+    var _btn: Button = _mode_btns.get(_mode)
+    if _mode == EconomyFacilityAutoUtils.MODE_FOREMAN and not bool(_auto_state_cache.get("foreman_unlocked", false)):
+        var _reason: String = str(_auto_state_cache.get("foreman_lock_reason", "尚未解锁工头代管"))
+        EconomyPixelUiHelper.play_sfx(SoundConstants.SFX_NAME.BUTTON_CLICK_0002_SWITCH)
+        EconomyPixelUiHelper.pop_float(_fx_layer, _btn, _reason, -1, Vector2(0, -18))
+        _auto_hint_lbl.text = "未解锁工头：" + _reason
+        _auto_hint_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_BAD)
+        return
+    if _mode == EconomyFacilityAutoUtils.MODE_FULL and not bool(_auto_state_cache.get("full_unlocked", false)):
+        var _reason2: String = str(_auto_state_cache.get("full_lock_reason", "尚未解锁全权托管"))
+        EconomyPixelUiHelper.play_sfx(SoundConstants.SFX_NAME.BUTTON_CLICK_0002_SWITCH)
+        EconomyPixelUiHelper.pop_float(_fx_layer, _btn, _reason2, -1, Vector2(0, -18))
+        _auto_hint_lbl.text = "未解锁全托管：" + _reason2
+        _auto_hint_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_BAD)
+        return
+    EconomyPixelUiHelper.play_sfx(SoundConstants.SFX_NAME.BUTTON_CLICK_0002_SWITCH)
+    EconomyPixelUiHelper.punch(_btn, 1.12, 0.16)
+    EconomyPixelUiHelper.flash(_auto_bar, Color(1.14, 1.08, 0.86, 1.0))
+    EconomyPixelUiHelper.pop_float(_fx_layer, _btn, "切换: " + EconomyFacilityAutoUtils.get_mode_label(_mode), 1, Vector2(0, -18))
+    auto_mode_changed.emit(_mode)
+
+
+func _on_reserve_toggle_pressed() -> void:
+    var _next: bool = not bool(_auto_state_cache.get("reserve_auto_repair", false))
+    EconomyPixelUiHelper.play_sfx(SoundConstants.SFX_NAME.BUTTON_CLICK_0002_SWITCH)
+    EconomyPixelUiHelper.punch(_reserve_btn, 1.12, 0.16)
+    EconomyPixelUiHelper.pop_float(_fx_layer, _reserve_btn, "防停产已开启" if _next else "防停产已关闭", 1 if _next else 0, Vector2(0, -18))
+    reserve_toggle_requested.emit(_next)
 
 
 func _on_quick_pct(_pct: int) -> void:
@@ -460,8 +732,8 @@ func _update_wood_preview() -> void:
     for _pair in [[ICON_WOOD, "普木", _normal], [ICON_RARE_WOOD, "稀木", _rare]]:
         var _hb: HBoxContainer = HBoxContainer.new()
         _hb.add_theme_constant_override("separation", 5)
-        _hb.add_child(EconomyUiKit.make_icon(_pair[0], Vector2(30, 30)))
-        var _cl: Label = EconomyPixelUiHelper.make_label("%s×%d" % [str(_pair[1]), int(_pair[2])], 17, Color(0.24, 0.15, 0.11, 1.0) if int(_pair[2]) > 0 else Color(0.54, 0.46, 0.38, 1.0), false)
+        _hb.add_child(EconomyUiKit.make_icon(_pair[0], Vector2(28, 28)))
+        var _cl: Label = EconomyPixelUiHelper.make_label("%s×%d" % [str(_pair[1]), int(_pair[2])], 16, Color(0.24, 0.15, 0.11, 1.0) if int(_pair[2]) > 0 else Color(0.54, 0.46, 0.38, 1.0), false)
         _hb.add_child(_cl)
         _wood_counts_row.add_child(_hb)
 

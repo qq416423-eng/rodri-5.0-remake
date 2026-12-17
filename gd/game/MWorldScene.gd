@@ -2652,6 +2652,8 @@ func get_save_data():
         "mod_mine_depth": _mod_mine_depth,
         "mod_mine_timber_support": _mod_mine_timber_support,
         "mod_mine_water_level": _mod_mine_water_level,
+        # MOD v3: 矿场与伐木场风口及三段式托管持久化
+        "mod_facility_auto": EconomyFacilityAutoUtils.get_save_data(),
         # MOD v32: 铸钱厂经营系统持久化(每村独立) — loc_code -> 该村数据
         "mod_mint_loc_data": _mod_mint_export_loc_data(),
     }
@@ -7032,6 +7034,10 @@ func _open_lumber_mill_interface():
         mod_lumber_mill_interface_node.connect("take_wood_confirm_sign", _on_mod_lumber_mill_panel_take_wood_confirm)
         mod_lumber_mill_interface_node.connect("supply_tools_sign", _on_mod_lumber_mill_panel_supply_tools)
         mod_lumber_mill_interface_node.connect("talk_manager_sign", _on_mod_lumber_mill_panel_talk_manager)
+        mod_lumber_mill_interface_node.connect("sprint_requested", _mod_facility_on_sprint.bind("lumber"))
+        mod_lumber_mill_interface_node.connect("quick_sell_requested", _mod_facility_on_quick_sell.bind("lumber"))
+        mod_lumber_mill_interface_node.connect("auto_mode_changed", _mod_facility_on_mode_changed.bind("lumber"))
+        mod_lumber_mill_interface_node.connect("reserve_toggle_requested", _mod_facility_on_reserve_toggled.bind("lumber"))
         canvas_layer_node.add_child(mod_lumber_mill_interface_node)
     mod_lumber_mill_interface_node.show_interface()
     _mod_lumber_mill_refresh_panel()
@@ -7219,6 +7225,9 @@ func _mod_lumber_mill_refresh_panel() -> void:
         "detail": _detail,
         # MOD v8: 木材存量(浮点原值) -> 面板显示"取出木材"滑动条卡片并实时预览
         "wood_stock": _mod_lumber_mill_wood,
+        "owned": _mod_lumber_mill_owned,
+        "capacity": _mod_lumber_mill_capacity,
+        "auto_state": EconomyFacilityAutoUtils.get_ui_snapshot("lumber", _mod_lumber_mill_owned, _mod_lumber_mill_capacity, _mod_lumber_mill_wood),
     }, "")
 
 # 面板关闭
@@ -8537,8 +8546,24 @@ func _mod_lumber_mill_daily_settlement() -> void:
     if _mod_lumber_mill_workers.is_empty():
         return
     print("[MapMod] 伐木场每日结算(v2): workers=", _mod_lumber_mill_workers.size(), " forest=", _mod_lumber_mill_forest_stock, " tool=", _mod_lumber_mill_tool_durability, " morale=", _mod_lumber_mill_morale)
-    # 1. 工具耐久扣减 (全员-5, 下限0)
-    _mod_lumber_mill_tool_durability = clampf(_mod_lumber_mill_tool_durability - 5.0, 0.0, 100.0)
+    # 0.5 经营风口、趁势赶工、防停产与三段式托管日结
+    var _lm_auto: Dictionary = EconomyFacilityAutoUtils.tick_facility_day("lumber", {
+        "owned": _mod_lumber_mill_owned,
+        "capacity": _mod_lumber_mill_capacity,
+        "workers_count": _mod_lumber_mill_workers.size(),
+        "tool_durability": _mod_lumber_mill_tool_durability,
+        "morale": _mod_lumber_mill_morale,
+        "food_depleted": _mod_lumber_mill_food_depleted,
+        "forest_stock": _mod_lumber_mill_forest_stock,
+        "wood_stock": _mod_lumber_mill_wood,
+    }, _today)
+    var _lm_patches: Dictionary = _lm_auto.get("patches", {})
+    if _lm_patches.has("tool_durability"):
+        _mod_lumber_mill_tool_durability = float(_lm_patches["tool_durability"])
+    if _lm_patches.has("wood_stock"):
+        _mod_lumber_mill_wood = float(_lm_patches["wood_stock"])
+    # 1. 工具耐久扣减 (全员-5 × 风口/赶工损耗倍率, 下限0)
+    _mod_lumber_mill_tool_durability = clampf(_mod_lumber_mill_tool_durability - 5.0 * float(_lm_auto.get("tool_wear_mult", 1.0)), 0.0, 100.0)
     # 2. 消耗粮食 (原版行军消耗系统, 2倍速率; 士气按"当日实际吃掉"的品质计算)
     var _food_result: Dictionary = _mod_consume_food_by_marching_system(_mod_lumber_mill_food, _mod_lumber_mill_workers)
     var _food_depleted_today: bool = bool(_food_result.get("depleted", false))
@@ -8549,14 +8574,14 @@ func _mod_lumber_mill_daily_settlement() -> void:
     else:
         _mod_lumber_mill_food_depleted = false
         _mod_lumber_mill_morale = clampf(_mod_lumber_mill_morale + float(_food_result.get("morale_delta", 0.0)), 0.0, 100.0)
-    # 3. 计算产出 (含效率+天气+士气+工具系数) - 浮点累加, 不截断
-    var _raw_produced: float = _mod_lumber_mill_calc_daily_wood()
+    # 3. 计算产出 (含效率+天气+士气+工具系数 × 风口/赶工倍率) - 浮点累加, 不截断
+    var _raw_produced: float = _mod_lumber_mill_calc_daily_wood() * float(_lm_auto.get("output_mult", 1.0))
     # 4. 受林木蓄积量限制
     var _actual_produced: float = min(_raw_produced, _mod_lumber_mill_forest_stock)
     if _actual_produced < 0.0:
         _actual_produced = 0.0
-    # 5. 扣减蓄积量 (再生已在 _mod_lumber_mill_regenerate_forest 中按天单独处理)
-    _mod_lumber_mill_forest_stock = clampf(_mod_lumber_mill_forest_stock - _actual_produced, 0.0, MOD_LUMBER_MILL_FOREST_MAX)
+    # 5. 扣减蓄积量 (受风口保护倍率影响; 再生已在 _mod_lumber_mill_regenerate_forest 中按天单独处理)
+    _mod_lumber_mill_forest_stock = clampf(_mod_lumber_mill_forest_stock - _actual_produced * float(_lm_auto.get("forest_drain_mult", 1.0)), 0.0, MOD_LUMBER_MILL_FOREST_MAX)
     # 6. 产出加入木材存量 (浮点累加, 取出时取整)
     _mod_lumber_mill_wood += _actual_produced
     print("[MapMod] 伐木场产出木材: raw=", _raw_produced, " actual=", _actual_produced, " (蓄积限制) 存量: ", _mod_lumber_mill_wood)
@@ -9241,6 +9266,10 @@ func _open_mine_interface():
         mod_mine_interface_node.connect("drain_water_sign", _on_mod_mine_panel_drain_water)
         mod_mine_interface_node.connect("supply_timber_sign", _on_mod_mine_panel_supply_timber)
         mod_mine_interface_node.connect("talk_manager_sign", _on_mod_mine_panel_talk_manager)
+        mod_mine_interface_node.connect("sprint_requested", _mod_facility_on_sprint.bind("mine"))
+        mod_mine_interface_node.connect("quick_sell_requested", _mod_facility_on_quick_sell.bind("mine"))
+        mod_mine_interface_node.connect("auto_mode_changed", _mod_facility_on_mode_changed.bind("mine"))
+        mod_mine_interface_node.connect("reserve_toggle_requested", _mod_facility_on_reserve_toggled.bind("mine"))
         canvas_layer_node.add_child(mod_mine_interface_node)
     mod_mine_interface_node.show_interface()
     _mod_mine_refresh_panel()
@@ -9511,6 +9540,9 @@ func _mod_mine_refresh_panel() -> void:
             "iron": float(_mod_mine_ore_stock.get("iron", 0.0)),
             "silver": float(_mod_mine_ore_stock.get("silver", 0.0)),
         },
+        "owned": _mod_mine_owned,
+        "capacity": _mod_mine_capacity,
+        "auto_state": EconomyFacilityAutoUtils.get_ui_snapshot("mine", _mod_mine_owned, _mod_mine_capacity, _mod_mine_ore_stock),
     }, "")
 
 # 统一返回主入口: 回管理员对话
@@ -10710,8 +10742,31 @@ func _mod_mine_daily_settlement() -> void:
     if _mod_mine_workers.is_empty():
         return
     print("[MapMod] 采矿场每日结算: workers=", _mod_mine_workers.size(), " depth=", _mod_mine_depth, " tool=", _mod_mine_tool_durability, " morale=", _mod_mine_morale, " water=", _mod_mine_water_level, " timber=", _mod_mine_timber_support)
-    # 1. 工具耐久扣减 (全员-5, 下限0)
-    _mod_mine_tool_durability = clampf(_mod_mine_tool_durability - 5.0, 0.0, 100.0)
+    # 0.5 经营风口、趁势赶工、防停产与三段式托管日结
+    var _mine_auto: Dictionary = EconomyFacilityAutoUtils.tick_facility_day("mine", {
+        "owned": _mod_mine_owned,
+        "capacity": _mod_mine_capacity,
+        "workers_count": _mod_mine_workers.size(),
+        "tool_durability": _mod_mine_tool_durability,
+        "morale": _mod_mine_morale,
+        "food_depleted": _mod_mine_food_depleted,
+        "water_level": _mod_mine_water_level,
+        "timber_support": _mod_mine_timber_support,
+        "depth": _mod_mine_depth,
+        "vein_stock": _mod_mine_vein_stock,
+        "ore_stock": _mod_mine_ore_stock,
+    }, _today)
+    var _mine_patches: Dictionary = _mine_auto.get("patches", {})
+    if _mine_patches.has("tool_durability"):
+        _mod_mine_tool_durability = float(_mine_patches["tool_durability"])
+    if _mine_patches.has("water_level"):
+        _mod_mine_water_level = float(_mine_patches["water_level"])
+    if _mine_patches.has("timber_support"):
+        _mod_mine_timber_support = float(_mine_patches["timber_support"])
+    if _mine_patches.has("ore_stock") and _mine_patches["ore_stock"] is Dictionary:
+        _mod_mine_ore_stock = _mine_patches["ore_stock"].duplicate(true)
+    # 1. 工具耐久扣减 (全员-5 × 风口/赶工损耗倍率, 下限0)
+    _mod_mine_tool_durability = clampf(_mod_mine_tool_durability - 5.0 * float(_mine_auto.get("tool_wear_mult", 1.0)), 0.0, 100.0)
     # 2. 消耗粮食 (原版行军消耗系统, 2倍速率; 士气按"当日实际吃掉"的品质计算)
     var _food_result: Dictionary = _mod_consume_food_by_marching_system(_mod_mine_food, _mod_mine_workers)
     var _food_depleted_today: bool = bool(_food_result.get("depleted", false))
@@ -10722,15 +10777,20 @@ func _mod_mine_daily_settlement() -> void:
     else:
         _mod_mine_food_depleted = false
         _mod_mine_morale = clampf(_mod_mine_morale + float(_food_result.get("morale_delta", 0.0)), 0.0, 100.0)
-    # 3. 积水增加 (每日 += 3 + 深度×2)
-    _mod_mine_water_level = clampf(_mod_mine_water_level + 3.0 + float(_mod_mine_depth) * 2.0, 0.0, 100.0)
+    # 3. 积水增加 (每日 += (3 + 深度×2) × 风口积水倍率)
+    _mod_mine_water_level = clampf(_mod_mine_water_level + (3.0 + float(_mod_mine_depth) * 2.0) * float(_mine_auto.get("water_delta_mult", 1.0)), 0.0, 100.0)
     # 4. 木材支撑消耗 (每日 -= 深度×5)
     _mod_mine_timber_support = clampf(_mod_mine_timber_support - float(_mod_mine_depth) * 5.0, 0.0, 100.0)
     # 5. 透水判定: 积水>=80%当天停工0产出
     var _waterlogged: bool = _mod_mine_water_level >= 80.0
     if not _waterlogged:
-        # 6. 计算产出 (含效率+士气+工具系数, 无天气影响) - 浮点累加, 不截断
+        # 6. 计算产出 (含效率+士气+工具系数 × 风口/赶工倍率) - 浮点累加, 不截断
         var _raw_ore: Dictionary = _mod_mine_calc_daily_ore()
+        var _m_out_mult: float = float(_mine_auto.get("output_mult", 1.0))
+        var _m_silver_mult: float = float(_mine_auto.get("silver_mult", 1.0))
+        _raw_ore["copper"] = float(_raw_ore.get("copper", 0.0)) * _m_out_mult
+        _raw_ore["iron"] = float(_raw_ore.get("iron", 0.0)) * _m_out_mult
+        _raw_ore["silver"] = float(_raw_ore.get("silver", 0.0)) * _m_out_mult * _m_silver_mult
         var _produced_total: float = float(_raw_ore.get("copper", 0.0)) + float(_raw_ore.get("iron", 0.0)) + float(_raw_ore.get("silver", 0.0))
         # 扣减当前层矿脉储量 (不恢复, 耗尽需加深)
         if _produced_total > 0.0:
@@ -11723,6 +11783,10 @@ func _mod_init_mine(_world_data: Dictionary) -> void:
         _mod_mine_timber_support = float(_world_data.get("mod_mine_timber_support", 100.0))
     if _world_data.has("mod_mine_water_level"):
         _mod_mine_water_level = float(_world_data.get("mod_mine_water_level", 0.0))
+    if _world_data.has("mod_facility_auto"):
+        var _fa_data = _world_data.get("mod_facility_auto", {})
+        if _fa_data is Dictionary:
+            EconomyFacilityAutoUtils.load_save_data(_fa_data)
     # 刷新粮库总量缓存 (由_food数组汇总)
     _mod_mine_food_total = 0
     for _food_entry in _mod_mine_food:
@@ -11804,3 +11868,59 @@ func _mod_init_mint(_world_data: Dictionary) -> void:
     _entry2["legacy_ore"] = maxi(int(_legacy_ore_f), 0)
     _entry2["legacy_wood"] = maxi(_legacy_wood, 0)
     print("[MapMod] 铸钱厂旧档迁移(v32): → 村庄 ", _target_loc, " slots=", _legacy_slots.size(), " total_income=", _legacy_total, " legacy_return=(ore ", _entry2["legacy_ore"], ", wood ", _entry2["legacy_wood"], ")")
+
+
+# ============================================================
+# MOD v3: 矿场与伐木场共用风口/赶工/快售/三段式托管回调
+# ============================================================
+func _mod_facility_on_sprint(_ft: String) -> void:
+    var _res: Dictionary = EconomyFacilityAutoUtils.trigger_sprint(_ft)
+    if bool(_res.get("ok", false)):
+        _mod_msg(str(_res.get("msg", "趁势赶工已启动")), 2.5, true)
+    else:
+        _mod_msg(str(_res.get("msg", "无法启动赶工")), 2.5, false)
+    if _ft == "mine":
+        _mod_mine_refresh_panel()
+    else:
+        _mod_lumber_mill_refresh_panel()
+
+
+func _mod_facility_on_quick_sell(_ft: String) -> void:
+    if _ft == "mine":
+        var _res_m: Dictionary = EconomyFacilityAutoUtils.execute_quick_sell("mine", _mod_mine_ore_stock)
+        if bool(_res_m.get("ok", false)):
+            var _rem_m = _res_m.get("remaining_stock", _mod_mine_ore_stock)
+            if _rem_m is Dictionary:
+                _mod_mine_ore_stock = _rem_m.duplicate(true)
+            _mod_msg(str(_res_m.get("msg", "商队快售完成")), 2.8, true)
+        else:
+            _mod_msg(str(_res_m.get("msg", "暂无可售矿石")), 2.5, false)
+        _mod_mine_refresh_panel()
+    else:
+        var _res_l: Dictionary = EconomyFacilityAutoUtils.execute_quick_sell("lumber", _mod_lumber_mill_wood)
+        if bool(_res_l.get("ok", false)):
+            _mod_lumber_mill_wood = float(_res_l.get("remaining_stock", _mod_lumber_mill_wood))
+            _mod_msg(str(_res_l.get("msg", "商队快售完成")), 2.8, true)
+        else:
+            _mod_msg(str(_res_l.get("msg", "暂无可售木材")), 2.5, false)
+        _mod_lumber_mill_refresh_panel()
+
+
+func _mod_facility_on_mode_changed(_mode: String, _ft: String) -> void:
+    var _owned: bool = _mod_mine_owned if _ft == "mine" else _mod_lumber_mill_owned
+    var _cap: int = _mod_mine_capacity if _ft == "mine" else _mod_lumber_mill_capacity
+    var _res: Dictionary = EconomyFacilityAutoUtils.set_mode(_ft, _mode, _owned, _cap)
+    _mod_msg(str(_res.get("msg", "")), 2.5, bool(_res.get("ok", false)))
+    if _ft == "mine":
+        _mod_mine_refresh_panel()
+    else:
+        _mod_lumber_mill_refresh_panel()
+
+
+func _mod_facility_on_reserve_toggled(_enabled: bool, _ft: String) -> void:
+    EconomyFacilityAutoUtils.set_reserve_auto_repair(_ft, _enabled)
+    _mod_msg("防停产自动补给已" + ("开启（急购115%价）" if _enabled else "关闭"), 2.2, true)
+    if _ft == "mine":
+        _mod_mine_refresh_panel()
+    else:
+        _mod_lumber_mill_refresh_panel()

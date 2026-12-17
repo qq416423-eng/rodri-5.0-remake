@@ -17,17 +17,45 @@ func _ready() -> void:
     call_deferred("_run")
 
 
-func _pick_test_village() -> String:
+func _pick_test_villages(_count: int = 2) -> Array:
+    var _res: Array = []
     for _code in WSLocationData.city_data.keys():
         if LocationUtils.get_location_type(str(_code)) == LocationConstants.LOCATION_TYPE_ENUM.VILLAGE:
-            return str(_code)
-    return str(WSLocationData.city_data.keys()[0])
+            _res.append(str(_code))
+            if _res.size() >= _count:
+                break
+    return _res
+
+
+func _install_warehouse(_location_code: String) -> void:
+    var _city: Dictionary = WSLocationData.get_city_data(_location_code)
+    if not _city.has("build_slot") or not (_city["build_slot"] is Array) or _city["build_slot"].is_empty():
+        _city["build_slot"] = [{"code": "test_slot_wh"}]
+    if not _city.has("build_info") or not (_city["build_info"] is Dictionary):
+        _city["build_info"] = {}
+    var _slot_code: String = str(_city["build_slot"][0]["code"])
+    _city["build_info"][_slot_code] = {
+        "build_code": LocationBuildConstants.BUILD_CODE_ENUM.WAREHOUSE_SMALL,
+        "build_level": 1,
+        "build_status": LocationBuildConstants.BUILD_STATUS_ENUM.FINISH,
+    }
+
+
+func _fill_warehouse_to_cap(_location_code: String, _filler_uid: String = "commodity_0003") -> void:
+    var _wh_info: Dictionary = EconomyIndustryUtils.get_warehouse_info(_location_code)
+    var _free: int = int(_wh_info["free"])
+    if _free > 0:
+        var _wh_list: Array = WSLocationData.get_location_warehouse_json(_location_code)
+        GoodsUtils.add_goods(_wh_list, _filler_uid, _free)
+        WSLocationData.save_warehouse_data(_location_code, _wh_list)
 
 
 func _run() -> void:
     WSData.clear_data()
     WSLocationData.init_data()
-    var _loc: String = _pick_test_village()
+    var _villages: Array = _pick_test_villages(2)
+    var _loc: String = str(_villages[0])
+    var _loc2: String = str(_villages[1]) if _villages.size() > 1 else ""
     var _city: Dictionary = WSLocationData.get_city_data(_loc)
     _city["owner_uid"] = SoldierUtils.get_player_hero_uid()
     _city["population_working_age"] = 720
@@ -115,16 +143,169 @@ func _run() -> void:
     var _taken: int = EconomyIndustryUtils.consume_fief_stock(_loc, "commodity_0001", 2)
     _check(_taken == 2 and int(EconomyIndustryUtils.get_fief_state(_loc)["yard"].get("commodity_0001", 0)) == 1, "M14 consume_fief_stock should consume 2 leaving 1")
 
-    # 9. UI instantiation smoke test
+    # ------------------------------------------------------------------ v3 Tests
+
+    # 9. Stage 1: Windfall multipliers, rotation, & one-click windfall shift
+    EconomyIndustryUtils.set_external_modifier(_loc, "m12_harvest", 1.0, 0)
+    EconomyIndustryUtils.set_windfall(_loc, EconomyIndustryConstants.WINDFALL_RICH_VEIN, 4, 6)
+    var _wf_rv: Dictionary = EconomyIndustryUtils.get_windfall(_loc)
+    _check(bool(_wf_rv["active"]) and is_equal_approx(float(_wf_rv["output_mult"]), 1.45), "rich_vein windfall should grant +45% mult")
+    var _shift_rv: Dictionary = EconomyIndustryUtils.apply_windfall_shift(_loc)
+    _check(bool(_shift_rv["ok"]) and str(_shift_rv["target_chain"]) == EconomyIndustryConstants.CHAIN_MINE, "windfall shift should target mine")
+    var _p_rv: Dictionary = EconomyIndustryUtils.get_daily_preview(_loc)
+    _check(bool(_p_rv["chains"][EconomyIndustryConstants.CHAIN_MINE]["windfall_active"]), "mine card should show windfall_active")
+    _check(int(_p_rv["chains"][EconomyIndustryConstants.CHAIN_MINE]["teams"]) >= 3 and not bool(_p_rv["food_shortage"]), "mine windfall shift should prioritize mine without food shortage")
+
+    EconomyIndustryUtils.set_windfall(_loc, EconomyIndustryConstants.WINDFALL_ANCIENT_FOREST, 4, 6)
+    var _shift_af: Dictionary = EconomyIndustryUtils.apply_windfall_shift(_loc)
+    _check(bool(_shift_af["ok"]) and str(_shift_af["target_chain"]) == EconomyIndustryConstants.CHAIN_WOOD, "ancient_forest shift should target wood")
+    _check(is_equal_approx(float(EconomyIndustryUtils.get_daily_preview(_loc)["chains"][EconomyIndustryConstants.CHAIN_WOOD]["windfall_mult"]), 1.45), "ancient_forest mult should be 1.45")
+
+    EconomyIndustryUtils.set_windfall(_loc, EconomyIndustryConstants.WINDFALL_BUMPER_HARVEST, 4, 6)
+    var _shift_bh: Dictionary = EconomyIndustryUtils.apply_windfall_shift(_loc)
+    _check(bool(_shift_bh["ok"]) and int(EconomyIndustryUtils.get_fief_state(_loc)["alloc"][EconomyIndustryConstants.CHAIN_FARM]) == 6, "bumper_harvest shift should allocate all 6 teams to farm")
+    _check(is_equal_approx(float(EconomyIndustryUtils.get_daily_preview(_loc)["chains"][EconomyIndustryConstants.CHAIN_FARM]["windfall_mult"]), 1.40), "bumper_harvest mult should be 1.40")
+
+    # Windfall rotation over 7 days
+    var _wf_before_id: String = str(EconomyIndustryUtils.get_windfall(_loc)["id"])
+    for _d2 in range(7):
+        WSData.system_counter += 1
+        EconomyIndustryUtils.on_day_pass()
+    var _wf_after: Dictionary = EconomyIndustryUtils.get_windfall(_loc)
+    _check(bool(_wf_after["active"]) and str(_wf_after["id"]) != _wf_before_id, "windfall should rotate to a new windfall within 5-7 days")
+
+    # 10. Stage 1: Quick sell at 80% normal vs 95% caravan_rush + real money & ledger
+    _install_warehouse(_loc)
+    _check(bool(EconomyIndustryUtils.get_warehouse_info(_loc)["has_warehouse"]), "test warehouse should be installed")
+    var _wh_list: Array = WSLocationData.get_location_warehouse_json(_loc)
+    GoodsUtils.add_goods(_wh_list, "commodity_0001", 10)
+    WSLocationData.save_warehouse_data(_loc, _wh_list)
+
+    EconomyIndustryUtils.set_windfall(_loc, EconomyIndustryConstants.WINDFALL_RICH_VEIN, 4, 6)
+    var _m_qs1: int = WSData.get_player_money()
+    var _inc_qs1: int = int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_OTHER_INCOME, 0))
+    var _qs_norm: Dictionary = EconomyIndustryUtils.quick_sell_warehouse_goods(_loc, "commodity_0001", 5)
+    _check(bool(_qs_norm["ok"]) and int(_qs_norm["sold"]) == 5 and is_equal_approx(float(_qs_norm["ratio"]), 0.80), "normal quick sell should use 80% ratio")
+    _check(WSData.get_player_money() == _m_qs1 + int(_qs_norm["net"]), "quick sell should credit real WSData money")
+    _check(int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_OTHER_INCOME, 0)) == _inc_qs1 + int(_qs_norm["net"]), "quick sell should record real EconomyUtils income")
+
+    EconomyIndustryUtils.set_windfall(_loc, EconomyIndustryConstants.WINDFALL_CARAVAN_RUSH, 4, 6)
+    var _shift_cr: Dictionary = EconomyIndustryUtils.apply_windfall_shift(_loc)
+    _check(not bool(_shift_cr["ok"]), "caravan_rush should not shift production labor")
+    var _qs_rush: Dictionary = EconomyIndustryUtils.quick_sell_warehouse_goods(_loc, "commodity_0001", 5)
+    _check(bool(_qs_rush["ok"]) and is_equal_approx(float(_qs_rush["ratio"]), 0.95), "caravan_rush quick sell should use 95% ratio")
+    _check(int(_qs_rush["net"]) > int(_qs_norm["net"]), "caravan_rush 95% payout should exceed 80% normal payout")
+
+    # 11. Stage 2: Steward unlock, 25/day real wage, 3 policies, overflow 85% sell, & insufficient funds pause
+    EconomyIndustryUtils.get_fief_state(_loc)["alloc"] = {
+        EconomyIndustryConstants.CHAIN_FARM: 2,
+        EconomyIndustryConstants.CHAIN_WOOD: 0,
+        EconomyIndustryConstants.CHAIN_MINE: 0,
+    }
+    EconomyOrderUtils.get_license()["tier"] = 0
+    _check(not bool(EconomyIndustryUtils.check_steward_unlock(_loc)["unlocked"]), "steward should be locked with only 1 active chain and no caravan license")
+    EconomyOrderUtils.get_license()["tier"] = EconomyOrderConstants.LICENSE_CARAVAN
+    _check(bool(EconomyIndustryUtils.check_steward_unlock(_loc)["unlocked"]), "steward should unlock with warehouse + caravan master license")
+    EconomyOrderUtils.get_license()["tier"] = 0
+    EconomyIndustryUtils.adjust_labor(_loc, EconomyIndustryConstants.CHAIN_WOOD, 1)
+    _check(bool(EconomyIndustryUtils.check_steward_unlock(_loc)["unlocked"]), "steward should unlock with warehouse + >=2 active chains")
+
+    var _set_st: Dictionary = EconomyIndustryUtils.set_delegation_mode(_loc, EconomyIndustryConstants.MODE_STEWARD)
+    _check(bool(_set_st["ok"]), "switching to steward mode should succeed")
+    EconomyIndustryUtils.set_intensity(_loc, EconomyIndustryConstants.INTENSITY_PUSH)
+    EconomyIndustryUtils.set_steward_policy(_loc, EconomyIndustryConstants.POLICY_STEADY)
+    _check(str(EconomyIndustryUtils.get_fief_state(_loc)["intensity"]) == EconomyIndustryConstants.INTENSITY_NORMAL, "steady policy should lock intensity to normal")
+
+    # Windfall policy: shifts to windfall chain but never turns on push intensity
+    EconomyIndustryUtils.set_windfall(_loc, EconomyIndustryConstants.WINDFALL_RICH_VEIN, 4, 6)
+    _city["happiness_level"] = 800.0
+    EconomyIndustryUtils.set_steward_policy(_loc, EconomyIndustryConstants.POLICY_WINDFALL)
+    _check(int(EconomyIndustryUtils.get_fief_state(_loc)["alloc"][EconomyIndustryConstants.CHAIN_MINE]) >= 3, "windfall policy should auto-shift to mine")
+    _check(str(EconomyIndustryUtils.get_fief_state(_loc)["intensity"]) != EconomyIndustryConstants.INTENSITY_PUSH, "windfall policy must NOT auto-enable push intensity")
+
+    # Stockpile policy: full warehouse -> non-food overflow auto-sells at 85%, food stays in yard (not auto-sold)
+    EconomyIndustryUtils.set_steward_policy(_loc, EconomyIndustryConstants.POLICY_STOCKPILE)
+    EconomyIndustryUtils.get_fief_state(_loc)["yard"] = {}
+    EconomyIndustryUtils.get_fief_state(_loc)["accum"] = {
+        EconomyIndustryConstants.CHAIN_FARM: 0.99,
+        EconomyIndustryConstants.CHAIN_WOOD: 0.99,
+        EconomyIndustryConstants.CHAIN_MINE: 0.99,
+    }
+    _fill_warehouse_to_cap(_loc)
+    WSData.player_data.money = 1000
+    var _wage_spend_before: int = int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_WAGE_FACILITY, 0))
+    var _inc_before_ov: int = int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_OTHER_INCOME, 0))
+    WSData.system_counter += 1
+    EconomyIndustryUtils.on_day_pass()
+    _check(int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_WAGE_FACILITY, 0)) == _wage_spend_before + 25, "steward should deduct 25/day to CATEGORY_WAGE_FACILITY")
+    _check(int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_OTHER_INCOME, 0)) > _inc_before_ov, "steward stockpile should auto-sell non-food overflow")
+    _check(int(EconomyIndustryUtils.get_fief_state(_loc)["yard"].get("food_0001", 0)) > 0, "steward stockpile should retain food in yard instead of auto-selling")
+
+    # Insufficient funds pauses steward without going negative
+    WSData.player_data.money = 10
+    WSData.system_counter += 1
+    EconomyIndustryUtils.on_day_pass()
+    var _del_paused: Dictionary = EconomyIndustryUtils.get_delegation_info(_loc)
+    _check(bool(_del_paused["paused"]) and str(_del_paused["paused_reason"]) != "", "steward should auto-pause when money < 25")
+    _check(WSData.get_player_money() >= 0, "money must never go negative when steward wage cannot be paid")
+
+    # 12. Stage 3: Full auto unlock (20 steward days OR >=2 player fiefs), 45/day, 10% commission, happiness guardrails, override
+    WSData.player_data.money = 5000
+    _check(not bool(EconomyIndustryUtils.check_full_auto_unlock(_loc)["unlocked"]), "full auto should be locked before 20 steward days and with only 1 fief")
+    if _loc2 != "":
+        var _city2: Dictionary = WSLocationData.get_city_data(_loc2)
+        _city2["owner_uid"] = SoldierUtils.get_player_hero_uid()
+        _check(EconomyIndustryUtils.get_player_fief_count() >= 2, "should count >= 2 player fiefs")
+        _check(bool(EconomyIndustryUtils.check_full_auto_unlock(_loc)["unlocked"]), "full auto should unlock with warehouse + >=2 player fiefs")
+        _city2["owner_uid"] = ""
+    EconomyIndustryUtils.get_fief_state(_loc)["delegation"]["steward_days"] = 20
+    _check(bool(EconomyIndustryUtils.check_full_auto_unlock(_loc)["unlocked"]), "full auto should unlock with warehouse + 20 steward days")
+
+    # Happiness guardrail: > 650 + windfall => push; < 420 => rest
+    _city["happiness_level"] = 720.0
+    EconomyIndustryUtils.set_windfall(_loc, EconomyIndustryConstants.WINDFALL_RICH_VEIN, 4, 6)
+    var _set_fa: Dictionary = EconomyIndustryUtils.set_delegation_mode(_loc, EconomyIndustryConstants.MODE_FULL_AUTO)
+    _check(bool(_set_fa["ok"]), "switching to full auto should succeed")
+    _check(str(EconomyIndustryUtils.get_fief_state(_loc)["intensity"]) == EconomyIndustryConstants.INTENSITY_PUSH, "full auto should enable push when happiness > 650 and windfall active")
+
+    _city["happiness_level"] = 380.0
+    WSData.system_counter += 1
+    var _fa_wage_before: int = int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_WAGE_FACILITY, 0))
+    EconomyIndustryUtils.on_day_pass()
+    _check(int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_WAGE_FACILITY, 0)) == _fa_wage_before + 45, "full auto should deduct 45/day to CATEGORY_WAGE_FACILITY")
+    _check(str(EconomyIndustryUtils.get_fief_state(_loc)["intensity"]) == EconomyIndustryConstants.INTENSITY_REST, "full auto should switch to rest when happiness < 420")
+
+    # 10% commission vs M15 commission_exempt
+    var _ov_comm: Dictionary = EconomyIndustryUtils._sell_overflow_units(_loc, "commodity_0001", 10, EconomyIndustryConstants.FULL_AUTO_COMMISSION_RATE)
+    _check(int(_ov_comm["commission"]) > 0 and int(_ov_comm["net"]) == int(_ov_comm["gross"]) - int(_ov_comm["commission"]), "full auto overflow sell should deduct 10% commission")
+    var _ov_exempt: Dictionary = EconomyIndustryUtils._sell_overflow_units(_loc, "commodity_0001", 10, 0.0)
+    _check(int(_ov_exempt["commission"]) == 0 and int(_ov_exempt["net"]) == int(_ov_exempt["gross"]), "M15 commission_exempt should waive commission")
+
+    # Override back to manual
+    var _ovr: Dictionary = EconomyIndustryUtils.override_to_manual(_loc)
+    _check(bool(_ovr["ok"]) and str(EconomyIndustryUtils.get_delegation_info(_loc)["mode"]) == EconomyIndustryConstants.MODE_MANUAL, "override_to_manual should restore manual mode")
+
+    # 13. UI instantiation & v3 interaction smoke test
+    EconomyIndustryUtils.set_windfall(_loc, EconomyIndustryConstants.WINDFALL_RICH_VEIN, 4, 6)
     var _ui: EconomyIndustryInterface = EconomyIndustryInterface.new()
     add_child(_ui)
     _ui.init(_loc)
     _check(_ui._title_label.text.find("产业") != -1, "UI title should render fief name")
+    _check(_ui._windfall_title_lbl.text.find("富矿脉") != -1, "UI windfall banner should show active windfall name")
+    _check((_ui._chain_widgets[EconomyIndustryConstants.CHAIN_MINE]["wf_badge"] as Label).visible, "UI windfall chain card should show windfall badge")
+    _ui._on_windfall_shift_pressed()
+    _ui._on_mode_pressed(EconomyIndustryConstants.MODE_STEWARD)
+    _check(_ui._steward_policy_row.visible, "UI should show 3 policy buttons in steward mode")
+    _ui._on_policy_pressed(EconomyIndustryConstants.POLICY_WINDFALL)
+    _ui._on_mode_pressed(EconomyIndustryConstants.MODE_FULL_AUTO)
+    _check(_ui._full_auto_bar.visible, "UI should show full auto status bar")
+    _ui._on_override_pressed()
+    _check(_ui._manual_ctrl_row.visible, "UI override button should return to manual controls")
+    _ui._on_labor_delta(EconomyIndustryConstants.CHAIN_MINE, -1)
     _ui._on_labor_delta(EconomyIndustryConstants.CHAIN_MINE, 1)
     _check(_ui._fx_layer.get_child_count() > 0, "Clicking + should spawn FloatingText visual feedback")
 
-
-    # 10. Overhauled ModMineInterface & ModLumberMillInterface smoke & signal tests
+    # 14. Overhauled ModMineInterface & ModLumberMillInterface smoke & signal tests
     var _mine_ui: Control = Control.new()
     _mine_ui.set_script(load("res://gd/game/mwBuild/specialBuild/ModMineInterface.gd"))
     add_child(_mine_ui)
