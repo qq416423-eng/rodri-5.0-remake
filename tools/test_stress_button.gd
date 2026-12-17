@@ -1,6 +1,6 @@
 extends Node
-# 压力测试按钮端到端自测。
-# 默认：从开始界面找到按钮并按下去，确认切到测试战斗、兵全部生成、并自动开打。
+# 默认检查主菜单是否已移除压测入口，再点击「新的冒险」。
+# 用 STRESS_DIRECT 启动独立测试战斗。
 # 环境变量：
 #   STRESS_WHICH         cavalry（默认）或 archer
 #   STRESS_DIRECT        非空时跳过开始界面、直接切到测试战斗场景：
@@ -9,8 +9,8 @@ extends Node
 #   STRESS_SHOT_DIR      给了就截图到该目录
 #   STRESS_START_ONLY    非空时只截开始界面就退出
 #   STRESS_BATTLE_FRAMES 开打后再跑多少帧（默认 120）
-#   STRESS_START_FRAME    开始界面跑多少帧后按按钮 / 拍截图（默认 360，等待片头结束）
-#   STRESS_TOUCH         非空时发送屏幕触摸事件，同时检查战斗中返回菜单
+#   STRESS_START_FRAME    开始界面跑多少帧后检查菜单（默认 360，等待片头结束）
+#   STRESS_TOUCH         非空时在菜单检查中发送屏幕触摸事件
 #   STRESS_PRINT_EVERY   等待开打阶段每隔多少帧打印一次进度（默认 30）
 #   STRESS_ABORT_FRAMES  等待开打阶段跑满这么多帧就提前结束（默认 0=不提前结束）
 # 帧计数用 SceneTree.process_frame 信号、节点设成始终处理：游戏暂停或本节点被禁用时也能看出卡在哪。
@@ -30,7 +30,6 @@ var _pos_begin := {}
 var _print_every := 30
 var _start_frame := 360
 var _touch := OS.get_environment("STRESS_TOUCH") != ""
-var _visible_reported := false
 var _end_reported := false
 
 
@@ -62,8 +61,7 @@ func _ready() -> void:
 	if _direct == "":
 		var packed := load("res://tscn/game/GameRoot2.tscn") as PackedScene
 		_game = packed.instantiate()
-		# 开始界面直接挂在根节点下（与真实启动结构一致），延后到本帧结束时入树；
-		# 入树后再设为「当前场景」：引擎只接受父节点是根节点的场景，按钮切场景时释放的就是它
+		# 开始界面直接挂在根节点下，与真实启动结构一致。
 		get_tree().root.add_child.call_deferred(_game)
 	else:
 		# 直接切场景：先把「当前场景」清空，避免切场景时把本测试节点释放掉
@@ -93,48 +91,22 @@ func _notification(what: int) -> void:
 func _on_frame() -> void:
 	_frame += 1
 	if _phase == 0:
-		if _game != null and is_instance_valid(_game) and _game.is_inside_tree() and get_tree().current_scene != _game:
-			get_tree().current_scene = _game
-		if not _visible_reported:
-			var _b1 := get_tree().root.find_child("StressCavalryButton", true, false)
-			var _b2 := get_tree().root.find_child("StressArcherButton", true, false)
-			if _b1 != null and _b2 != null and _b1.is_visible_in_tree() and _b2.is_visible_in_tree():
-				_visible_reported = true
-				var _vis: Rect2 = get_viewport().get_visible_rect()
-				for _pair in [["StressCavalryButton", _b1], ["StressArcherButton", _b2]]:
-					var _vr: Rect2 = (_pair[1] as Control).get_global_rect()
-					var _inside := _vis.encloses(_vr)
-					print("STRESS button %s frame=%d rect=%s viewport=%s inside=%s" % [
-						_pair[0], _frame, str(_vr), str(_vis), str(_inside)])
-					if not _inside:
-						print("STRESS_FAIL 按钮不在屏幕内 ", _pair[0])
 		if _frame == _start_frame:
-			_shot("start")
-			if _start_only:
-				get_tree().quit(0)
-				return
-			var _button_name := "StressCavalryButton" if _which == "cavalry" else "StressArcherButton"
-			var _button := get_tree().root.find_child(_button_name, true, false)
-			if _button == null or not _button.is_visible_in_tree():
-				print("STRESS_FAIL 找不到可见按钮 ", _button_name)
-				get_tree().quit(1)
-				return
-			print("STRESS press ", _button_name)
-			_press_msec = Time.get_ticks_msec()
-			# 用真实点击（按下 + 抬起）而不是直接发信号：这样被别的控件挡住的情况也能测出来
-			_real_click(_button as Control)
-			_phase = 1
-			_frame = 0
+			_check_main_menu()
+	elif _phase == 3:
+		if _game.start_interface.create_character_interface_node.is_visible_in_tree():
+			print("MENU_OK new adventure opened")
+			get_tree().quit(0)
+		elif _frame >= 60:
+			print("MENU_FAIL 新的冒险无法打开")
+			get_tree().quit(1)
 	elif _phase == 1:
 		var _bs := _battle_scene()
 		if _frame == 60 and _battle_scene() == null:
-			print("STRESS_FAIL 点击没有触发按钮（可能被其它界面元素挡住）")
+			print("STRESS_FAIL 无法进入独立测试战斗")
 			get_tree().quit(1)
 			return
 		if _bs != null and _bs.is_ready and _bs.scene_mode == BattleConstants.BATTLE_SCENE_MODE_ENUM.BATTLE_MODE:
-			if _direct.is_empty() and not _check_teams(_bs):
-				get_tree().quit(1)
-				return
 			_record_positions()
 			_report("battle_ready")
 			_shot("battle_ready")
@@ -159,40 +131,30 @@ func _on_frame() -> void:
 		if _frame == _battle_frames:
 			_report("battle_end")
 			_shot("battle_end")
-			if _touch and _direct.is_empty():
-				var stats := _bs2.get_node("CanvasLayer/StressStats") as Label
-				print("STRESS stats ", stats.text.replace("\n", " "))
-				_real_click(_bs2.back_to_main_menu_button_node)
-				_phase = 3
-				_frame = 0
-			else:
-				get_tree().quit(0)
-	elif _phase == 3:
-		var again := get_tree().root.find_child("StressCavalryButton", true, false)
-		if again != null and again.is_visible_in_tree():
-			print("STRESS returned")
 			get_tree().quit(0)
-		elif _frame > 600:
-			print("STRESS_FAIL 未能返回菜单")
+
+
+func _check_main_menu() -> void:
+	for _removed_name in ["StressTestButtonRoot", "StressCavalryButton", "StressArcherButton"]:
+		if _game.find_child(_removed_name, true, false) != null:
+			print("MENU_FAIL 压测菜单节点仍存在 ", _removed_name)
 			get_tree().quit(1)
-
-
-func _check_teams(battle: Node) -> bool:
-	for team in [battle.living_player_soldier_node_list, battle.living_enemy_soldier_node_list]:
-		if team.size() != 300:
-			print("STRESS_FAIL 人数错误 ", team.size())
-			return false
-		for soldier in team:
-			var prop = soldier.bs_soldier_prop
-			if _which == "cavalry":
-				if not soldier.is_cavalry() or prop.star != 5 or prop.uid != "regular_soldier_0053" or prop.weapon1_json.uid != "oh_lance_0016":
-					print("STRESS_FAIL 骑兵配置错误 ", prop.uid, " star=", prop.star)
-					return false
-			elif prop.uid != "regular_soldier_0013" or prop.weapon1_json.uid != "th_bow_0001":
-				print("STRESS_FAIL 弓兵配置错误 ", prop.uid)
-				return false
-	print("STRESS teams_ok ", _which, " 300 vs 300")
-	return true
+			return
+	var _button_root: Control = _game.start_interface.button_root_node
+	for _button_name in ["StartGameButton", "LoadGameButton", "SettingButton", "QuitGameButton"]:
+		var _button := _button_root.get_node_or_null(NodePath(_button_name)) as BaseButton
+		if _button == null or not _button.is_visible_in_tree() or _button.disabled:
+			print("MENU_FAIL 普通按钮不可用 ", _button_name)
+			get_tree().quit(1)
+			return
+	print("MENU_OK 压测入口已移除，普通按钮可用")
+	_shot("start")
+	if _start_only:
+		get_tree().quit(0)
+		return
+	_real_click(_button_root.get_node("StartGameButton") as Control)
+	_phase = 3
+	_frame = 0
 
 
 func _real_click(_button: Control) -> void:
@@ -210,7 +172,7 @@ func _real_click(_button: Control) -> void:
 		_ev.position = _pos
 		_ev.global_position = _pos
 		Input.parse_input_event(_ev)
-	print("STRESS real_click pos=", _pos)
+	print("MENU click pos=", _pos)
 
 
 func _print_flyer_stats() -> void:
