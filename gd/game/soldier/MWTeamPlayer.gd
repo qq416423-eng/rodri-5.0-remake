@@ -51,14 +51,14 @@ func handle_and_get_battle_join_check_circle_radius() -> float:
     return battle_join_circle_radius
 
 func custom_on_check_area_body_entered(_body: MWTeam):
-    if not GlobalNode.game_root.is_in_battle and _body != self:
+    if not GlobalNode.get_is_in_battle() and _body != self:
 
 
         _body._show_or_hide_body(true)
 
 func custom_on_check_area_body_exited(_body: MWTeam):
     # MOD: 只有真正的玩家队伍才隐藏其他队伍，mod英雄不干涉
-    if is_player and not get_leader_uid().begins_with("mod_") and not GlobalNode.game_root.is_in_battle and _body != self:
+    if is_player and not get_leader_uid().begins_with("mod_") and not GlobalNode.get_is_in_battle() and _body != self:
         _body._show_or_hide_body(false)
 
 # MOD: 覆盖碰撞处理 - mod英雄队伍不触发任何碰撞逻辑（免疫攻击）

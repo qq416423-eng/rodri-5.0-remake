@@ -24,6 +24,10 @@ func _ready() -> void:
     _test_vanilla_city_relation_tiers()
     _test_war_peace_price_modifiers()
     _test_road_events_zero_freebie()
+    _test_refugee_aid_payment()
+    _test_voluntary_services()
+    _test_merchant_loan_retry()
+    _test_intel_without_quote()
     _test_m6_unit_cost_summary()
     _test_migration_and_rng_isolation()
     print("ECON_TRADE2_TEST pass=", _pass, " fail=", _fail)
@@ -400,7 +404,7 @@ func _test_road_events_zero_freebie() -> void:
     _check("满编真实士兵威慑响马平安过路且不凭空印钞",
         bool(_res_b2.get("ok", false)) and WSData.get_player_money() == _m_before_b2)
 
-    # 5c. 落难商旅借 60 -> 14 天后回响只还 60 本金 + 真实商情（零暴利白给）
+    # 5c. 落难商旅借 60，到期只收回本金 + 真实商情。
     var _m_lend: int = WSData.get_player_money()
     EconomyTrade2Utils.trigger_road_event("stranded_merchant", _city_a)
     var _res_lend: Dictionary = EconomyTrade2Utils.resolve_road_event(0)
@@ -409,7 +413,7 @@ func _test_road_events_zero_freebie() -> void:
 
     WSData.system_counter = 20.0 + float(EconomyTrade2Constants.ECHO_DELAY_DAYS)
     var _ev_echo: Dictionary = EconomyTrade2Utils.trigger_road_event("", _city_a)
-    _check("14 天后自动触发债主还钱回响", str(_ev_echo.get("id", "")) == "echo_merchant_repay",
+    _check("借款到期后触发还钱回响", str(_ev_echo.get("id", "")) == "echo_merchant_repay",
         str(_ev_echo.get("id", "")))
     var _m_echo: int = WSData.get_player_money()
     var _res_echo: Dictionary = EconomyTrade2Utils.resolve_road_event(0)
@@ -464,6 +468,84 @@ func _test_road_events_zero_freebie() -> void:
 
 
 # ------------------------------------------------------------------ 6. M6 单兵成本对比
+
+func _test_refugee_aid_payment() -> void:
+    for _food_count in [0, 1, 2, 3]:
+        for _cash in [0, 59, 60, 100]:
+            _set_city_rel(_city_a, 10)
+            WSData.player_data.money = _cash
+            WSData.player_data.goods = []
+            if _food_count > 0:
+                GoodsUtils.add_goods(WSData.get_player_goods(), "food_0001", _food_count)
+                FoodUtils.replace_food_detail_data(WSData.get_player_goods())
+            var _rep: int = WSData.get_player_reputation_value_int()
+            var _resolved: int = EconomyEventUtils.get_resolved_count()
+            var _event: Dictionary = EconomyTrade2Utils.trigger_road_event("refugee_aid", _city_a)
+            var _choice: Dictionary = EconomyTrade2Utils.evaluate_event_choices(_event)[0]
+            var _paid: bool = _food_count >= 3 or _cash >= 60
+            var _result: Dictionary = EconomyTrade2Utils.resolve_road_event(0)
+            var _left_food: int = _food_count - 3 if _food_count >= 3 else _food_count
+            var _left_cash: int = _cash - 60 if _food_count < 3 and _paid else _cash
+            var _relation: int = int(10.0 + ComputeUtils.compute_real_location_relation_value_plus(10.0, 2.0)) if _paid else 10
+            _check("难民救助支付核对（%d 份粮，%d 德里）" % [_food_count, _cash],
+                bool(_choice.get("disabled", false)) != _paid
+                and bool(_result["ok"]) == _paid
+                and EconomyTrade2Utils._count_edible_food() == _left_food
+                and WSData.get_player_money() == _left_cash
+                and WSData.get_player_reputation_value_int() == _rep + (2 if _paid else 0)
+                and EconomyTrade2Utils.get_city_relation(_city_a) == _relation
+                and EconomyEventUtils.get_resolved_count() == _resolved + (1 if _paid else 0)
+                and EconomyEventUtils.has_active_event() != _paid)
+            if not _paid:
+                EconomyTrade2Utils.resolve_road_event(1)
+
+
+func _test_voluntary_services() -> void:
+    WSData.save_my_goods([])
+    for _case: Dictionary in [{"id": "broken_bridge", "fee": 80}, {"id": "damp_cargo", "fee": 60}]:
+        var _fee: int = int(_case["fee"])
+        WSData.player_data.money = _fee - 1
+        var _event: Dictionary = EconomyTrade2Utils.trigger_road_event(str(_case["id"]), _city_a)
+        var _choice: Dictionary = EconomyTrade2Utils.evaluate_event_choices(_event)[0]
+        var _rejected: Dictionary = EconomyTrade2Utils.resolve_road_event(0)
+        _check("钱不够时不能购买路遇服务 " + str(_case["id"]),
+            bool(_choice["disabled"]) and not bool(_rejected["ok"])
+            and WSData.get_player_money() == _fee - 1 and EconomyEventUtils.has_active_event())
+        WSData.player_data.money = _fee
+        var _paid: Dictionary = EconomyTrade2Utils.resolve_road_event(0)
+        _check("现金刚好足额时路遇服务按原价完成 " + str(_case["id"]),
+            bool(_paid["ok"]) and WSData.get_player_money() == 0 and not EconomyEventUtils.has_active_event())
+
+
+func _test_merchant_loan_retry() -> void:
+    WSData.player_data.money = 120
+    _check("没有借款时不能触发还款", EconomyTrade2Utils.trigger_road_event("echo_merchant_repay", _city_a).is_empty())
+    EconomyTrade2Utils.trigger_road_event("stranded_merchant", _city_a)
+    EconomyTrade2Utils.resolve_road_event(0)
+    EconomyTrade2Utils.trigger_road_event("stranded_merchant", _city_a)
+    EconomyTrade2Utils.resolve_road_event(0)
+    _check("未还本金只扣一次", WSData.get_player_money() == 60)
+    WSData.system_counter += EconomyTrade2Constants.ECHO_DELAY_DAYS
+    var _repay: Dictionary = EconomyTrade2Utils.trigger_road_event("echo_merchant_repay", _city_a)
+    EconomyEventUtils.set_event_deferred(true)
+    WSData.system_counter = int(_repay["expire_day"]) + 1
+    EconomyEventUtils.expire_stale_events()
+    _check("还款弹窗过期后仍可重新遇到商人",
+        not EconomyEventUtils.has_active_event() and not EconomyTrade2Utils.trigger_road_event("echo_merchant_repay", _city_a).is_empty())
+    EconomyTrade2Utils.resolve_road_event(0)
+    _check("领取后退还 60 且不能重复领取",
+        WSData.get_player_money() == 120 and EconomyTrade2Utils.trigger_road_event("echo_merchant_repay", _city_a).is_empty())
+
+
+func _test_intel_without_quote() -> void:
+    var _cities: Dictionary = WSLocationData.city_data
+    WSLocationData.city_data = {_city_a: _cities[_city_a]}
+    WSData.player_data.money = 100
+    EconomyTrade2Utils.trigger_road_event("peer_intel", _city_a)
+    var _result: Dictionary = EconomyTrade2Utils.resolve_road_event(0)
+    _check("同行没有有效异地行情时不收费", bool(_result["ok"]) and WSData.get_player_money() == 100)
+    WSLocationData.city_data = _cities
+
 
 func _test_m6_unit_cost_summary() -> void:
     WSData.player_data.team = [SoldierUtils.get_player_hero_json()]

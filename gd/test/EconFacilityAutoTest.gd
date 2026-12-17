@@ -312,5 +312,41 @@ func _run() -> void:
     _lumb_ui._on_reserve_toggle_pressed()
     _check(_l_evts["sprint"] == 1 and _l_evts["qs"] == 1 and _l_evts["mode"] == "foreman" and _l_evts["reserve"] == true, "Lumber UI 4 new signals should fire cleanly")
 
+    _test_flood_forecast()
+    _test_same_day_reload()
     print("EconFacilityAutoTest DONE: pass=%d fail=%d" % [_pass, _fail])
     get_tree().quit(0 if _fail == 0 else 1)
+
+
+func _test_flood_forecast() -> void:
+    var _mine: Dictionary = {"owned": true, "capacity": 150, "workers_count": 10, "water_level": 72.0, "depth": 3}
+    for _case: Dictionary in [
+        {"window": "silver_fissure", "reserve": true, "cash": 100000, "drain": true},
+        {"window": "dry_strata", "reserve": true, "cash": 100000, "drain": false},
+        {"window": "silver_fissure", "reserve": false, "cash": 100000, "drain": false},
+        {"window": "silver_fissure", "reserve": true, "cash": 0, "drain": false},
+    ]:
+        _reset_world(int(_case["cash"]), 80)
+        EconomyFacilityAutoUtils.force_window("mine", str(_case["window"]), 4)
+        EconomyFacilityAutoUtils.set_reserve_auto_repair("mine", bool(_case["reserve"]))
+        var _result: Dictionary = EconomyFacilityAutoUtils.tick_facility_day("mine", _mine, 80)
+        var _expected_bill: int = 37260 if bool(_case["drain"]) else 0
+        _check(_result["patches"].has("water_level") == bool(_case["drain"])
+            and WSData.get_player_money() == int(_case["cash"]) - _expected_bill,
+            "mine should only bill for feasible auto-drain, case %s" % str(_case))
+
+
+func _test_same_day_reload() -> void:
+    _reset_world(200000, 81)
+    EconomyFacilityAutoUtils.set_mode("mine", "foreman", true, 150)
+    var _mine: Dictionary = {"owned": true, "capacity": 150, "workers_count": 10, "ore_stock": {"iron": 65.0}}
+    var _first: Dictionary = EconomyFacilityAutoUtils.tick_facility_day("mine", _mine, 81)
+    var _cash_after: int = WSData.get_player_money()
+    var _saved: Dictionary = EconomyFacilityAutoUtils.get_save_data()
+    EconomyFacilityAutoUtils.load_save_data(_saved)
+    var _repeat: Dictionary = EconomyFacilityAutoUtils.tick_facility_day("mine", _mine, 81)
+    _check(bool(_first["processed"]) and int(_first["wage_paid"]) == 20 and int(_first["auto_sold_units"]) == 65
+        and not bool(_repeat["processed"]) and _repeat["patches"].is_empty()
+        and WSData.get_player_money() == _cash_after
+        and EconomyFacilityAutoUtils.get_save_data() == _saved,
+        "same-day reload must repeat neither foreman wages, quick sell nor windfall progress")

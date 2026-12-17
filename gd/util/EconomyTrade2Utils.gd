@@ -239,10 +239,13 @@ static func get_bag_trait_summary() -> Dictionary:
 
 # 根据玩家背包里「真实载具的总载重」计算大地图车队随行图标档位（0..4）
 static func get_player_carriage_tier(_goods_list = null) -> int:
-    var _cap: int = int(summarize_bag(_goods_list).get("carrying_capacity", 0))
+    return get_carriage_tier_for_capacity(int(summarize_bag(_goods_list)["carrying_capacity"]))
+
+
+static func get_carriage_tier_for_capacity(_capacity: int) -> int:
     var _tier: int = 0
     for _row: Dictionary in EconomyTrade2Constants.BADGE_TIERS:
-        if _cap >= int(_row.get("min_cap", 0)):
+        if _capacity >= int(_row.get("min_cap", 0)):
             _tier = int(_row.get("tier", 0))
     return _tier
 
@@ -665,9 +668,12 @@ static func trigger_road_event(_event_id: String = "", _near_city_code: String =
     var _tpl: Dictionary = _get_event_def(_id)
     if _tpl.is_empty():
         return {}
+    if _id == "echo_merchant_repay" and _pick_ready_echo_id(_today) != _id:
+        return {}
     var _flag: String = str(_tpl.get("flag", ""))
     var _state: Dictionary = _get_state()
-    if not StringUtils.is_empty(_flag):
+    # 还款记录要保留到领回本金或明确免债，暂缓或过期后仍能遇到对方。
+    if not StringUtils.is_empty(_flag) and _id != "echo_merchant_repay":
         var _flags: Dictionary = _state.get("flags", {})
         _flags.erase(_flag)
         _state["flags"] = _flags
@@ -707,13 +713,13 @@ static func evaluate_event_choices(_event: Dictionary) -> Array:
     var _rep_tier: int = get_city_rep_tier(_city)
     var _has_caravan_lic: bool = EconomyOrderUtils.get_license_tier() >= EconomyOrderConstants.LICENSE_CARAVAN
     var _soldiers: int = get_real_team_deterrence()
-    var _food_total: int = _count_edible_food()
 
     match _id:
         "broken_bridge":
             var _safe_bypass: bool = _heavy == 0 and not _overloaded
             return [
-                {"status": "cost", "badge": "花 80", "detail": "民夫架板平安过桥 · 附近城关系 +1"},
+                {"status": "cost" if _money >= 80 else "risk", "badge": "花 80", "disabled": _money < 80,
+                    "detail": "民夫架板平安过桥 · 附近城关系 +1" if _money >= 80 else "请民夫需要 80 德里"},
                 {
                     "status": "pass" if _safe_bypass else "risk",
                     "badge": "无损" if _safe_bypass else "陷车",
@@ -723,8 +729,9 @@ static func evaluate_event_choices(_event: Dictionary) -> Array:
         "damp_cargo":
             return [
                 {
-                    "status": "pass" if _has_cover else "cost",
+                    "status": "pass" if _has_cover else ("cost" if _money >= 60 else "risk"),
                     "badge": "免费" if _has_cover else "花 60",
+                    "disabled": not _has_cover and _money < 60,
                     "detail": "篷布商车防雨，免费护住食物！" if _has_cover else "花 60 德里租油布遮雨",
                 },
                 {
@@ -769,20 +776,29 @@ static func evaluate_event_choices(_event: Dictionary) -> Array:
                 },
             ]
         "stranded_merchant":
+            var _has_loan: bool = _get_state()["flags"].has("lent_merchant_60")
+            var _can_lend: bool = _money >= 60 and not _has_loan
+            var _lend_hint: String = "关系 +3 · 声望 +1 · %d 天后可遇到对方还本" % EconomyTrade2Constants.ECHO_DELAY_DAYS
+            if not _can_lend:
+                _lend_hint = "已有一笔未还借款，可搭手修车 · 关系 +1" if _has_loan else "现金不足 60，仅搭手修车 · 关系 +1"
             return [
-                {"status": "cost" if _money >= 60 else "risk", "badge": "借 60", "detail": "关系 +3 · 声望 +1 · 6 天后还本报行情" if _money >= 60 else "现金不足 60，仅搭手帮忙关系 +1"},
+                {"status": "cost" if _can_lend else "neutral", "badge": "借 60" if _can_lend else "修车", "detail": _lend_hint},
                 {"status": "cost" if _money >= 315 else "risk", "badge": "买 315", "detail": "花 315 七折买 2 袋盐（占载重 20）· 关系 -2" if _money >= 315 else "需 315 现款进货，现金不足"},
             ]
         "refugee_aid":
-            var _use_food: bool = _food_total >= 3
+            var _aid: Dictionary = {"status": "risk", "badge": "钱粮不足", "detail": "需要 3 份口粮或 60 德里", "disabled": true}
+            if _count_edible_food() >= 3:
+                _aid = {"status": "cost", "badge": "分3粮", "detail": "分出背包 3 份口粮 · 关系 +2 · 声望 +2"}
+            elif _money >= 60:
+                _aid = {"status": "cost", "badge": "花 60", "detail": "背包粮少，花 60 买粮施舍 · 关系 +2 · 声望 +2"}
             return [
-                {"status": "cost", "badge": "分3粮" if _use_food else "花 60", "detail": "分出背包 3 份真食物 · 关系 +2 · 声望 +2" if _use_food else "背包粮少，花 60 买粮施舍 · 关系 +2 · 声望 +2"},
+                _aid,
                 {"status": "neutral", "badge": "绕开", "detail": "不花钱粮 · 队伍士气 -1"},
             ]
         "peer_intel":
             var _ifee: int = _get_peer_intel_fee(_city)
             return [
-                {"status": "cost" if _money >= _ifee else "risk", "badge": "花 %d" % _ifee, "detail": "写入 1 条真实高价销路情报" if _money >= _ifee else "现金不足 %d 德里" % _ifee},
+                {"status": "cost" if _money >= _ifee else "risk", "badge": "花 %d" % _ifee, "detail": "取得真实行情后收费" if _money >= _ifee else "现金不足 %d 德里" % _ifee},
                 {"status": "neutral", "badge": "婉拒", "detail": "不花钱 · 平安无事"},
             ]
         "echo_merchant_repay":
@@ -821,7 +837,9 @@ static func _resolve_road_event_internal(_pending: Dictionary, _choice_index: in
     match _id:
         "broken_bridge":
             if _choice_index == 0:
-                _money_delta = -mini(80, WSData.get_player_money())
+                if WSData.get_player_money() < 80:
+                    return {"ok": false, "summary": "请民夫架板需要 80 德里。"}
+                _money_delta = -80
                 _rel_delta = 1.0
                 _summary = "付了 %d 德里请民夫架板过桥，%s关系 +1。" % [absi(_money_delta), _city_name]
             else:
@@ -837,7 +855,9 @@ static func _resolve_road_event_internal(_pending: Dictionary, _choice_index: in
                 if bool(_bag.get("has_rain_cover", false)):
                     _summary = "篷布商车挡住了急雨！一分未花就保住了全部易腐食物。"
                 else:
-                    _money_delta = -mini(60, WSData.get_player_money())
+                    if WSData.get_player_money() < 60:
+                        return {"ok": false, "summary": "租油布需要 60 德里。"}
+                    _money_delta = -60
                     _summary = "花 %d 德里向驿棚租来油布遮雨，货物保质期未受影响。" % absi(_money_delta)
             else:
                 var _decayed: Dictionary = _degrade_perishable_food(3)
@@ -893,7 +913,7 @@ static func _resolve_road_event_internal(_pending: Dictionary, _choice_index: in
 
         "stranded_merchant":
             if _choice_index == 0:
-                if WSData.get_player_money() >= 60:
+                if WSData.get_player_money() >= 60 and not _flags.has("lent_merchant_60"):
                     _money_delta = -60
                     _rel_delta = 3.0
                     WSData.plus_player_reputation_value(1)
@@ -901,7 +921,7 @@ static func _resolve_road_event_internal(_pending: Dictionary, _choice_index: in
                     _summary = "帮忙修车并借出 60 德里，%s关系 +3、声望 +1，对方约定日后奉还。" % _city_name
                 else:
                     _rel_delta = 1.0
-                    _summary = "现金不够借钱，只搭手帮忙抬正车轴，%s关系 +1。" % _city_name
+                    _summary = "你搭手帮忙抬正车轴，%s关系 +1。" % _city_name
             else:
                 if WSData.get_player_money() >= 315:
                     _money_delta = -315
@@ -913,16 +933,15 @@ static func _resolve_road_event_internal(_pending: Dictionary, _choice_index: in
 
         "refugee_aid":
             if _choice_index == 0:
-                var _taken: int = _consume_edible_food(3)
-                if _taken >= 3:
-                    _rel_delta = 2.0
-                    WSData.plus_player_reputation_value(2)
+                if _consume_edible_food(3):
                     _summary = "从背包分出 3 份口粮接济农人，%s关系 +2、声望 +2。" % _city_name
+                elif WSData.get_player_money() >= 60:
+                    _money_delta = -60
+                    _summary = "留了 60 德里给农人买粮，%s关系 +2、声望 +2。" % _city_name
                 else:
-                    _money_delta = -mini(60, WSData.get_player_money())
-                    _rel_delta = 2.0
-                    WSData.plus_player_reputation_value(2)
-                    _summary = "背包粮不够，留了 %d 德里给农人买粮，%s关系 +2、声望 +2。" % [absi(_money_delta), _city_name]
+                    return {"ok": false, "reason": "insufficient_aid", "summary": "救助需要 3 份口粮或 60 德里。"}
+                _rel_delta = 2.0
+                WSData.plus_player_reputation_value(2)
             else:
                 _morale_delta = -1.0
                 _summary = "你挥鞭绕开人群，队伍里有人嘀咕了几句（士气 -1）。"
@@ -931,15 +950,19 @@ static func _resolve_road_event_internal(_pending: Dictionary, _choice_index: in
             if _choice_index == 0:
                 var _ifee: int = _get_peer_intel_fee(_city)
                 if WSData.get_player_money() >= _ifee:
-                    _money_delta = -_ifee
                     var _ires: Dictionary = _grant_real_road_intel(_city, _ifee)
-                    _summary = "花 %d 德里打听到真行情：%s" % [_ifee, str(_ires.get("text", "附近暂无新商情。"))]
+                    if bool(_ires.get("ok", false)):
+                        _money_delta = -_ifee
+                        _summary = "花 %d 德里打听到真行情：%s" % [_ifee, str(_ires["text"])]
+                    else:
+                        _summary = "附近暂无新商情，同行没有收钱。"
                 else:
                     _summary = "现金不足 %d 德里，只得目送商队远去。" % _ifee
             else:
                 _summary = "谢绝了同行，省下茶水钱继续赶路。"
 
         "echo_merchant_repay":
+            _flags.erase("lent_merchant_60")
             var _ires2: Dictionary = _grant_real_road_intel(_city, 0)
             if _choice_index == 0:
                 _money_delta = 60
@@ -1008,18 +1031,18 @@ static func _count_edible_food() -> int:
         if not (_item is Dictionary):
             continue
         var _uid: String = str(_item.get("uid", ""))
-        if BSFoodData.food_list.has(_uid) and int(BSFoodData.food_list[_uid].get("shelf_life", 0)) > 0:
-            _total += int(_entry.get("count", 0))
+        if bool(BSFoodData.food_list.get(_uid, {}).get("edible", false)):
+            _total += maxi(0, int(_entry.get("count", 0)))
     return _total
 
 
-# 真实消耗背包中带保质期的食物（供难民求助事件使用）
-static func _consume_edible_food(_need: int) -> int:
+# 口粮足额时才提交背包变动。
+static func _consume_edible_food(_need: int) -> bool:
     if _need <= 0:
-        return 0
+        return false
     var _raw = WSData.player_data.get("goods", [])
     if not (_raw is Array):
-        return 0
+        return false
     var _copy: Array = _raw.duplicate(true)
     var _taken: int = 0
     for _entry in _copy:
@@ -1031,7 +1054,7 @@ static func _consume_edible_food(_need: int) -> int:
         if not (_item is Dictionary):
             continue
         var _uid: String = str(_item.get("uid", ""))
-        if not BSFoodData.food_list.has(_uid) or int(BSFoodData.food_list[_uid].get("shelf_life", 0)) <= 0:
+        if not bool(BSFoodData.food_list.get(_uid, {}).get("edible", false)):
             continue
         var _cnt: int = int(_entry.get("count", 0))
         var _use: int = mini(_cnt, _need - _taken)
@@ -1044,9 +1067,10 @@ static func _consume_edible_food(_need: int) -> int:
                 if not _det.is_empty():
                     _det.pop_back()
         _taken += _use
-    if _taken > 0:
+    if _taken == _need:
         WSData.save_my_goods(GoodsUtils.organize_goods(_copy))
-    return _taken
+        return true
+    return false
 
 
 # 真实减少背包内所有易腐食物的 shelf_life（遵循原版 FoodUtils 变质规则）
@@ -1196,6 +1220,11 @@ static func on_day_pass() -> bool:
     var _team = WSData.get_player_team_node()
     if _team == null or not is_instance_valid(_team) or not _team.is_visible_in_tree():
         return false
+
+    # 到期还款与随机路遇独立，即使玩家已经卖掉全部货物也能收回本金。
+    var _echo_id: String = _pick_ready_echo_id(_today)
+    if _echo_id != "":
+        return not trigger_road_event(_echo_id).is_empty()
 
     var _state: Dictionary = _get_state()
     if bool(_state.get("trip_event_fired", false)):

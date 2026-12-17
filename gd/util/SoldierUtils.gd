@@ -1031,7 +1031,7 @@ static func practise_add_exp(_simple_json: Dictionary, _exp: int):
 
     _exp = SkillUtils.get_practise_exp(_exp, _skill_battle_talent)
     var _weapon_practise_field_list: = get_weapon_practise_field_list(_hero_json)
-    var _weapon_pre_exp = _exp / _weapon_practise_field_list.size()
+    var _weapon_pre_exp: int = _exp / _weapon_practise_field_list.size() if not _weapon_practise_field_list.is_empty() else 0
 
 
     var _has_remote_weapon: = false

@@ -7,6 +7,13 @@ const FONT_THEME: Theme = preload("res://tres/fontTheme/font_2.tres")
 const FRAME_RED_TEX: Texture2D = preload("res://resource/baseUI/message_red_frame.png")
 
 
+static func show_action_result(_layer: Control, _button: Button, _ok: bool, _message: String, _has_money_effect: bool) -> void:
+    if _ok:
+        play_sfx(SoundConstants.SFX_NAME.COIN_0001 if _has_money_effect else SoundConstants.SFX_NAME.BUTTON_CLICK_0002_SWITCH)
+        punch(_button, 1.12, 0.16)
+    pop_float(_layer, _button, _message, 1 if _ok else -1, Vector2(0, -20))
+
+
 static func make_label(_text: String, _size: int = 16, _color: Color = EconomyUiKit.COLOR_TEXT, _shadow: bool = true) -> Label:
     var _lbl: Label = Label.new()
     _lbl.text = _text

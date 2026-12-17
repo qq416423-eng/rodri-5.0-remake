@@ -89,8 +89,13 @@ func _setup_world() -> void :
 
     var _hero: Dictionary = SoldierUtils.get_player_hero_json()
     _hero["fief_info"] = [_fief_code]
+    WSLocationData.get_city_data(_fief_code)["owner_uid"] = SoldierUtils.get_player_hero_uid()
+    var _recruits: Array = []
     for _index in range(SOLDIER_COUNT):
-        WSData.player_data.team.append({"uid": SOLDIER_UID, "htype": BSSoldierConstants.H_TYPE_ENUM.SOLDIER})
+        var _recruit: Dictionary = {"uid": SOLDIER_UID, "htype": BSSoldierConstants.H_TYPE_ENUM.SOLDIER}
+        SoldierUtils.repair_simple_json(_recruit)
+        _recruits.append(_recruit)
+    WSData.add_soldier(_recruits)
     WSData.refresh_wages()
 
     WSData.system_counter = 0.0
@@ -127,6 +132,7 @@ func _run() -> void :
     if _economic_system != null:
         _economic_system.timer_node.stop()
     _check("找到领地的经济系统", _economic_system != null)
+    _check("M11 识别长跑测试的领地", EconomyIndustryUtils.is_player_fief(_fief_code))
     var _happiness_day_400: float = 0.0
     var _happiness_day_700: float = 0.0
     var _happiness_final: float = 0.0

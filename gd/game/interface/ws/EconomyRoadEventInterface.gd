@@ -194,6 +194,13 @@ func _process(_delta: float) -> void:
 
 
 func _sync_state() -> void:
+    var _active: Dictionary = EconomyEventUtils.get_active_event()
+    if _active.is_empty() and not _showing_result:
+        if _overlay.visible:
+            _close_overlay()
+        _deferred_pill.hide()
+        _shown_event_id = ""
+        return
     if not EconomyEventUtils.is_world_idle_for_event():
         _deferred_pill.hide()
         if _overlay.visible:
@@ -206,14 +213,6 @@ func _sync_state() -> void:
         _deferred_pill.hide()
         return
 
-    if not EconomyEventUtils.has_active_event():
-        if _overlay.visible:
-            _close_overlay()
-        _deferred_pill.hide()
-        _shown_event_id = ""
-        return
-
-    var _active: Dictionary = EconomyEventUtils.get_active_event()
     if EconomyEventUtils.is_deferred():
         if _overlay.visible:
             _close_overlay()
@@ -255,7 +254,9 @@ func open_event(_pending: Dictionary) -> void:
     ]
     _desc_label.text = str(_pending.get("desc", ""))
 
-    CommonUtils.clear_node(_choice_box)
+    for _old_choice in _choice_box.get_children():
+        _choice_box.remove_child(_old_choice)
+        _old_choice.queue_free()
     var _choices: Array = _pending.get("choices", [])
     var _evals: Array = EconomyTrade2Utils.evaluate_event_choices(_pending)
     for _i in range(_choices.size()):
@@ -270,6 +271,7 @@ func open_event(_pending: Dictionary) -> void:
         _btn.name = "ChoiceButton%d" % _i
         _btn.custom_minimum_size = Vector2(520, 62)
         _btn.text = ""
+        _btn.disabled = bool(_ev.get("disabled", false))
         _btn.set_meta("choice_label", _label_txt)
         _btn.set_meta("choice_status", _status)
         EconomyUiKit.apply_button_style(_btn)
@@ -348,7 +350,17 @@ func open_event(_pending: Dictionary) -> void:
 
 
 func _on_choice_pressed(_choice_index: int) -> void:
+    if _showing_result:
+        return
     var _res: Dictionary = EconomyEventUtils.resolve_active_event(_choice_index)
+    if not bool(_res.get("ok", false)):
+        var _active: Dictionary = EconomyEventUtils.get_active_event()
+        if _active.is_empty():
+            _sync_state()
+        else:
+            open_event(_active)
+            _sub_label.text = str(_res.get("summary", "请重新选择。"))
+        return
     _showing_result = true
     _choice_box.hide()
     _defer_btn.hide()

@@ -940,6 +940,8 @@ static func collect_yard_to_player(_location_code: String) -> Dictionary:
         if _cnt > 0:
             _add_goods_safe(_player_goods, str(_uid), _cnt)
             _moved += _cnt
+    if _moved > 0:
+        WSData.save_my_goods(_player_goods)
     _state["yard"] = {}
     return {"moved": _moved}
 
@@ -1019,6 +1021,21 @@ static func consume_fief_stock(_location_code: String, _uid: String, _count: int
 
 static func get_daily_preview(_location_code: String) -> Dictionary:
     var _state: Dictionary = get_fief_state(_location_code)
+    var _preview: Dictionary = _get_daily_production(_location_code, _state)
+    var _delegation: Dictionary = get_delegation_info(_location_code)
+    var _wage: int = int(_delegation["daily_wage"])
+    _preview["delegation"] = _delegation
+    _preview["delegation_wage"] = _wage if not bool(_delegation["paused"]) else 0
+    _preview["sellable"] = get_sellable_industry_summary(_location_code)
+    if bool(_preview["storage_full"]) and (_wage == 0 or bool(_delegation["paused"])):
+        _preview["daily_upkeep"] = 0
+        _preview["happiness_delta"] = _preview["idle_happiness_delta"]
+        for _chain: Dictionary in _preview["chains"].values():
+            _chain["daily_rate"] = 0.0
+    return _preview
+
+
+static func _get_daily_production(_location_code: String, _state: Dictionary) -> Dictionary:
     var _total: int = get_total_labor(_location_code)
     var _alloc: Dictionary = _state["alloc"]
     var _farm: int = int(_alloc.get(EconomyIndustryConstants.CHAIN_FARM, 0))
@@ -1035,7 +1052,6 @@ static func get_daily_preview(_location_code: String) -> Dictionary:
     var _int_mult: float = float(_int_cfg["output_mult"])
     var _ext_mult: float = _get_external_mult(_state)
     var _wf: Dictionary = get_windfall(_location_code)
-    var _del_info: Dictionary = get_delegation_info(_location_code)
 
     # 协同判定
     var _heavy_teams: int = _wood + _mine
@@ -1096,7 +1112,7 @@ static func get_daily_preview(_location_code: String) -> Dictionary:
         "idle_labor": _idle,
         "intensity": _intensity_id,
         "daily_upkeep": _daily_upkeep,
-        "delegation_wage": int(_del_info["daily_wage"]) if not bool(_del_info["paused"]) else 0,
+        "idle_happiness_delta": _idle_happy,
         "happiness_delta": _happy_delta,
         "food_shortage": _food_shortage,
         "req_farm": _req_farm,
@@ -1110,8 +1126,6 @@ static func get_daily_preview(_location_code: String) -> Dictionary:
         "ext_mult": _ext_mult,
         "windfall": _wf,
         "quick_sell_ratio": float(_wf["quick_sell_ratio"]),
-        "sellable": get_sellable_industry_summary(_location_code),
-        "delegation": _del_info,
     }
 
 
@@ -1174,34 +1188,34 @@ static func _settle_fief_day(_location_code: String, _today: int = -1) -> void:
     var _commission_rate: float = 0.0
     if _mode == EconomyIndustryConstants.MODE_STEWARD or _mode == EconomyIndustryConstants.MODE_FULL_AUTO:
         var _wage: int = EconomyIndustryConstants.STEWARD_DAILY_WAGE if _mode == EconomyIndustryConstants.MODE_STEWARD else EconomyIndustryConstants.FULL_AUTO_DAILY_WAGE
-        if not bool(_del.get("paused", false)):
-            if WSData.get_player_money() >= _wage:
-                WSData.update_money(-_wage)
-                EconomyUtils.record_spend(_wage, EconomyConstants.CATEGORY_WAGE_FACILITY)
-                _del["steward_days"] = int(_del.get("steward_days", 0)) + 1
-                _del["paused"] = false
-                _del["paused_reason"] = ""
-                _delegation_active = true
-                if _mode == EconomyIndustryConstants.MODE_STEWARD:
-                    _apply_steward_policy_alloc(_location_code, _state)
-                else:
-                    _apply_full_auto_rules(_location_code, _state)
-                    _commission_rate = 0.0 if bool(_del.get("commission_exempt", false)) else EconomyIndustryConstants.FULL_AUTO_COMMISSION_RATE
+        if WSData.update_money(-_wage):
+            EconomyUtils.record_spend(_wage, EconomyConstants.CATEGORY_WAGE_FACILITY)
+            _del["steward_days"] = int(_del.get("steward_days", 0)) + 1
+            _del["paused"] = false
+            _del["paused_reason"] = ""
+            _delegation_active = true
+            if _mode == EconomyIndustryConstants.MODE_STEWARD:
+                _apply_steward_policy_alloc(_location_code, _state)
+                _del["last_auto_note"] = "按「%s」方针调度" % str(EconomyIndustryConstants.POLICY_CONFIG[_del["policy"]]["name"])
             else:
-                _del["paused"] = true
-                _del["paused_reason"] = "资金不足（需%d德里/日），托管已自动暂停" % _wage
-                _del["last_auto_note"] = _del["paused_reason"]
+                _apply_full_auto_rules(_location_code, _state)
+                _commission_rate = 0.0 if bool(_del.get("commission_exempt", false)) else EconomyIndustryConstants.FULL_AUTO_COMMISSION_RATE
+        else:
+            _del["paused"] = true
+            _del["paused_reason"] = "资金不足（需%d德里/日），余额充足后自动恢复" % _wage
+            _del["last_auto_note"] = _del["paused_reason"]
 
-    var _preview: Dictionary = get_daily_preview(_location_code)
+    var _preview: Dictionary = _get_daily_production(_location_code, _state)
+    var _storage_paused: bool = bool(_preview["storage_full"]) and not _delegation_active
 
     # 4. 幸福度联动原版据点 happiness_level（与 M9 税收直接咬合）
     var _city: Dictionary = WSLocationData.get_city_data(_location_code)
-    var _h_delta: float = float(_preview["happiness_delta"])
+    var _h_delta: float = float(_preview["idle_happiness_delta"] if _storage_paused else _preview["happiness_delta"])
     if absf(_h_delta) > 0.001 and _city.has("happiness_level"):
         _city["happiness_level"] = clampf(float(_city["happiness_level"]) + _h_delta, 0.0, 1000.0)
 
     # 5. 手动模式（或托管暂停时）仓储全满暂停产出；活跃托管模式允许仓满溢出自动清仓
-    if bool(_preview["storage_full"]) and not _delegation_active:
+    if _storage_paused:
         _state["last_summary"] = "仓库与堆场均已满，产出暂歇"
         return
 

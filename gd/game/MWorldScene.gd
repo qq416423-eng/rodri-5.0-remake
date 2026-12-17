@@ -2119,6 +2119,10 @@ func init(_world_data: Dictionary = {}) -> void :
     _mod_init_auction_schedule(_world_data)
     _mod_log("init: auction schedule init done")
 
+    var _facility_data = _world_data.get("mod_facility_auto")
+    if _facility_data is Dictionary:
+        EconomyFacilityAutoUtils.load_save_data(_facility_data)
+
     # MOD: 伐木场经营系统初始化 (从存档恢复)
     _mod_init_lumber_mill(_world_data)
     _mod_log("init: lumber mill init done")
@@ -2654,6 +2658,9 @@ func get_save_data():
         "mod_mine_water_level": _mod_mine_water_level,
         # MOD v3: 矿场与伐木场风口及三段式托管持久化
         "mod_facility_auto": EconomyFacilityAutoUtils.get_save_data(),
+        "mod_last_lm_settlement_day": _mod_last_lm_settlement_day,
+        "mod_last_lm_regen_day": _mod_last_lm_regen_day,
+        "mod_last_mine_settlement_day": _mod_last_mine_settlement_day,
         # MOD v32: 铸钱厂经营系统持久化(每村独立) — loc_code -> 该村数据
         "mod_mint_loc_data": _mod_mint_export_loc_data(),
     }
@@ -4769,8 +4776,7 @@ func _on_mw_clock_and_day_light_controller_to_day_sign() -> void :
     # MOD: 每日检查拍卖行刷新(斯卡城) - 防御性调用, 出错不影响原版逻辑
     if WSLocationData.city_data.has(ISLAND_CITY_CODE):
         _mod_check_auction_daily_refresh()
-    # MOD: 每日触发斯卡城经济活动 (主动调用, 确保商队生成)
-    _mod_trigger_ska_economy_daily()
+    _mod_keep_ska_trade_disabled()
     # MOD: 每日检查台风事件 - 防御性调用, 出错不影响原版逻辑
     _mod_check_typhoon_daily()
     # MOD: 伐木场每日结算
@@ -6026,61 +6032,12 @@ func _find_safe_island_target(_from_pos: Vector2) -> Vector2:
     # 10次都没找到, 返回斯卡城附近(肯定不在空气墙内)
     return ISLAND_CITY_POS + Vector2(200, 200)
 
-# 每日主动触发斯卡城经济活动 (调用城市节点的to_day方法, 确保商队生成)
-func _mod_trigger_ska_economy_daily() -> void:
-    if not WSLocationData.city_data.has(ISLAND_CITY_CODE):
-        print("[MapMod] DEBUG: city_data无MWCity0009")
-        return
-    # 通过GlobalLocationData获取斯卡城节点
-    var _city_node = GlobalLocationData.city_node_dic.get(ISLAND_CITY_CODE, null)
-    if _city_node == null or not is_instance_valid(_city_node):
-        print("[MapMod] DEBUG: city_node_dic中无MWCity0009, keys=", GlobalLocationData.city_node_dic.keys())
-        return
-    print("[MapMod] DEBUG: 城市节点=", _city_node.name, " open_econ=", _city_node.open_economic_system, " trade_list=", _city_node.trade_city_code_list)
-    # 确保经济系统关闭 (不生成商队)
-    if _city_node.open_economic_system:
+# 斯卡城保留对玩家开放的市场，跨海 NPC 商队在导航支持完善前保持关闭。
+func _mod_keep_ska_trade_disabled() -> void:
+    var _city_node := GlobalLocationData.get_location_node(ISLAND_CITY_CODE) as MWLocationCity
+    if _city_node != null and _city_node.open_economic_system:
         _city_node.open_economic_system = false
-        _city_node.trade_city_code_list = []
-        print("[MapMod] 斯卡城经济系统已关闭 (不生成商队)")
-    # 检查EconomicSystem子节点
-    var _econ = _city_node.get_node_or_null("EconomicSystem")
-    if _econ:
-        print("[MapMod] DEBUG: EconomicSystem存在, has to_day=", _econ.has_method("to_day"))
-        if _econ.has_method("to_day"):
-            _econ.to_day()
-            print("[MapMod] DEBUG: EconomicSystem.to_day()已调用")
-    else:
-        print("[MapMod] DEBUG: EconomicSystem子节点不存在, 检查子节点: ", _city_node.get_children().size())
-        for _c in _city_node.get_children():
-            print("[MapMod] DEBUG: 子节点: ", _c.name, " (", _c.get_class(), ")")
-    # 主动调用城市节点的to_day方法 (触发每日经济活动, 包括商队生成)
-    if _city_node.has_method("to_day"):
-        _city_node.to_day()
-        print("[MapMod] 斯卡城to_day已调用 (经济活动触发)")
-    else:
-        print("[MapMod] DEBUG: 斯卡城无to_day方法")
-    # 测试导航路径 (确认岛屿→大陆路径是否可达)
-    if get_world_2d():
-        var _path = NavigationServer2D.map_get_path(
-            get_world_2d().navigation_map,
-            ISLAND_CITY_POS,
-            PORT_POS,
-            false
-        )
-        print("[MapMod] DEBUG: 岛屿→大陆港口 路径点数=", _path.size())
-    # 统计当前斯卡城商队数量
-    var _caravan_count: int = 0
-    for _child in team_root_node.get_children():
-        if not (_child is MWTeam) or _child.is_player:
-            continue
-        if _child.get_team_role() != MWTeamConstants.TEAM_ROLE_ENUM.MERCHANT_CONVOY:
-            continue
-        var _tj = WSData.other_team_data.get(_child.uid, {})
-        var _o = _tj.get("origin_location_code", "")
-        var _t = _tj.get("target_location_code", "")
-        if _o == ISLAND_CITY_CODE or _t == ISLAND_CITY_CODE:
-            _caravan_count += 1
-    print("[MapMod] DEBUG: 当前斯卡城商队数量=", _caravan_count)
+        _city_node.trade_city_code_list.clear()
 
 # ===================== 山体空气墙 =====================
 # 从岛屿纹理提取山体区域, 生成物理碰撞墙阻挡玩家
@@ -6293,7 +6250,7 @@ func _place_island_city() -> void:
     city_node.position = ISLAND_CITY_POS
     # MOD: 关闭经济系统, 不生成斯卡商队 (商队跨海问题未解决)
     city_node.open_economic_system = false
-    city_node.trade_city_code_list = []
+    city_node.trade_city_code_list.clear()
 
     # add_child触发_ready(), 此时city_data已就绪
     city_root.add_child(city_node)
@@ -6304,7 +6261,7 @@ func _place_island_city() -> void:
         city_node.init(city_data)
         # MOD: init之后再次确保经济系统关闭 (init可能重置经济系统设置)
         city_node.open_economic_system = false
-        city_node.trade_city_code_list = []
+        city_node.trade_city_code_list.clear()
         print("[MapMod] 斯卡城经济系统: open=", city_node.open_economic_system, " (已关闭, 不生成商队)")
         city_node.connect("choose", _choose_location)
         self.connect("location_light", city_node.light)
@@ -8557,6 +8514,8 @@ func _mod_lumber_mill_daily_settlement() -> void:
         "forest_stock": _mod_lumber_mill_forest_stock,
         "wood_stock": _mod_lumber_mill_wood,
     }, _today)
+    if not bool(_lm_auto["processed"]):
+        return
     var _lm_patches: Dictionary = _lm_auto.get("patches", {})
     if _lm_patches.has("tool_durability"):
         _mod_lumber_mill_tool_durability = float(_lm_patches["tool_durability"])
@@ -10756,6 +10715,8 @@ func _mod_mine_daily_settlement() -> void:
         "vein_stock": _mod_mine_vein_stock,
         "ore_stock": _mod_mine_ore_stock,
     }, _today)
+    if not bool(_mine_auto["processed"]):
+        return
     var _mine_patches: Dictionary = _mine_auto.get("patches", {})
     if _mine_patches.has("tool_durability"):
         _mod_mine_tool_durability = float(_mine_patches["tool_durability"])
@@ -10777,12 +10738,12 @@ func _mod_mine_daily_settlement() -> void:
     else:
         _mod_mine_food_depleted = false
         _mod_mine_morale = clampf(_mod_mine_morale + float(_food_result.get("morale_delta", 0.0)), 0.0, 100.0)
-    # 3. 积水增加 (每日 += (3 + 深度×2) × 风口积水倍率)
-    _mod_mine_water_level = clampf(_mod_mine_water_level + (3.0 + float(_mod_mine_depth) * 2.0) * float(_mine_auto.get("water_delta_mult", 1.0)), 0.0, 100.0)
+    # 3. 积水增加，与自动排水的预估使用同一数值。
+    _mod_mine_water_level = clampf(_mod_mine_water_level + float(_mine_auto["water_increase"]), 0.0, 100.0)
     # 4. 木材支撑消耗 (每日 -= 深度×5)
     _mod_mine_timber_support = clampf(_mod_mine_timber_support - float(_mod_mine_depth) * 5.0, 0.0, 100.0)
     # 5. 透水判定: 积水>=80%当天停工0产出
-    var _waterlogged: bool = _mod_mine_water_level >= 80.0
+    var _waterlogged: bool = _mod_mine_water_level >= EconomyFacilityAutoUtils.MINE_STOP_WATER_LEVEL
     if not _waterlogged:
         # 6. 计算产出 (含效率+士气+工具系数 × 风口/赶工倍率) - 浮点累加, 不截断
         var _raw_ore: Dictionary = _mod_mine_calc_daily_ore()
@@ -11586,6 +11547,9 @@ func _mod_lumber_mill_consume_food(_amount: int) -> void:
 
 # 初始化伐木场状态 (从存档恢复) - 原版行6662
 func _mod_init_lumber_mill(_world_data: Dictionary) -> void:
+    var _old_tick: int = int(EconomyFacilityAutoUtils.get_facility_state("lumber")["last_tick_day"])
+    _mod_last_lm_settlement_day = int(_world_data.get("mod_last_lm_settlement_day", _old_tick))
+    _mod_last_lm_regen_day = int(_world_data.get("mod_last_lm_regen_day", _mod_last_lm_settlement_day))
     if _world_data.has("mod_lumber_mill_owned"):
         _mod_lumber_mill_owned = bool(_world_data.get("mod_lumber_mill_owned", false))
     if _world_data.has("mod_lumber_mill_rent_end_day"):
@@ -11783,10 +11747,8 @@ func _mod_init_mine(_world_data: Dictionary) -> void:
         _mod_mine_timber_support = float(_world_data.get("mod_mine_timber_support", 100.0))
     if _world_data.has("mod_mine_water_level"):
         _mod_mine_water_level = float(_world_data.get("mod_mine_water_level", 0.0))
-    if _world_data.has("mod_facility_auto"):
-        var _fa_data = _world_data.get("mod_facility_auto", {})
-        if _fa_data is Dictionary:
-            EconomyFacilityAutoUtils.load_save_data(_fa_data)
+    var _old_tick: int = int(EconomyFacilityAutoUtils.get_facility_state("mine")["last_tick_day"])
+    _mod_last_mine_settlement_day = int(_world_data.get("mod_last_mine_settlement_day", _old_tick))
     # 刷新粮库总量缓存 (由_food数组汇总)
     _mod_mine_food_total = 0
     for _food_entry in _mod_mine_food:
@@ -11875,46 +11837,45 @@ func _mod_init_mint(_world_data: Dictionary) -> void:
 # ============================================================
 func _mod_facility_on_sprint(_ft: String) -> void:
     var _res: Dictionary = EconomyFacilityAutoUtils.trigger_sprint(_ft)
-    if bool(_res.get("ok", false)):
-        _mod_msg(str(_res.get("msg", "趁势赶工已启动")), 2.5, true)
-    else:
-        _mod_msg(str(_res.get("msg", "无法启动赶工")), 2.5, false)
-    if _ft == "mine":
-        _mod_mine_refresh_panel()
-    else:
-        _mod_lumber_mill_refresh_panel()
+    _mod_facility_show_action_result(_ft, "sprint", bool(_res["ok"]), str(_res["msg"]))
 
 
 func _mod_facility_on_quick_sell(_ft: String) -> void:
+    var _res: Dictionary
     if _ft == "mine":
-        var _res_m: Dictionary = EconomyFacilityAutoUtils.execute_quick_sell("mine", _mod_mine_ore_stock)
-        if bool(_res_m.get("ok", false)):
-            var _rem_m = _res_m.get("remaining_stock", _mod_mine_ore_stock)
-            if _rem_m is Dictionary:
-                _mod_mine_ore_stock = _rem_m.duplicate(true)
-            _mod_msg(str(_res_m.get("msg", "商队快售完成")), 2.8, true)
-        else:
-            _mod_msg(str(_res_m.get("msg", "暂无可售矿石")), 2.5, false)
-        _mod_mine_refresh_panel()
+        _res = EconomyFacilityAutoUtils.execute_quick_sell(_ft, _mod_mine_ore_stock)
+        if bool(_res["ok"]):
+            _mod_mine_ore_stock = _res["remaining_stock"]
     else:
-        var _res_l: Dictionary = EconomyFacilityAutoUtils.execute_quick_sell("lumber", _mod_lumber_mill_wood)
-        if bool(_res_l.get("ok", false)):
-            _mod_lumber_mill_wood = float(_res_l.get("remaining_stock", _mod_lumber_mill_wood))
-            _mod_msg(str(_res_l.get("msg", "商队快售完成")), 2.8, true)
-        else:
-            _mod_msg(str(_res_l.get("msg", "暂无可售木材")), 2.5, false)
-        _mod_lumber_mill_refresh_panel()
+        _res = EconomyFacilityAutoUtils.execute_quick_sell(_ft, _mod_lumber_mill_wood)
+        if bool(_res["ok"]):
+            _mod_lumber_mill_wood = float(_res["remaining_stock"])
+    var _ok: bool = bool(_res["ok"])
+    var _message: String = "商队快售 +%d 德里" % int(_res["net_payout"]) if _ok else "暂无可售库存。"
+    _mod_facility_show_action_result(_ft, "quick_sell", _ok, _message)
 
 
 func _mod_facility_on_mode_changed(_mode: String, _ft: String) -> void:
     var _owned: bool = _mod_mine_owned if _ft == "mine" else _mod_lumber_mill_owned
     var _cap: int = _mod_mine_capacity if _ft == "mine" else _mod_lumber_mill_capacity
     var _res: Dictionary = EconomyFacilityAutoUtils.set_mode(_ft, _mode, _owned, _cap)
-    _mod_msg(str(_res.get("msg", "")), 2.5, bool(_res.get("ok", false)))
+    var _ok: bool = bool(_res["ok"])
+    var _message: String = "已切换为「%s」" % EconomyFacilityAutoUtils.get_mode_label(_mode) if _ok else str(_res["reason"])
+    _mod_facility_show_action_result(_ft, _mode, _ok, _message)
+
+
+func _mod_facility_show_action_result(_ft: String, _action: String, _ok: bool, _message: String) -> void:
+    var _panel: Control
     if _ft == "mine":
         _mod_mine_refresh_panel()
+        _panel = mod_mine_interface_node
     else:
         _mod_lumber_mill_refresh_panel()
+        _panel = mod_lumber_mill_interface_node
+    if is_instance_valid(_panel) and _panel.is_visible_in_tree():
+        _panel.show_auto_action_result(_action, _ok, _message)
+    else:
+        _mod_msg(_message, 2.5, _ok)
 
 
 func _mod_facility_on_reserve_toggled(_enabled: bool, _ft: String) -> void:

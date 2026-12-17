@@ -1588,7 +1588,7 @@ func _get_integrity_level() -> int:
     return get_leader_json().integrity_level
 
 func _get_warlike_level() -> int:
-    return get_leader_json().warlike_level
+    return int(get_leader_json().get("warlike_level", HeroConstants.WARLIKE_LEVEL_ENUM.BALANCED))
 
 func _get_nop_max() -> int:
     return SoldierUtils.get_nop_by_army_size_level(get_leader_json().army_size_level)

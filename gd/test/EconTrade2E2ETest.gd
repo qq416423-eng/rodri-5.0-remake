@@ -12,6 +12,8 @@
 #   9. 真实 WSData.get_save_data() / load_save_data() 存档往返完整无损
 extends Node
 
+const EXPECTED_ASSERTIONS: int = 47
+
 var _pass: int = 0
 var _fail: int = 0
 var _mworld: Node = null
@@ -32,8 +34,13 @@ func _ready() -> void:
     await _test_ledger_m6_row()
     await _test_country_war_peace_live_hook()
     await _test_road_event_ui_lifecycle()
+    _test_due_repayment_without_cargo()
+    _test_facility_panels_and_reload()
     await _test_save_load_roundtrip()
 
+    if _pass + _fail != EXPECTED_ASSERTIONS:
+        printerr("测试未完整执行，完成 %d/%d 项" % [_pass + _fail, EXPECTED_ASSERTIONS])
+        _fail += 1
     print("ECON_TRADE2_E2E_TEST pass=", _pass, " fail=", _fail)
     get_tree().quit(1 if _fail > 0 else 0)
 
@@ -88,6 +95,10 @@ func _setup_world() -> void:
 # ------------------------------------------------------------------ 1. 干净城镇入口与关系条
 
 func _test_clean_city_ui_and_rep_panel() -> void:
+    var _ska: MWLocationCity = GlobalLocationData.get_location_node(MWorldScene.ISLAND_CITY_CODE) as MWLocationCity
+    _check("斯卡城已加入地图且仍关闭跨海商队",
+        is_instance_valid(_ska) and _ska.is_inside_tree() and not _ska.open_economic_system
+        and _ska.trade_city_code_list.is_empty())
     var _lei: LocationEnterInterface = _mworld.location_enter_interface_node
     _check("LocationEnterInterface 已移除独立车队整备按钮",
         _lei.get_node_or_null("InfoRoot/CaravanManageButton") == null)
@@ -168,13 +179,21 @@ func _test_horse_market_teaminfo_and_badge() -> void:
     var _badge: EconomyCaravanBadge = _marker_root.get_caravan_badge() if _marker_root != null else null
     _check("EconomyCaravanBadge 已挂载", _badge != null)
     if _badge != null:
-        _badge.refresh_now()
+        await get_tree().process_frame
         _check("带双辕重车 (850) 徽章自动切至 3 档且可见",
-            _badge.get_current_tier() == 3 and _badge.visible,
-            "tier=" + str(_badge.get_current_tier()))
-        WSData.player_data.goods = []
-        _badge.refresh_now()
-        _check("无载具时徽章自动隐藏", _badge.get_current_tier() == 0 and not _badge.visible)
+            _badge.texture == EconomyCaravanBadge.get_texture_for_level(3) and _badge.is_visible_in_tree())
+        _player_node.hide()
+        WSData.save_my_goods([{"item": {"uid": EconomyTrade2Constants.CARRIAGE_UID_DONKEY}, "count": 1}])
+        _player_node.refresh_team_info(false)
+        await get_tree().process_frame
+        _player_node.show()
+        await get_tree().process_frame
+        _check("隐身时换载具，重新显示后采用新档位",
+            _badge.texture == EconomyCaravanBadge.get_texture_for_level(1) and _badge.is_visible_in_tree())
+        WSData.save_my_goods([])
+        _player_node.refresh_team_info(false)
+        await get_tree().process_frame
+        _check("无载具时徽章自动隐藏", _badge.texture == null and not _badge.visible)
 
 
 # ------------------------------------------------------------------ 3. 物品说明与负重提示条
@@ -205,7 +224,7 @@ func _test_tooltip_and_overload_bar() -> void:
     await get_tree().process_frame
     _check("杂货铺界面实时显示超载提示条",
         _shop._trade2_load_bar_node != null and _shop._trade2_load_bar_node.visible \
-        and _shop._trade2_load_bar_node.text.contains("超载"),
+        and _shop._trade2_load_bar_node.text.ends_with("超载减速"),
         _shop._trade2_load_bar_node.text if _shop._trade2_load_bar_node != null else "null")
 
     WSData.player_data.goods = [
@@ -296,23 +315,135 @@ func _test_road_event_ui_lifecycle() -> void:
     _check("已彻底移除大地图常驻风声条",
         _ui.get_node_or_null("RoadStatusStrip") == null)
 
+    # 世界初始化后处于暂停，先恢复到真实的赶路状态再测试事件自己取得与释放暂停。
+    _mworld.run()
     WSData.player_data.goods = [{"item": {"uid": EconomyTrade2Constants.CARRIAGE_UID_COVERED}, "count": 1}]
     EconomyTrade2Utils.trigger_road_event("damp_cargo", _city_a)
-    _ui._sync_state()
     await get_tree().process_frame
-    _check("空闲大地图上弹出路遇事件卡", _ui._overlay.visible)
-    _ui._on_defer_pressed()
+    await get_tree().process_frame
+    _check("空闲大地图弹出路遇事件卡并暂停", _ui._overlay.visible and get_tree().paused)
+    _ui._defer_btn.pressed.emit()
     await get_tree().process_frame
     _check("点击暂缓后收起事件卡并显示右上角待处理徽章",
-        not _ui._overlay.visible and _ui._deferred_pill.visible)
-    _ui._on_open_deferred_pressed()
+        not _ui._overlay.visible and _ui._deferred_pill.visible and not get_tree().paused,
+        "paused=%s blocking=%s" % [get_tree().paused, EconomyEventUtils.get_idle_block_reason()])
+    _ui._deferred_pill.pressed.emit()
     await get_tree().process_frame
-    _ui._on_choice_pressed(0)
+    var _choice: Button = _ui._choice_box.get_node_or_null("ChoiceButton0") as Button
+    _check("点击待处理徽章恢复事件选项", _ui._overlay.visible and is_instance_valid(_choice) and not _choice.disabled)
+    if is_instance_valid(_choice):
+        _choice.pressed.emit()
     await get_tree().process_frame
-    _ui._on_ok_pressed()
+    _ui._ok_btn.pressed.emit()
     await get_tree().process_frame
     _check("结算并确认后事件卡关闭且队列清空",
-        not _ui._overlay.visible and not EconomyEventUtils.has_active_event())
+        not _ui._overlay.visible and not EconomyEventUtils.has_active_event() and not get_tree().paused)
+
+    WSData.save_my_goods([])
+    WSData.player_data.money = 59
+    EconomyTrade2Utils.trigger_road_event("refugee_aid", _city_a)
+    await get_tree().process_frame
+    await get_tree().process_frame
+    var _aid: Button = _ui._choice_box.get_node_or_null("ChoiceButton0") as Button
+    _check("钱粮不足时禁用救助按钮", is_instance_valid(_aid) and _aid.disabled)
+    var _bypass: Button = _ui._choice_box.get_node_or_null("ChoiceButton1") as Button
+    if is_instance_valid(_bypass):
+        _bypass.pressed.emit()
+    _ui._ok_btn.pressed.emit()
+    _check("绕开救助后继续行走", not EconomyEventUtils.has_active_event() and not get_tree().paused)
+    _mworld.mw_clock_and_day_light_controller_node.stop()
+
+
+func _test_due_repayment_without_cargo() -> void:
+    WSData.save_my_goods([])
+    WSData.player_data.money = 80
+    EconomyTrade2Utils.trigger_road_event("stranded_merchant", _city_a)
+    EconomyTrade2Utils.resolve_road_event(0)
+    WSData.system_counter += EconomyTrade2Constants.ECHO_DELAY_DAYS
+    var _triggered: bool = EconomyTrade2Utils.on_day_pass()
+    var _event: Dictionary = EconomyEventUtils.get_active_event()
+    _check("到期还款在空包与同趟商路也能触发",
+        _triggered and str(_event.get("id", "")) == "echo_merchant_repay")
+    EconomyTrade2Utils.resolve_road_event(0)
+    _check("正常日结触发的还款返还原本金", WSData.get_player_money() == 80)
+
+
+func _test_facility_panels_and_reload() -> void:
+    _mworld._mod_mine_owned = true
+    _mworld._mod_mine_capacity = 150
+    _mworld._mod_lumber_mill_owned = true
+    _mworld._mod_lumber_mill_capacity = 150
+    for _kind in ["mine", "lumber"]:
+        var _panel: Control
+        if _kind == "mine":
+            _mworld._open_mine_interface()
+            _panel = _mworld.mod_mine_interface_node
+        else:
+            _mworld._open_lumber_mill_interface()
+            _panel = _mworld.mod_lumber_mill_interface_node
+        _check("打开设施面板时不会弹出路遇卡 " + _kind,
+            not EconomyEventUtils.is_world_idle_for_event())
+        WSData.player_data.money = 119
+        _panel._sprint_btn.pressed.emit()
+        var _feedback: FloatingText = _panel._fx_layer.get_child(-1) as FloatingText
+        _check("赶工余额不足时显示失败且不扣钱 " + _kind,
+            _feedback != null and _feedback.label_node.text.contains("不足")
+            and WSData.get_player_money() == 119 and not _panel._sprint_btn.disabled)
+        WSData.player_data.money = 120
+        _panel._sprint_btn.pressed.emit()
+        _check("赶工凑足费用时只扣一次 " + _kind,
+            WSData.get_player_money() == 0 and _panel._sprint_btn.disabled
+            and int(EconomyFacilityAutoUtils.get_facility_state(_kind)["sprint_days_left"]) == 3)
+        if _kind == "mine":
+            _mworld._mod_mine_ore_stock = {"iron": 10.5, "copper": 0.0, "silver": 0.0}
+            _mworld._mod_mine_refresh_panel()
+        else:
+            _mworld._mod_lumber_mill_wood = 10.5
+            _mworld._mod_lumber_mill_refresh_panel()
+        var _quoted: int = int(_panel._auto_state_cache["quick_sell_payout"])
+        _panel._quick_sell_btn.pressed.emit()
+        var _remaining: float = float(_mworld._mod_mine_ore_stock["iron"]) if _kind == "mine" else _mworld._mod_lumber_mill_wood
+        _check("快售按报价到账并保留不足一件的库存 " + _kind,
+            _quoted > 0 and WSData.get_player_money() == _quoted and is_equal_approx(_remaining, 0.5)
+            and _panel._quick_sell_btn.disabled)
+        _panel._mode_btns[EconomyFacilityAutoUtils.MODE_FOREMAN].pressed.emit()
+        _check("工头按钮实际切换托管状态 " + _kind,
+            str(_panel._auto_state_cache["mode"]) == EconomyFacilityAutoUtils.MODE_FOREMAN)
+        _panel.hide_interface()
+
+    EconomyFacilityAutoUtils.reset_state()
+    EconomyFacilityAutoUtils.force_window("mine", "silver_fissure", 5)
+    EconomyFacilityAutoUtils.set_reserve_auto_repair("mine", true)
+    WSData.system_counter = 81
+    WSData.player_data.money = 1000000
+    _mworld._mod_mine_depth = 3
+    _mworld._mod_mine_water_level = 72.0
+    _mworld._mod_mine_workers = [{"is_prisoner": false, "star": 2, "name": "日结测试"}]
+    GoodsUtils.add_goods(_mworld._mod_mine_food, "food_0001", 5)
+    FoodUtils.replace_food_detail_data(_mworld._mod_mine_food)
+    seed(88)
+    _mworld._mod_mine_daily_settlement()
+    _check("实际世界日结会提前抽水并继续产矿",
+        is_equal_approx(_mworld._mod_mine_water_level, 9.0)
+        and _mworld._mod_mine_vein_stock < MWorldScene.MOD_MINE_VEIN_MAX
+        and WSData.get_player_money() == 1000000 - 37260)
+    _mworld._mod_lumber_mill_forest_stock = 3000.0
+    _mworld._mod_lumber_mill_daily_settlement()
+    var _world_save: Dictionary = _mworld.get_save_data()
+    var _cash: int = WSData.get_player_money()
+    var _restored := MWorldScene.new()
+    EconomyFacilityAutoUtils.load_save_data(_world_save["mod_facility_auto"])
+    _restored._mod_init_mine(_world_save)
+    _restored._mod_init_lumber_mill(_world_save)
+    _restored._mod_lumber_mill_regenerate_forest()
+    _restored._mod_mine_daily_settlement()
+    _restored._mod_lumber_mill_daily_settlement()
+    _check("同日读档不重复产矿、涨水、再生或扣钱",
+        _restored._mod_mine_ore_stock == _world_save["mod_mine_ore_stock"]
+        and is_equal_approx(_restored._mod_mine_water_level, float(_world_save["mod_mine_water_level"]))
+        and is_equal_approx(_restored._mod_lumber_mill_forest_stock, float(_world_save["mod_lumber_mill_forest_stock"]))
+        and WSData.get_player_money() == _cash)
+    _restored.free()
 
 
 # ------------------------------------------------------------------ 7. 真实存档往返
@@ -324,8 +455,11 @@ func _test_save_load_roundtrip() -> void:
     ]
     EconomyTrade2Utils._ensure_migrated()
     var _save: Dictionary = WSData.get_save_data().duplicate(true)
-    WSData.economy_data = {}
-    WSData.player_data.goods = []
+    remove_child(_mworld)
+    _mworld.queue_free()
+    GlobalNode.mworld_scene = null
+    WSData.clear_data()
+    _check("返回主菜单清除上局的经营数据", WSData.economy_data.is_empty())
     WSData.load_save_data(_save)
     _check("真实存档往返保留载具与 v3 经济状态",
         EconomyTrade2Utils.get_player_carriage_tier() == 4 \

@@ -47,6 +47,7 @@ const FULL_MIN_FOREMAN_DAYS: int = 15
 # 自动维护触发阈值
 const RESERVE_TOOL_THRESHOLD: float = 20.0
 const RESERVE_WATER_THRESHOLD: float = 75.0
+const MINE_STOP_WATER_LEVEL: float = 80.0
 const RESERVE_TIMBER_THRESHOLD: float = 20.0
 
 const FOREMAN_TOOL_THRESHOLD: float = 40.0
@@ -379,6 +380,7 @@ static func trigger_sprint(_facility_type: String) -> Dictionary:
         return {
             "ok": false,
             "reason": "already_sprinting",
+            "msg": "已有赶工计划在执行。",
             "days_left": int(_st["sprint_days_left"]),
             "cost": 0,
         }
@@ -386,6 +388,7 @@ static func trigger_sprint(_facility_type: String) -> Dictionary:
         return {
             "ok": false,
             "reason": "insufficient_funds",
+            "msg": "德里不足，赶工需要 %d 德里。" % SPRINT_COST,
             "days_left": 0,
             "cost": SPRINT_COST,
         }
@@ -400,6 +403,7 @@ static func trigger_sprint(_facility_type: String) -> Dictionary:
     return {
         "ok": true,
         "reason": "",
+        "msg": "趁势赶工已启动。",
         "days_left": SPRINT_DURATION_DAYS,
         "cost": SPRINT_COST,
         "in_window": _in_win,
@@ -517,6 +521,9 @@ static func _try_spend(_cost: int, _category: String) -> bool:
 static func tick_facility_day(_facility_type: String, _state_dict: Dictionary, _current_day: int) -> Dictionary:
     var _ft: String = _normalize_facility(_facility_type)
     var _st: Dictionary = get_facility_state(_ft)
+    if int(_st["last_tick_day"]) == _current_day:
+        return {"processed": false, "day": _current_day, "total_spend": 0, "actions": [], "patches": {}}
+    _st["last_tick_day"] = _current_day
 
     var _owned: bool = bool(_state_dict.get("owned", false))
     var _capacity: int = int(_state_dict.get("capacity", 0))
@@ -549,16 +556,13 @@ static func tick_facility_day(_facility_type: String, _state_dict: Dictionary, _
     var _auto_sprint_triggered: bool = false
 
     # 1. 推进风口轮换（每天仅推进一次）
-    var _already_ticked: bool = (int(_st.get("last_tick_day", -1)) == _current_day)
-    if not _already_ticked:
-        _st["last_tick_day"] = _current_day
-        var _win_evt: String = _advance_window(_ft, _st)
-        if _win_evt == "window_started":
-            var _wi_new: Dictionary = get_window_info(_ft)
-            _notices.append("风口开启：%s（%s，持续%d天）" % [str(_wi_new.get("name", "")), str(_wi_new.get("short_desc", "")), int(_st.get("window_days_left", 0))])
-
+    var _win_evt: String = _advance_window(_ft, _st)
     var _win_info: Dictionary = get_window_info(_ft)
     var _in_window: bool = not _win_info.is_empty()
+    var _water_mult: float = float(_win_info.get("water_delta_mult", 1.0))
+    var _water_increase: float = (3.0 + float(_depth) * 2.0) * _water_mult
+    if _win_evt == "window_started":
+        _notices.append("风口开启：%s（%s，持续%d天）" % [str(_win_info.get("name", "")), str(_win_info.get("short_desc", "")), int(_st["window_days_left"])])
 
     # 2. 按模式执行当日工资、自动维护、自动赶工与自动清仓
     _st["pending_decision"] = ""
@@ -569,8 +573,7 @@ static func tick_facility_day(_facility_type: String, _state_dict: Dictionary, _
         if _try_spend(FOREMAN_DAILY_WAGE, EconomyConstants.CATEGORY_WAGE_FACILITY):
             _wage_paid = FOREMAN_DAILY_WAGE
             _st["total_auto_spend"] = int(_st.get("total_auto_spend", 0)) + _wage_paid
-            if not _already_ticked:
-                _st["foreman_days"] = int(_st.get("foreman_days", 0)) + 1
+            _st["foreman_days"] = int(_st.get("foreman_days", 0)) + 1
         else:
             _can_run_auto = false
             _st["pending_decision"] = "low_funds"
@@ -620,7 +623,8 @@ static func tick_facility_day(_facility_type: String, _state_dict: Dictionary, _
                 _notices.append("资金不足，未能自动补工具（需%d德里）" % _t_cost)
         # 矿场专属：抽积水 & 补坑木
         if _ft == FACILITY_MINE:
-            if _water >= _water_th and _water > 0.0:
+            var _would_flood: bool = _water + _water_increase >= MINE_STOP_WATER_LEVEL
+            if _water > 0.0 and _water_increase < MINE_STOP_WATER_LEVEL and (_water >= _water_th or _would_flood):
                 var _w_cost: int = int(ceil(float(int(_water) * _depth * 150) * _cost_mult))
                 if _try_spend(_w_cost, EconomyConstants.CATEGORY_OTHER_SPEND):
                     _water = 0.0
@@ -703,15 +707,13 @@ static func tick_facility_day(_facility_type: String, _state_dict: Dictionary, _
 
     var _out_mult: float = float(_win_info.get("output_mult", 1.0)) if _in_window else 1.0
     var _silver_mult: float = float(_win_info.get("silver_mult", 1.0)) if _in_window else 1.0
-    var _water_mult: float = float(_win_info.get("water_delta_mult", 1.0)) if _in_window else 1.0
     var _tool_wear_mult: float = float(_win_info.get("tool_wear_mult", 1.0)) if _in_window else 1.0
     var _forest_drain_mult: float = float(_win_info.get("forest_drain_mult", 1.0)) if _in_window else 1.0
 
     if _sprint_active:
         _out_mult *= (SPRINT_MULT_IN_WINDOW if _in_window else SPRINT_MULT_NORMAL)
         _tool_wear_mult *= SPRINT_TOOL_WEAR_MULT
-        if not _already_ticked:
-            _st["sprint_days_left"] = maxi(_sprint_days_before - 1, 0)
+        _st["sprint_days_left"] = _sprint_days_before - 1
 
     if not _notices.is_empty():
         _st["last_day_summary"] = " · ".join(_notices)
@@ -719,6 +721,7 @@ static func tick_facility_day(_facility_type: String, _state_dict: Dictionary, _
         _st["last_day_summary"] = "%s运行正常" % get_mode_label(_mode)
 
     return {
+        "processed": true,
         "facility_type": _ft,
         "day": _current_day,
         "mode": _mode,
@@ -732,6 +735,7 @@ static func tick_facility_day(_facility_type: String, _state_dict: Dictionary, _
         "output_mult": _out_mult,
         "silver_mult": _silver_mult,
         "water_delta_mult": _water_mult,
+        "water_increase": _water_increase,
         "tool_wear_mult": _tool_wear_mult,
         "forest_drain_mult": _forest_drain_mult,
         "quick_sell_rate": get_quick_sell_rate(_ft),

@@ -384,7 +384,7 @@ func handle_patrol_origin_position() -> void :
         return
 
     # 正在坠机的修改 - 有自定义出生坐标的领主, 以出生坐标为巡逻原点(防止离开岛屿)
-    var _lord_config: Dictionary = LordConfig.LORD_CONFIG.get(json.get("leader_uid", ""))
+    var _lord_config: Dictionary = LordConfig.LORD_CONFIG.get(json.get("leader_uid", ""), {})
     if _lord_config.has("custom_spawn_position"):
         json.behavior_data.patrol_origin_position = _lord_config.custom_spawn_position
         return
@@ -410,7 +410,7 @@ func custom_get_replenish_prop() -> float:
     if NpcTeamConfig.VILLAIN_BOSS_CONFIG.has(_npc_code):
         return 0.0
     # 正在坠机的修改 - 固定兵力上限的领主达到上限后不补充
-    var _lord_config: Dictionary = LordConfig.LORD_CONFIG.get(json.get("leader_uid", ""))
+    var _lord_config: Dictionary = LordConfig.LORD_CONFIG.get(json.get("leader_uid", ""), {})
     if _lord_config.has("fixed_max_troop"):
         if team_info.count >= _lord_config.fixed_max_troop:
             return 0.0
@@ -655,9 +655,10 @@ func _get_lord_patrol_strategy() -> MWTeamConstants.LORD_PATROL_STRATEGY_ENUM:
 
 
 func _generate_patrol_origin_position(_lord_patrol_strategy_enum: MWTeamConstants.LORD_PATROL_STRATEGY_ENUM) -> Vector2:
-    var _belong_country: String = json.belong_country
-
-    var _country_data: Dictionary = GlobalCountryData.country_data.get(_belong_country)
+    var _belong_country: String = str(json.get("belong_country", ""))
+    var _country_data: Dictionary = GlobalCountryData.country_data.get(_belong_country, {})
+    if _country_data.is_empty():
+        return self.global_position
     var _patrol_location_code: String = ""
 
     while (StringUtils.is_empty(_patrol_location_code)):
@@ -711,7 +712,7 @@ func _get_nop_max() -> int:
     if json.get("leader_uid", "") == "village_defender":
         return 300
     # 正在坠机的修改 - 支持固定兵力上限
-    var _lord_config: Dictionary = LordConfig.LORD_CONFIG.get(json.get("leader_uid", ""))
+    var _lord_config: Dictionary = LordConfig.LORD_CONFIG.get(json.get("leader_uid", ""), {})
     if _lord_config.has("fixed_max_troop"):
         return _lord_config.fixed_max_troop
     return SoldierUtils.get_nop_by_army_size_level(get_leader_json().army_size_level) * 2

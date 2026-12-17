@@ -119,8 +119,28 @@ func _run() -> void:
     var _yard_cnt: int = EconomyIndustryUtils.get_yard_total_count(EconomyIndustryUtils.get_fief_state(_loc))
     _check(_yard_cnt > 0 and _yard_cnt <= EconomyIndustryConstants.OPEN_YARD_CAPACITY, "yard should hold produced goods within cap, got %d" % _yard_cnt)
 
+    var _yard_before: Dictionary = _st["yard"]
+    _st["yard"] = {"commodity_0013": EconomyIndustryConstants.OPEN_YARD_CAPACITY}
+    var _full_preview: Dictionary = EconomyIndustryUtils.get_daily_preview(_loc)
+    _check(float(_full_preview["happiness_delta"]) == 0.0 and int(_full_preview["daily_upkeep"]) == 0,
+        "warehouse full preview should show no active push cost or happiness loss")
+    var _full_money: int = WSData.get_player_money()
+    var _full_happiness: float = float(_city["happiness_level"])
+    var _accum_before: Dictionary = _st["accum"].duplicate()
+    WSData.system_counter += 1
+    EconomyIndustryUtils.on_day_pass()
+    _check(WSData.get_player_money() == _full_money
+        and is_equal_approx(float(_city["happiness_level"]), _full_happiness)
+        and _st["accum"] == _accum_before, "paused production should leave the wallet, happiness and progress intact")
+    _st["yard"] = _yard_before
+
     # 7. Collect yard to player backpack (food items get valid detail)
+    var _team := MWTeamPlayer.new()
+    WSData.set_player_team_node(_team)
     var _col: Dictionary = EconomyIndustryUtils.collect_yard_to_player(_loc)
+    _check(_team.team_info_dirty, "collecting from the yard should mark the player's weight for refresh")
+    WSData.set_player_team_node(null)
+    _team.free()
     _check(int(_col["moved"]) == _yard_cnt, "collect should move all yard goods")
     _check(EconomyIndustryUtils.get_yard_total_count(EconomyIndustryUtils.get_fief_state(_loc)) == 0, "yard should be empty after collect")
     var _has_valid_food: bool = false
@@ -248,6 +268,15 @@ func _run() -> void:
     var _del_paused: Dictionary = EconomyIndustryUtils.get_delegation_info(_loc)
     _check(bool(_del_paused["paused"]) and str(_del_paused["paused_reason"]) != "", "steward should auto-pause when money < 25")
     _check(WSData.get_player_money() >= 0, "money must never go negative when steward wage cannot be paid")
+
+    WSData.player_data.money = 1000
+    var _before_resume: int = int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_WAGE_FACILITY, 0))
+    WSData.system_counter += 1
+    EconomyIndustryUtils.on_day_pass()
+    EconomyIndustryUtils.on_day_pass()
+    _check(not bool(EconomyIndustryUtils.get_delegation_info(_loc)["paused"])
+        and int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_WAGE_FACILITY, 0)) == _before_resume + 25,
+        "a funded steward should resume automatically and bill once on the new day")
 
     # 12. Stage 3: Full auto unlock (20 steward days OR >=2 player fiefs), 45/day, 10% commission, happiness guardrails, override
     WSData.player_data.money = 5000

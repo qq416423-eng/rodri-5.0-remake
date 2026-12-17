@@ -664,18 +664,10 @@ func _make_gauge_cell(_label: String, _val_text: String, _ratio: float, _color: 
 
 
 func _on_sprint_pressed() -> void:
-    EconomyPixelUiHelper.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
-    EconomyPixelUiHelper.punch(_windfall_banner, 1.05, 0.18)
-    EconomyPixelUiHelper.flash(_windfall_banner, Color(1.22, 1.12, 0.78, 1.0))
-    EconomyPixelUiHelper.pop_float(_fx_layer, _sprint_btn, "趁势赶工启动!", 1, Vector2(0, -20))
     sprint_requested.emit()
 
 
 func _on_quick_sell_pressed() -> void:
-    var _payout: int = int(_auto_state_cache.get("quick_sell_payout", 0))
-    EconomyPixelUiHelper.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
-    EconomyPixelUiHelper.punch(_quick_sell_btn, 1.14, 0.18)
-    EconomyPixelUiHelper.pop_float(_fx_layer, _quick_sell_btn, "商队快售 +%d金!" % _payout if _payout > 0 else "商队快售!", 1, Vector2(0, -20))
     quick_sell_requested.emit()
 
 
@@ -695,11 +687,22 @@ func _on_mode_btn_pressed(_mode: String) -> void:
         _auto_hint_lbl.text = "未解锁全托管：" + _reason2
         _auto_hint_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_BAD)
         return
-    EconomyPixelUiHelper.play_sfx(SoundConstants.SFX_NAME.BUTTON_CLICK_0002_SWITCH)
-    EconomyPixelUiHelper.punch(_btn, 1.12, 0.16)
-    EconomyPixelUiHelper.flash(_auto_bar, Color(1.14, 1.08, 0.86, 1.0))
-    EconomyPixelUiHelper.pop_float(_fx_layer, _btn, "切换: " + EconomyFacilityAutoUtils.get_mode_label(_mode), 1, Vector2(0, -18))
     auto_mode_changed.emit(_mode)
+
+
+func show_auto_action_result(_action: String, _ok: bool, _message: String) -> void:
+    var _button: Button = _mode_btns.get(_action)
+    if _action == "sprint":
+        _button = _sprint_btn
+        if _ok:
+            EconomyPixelUiHelper.punch(_windfall_banner, 1.05, 0.18)
+            EconomyPixelUiHelper.flash(_windfall_banner, Color(1.22, 1.12, 0.78, 1.0))
+    elif _action == "quick_sell":
+        _button = _quick_sell_btn
+    elif _ok:
+        EconomyPixelUiHelper.flash(_auto_bar, Color(1.14, 1.08, 0.86, 1.0))
+    if _button != null:
+        EconomyPixelUiHelper.show_action_result(_fx_layer, _button, _ok, _message, _action == "sprint" or _action == "quick_sell")
 
 
 func _on_reserve_toggle_pressed() -> void:

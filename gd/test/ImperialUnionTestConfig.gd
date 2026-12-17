@@ -17,7 +17,7 @@ static func apply_test_settings() -> void:
     
     # 正在坠机的修改 - 设置与所有王国关系为中立
     var player_country = SoldierUtils.get_player_belong_country()
-    for country_code: String in WSCountryData.COUNTRY_DATA.keys():
+    for country_code: String in WSCountryData.COUNTRY_NAME_ENUM.values():
         if country_code == WSCountryData.COUNTRY_NAME_ENUM.NONE:
             continue
         if country_code == player_country:

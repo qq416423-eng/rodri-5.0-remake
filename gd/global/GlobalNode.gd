@@ -1501,7 +1501,7 @@ func get_mw_zoom() -> Vector2:
     return mworld_scene.get_zoom()
 
 func get_is_in_battle() -> bool:
-    return game_root.is_in_battle
+    return is_instance_valid(game_root) and game_root.is_in_battle
 
 func get_day_and_night_info() -> Dictionary:
 

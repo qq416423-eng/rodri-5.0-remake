@@ -158,6 +158,7 @@ const INIT_GROUP_ICON_CONFIG = {
 func clear_data():
     system_counter = 0.0
     player_data = {}
+    economy_data = {}
     other_team_data = {}
     unit_tree_unlock_data = []
     battle_data = {}

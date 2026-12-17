@@ -78,7 +78,10 @@ static func clear_resolvers() -> void:
 
 
 static func get_active_event() -> Dictionary:
-    var _active = get_store().get(KEY_ACTIVE, {})
+    var _store = WSData.economy_data.get(FIELD_EVENT_QUEUE)
+    if not (_store is Dictionary):
+        return {}
+    var _active = _store.get(KEY_ACTIVE)
     if _active is Dictionary and not _active.is_empty():
         return _active
     return {}
@@ -229,6 +232,9 @@ static func resolve_active_event(_choice_index: int) -> Dictionary:
     var _active: Dictionary = get_active_event()
     if _active.is_empty():
         return {"ok": false, "summary": "没有待处理的事件"}
+    var _choices: Array = _active.get("choices", [])
+    if _choice_index < 0 or _choice_index >= _choices.size():
+        return {"ok": false, "summary": "该选项已失效。"}
 
     var _cat: String = str(_active.get("category", CATEGORY_ROAD))
     var _res: Dictionary = {}
@@ -239,6 +245,8 @@ static func resolve_active_event(_choice_index: int) -> Dictionary:
     else:
         _res = {"ok": true, "id": str(_active.get("id", "")), "summary": "事件已处理完毕。", "money_delta": 0, "rep_delta": 0}
 
+    if not bool(_res.get("ok", false)):
+        return _res
     var _store: Dictionary = get_store()
     _store[KEY_RESOLVED_COUNT] = int(_store.get(KEY_RESOLVED_COUNT, 0)) + 1
     _promote_next(_store)
@@ -247,6 +255,8 @@ static func resolve_active_event(_choice_index: int) -> Dictionary:
 
 # 返回阻止弹事件卡的原因（空串表示大地图空闲可弹）
 static func get_idle_block_reason() -> String:
+    if GlobalNode.get_is_in_battle():
+        return "battle"
     if not StringUtils.is_empty(GlobalTempData.get_current_location_code()):
         return "in_location:" + GlobalTempData.get_current_location_code()
 
@@ -279,6 +289,8 @@ static func get_idle_block_reason() -> String:
         "items_interface_node",
         "recruit_interface_node",
         "special_build_interface_node",
+        "mod_mine_interface_node",
+        "mod_lumber_mill_interface_node",
         "warehouse_interface_node",
         "team_exchange_interface_node",
         "soldier_info_interface_node",
