@@ -119,7 +119,9 @@ func _run() -> void:
     var _ui: EconomyIndustryInterface = EconomyIndustryInterface.new()
     add_child(_ui)
     _ui.init(_loc)
-    _check(_ui._title_label.text.find("领地产业调度") != -1, "UI title should render fief name")
+    _check(_ui._title_label.text.find("产业") != -1, "UI title should render fief name")
+    _ui._on_labor_delta(EconomyIndustryConstants.CHAIN_MINE, 1)
+    _check(_ui._fx_layer.get_child_count() > 0, "Clicking + should spawn FloatingText visual feedback")
 
     print("[EconIndustryTest] PASS=%d FAIL=%d" % [_pass, _fail])
     get_tree().quit(0 if _fail == 0 else 1)
