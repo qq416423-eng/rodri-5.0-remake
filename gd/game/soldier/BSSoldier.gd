@@ -97,7 +97,7 @@ var simple_json: Dictionary = {}
 
 var search_physics_shape_query_parameters2d_node = PhysicsShapeQueryParameters2D.new()
 var search_circle_shape = CircleShape2D.new()
-var direct_space_state = null
+var direct_space_state: PhysicsDirectSpaceState2D
 
 
 var bs_soldier_prop: BSSoldierProp = null
@@ -122,13 +122,13 @@ const RAY_DETECT_COUNT: int = 4
 const RAY_DETECT_DEFAULT_MAX_LENGTH: int = 22
 const RAY_DETECT_MASK: int = 1
 var _ray_vector_list: Array[Vector2] = []
-var _ray_danger_list: Array[int] = []
 var _ray_direction: Vector2 = Vector2.ZERO
 var _ray_launch: bool = false
 var _ray_counter: int = 0
 var _ray_rotation: float = 0.0
 var _ray_query: PhysicsRayQueryParameters2D = null
-var _ray_pending_danger_list: Array[int] = []
+# 每条射线占一位。帧末查询只写待用结果，下一帧应用时才改变移动方向。
+var _ray_pending_danger_mask: int = 0
 var attack_target = null
 var living_status: = BSSoldierConstants.LIVING_STATUS_ENUM.ACTIVE
 var hp: = 800
@@ -363,7 +363,8 @@ func _physics_process(_delta):
 
 
 
-    _handle_check_flee()
+    if counter % 60 == 0:
+        _handle_check_flee()
 
     # MOD: BOSS三/四阶段 — 每秒恐惧光环叠恐惧值(按星级) + 减敌方3士气 (四阶段延续光环效果)
     if mod_boss_phase >= 3 and not mod_boss_invulnerable:
@@ -551,30 +552,17 @@ func change_status(_action_status):
 func update_direction(_is_body = null):
     update_direction2(target_origin_vector, _is_body)
 
-func update_direction2(_vector, _is_body = null):
-
-
-
-
-
-    var _direction_enum = CommonConstants.DIRECTION_ENUM.RIGHT
-    if _vector.x < 0:
-        _direction_enum = CommonConstants.DIRECTION_ENUM.LEFT
-
+func update_direction2(_vector: Vector2, _is_body = null):
+    var _direction_enum := CommonConstants.DIRECTION_ENUM.LEFT if _vector.x < 0 else CommonConstants.DIRECTION_ENUM.RIGHT
     update_direction3(_direction_enum, _is_body)
 
 
 func update_direction3(_direction_enum, _is_body = null):
-    if _is_body == null:
-        update_direction3(_direction_enum, true)
-        update_direction3(_direction_enum, false)
-        return
-
-    if _is_body:
-        _update_part_direction(shape_node, _direction_enum, "body_direction")
-
-    else:
-        _update_part_direction(shape_bottom_node, _direction_enum, "move_direction")
+    # 行进射击时上下身可以不同向。分别判断变化，仍先更新上身，再更新下身。
+    if body_direction != _direction_enum and (_is_body == null or _is_body):
+        _update_part_direction(shape_node, _direction_enum, true)
+    if move_direction != _direction_enum and (_is_body == null or not _is_body):
+        _update_part_direction(shape_bottom_node, _direction_enum, false)
 
 
 func move_and_se(_target_vector: Vector2, _show_target_line = false, _direction_enum = null):
@@ -600,55 +588,43 @@ func move():
 
 
 
-func move2(
-    _target_position, _check_arrive_length_squared, 
-
-
-):
+func move2(_target_position: Vector2, _check_arrive_length_squared):
     if knock_back_vector != Vector2.ZERO:
         return
 
-    target_origin_vector = _target_position - global_position
-    var _current_target_vector: = target_origin_vector
+    var _prev_pos := global_position
+    target_origin_vector = _target_position - _prev_pos
+    var _distance_squared := target_origin_vector.length_squared()
+    var _current_target_vector := target_origin_vector
+    var _cavalry := is_cavalry()
+    var _current_velocity := velocity
+    if _cavalry:
+        if _current_velocity == Vector2.ZERO:
+            _current_velocity = target_origin_vector.normalized()
 
-
-    if is_cavalry():
-        if velocity == Vector2.ZERO:
-            velocity = target_origin_vector.normalized()
-
-
-        var _angle_diff: = velocity.angle_to(target_origin_vector)
-
-        if target_origin_vector.length_squared() > 8100\
-or abs(_angle_diff) < 1.57\
-\
-or (
-                CommonUtils.is_not_null(attack_target)\
-and SoldierUtils.is_attack_target_each_other(attack_target, self)\
-and is_instance_valid(attack_target) and not attack_target.has_meta("is_wooden_wall")\
-and attack_target.is_cavalry()
-            ):
-            _angle_diff = clamp(_angle_diff, -1.0, 1.0)
+        var _angle_diff := _current_velocity.angle_to(target_origin_vector)
+        if _distance_squared > 8100 or absf(_angle_diff) < 1.57 or (
+            CommonUtils.is_not_null(attack_target)
+            and attack_target is BSSoldier
+            and not attack_target.has_meta("is_wooden_wall")
+            and SoldierUtils.is_attack_target_each_other(attack_target, self)
+            and attack_target.is_cavalry()
+        ):
+            _angle_diff = clampf(_angle_diff, -1.0, 1.0)
         else:
-            _angle_diff = clamp(_angle_diff, -BSSoldierConfig.CAVALRY_NEAR_TURN_MAX_RAD, BSSoldierConfig.CAVALRY_NEAR_TURN_MAX_RAD)
-
-
-
-
-        _current_target_vector = velocity.rotated(_angle_diff)
-
+            _angle_diff = clampf(_angle_diff, -BSSoldierConfig.CAVALRY_NEAR_TURN_MAX_RAD, BSSoldierConfig.CAVALRY_NEAR_TURN_MAX_RAD)
+        _current_target_vector = _current_velocity.rotated(_angle_diff)
 
     _ray_rotation = _current_target_vector.angle()
 
 
     var _target_velocity: Vector2 = _ray_direction.rotated(_ray_rotation).normalized() * get_move_speed()
 
-    if is_cavalry():
-        velocity = velocity.move_toward(_target_velocity, BSSoldierConfig.WALK_ACCELERATION)
+    if _cavalry:
+        velocity = _current_velocity.move_toward(_target_velocity, BSSoldierConfig.WALK_ACCELERATION)
     else:
         velocity = _target_velocity
 
-    var _prev_pos: Vector2 = global_position
     _move_and_slide_physics()
 
     # MOD: 守卫范围限制 - 远程兵不允许离开守卫区域，回退到原位避免堆在边界
@@ -672,11 +648,7 @@ and attack_target.is_cavalry()
 
 
 
-    if target_origin_vector.length_squared() < _check_arrive_length_squared:
-
-        return true
-
-    return false
+    return _distance_squared < _check_arrive_length_squared
 
 
 func inertial_move(_acceleration) -> bool:
@@ -2776,8 +2748,8 @@ func search_enemy():
     else:
         return true
 
-func get_move_speed():
-    var _speed = bs_soldier_prop.move_speed
+func get_move_speed() -> float:
+    var _speed := bs_soldier_prop.move_speed
     # MOD: 眩晕后的速度减慢效果（眩晕期间不减速，因为眩晕本身已阻止移动）
     if post_stun_slow_counter > 0 and stun_counter <= 0:
         _speed = _speed * (1.0 - post_stun_slow_ratio)
@@ -3058,7 +3030,7 @@ func prepare_finish():
 
     _prepare_finish_reset_data()
 
-func is_cavalry():
+func is_cavalry() -> bool:
     return bs_soldier_prop.ic_type == BSSoldierConstants.IC_TYPE.CAVALRY
 
 func is_infantry():
@@ -4049,33 +4021,32 @@ func _handle_check_flee():
 
         return
 
-    if counter % 60 == 0:
-        if not SoldierUtils.is_living_by_soldier_node(self):
-            return
+    if not SoldierUtils.is_living_by_soldier_node(self):
+        return
 
-        if SoldierUtils.is_hero_or_leader2(self):
+    if SoldierUtils.is_hero_or_leader2(self):
 
-            return
+        return
 
-        # MOD: 恐惧系统 — 恐惧值达到血量1/2时强制逃跑 (原1/2.8, 削弱征伐骑士: 需叠更多恐惧才触发)
-        if mod_fear_value > 0 and bs_soldier_prop.hp_max > 0:
-            var _fear_threshold = float(bs_soldier_prop.hp_max) / 2.0
-            if mod_fear_value >= _fear_threshold:
-                if BSSoldierConstants.CANT_INTERRUPT_ACTION_STATUS_LIST.has(get_action_status()):
-                    return
-
-                want_flee = true
-                mod_fear_triggered_flee = true
-                change_status(BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.FLEE)
-                return
-
-        var _flee_prob: float = SoldierUtils.get_flee_prob(bs_group, bs_soldier_prop)
-        if CommonUtils.prob_true(_flee_prob):
-            want_flee = true
+    # MOD: 恐惧系统 — 恐惧值达到血量1/2时强制逃跑 (原1/2.8, 削弱征伐骑士: 需叠更多恐惧才触发)
+    if mod_fear_value > 0 and bs_soldier_prop.hp_max > 0:
+        var _fear_threshold = float(bs_soldier_prop.hp_max) / 2.0
+        if mod_fear_value >= _fear_threshold:
             if BSSoldierConstants.CANT_INTERRUPT_ACTION_STATUS_LIST.has(get_action_status()):
                 return
 
+            want_flee = true
+            mod_fear_triggered_flee = true
             change_status(BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.FLEE)
+            return
+
+    var _flee_prob: float = SoldierUtils.get_flee_prob(bs_group, bs_soldier_prop)
+    if CommonUtils.prob_true(_flee_prob):
+        want_flee = true
+        if BSSoldierConstants.CANT_INTERRUPT_ACTION_STATUS_LIST.has(get_action_status()):
+            return
+
+        change_status(BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.FLEE)
 
 
 var is_horse_collision_area_open = false
@@ -4092,44 +4063,30 @@ func _close_horse_collision_area_check():
 
     horse_collision_area_node_collision_node.set_deferred("disabled", true)
 
-func _update_part_direction(_node, _direction_enum, _field):
-    # 性能优化: 方向未变时的早退改走强类型直读——本函数随move2每物理帧被调
-    # 2次(身体+脚步), 大部队移动时self.get()字符串反射是高频开销;
-    # 直读与get()读的是同一变量, 判定语义完全一致(方向变化时仍走下方原逻辑)
-    if _field == "body_direction":
-        if body_direction == _direction_enum:
-            return
-    elif _field == "move_direction" and move_direction == _direction_enum:
-        return
+func _update_part_direction(_node: Node2D, _direction_enum, _is_body: bool):
     match _direction_enum:
         CommonConstants.DIRECTION_ENUM.RIGHT:
-            if self.get(_field) == CommonConstants.DIRECTION_ENUM.RIGHT:
-                return
-
-            _node.scale = Vector2(1, 1)
-            if _node == shape_node:
-                back_shape_node.scale = Vector2(1, 1)
-                if _field == "body_direction":
-                    main_weapon_node.show()
-                    bmain_weapon_node.hide()
-                    vice_weapon_node.position = origin_vice_weapon_node_position
-
-
-            self.set(_field, CommonConstants.DIRECTION_ENUM.RIGHT)
+            _node.scale = Vector2.ONE
+            if _is_body:
+                back_shape_node.scale = Vector2.ONE
+                main_weapon_node.show()
+                bmain_weapon_node.hide()
+                vice_weapon_node.position = origin_vice_weapon_node_position
         CommonConstants.DIRECTION_ENUM.LEFT:
-            if self.get(_field) == CommonConstants.DIRECTION_ENUM.LEFT:
-                return
-
             _node.scale = Vector2(-1, 1)
-            if _node == shape_node:
+            if _is_body:
                 back_shape_node.scale = Vector2(-1, 1)
-
-                if _field == "body_direction" and bs_soldier_prop.is_oh_weapon():
+                if bs_soldier_prop.is_oh_weapon():
                     main_weapon_node.hide()
                     bmain_weapon_node.show()
                     vice_weapon_node.position += Vector2(-4, 0)
+        _:
+            return
 
-            self.set(_field, CommonConstants.DIRECTION_ENUM.LEFT)
+    if _is_body:
+        body_direction = _direction_enum
+    else:
+        move_direction = _direction_enum
 
 func _effect_add_capture():
     _effect_add(
@@ -5226,7 +5183,6 @@ func _ray_create_list(_ray_max_length: int) -> void:
     var _pre_angle: float = PI / (_half_count + 1)
     var _center_point: = Vector2(_ray_max_length / 3.0, 0)
     var _radius_vector: = Vector2(_ray_max_length / 1.2, 0)
-    var _real_ray_count: int = _half_count * 2 + 1
     var _list: Array[Vector2] = []
     _list.append(Vector2(_ray_max_length, 0))
     for _index2 in range(_half_count):
@@ -5234,8 +5190,6 @@ func _ray_create_list(_ray_max_length: int) -> void:
         _list.append(_center_point + _radius_vector.rotated(_angle))
         _list.append(_center_point + _radius_vector.rotated(- _angle))
     _ray_vector_list = _list
-    _ray_danger_list.resize(_real_ray_count)
-    _ray_pending_danger_list.resize(_real_ray_count)
     _ray_query = PhysicsRayQueryParameters2D.new()
     _ray_query.collision_mask = RAY_DETECT_MASK
     _ray_query.collide_with_areas = false
@@ -5251,48 +5205,43 @@ func _ray_detect_tick() -> void:
         return
     # 与原 RayCast2D 时序对齐：原射线在「本帧所有士兵移动完」之后的物理步才更新，
     # 下一帧末才把结果写进方向。所以这里提前一帧在帧末查询，再在本帧末写入方向。
-    if CommonUtils.counter_is_true(_ray_counter + 1, 10):
-        call_deferred("_ray_do_query")
-    if CommonUtils.counter_is_true(_ray_counter, 10):
-        call_deferred("_ray_apply_direction")
+    var _phase := _ray_counter % 10
+    if _phase == 9:
+        call_deferred(&"_ray_do_query")
+    elif _phase == 0:
+        call_deferred(&"_ray_apply_direction")
 
 
 func _ray_do_query() -> void:
     if not _ray_launch or _ray_query == null or direct_space_state == null:
         return
     # 帧末消息队列刷新时执行：此刻本帧移动已完成，位置与朝向就是原 RayCast2D 物理步更新时的参数
-    var _origin: Vector2 = global_position
+    var _origin := global_position
+    _ray_query.from = _origin
+    var _danger_mask := 0
     for _index in _ray_vector_list.size():
-        _ray_query.from = _origin
         _ray_query.to = _origin + _ray_vector_list[_index].rotated(_ray_rotation)
-        var _hit: Dictionary = direct_space_state.intersect_ray(_ray_query)
-        _ray_pending_danger_list[_index] = 0 if _hit.is_empty() else 1
+        if not direct_space_state.intersect_ray(_ray_query).is_empty():
+            _danger_mask |= 1 << _index
+    _ray_pending_danger_mask = _danger_mask
 
 
 func _ray_apply_direction() -> void:
-    _ray_danger_list = _ray_pending_danger_list.duplicate()
-    _ray_direction = _ray_get_origin_direction()
-
-
-func _ray_get_origin_direction() -> Vector2:
-    var _direction: Vector2 = Vector2.ZERO
     if not _ray_launch:
-        return Vector2(1, 0)
-    for _index in _ray_danger_list.size():
-        if _ray_danger_list[_index] == 0:
+        _ray_direction = Vector2.RIGHT
+        return
+
+    # 保留原来的累加顺序。纵向分量抵消时取第一条畅通射线，全部受阻时朝下。
+    var _direction := Vector2.ZERO
+    var _first_free := -1
+    for _index in _ray_vector_list.size():
+        if (_ray_pending_danger_mask & (1 << _index)) == 0:
+            if _first_free == -1:
+                _first_free = _index
             _direction += _ray_vector_list[_index]
     if _direction.y == 0:
-        _direction = _ray_get_alive_ray_vector().normalized()
-    else:
-        _direction = _direction.normalized()
-    return _direction
-
-
-func _ray_get_alive_ray_vector() -> Vector2:
-    var _index: int = _ray_danger_list.find(0)
-    if _index == -1:
-        return Vector2(0, 1)
-    return _ray_vector_list[_index]
+        _direction = Vector2.DOWN if _first_free == -1 else _ray_vector_list[_first_free]
+    _ray_direction = _direction.normalized()
 
 
 # ================= 火器弹道遮挡检测（按需创建）=================
