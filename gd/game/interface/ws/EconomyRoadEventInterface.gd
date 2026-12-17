@@ -1,14 +1,13 @@
-# 经营支柱 M4 行商 2.0（v2）：共享事件抉择卡 + 右上角紧凑商路状态条
+# 经营支柱 M4 行商 2.0（v3）：共享事件抉择卡 + 右上角「稍后处理」浮标
 #
-# 挂在 MWorldScene 的 CanvasLayer/InterfaceRoot 下（与原版二级界面同层，不被隐藏/遮挡）。
-# process_mode = PROCESS_MODE_ALWAYS；严格遵守 EconomyEventUtils.is_world_idle_for_event()，
-# 仅在持有 _owned_pause 且世界确实空闲时调用 mworld.stop()/run()，绝不破坏其他界面的暂停态。
+# 挂在 MWorldScene 的 CanvasLayer/InterfaceRoot 下，process_mode = PROCESS_MODE_ALWAYS。
+# 去掉常驻风声仪表条，平时零打扰；只在触发路遇且大地图空闲时弹出，选「稍后处理」后在右上角安全位
+# 显示紧凑浮标，严格用 EconomyEventUtils.is_world_idle_for_event() + mworld.stop()/run() 管暂停态。
 class_name EconomyRoadEventInterface
 extends Control
 
 signal event_resolved(_result: Dictionary)
 
-const COLOR_AMBER: Color = Color(0.92, 0.72, 0.30, 1.0)
 const COLOR_INK: Color = Color(0.14, 0.10, 0.08, 1.0)
 
 var _overlay: Control = null
@@ -25,16 +24,12 @@ var _result_box: VBoxContainer = null
 var _result_label: Label = null
 var _ok_btn: Button = null
 
-# 右上角安全槽位（在 MainMenuButton y=16..124 正下方，y=136..178，不压中间 Tip）
+# 右上角安全槽位（MainMenuButton y=16..124 正下方，y=136..176，不压中间 Tip）
 var _deferred_pill: Button = null
-var _hud_status_panel: PanelContainer = null
-var _hud_risk_label: Label = null
-var _hud_sub_label: Label = null
 
 var _owned_pause: bool = false
 var _showing_result: bool = false
 var _shown_event_id: String = ""
-var _hud_sync_accum: float = 0.0
 
 
 func _ready() -> void:
@@ -42,7 +37,7 @@ func _ready() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     mouse_filter = Control.MOUSE_FILTER_IGNORE
     _build_ui()
-    _sync_state(true)
+    _sync_state()
 
 
 static func _load_tex(_path: String) -> Texture2D:
@@ -51,54 +46,24 @@ static func _load_tex(_path: String) -> Texture2D:
     return null
 
 
-func _apply_top_right_slot(_ctrl: Control, _width: float, _height: float) -> void:
-    _ctrl.anchor_left = 1.0
-    _ctrl.anchor_right = 1.0
-    _ctrl.anchor_top = 0.0
-    _ctrl.anchor_bottom = 0.0
-    _ctrl.offset_right = -16.0
-    _ctrl.offset_left = -16.0 - _width
-    _ctrl.offset_top = 136.0
-    _ctrl.offset_bottom = 136.0 + _height
-
-
 func _build_ui() -> void:
-    # 1a. 「稍后处理」紧凑浮标（右上角安全位）
     _deferred_pill = Button.new()
     _deferred_pill.name = "DeferredRoadEventButton"
     _deferred_pill.text = EconomyTrade2Constants.BTN_OPEN_DEFERRED
-    _apply_top_right_slot(_deferred_pill, 196.0, 40.0)
+    _deferred_pill.anchor_left = 1.0
+    _deferred_pill.anchor_right = 1.0
+    _deferred_pill.anchor_top = 0.0
+    _deferred_pill.anchor_bottom = 0.0
+    _deferred_pill.offset_right = -16.0
+    _deferred_pill.offset_left = -212.0
+    _deferred_pill.offset_top = 136.0
+    _deferred_pill.offset_bottom = 176.0
     EconomyUiKit.apply_button_style(_deferred_pill)
     _deferred_pill.add_theme_font_size_override("font_size", 13)
     _deferred_pill.pressed.connect(_on_reopen_deferred_pressed)
     _deferred_pill.hide()
     add_child(_deferred_pill)
 
-    # 1b. 平时携货/有风声时的右上角微型指示条
-    _hud_status_panel = PanelContainer.new()
-    _hud_status_panel.name = "TradeHudStatusPanel"
-    _hud_status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    _hud_status_panel.add_theme_stylebox_override("panel", EconomyUiKit.slate_style(6.0))
-    _apply_top_right_slot(_hud_status_panel, 206.0, 38.0)
-    var _hhb: HBoxContainer = HBoxContainer.new()
-    _hhb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    _hhb.alignment = BoxContainer.ALIGNMENT_CENTER
-    _hhb.add_theme_constant_override("separation", 6)
-    _hud_status_panel.add_child(_hhb)
-    _hhb.add_child(EconomyUiKit.make_icon(_load_tex(EconomyTrade2Constants.ICON_RISK), Vector2(20, 20)))
-    _hud_risk_label = Label.new()
-    _hud_risk_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    _hud_risk_label.add_theme_font_size_override("font_size", 13)
-    _hhb.add_child(_hud_risk_label)
-    _hud_sub_label = Label.new()
-    _hud_sub_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    _hud_sub_label.add_theme_font_size_override("font_size", 12)
-    _hud_sub_label.add_theme_color_override("font_color", EconomyUiKit.COLOR_ACCENT)
-    _hhb.add_child(_hud_sub_label)
-    _hud_status_panel.hide()
-    add_child(_hud_status_panel)
-
-    # 2. 事件弹窗遮罩 + 主卡片
     _overlay = Control.new()
     _overlay.name = "RoadEventOverlay"
     _overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -124,7 +89,6 @@ func _build_ui() -> void:
     _vb.add_theme_constant_override("separation", 9)
     _panel.add_child(_vb)
 
-    # 像素横幅（双场景自动切换：官道 / 石关驿站）
     var _banner_frame: PanelContainer = PanelContainer.new()
     var _bfb: StyleBoxFlat = StyleBoxFlat.new()
     _bfb.bg_color = COLOR_INK
@@ -142,7 +106,6 @@ func _build_ui() -> void:
     _banner_rect.texture = _load_tex(EconomyTrade2Constants.ROAD_EVENT_BANNER_PATH)
     _banner_frame.add_child(_banner_rect)
 
-    # 分类标签 + 标题
     var _cat_box: HBoxContainer = HBoxContainer.new()
     _cat_box.alignment = BoxContainer.ALIGNMENT_CENTER
     _vb.add_child(_cat_box)
@@ -185,12 +148,10 @@ func _build_ui() -> void:
     _desc_label.add_theme_color_override("font_color", EconomyUiKit.COLOR_TEXT)
     _desc_card.add_child(_desc_label)
 
-    # 选项区
     _choice_box = VBoxContainer.new()
     _choice_box.add_theme_constant_override("separation", 8)
     _vb.add_child(_choice_box)
 
-    # 底部栏：队列计数 + 稍后处理
     var _footer: HBoxContainer = HBoxContainer.new()
     _vb.add_child(_footer)
 
@@ -207,7 +168,6 @@ func _build_ui() -> void:
     _defer_btn.pressed.connect(_on_defer_pressed)
     _footer.add_child(_defer_btn)
 
-    # 结果反馈区
     _result_box = VBoxContainer.new()
     _result_box.add_theme_constant_override("separation", 10)
     _result_box.hide()
@@ -230,20 +190,13 @@ func _build_ui() -> void:
 
 
 func _process(_delta: float) -> void:
-    _hud_sync_accum += _delta
-    var _refresh_hud: bool = _hud_sync_accum >= 0.35
-    if _refresh_hud:
-        _hud_sync_accum = 0.0
-    _sync_state(_refresh_hud)
+    _sync_state()
 
 
-func _sync_state(_refresh_hud: bool = false) -> void:
-    var _idle: bool = EconomyEventUtils.is_world_idle_for_event()
-    if not _idle:
+func _sync_state() -> void:
+    if not EconomyEventUtils.is_world_idle_for_event():
         _deferred_pill.hide()
-        _hud_status_panel.hide()
         if _overlay.visible:
-            # 另一界面/对话框接管了前台：静默收起并释放所有权，但不强行 unpause 以免干扰对方
             _overlay.hide()
             _showing_result = false
             _owned_pause = false
@@ -251,7 +204,6 @@ func _sync_state(_refresh_hud: bool = false) -> void:
 
     if _showing_result:
         _deferred_pill.hide()
-        _hud_status_panel.hide()
         return
 
     if not EconomyEventUtils.has_active_event():
@@ -259,44 +211,19 @@ func _sync_state(_refresh_hud: bool = false) -> void:
             _close_overlay()
         _deferred_pill.hide()
         _shown_event_id = ""
-        if _refresh_hud:
-            _update_hud_status()
         return
 
     var _active: Dictionary = EconomyEventUtils.get_active_event()
     if EconomyEventUtils.is_deferred():
         if _overlay.visible:
             _close_overlay()
-        _hud_status_panel.hide()
         _deferred_pill.show()
         return
 
     _deferred_pill.hide()
-    _hud_status_panel.hide()
     var _ev_id: String = str(_active.get("id", ""))
     if not _overlay.visible or _shown_event_id != _ev_id:
         open_event(_active)
-
-
-func _update_hud_status() -> void:
-    var _risk: int = EconomyTrade2Utils.get_risk()
-    var _streak: int = EconomyTrade2Utils.get_streak()
-    var _cargo: int = int(EconomyTrade2Utils.get_bag_trait_summary().get("cargo_count", 0))
-    if _risk <= 0 and _streak <= 0 and _cargo <= 0:
-        _hud_status_panel.hide()
-        return
-    _hud_risk_label.text = "风声 %d%%" % _risk
-    var _col: Color = EconomyUiKit.COLOR_GOOD
-    if _risk >= 90:
-        _col = EconomyUiKit.COLOR_BAD
-    elif _risk >= EconomyTrade2Constants.RISK_WARN_THRESHOLD:
-        _col = COLOR_AMBER
-    _hud_risk_label.add_theme_color_override("font_color", _col)
-    if _streak > 0:
-        _hud_sub_label.text = "· %d连赚" % _streak
-    else:
-        _hud_sub_label.text = "· 货 %d 件" % _cargo
-    _hud_status_panel.show()
 
 
 static func _badge_bg_for_status(_status: String) -> Color:
@@ -416,7 +343,6 @@ func open_event(_pending: Dictionary) -> void:
     _defer_btn.show()
     _result_box.hide()
     _deferred_pill.hide()
-    _hud_status_panel.hide()
     _overlay.show()
     _acquire_pause()
 
@@ -458,7 +384,7 @@ func _on_ok_pressed() -> void:
     _showing_result = false
     _shown_event_id = ""
     _close_overlay()
-    _sync_state(true)
+    _sync_state()
 
 
 func _acquire_pause() -> void:

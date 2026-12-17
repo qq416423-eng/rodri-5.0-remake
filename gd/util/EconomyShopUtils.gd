@@ -369,13 +369,16 @@ static func _is_market_known(_location_code: String) -> bool:
 
 
 # 租金按人口分三档：< 4000 小城，4000~9000 中城，> 9000 大城
+# 经营支柱 M4 v3: 按原版城镇关系档位乘以租金系数（默认关系 0 为 1.0，不变）
 static func get_rent_price(_location_code: String) -> int:
     var _population: int = _get_population(_location_code)
+    var _base: int = EconomyShopConstants.RENT_PRICE_HIGH
     if _population < EconomyShopConstants.RENT_POPULATION_MID:
-        return EconomyShopConstants.RENT_PRICE_LOW
-    if _population <= EconomyShopConstants.RENT_POPULATION_HIGH:
-        return EconomyShopConstants.RENT_PRICE_MID
-    return EconomyShopConstants.RENT_PRICE_HIGH
+        _base = EconomyShopConstants.RENT_PRICE_LOW
+    elif _population <= EconomyShopConstants.RENT_POPULATION_HIGH:
+        _base = EconomyShopConstants.RENT_PRICE_MID
+    var _mult: float = EconomyTrade2Utils.get_shop_rent_multiplier(_location_code)
+    return int(round(float(_base) * _mult))
 
 
 static func get_clerk_wage(_level: int) -> int:

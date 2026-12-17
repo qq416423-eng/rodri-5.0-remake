@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c8p5j4xtcy3vu"
-path="res://.godot/imported/icon_check.png-1bbefabc35bcb9c39cc9cc2f1a76962d.ctex"
+uid="uid://e8755nb1id35"
+path="res://.godot/imported/carriage_0002.png-98f551cc9ff7944697731d530105a548.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://resource/icon/economy/trade2/icon_check.png"
-dest_files=["res://.godot/imported/icon_check.png-1bbefabc35bcb9c39cc9cc2f1a76962d.ctex"]
+source_file="res://resource/bs/soldierPart/carriage/carriage_0002.png"
+dest_files=["res://.godot/imported/carriage_0002.png-98f551cc9ff7944697731d530105a548.ctex"]
 
 [params]
 

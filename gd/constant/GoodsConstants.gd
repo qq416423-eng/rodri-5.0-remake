@@ -385,6 +385,18 @@ static var EQUIPMENT_DETAIL_DICTIONARY = {
         "c_type": COMPUTE_TYPE_ENUM.NONE, 
         "s_priority": 10, 
     }, 
+    "rain_protect_remark": {
+        "name": "防雨油布棚：急雨路遇免花钱护货，易腐食物不额外流失保质期", 
+        "unit": "", 
+        "c_type": COMPUTE_TYPE_ENUM.NONE, 
+        "s_priority": 9, 
+    }, 
+    "heavy_freight_remark": {
+        "name": "双辕重架：超大载重专拉矿木重货，但行军移速较慢需配兵护航", 
+        "unit": "", 
+        "c_type": COMPUTE_TYPE_ENUM.NONE, 
+        "s_priority": 9, 
+    }, 
 
 
 
@@ -908,6 +920,8 @@ const WEAPON_SPECIAL_ATTR_LIST = [
 
     "horse_power_1", 
     "carrying_capacity_remark", 
+    "rain_protect_remark", 
+    "heavy_freight_remark", 
 
 
 

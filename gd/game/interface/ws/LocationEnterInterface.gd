@@ -24,10 +24,6 @@ var gift_button_node: CommonButton = null
 # === 经营支柱 第九轮: 货铺卡 → 独立的货铺界面（挂法照布告栏界面那套）===
 var shop_interface_node: EconomyShopInterface = null
 
-# === 经营支柱 M4 行商 2.0: 车队整备按钮与面板（有马市的城市显示，摆在布告栏按钮正上方，不与村庄匀粮冲突）===
-var caravan_button_node: CommonButton = null
-var caravan_interface_node: EconomyCaravanInterface = null
-
 # 信息按钮（布告栏 / 匀粮 / 行情 / 建造 / 城市信息面板）的淡入淡出 tween。
 # 只留一条：收起和恢复必须成对，两条 tween 同时改同一个 alpha 会互相打架（关货铺后按钮可能又变透明）
 var _info_tween: Tween = null
@@ -38,7 +34,6 @@ func _ready() -> void:
     _econ_setup_bounty_board()
     _econ_setup_gift_button()
     _econ_setup_shop_interface()
-    _econ_setup_caravan_interface()
 
 
 # 布告栏按钮和界面只建一次。按钮用项目已有的按钮场景，图标用已有的酒馆图标
@@ -91,8 +86,6 @@ func _econ_place_bounty_button() -> void:
 func _on_bounty_button_pressed() -> void:
     if bounty_board_interface_node == null or location_code == "":
         return
-    if caravan_interface_node != null:
-        caravan_interface_node.hide()
     bounty_board_interface_node.init(location_code)
     bounty_board_interface_node.show()
 
@@ -173,53 +166,6 @@ func _on_shop_interface_close_sign() -> void:
     _show_info()
 
 
-# 经营支柱 M4 行商 2.0: 车队整备按钮与面板（城市据点显示，与村庄匀粮按钮互斥同位，绝不重叠）
-func _econ_setup_caravan_interface() -> void:
-    if caravan_button_node == null:
-        var _button_scene = load("res://tscn/game/interface/button/MenuButtonM.tscn")
-        if _button_scene != null:
-            caravan_button_node = _button_scene.instantiate() as CommonButton
-            caravan_button_node.name = "CaravanManageButton"
-            caravan_button_node.icon = load("res://resource/icon/locationButtonIcon/horse_shop_icon.png")
-            caravan_button_node.content = EconomyTrade2Constants.BTN_CARAVAN
-            caravan_button_node.size = Vector2(88, 108)
-            $InfoRoot.add_child(caravan_button_node)
-            caravan_button_node.pressed.connect(_on_caravan_button_pressed)
-            caravan_button_node.hide()
-            _econ_place_caravan_button.call_deferred()
-            _econ_place_button_label(caravan_button_node)
-    if caravan_interface_node == null:
-        caravan_interface_node = EconomyCaravanInterface.new()
-        caravan_interface_node.name = "EconomyCaravanInterface"
-        caravan_interface_node.hide()
-        $FullScreenInterfaceRoot.add_child(caravan_interface_node)
-        caravan_interface_node.close_sign.connect(_on_caravan_interface_close_sign)
-
-
-func _econ_place_caravan_button() -> void:
-    if caravan_button_node == null or not caravan_button_node.is_inside_tree():
-        return
-    if bounty_button_node == null:
-        return
-    _econ_place_bounty_button()
-    caravan_button_node.position = bounty_button_node.position \
-        - Vector2(0.0, caravan_button_node.size.y + 38.0)
-
-
-func _on_caravan_button_pressed() -> void:
-    if caravan_interface_node == null or location_code == "":
-        return
-    if bounty_board_interface_node != null:
-        bounty_board_interface_node.hide()
-    if market_interface_node != null:
-        market_interface_node.hide()
-    caravan_interface_node.open(location_code)
-
-
-func _on_caravan_interface_close_sign() -> void:
-    pass
-
-
 # 经营支柱 M2: 行情按钮（文字从常量来）和行情面板
 func _econ_setup_market_button() -> void:
     CommonUtils.set_text(market_button_node.name_node, EconomyTextConstants.BTN_MARKET)
@@ -282,12 +228,6 @@ func init(_location_node: MWLocationBase):
     if gift_button_node != null:
         gift_button_node.visible = _location_node is MWLocationVillage
 
-    # 经营支柱 M4 行商 2.0: 车队整备按钮只在有马市的城市显示（与村庄匀粮互斥）
-    if caravan_button_node != null:
-        caravan_button_node.visible = EconomyTrade2Utils.has_horse_market(location_code)
-    if caravan_interface_node != null:
-        caravan_interface_node.hide()
-
 
     var _planform_path = LocationUtils.get_planform_node_path(_location_node.scene_file_path)
     var _node = CommonUtils.load(_planform_path)
@@ -316,10 +256,9 @@ func init(_location_node: MWLocationBase):
                 build_button_right_node.hide()
         _refresh_location_build_summary_list()
 
-    # 每次打开据点都重新摆一次布告栏按钮、匀粮按钮和车队按钮（布局可能因为窗口尺寸变了）
+    # 每次打开据点都重新摆一次布告栏按钮和匀粮按钮（布局可能因为窗口尺寸变了）
     _econ_place_bounty_button()
     _econ_place_gift_button()
-    _econ_place_caravan_button()
 func _refresh_location_build_summary_list() -> void :
     location_build_summary_list_node.init(location_code)
 
@@ -338,8 +277,6 @@ func chide():
     # 经营支柱 第九轮: 离开据点时货铺界面跟着收起，不留到下一个据点
     if shop_interface_node != null:
         shop_interface_node.hide()
-    if caravan_interface_node != null:
-        caravan_interface_node.hide()
 
 func show_button() -> void :
     if self.visible:
@@ -431,8 +368,6 @@ func _on_location_build_interface_close_page_sign() -> void :
 
 # 经营支柱 M2: 打开行情面板
 func _on_market_button_custom_pressed() -> void:
-    if caravan_interface_node != null:
-        caravan_interface_node.hide()
     market_interface_node.open(location_code)
 
 

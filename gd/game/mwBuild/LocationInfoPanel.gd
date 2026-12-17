@@ -166,16 +166,76 @@ func hide_emoji_tip() -> void :
     relation_emoji_node.hide_tip()
 
 
+# 经营支柱 M4 v3: 城镇商贸身份条（直接读原版城镇关系，无独立商誉）
+var merchant_rep_line_node: Label = null
+
+
+func _ensure_merchant_rep_line() -> Label:
+    if merchant_rep_line_node != null and is_instance_valid(merchant_rep_line_node):
+        return merchant_rep_line_node
+    var _lbl: Label = Label.new()
+    _lbl.name = "MerchantRepLine"
+    _lbl.layout_mode = 0
+    _lbl.offset_left = -2.0
+    _lbl.offset_top = 316.0
+    _lbl.offset_right = 294.0
+    _lbl.offset_bottom = 354.0
+    _lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _lbl.add_theme_font_size_override("font_size", 13)
+    var _sb: StyleBoxFlat = StyleBoxFlat.new()
+    _sb.bg_color = Color(0.0, 0.0, 0.0, 0.62)
+    _sb.set_corner_radius_all(4)
+    _sb.content_margin_left = 6.0
+    _sb.content_margin_right = 6.0
+    _sb.content_margin_top = 4.0
+    _sb.content_margin_bottom = 4.0
+    _lbl.add_theme_stylebox_override("normal", _sb)
+    $InfoRoot.add_child(_lbl)
+    merchant_rep_line_node = _lbl
+    return _lbl
+
+
+func _refresh_merchant_rep_line(_location_code: String) -> void :
+    var _lbl: Label = _ensure_merchant_rep_line()
+    if LocationUtils.get_location_type(_location_code) != LocationConstants.LOCATION_TYPE_ENUM.CITY \
+            or not EconomyPriceUtils.has_grocery(_location_code):
+        _lbl.hide()
+        return
+
+    var _rel: int = EconomyTrade2Utils.get_city_relation(_location_code)
+    var _tier: Dictionary = EconomyTrade2Utils.get_city_rep_tier_info(_location_code)
+    var _tier_id: int = int(_tier.get("tier", EconomyTrade2Constants.REP_TIER_STRANGER))
+    var _name: String = str(_tier.get("name", "陌生人"))
+    var _perk: String = str(_tier.get("benefit", ""))
+    _lbl.text = "行商[%s·关系%d] %s" % [_name, _rel, _perk]
+    var _col: Color = Color(0.88, 0.85, 0.78, 1.0)
+    match _tier_id:
+        EconomyTrade2Constants.REP_TIER_HOSTILE:
+            _col = Color(0.95, 0.50, 0.44, 1.0)
+        EconomyTrade2Constants.REP_TIER_REGULAR:
+            _col = Color(0.62, 0.90, 0.62, 1.0)
+        EconomyTrade2Constants.REP_TIER_VIP:
+            _col = Color(0.98, 0.86, 0.45, 1.0)
+    _lbl.add_theme_color_override("font_color", _col)
+    var _top: float = specialty_line_node.offset_bottom + 4.0 if specialty_line_node.visible else 262.0
+    _lbl.offset_top = _top
+    _lbl.offset_bottom = _top + 38.0
+    _lbl.show()
+
+
 # 经营支柱 M2: 本地特产（便宜）一行。只有有杂货铺的据点才显示。
 func _refresh_specialty_line(_location_code: String) -> void :
     if not EconomyPriceUtils.has_grocery(_location_code):
         specialty_line_node.hide()
+        _refresh_merchant_rep_line(_location_code)
         return
 
     specialty_line_node.show()
     var _uid_list: Array = EconomyPriceUtils.get_local_specialty_uid_list(_location_code)
     if _uid_list.is_empty():
         CommonUtils.set_text(specialty_line_node, EconomyTextConstants.LOCATION_SPECIALTY_NONE)
+        _refresh_merchant_rep_line(_location_code)
         return
 
     # 名字最多列 4 个，后面写「等 N 种」
@@ -189,3 +249,4 @@ func _refresh_specialty_line(_location_code: String) -> void :
         specialty_line_node,
         StringUtils.replace(EconomyTextConstants.LOCATION_SPECIALTY_LINE, [_names, _uid_list.size()])
     )
+    _refresh_merchant_rep_line(_location_code)

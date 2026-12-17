@@ -213,17 +213,33 @@ static func get_consign_preview() -> Dictionary:
     }
 
 
+# 经营支柱 M4 v3: 目的城寄售抽成率按原版城镇关系档位浮动（默认关系 0 为 0.30，与 CUT_RATIO 一致）
+static func get_cut_ratio(_location_code: String) -> float:
+    return EconomyTrade2Utils.get_consign_cut_ratio(_location_code)
+
+
 # 对话选项上的字：孩子点之前就知道要交什么、去哪儿、等多久、被抽多少
 static func get_option_text() -> String:
     var _preview: Dictionary = get_consign_preview()
     if not bool(_preview.get("ok", false)):
         return ""
-    return StringUtils.replace(EconomyTextConstants.CONSIGN_DETAIL, [
+    var _loc: String = str(_preview["location_code"])
+    var _cut_ratio: float = get_cut_ratio(_loc)
+    if is_equal_approx(_cut_ratio, CUT_RATIO):
+        return StringUtils.replace(EconomyTextConstants.CONSIGN_DETAIL, [
+            int(_preview["count"]),
+            str(_preview["commodity_name"]),
+            str(_preview["location_name"]),
+            int(_preview["days"]),
+        ])
+    var _pct: int = int(round(_cut_ratio * 100.0))
+    return "捎 %d 件%s，到%s约 %d 天，抽 %d%%" % [
         int(_preview["count"]),
         str(_preview["commodity_name"]),
         str(_preview["location_name"]),
         int(_preview["days"]),
-    ])
+        _pct,
+    ]
 
 
 # 选项显示条件：不能托就不显示这条
@@ -367,7 +383,8 @@ static func _settle(_record: Dictionary) -> bool:
     # 这批货真的进该城货架，下次别人卖同样的货就被压价（不写就等于绕过原版压价规则）
     _add_to_shelf(_city_data, _commodity_uid, _count)
 
-    var _cut: int = int(floor(float(_gross) * CUT_RATIO))
+    var _cut_ratio: float = get_cut_ratio(_location_code)
+    var _cut: int = int(floor(float(_gross) * _cut_ratio))
     var _gain: int = maxi(_gross - _cut, 0)
     _record["cut"] = _cut
 

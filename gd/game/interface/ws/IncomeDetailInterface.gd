@@ -422,6 +422,7 @@ func _add_wage_warning_row() -> void :
     var _warning: Dictionary = EconomyUtils.get_wage_warning(_facility_estimate)
 
     var _node: = Label.new()
+    _node.name = "WageWarningRow"
     _node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     v_box_container_node.add_child(_node)
 
@@ -443,6 +444,38 @@ func _add_wage_warning_row() -> void :
                     EconomyTextConstants.ALERT_OK_LINE,
                     [_warning["days_left"], _money_text, _expected_text]
                 )
+
+    var _m6_line: String = _format_unit_cost_compare_line()
+    if StringUtils.is_not_empty(_m6_line):
+        _node.text += "\n" + _m6_line
+
+
+# ------------------------------------------------------------------ M6 单兵成本与收支对比
+
+func _format_unit_cost_compare_line() -> String :
+    var _u: Dictionary = EconomyTrade2Utils.get_team_unit_cost_summary()
+    var _cnt: int = int(_u.get("soldier_count", 0))
+    var _temp_cnt: int = int(_u.get("temp_soldier_count", 0))
+    var _total_cost: int = int(_u.get("total_cycle_cost", 0))
+    var _avg: int = int(_u.get("avg_per_soldier", 0))
+    var _temp_rent: int = int(_u.get("temp_rent", 0))
+    var _daily: int = int(_u.get("daily_breakeven", 0))
+
+    if _cnt <= 0 and _temp_cnt <= 0:
+        return "养兵成本：当前无随行士兵（无周期军饷负担）"
+
+    var _op_net: int = int(_current.get("net_profit", 0))
+    var _temp_part: String = (" + 临时兵 %d 人(%s 德里/期)" % [_temp_cnt, RollingNumberLabel.format_amount(_temp_rent)]) if _temp_cnt > 0 else ""
+    var _compare: String = "本期经营净收益已覆盖养兵开销" if _op_net >= _total_cost else "本期经营净收益暂未跑赢养兵开销"
+    return "养兵成本（每 %d 天）：正式兵 %d 人均 %s 德里%s · 合计 %s 德里（日均保本 %s 德里）｜%s" % [
+        TeamConfig.WAGES_INTERVAL_DAYS,
+        _cnt,
+        RollingNumberLabel.format_amount(_avg),
+        _temp_part,
+        RollingNumberLabel.format_amount(_total_cost),
+        RollingNumberLabel.format_amount(_daily),
+        _compare,
+    ]
 
 
 # ------------------------------------------------------------------ 领地税收明细

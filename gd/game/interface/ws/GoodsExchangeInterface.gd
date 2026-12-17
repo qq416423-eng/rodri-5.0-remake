@@ -31,6 +31,9 @@ class_name GoodsExchangeInterface
 @onready var hero_info_root_node: Control = $HeroInfoRoot
 @onready var other_node: Control = $Other
 
+# 经营支柱 M4 v3: 实时负重/超载提示条（直接按原版 TeamInfo 载重公式算左栏预览，不新建独立面板）
+var _trade2_load_bar_node: Label = null
+
 
 @export var right_goods_title: String = ""
 
@@ -107,23 +110,89 @@ func _custom_ready() -> void :
     market_interface_node.close_sign.connect(_on_market_interface_close_sign)
     market_interface_node.price_modifier_changed.connect(_on_market_interface_price_modifier_changed)
 
+    # 经营支柱 M4 v3: 在人物信息底板与金额条之间放一行紧凑的负重/超载提示
+    _setup_trade2_load_bar()
+
     # 经营支柱 第九轮: 货铺界面从这里搬到据点界面（地点卡「货铺」→ EconomyShopInterface），
     # 杂货铺界面不再挂货铺按钮和货铺面板
 
 
+func _setup_trade2_load_bar() -> void :
+    if _trade2_load_bar_node != null and is_instance_valid(_trade2_load_bar_node):
+        return
+    var _lbl: Label = Label.new()
+    _lbl.name = "Trade2LoadBar"
+    _lbl.layout_mode = 0
+    _lbl.offset_left = 24.0
+    _lbl.offset_top = 496.0
+    _lbl.offset_right = 400.0
+    _lbl.offset_bottom = 556.0
+    _lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    _lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _lbl.add_theme_font_size_override("font_size", 14)
+    var _sb: StyleBoxFlat = StyleBoxFlat.new()
+    _sb.bg_color = Color(0.11, 0.09, 0.07, 0.80)
+    _sb.border_color = Color(0.55, 0.45, 0.30, 0.75)
+    _sb.set_border_width_all(1)
+    _sb.set_corner_radius_all(4)
+    _sb.content_margin_left = 8.0
+    _sb.content_margin_right = 8.0
+    _sb.content_margin_top = 4.0
+    _sb.content_margin_bottom = 4.0
+    _lbl.add_theme_stylebox_override("normal", _sb)
+    _lbl.hide()
+    hero_info_root_node.add_child(_lbl)
+    _trade2_load_bar_node = _lbl
 
 
+func _refresh_trade2_load_bar() -> void :
+    if _trade2_load_bar_node == null or not is_instance_valid(_trade2_load_bar_node):
+        return
+    if goods_exchange_type_enum != CommonConstants.GOODS_EXCHANGE_TYPE.LOCATION \
+            and goods_exchange_type_enum != CommonConstants.GOODS_EXCHANGE_TYPE.MY_ITEMS:
+        _trade2_load_bar_node.hide()
+        return
 
+    var _weight: float = 0.0
+    var _cap: int = 0
+    var _list = left_goods_list_interface_node.json if left_goods_list_interface_node != null else []
+    if _list is Array:
+        for _entry in _list:
+            if not (_entry is Dictionary):
+                continue
+            var _item = _entry.get("item", {})
+            if not (_item is Dictionary):
+                continue
+            var _uid: String = str(_item.get("uid", ""))
+            var _cnt: int = int(_entry.get("count", 0))
+            if StringUtils.is_empty(_uid) or _cnt <= 0:
+                continue
+            var _def = GoodsUtils.get_json_by_uid(_uid)
+            if not (_def is Dictionary):
+                continue
+            var _stype = WeaponTypeConstants.get_stype(_uid)
+            if _stype == WeaponTypeConstants.STYPE_ENUM.HORSE or _stype == WeaponTypeConstants.STYPE_ENUM.CARRIAGE:
+                if CommonUtils.get_value(_item, "quality", WeaponTypeConstants.EQUIPMENT_QUALITY_ENUM.COMMON) \
+                        < WeaponTypeConstants.EQUIPMENT_QUALITY_ENUM.COMMON:
+                    continue
+                if _def.has("carrying_capacity"):
+                    _cap += int(_def.carrying_capacity) * _cnt
+            else:
+                _weight += float(_def.get("weight", 0.0)) * float(_cnt)
 
-
-
-
-
-
-
-
-
-
+    var _w_int: int = int(round(_weight))
+    if _cap <= 0 and _w_int > 0:
+        _trade2_load_bar_node.text = "负重 %d / 0 · 徒步减速（马市可购驮驴/货车）" % [_w_int]
+        _trade2_load_bar_node.add_theme_color_override("font_color", Color(0.95, 0.65, 0.35, 1.0))
+    elif _cap > 0 and _weight > float(_cap):
+        _trade2_load_bar_node.text = "负重 %d / %d · 超载减速！（建议减货或去马市添车）" % [_w_int, _cap]
+        _trade2_load_bar_node.add_theme_color_override("font_color", Color(0.96, 0.44, 0.38, 1.0))
+    else:
+        _trade2_load_bar_node.text = "车马载重 %d / %d（未超载）" % [_w_int, _cap]
+        _trade2_load_bar_node.add_theme_color_override("font_color", Color(0.76, 0.90, 0.72, 1.0))
+    _trade2_load_bar_node.show()
 
 
 func init_base(
@@ -153,6 +222,8 @@ func init_base(
 
     if is_need_compute_price:
         right_goods_list_interface_node.update_is_show_money(true)
+
+    _refresh_trade2_load_bar()
 
 
 func init_location_shop(_location_code: String, _location_type_enum: String):
@@ -342,6 +413,7 @@ func _all_area_cancel_forbid():
 
 
 func _maybe_compute_price_and_update_node():
+    _refresh_trade2_load_bar()
     if not is_need_compute_price:
         return
 
@@ -385,8 +457,6 @@ func _save() -> bool:
     var _intel_purchase: Dictionary = {}
     # 经营支柱 3a: 交易前的背包件数（货 uid -> 件数），用来算这次卖掉了多少件
     var _bag_before: Dictionary = _get_bag_count_dic()
-    var _trade2_buy_cost: int = 0
-    var _trade2_sell_income: int = 0
 
     match goods_exchange_type_enum:
         CommonConstants.GOODS_EXCHANGE_TYPE.LOCATION:
@@ -405,8 +475,6 @@ func _save() -> bool:
             EconomyTripUtils.on_trade_saved(
                 current_location_code, _trip_buy_cost, _trip_sell_income, _money_before
             )
-            _trade2_buy_cost = _trip_buy_cost
-            _trade2_sell_income = _trip_sell_income
 
             # 经营支柱 3a: 记下这次从货架买进来的货和实付的钱（只读，不改价、不改界面）
             _intel_purchase = _get_shelf_purchase()
@@ -442,13 +510,6 @@ func _save() -> bool:
     WSData.save_my_goods(_left_goods_json_list)
     # 经营支柱 3a: 卖掉的货离开背包，买入均价只算货架买来的那些件
     _record_intel_leave(_bag_before, _left_goods_json_list, _intel_purchase)
-    # 经营支柱 M4 行商 2.0: 仅杂货铺计入商誉上限、货舱快照与风口卖出清单（武器/护甲/马市不计）
-    if goods_exchange_type_enum == CommonConstants.GOODS_EXCHANGE_TYPE.LOCATION \
-            and location_type_enum == LocationConstants.CITY_LOCATION_TYPE_ENUM.GROCERY:
-        EconomyTrade2Utils.on_grocery_trade_saved(
-            current_location_code, _trade2_buy_cost, _trade2_sell_income,
-            _bag_before, _left_goods_json_list, _intel_purchase
-        )
 
     match goods_exchange_type_enum:
         CommonConstants.GOODS_EXCHANGE_TYPE.LOCATION:
@@ -469,6 +530,7 @@ func _save() -> bool:
 
     change_money = 0
     expected_change_money = 0
+    _refresh_trade2_load_bar()
     return true
 
 

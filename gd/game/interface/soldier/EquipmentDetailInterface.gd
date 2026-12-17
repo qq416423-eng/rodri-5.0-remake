@@ -79,9 +79,14 @@ func init(_json, _left_price_ratio: = 1.0):
     else:
         special_content_node.hide()
 
-    if StringUtils.is_not_empty(_content_json.remark):
+    var _remark_text: String = str(_content_json.remark)
+    var _trait_remark: String = EconomyTrade2Utils.get_goods_trait_remark(str(_json.get("uid", "")))
+    if StringUtils.is_not_empty(_trait_remark):
+        _remark_text = (_remark_text + "\n" + _trait_remark) if StringUtils.is_not_empty(_remark_text) else _trait_remark
+
+    if StringUtils.is_not_empty(_remark_text):
         remark_node.show()
-        CommonUtils.set_text(remark_node, _content_json.remark)
+        CommonUtils.set_text(remark_node, _remark_text)
     else:
         remark_node.hide()
 

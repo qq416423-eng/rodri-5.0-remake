@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cy5flqe41mv4r"
-path="res://.godot/imported/mod_iron_wheels.png-1aa8f0f5cccf1e8750c39e8103fba3e2.ctex"
+uid="uid://4gibc03rcbtx"
+path="res://.godot/imported/carriage_0003.png-bcd64dbb6659ba1ad79940b7fba86750.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://resource/icon/economy/trade2/mod_iron_wheels.png"
-dest_files=["res://.godot/imported/mod_iron_wheels.png-1aa8f0f5cccf1e8750c39e8103fba3e2.ctex"]
+source_file="res://resource/bs/soldierPart/carriage/carriage_0003.png"
+dest_files=["res://.godot/imported/carriage_0003.png-bcd64dbb6659ba1ad79940b7fba86750.ctex"]
 
 [params]
 

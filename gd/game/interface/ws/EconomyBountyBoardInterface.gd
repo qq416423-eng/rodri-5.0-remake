@@ -595,10 +595,12 @@ func _build_order_card(_order: Dictionary, _is_active: bool) -> Control:
         _vbox.add_child(_abandon_button)
         return _vbox.get_parent().get_parent()
 
-    var _block: String = EconomyOrderUtils.get_accept_block_reason(_order)
+    var _block: String = EconomyOrderUtils.get_accept_block_reason(_order, location_code)
     var _button_text: String = EconomyOrderTextConstants.BTN_ACCEPT
     if _block == "license":
         _button_text = EconomyOrderTextConstants.BTN_NEED_LICENSE
+    elif _block == "relation":
+        _button_text = "城内关系差"
     elif _block == "money":
         _button_text = EconomyOrderTextConstants.BTN_NEED_MONEY
     elif _block == "full":

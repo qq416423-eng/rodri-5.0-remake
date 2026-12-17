@@ -321,6 +321,8 @@ func handle_country_change_to_peace(
 
 
     BattleUtils.handle_country_change_to_peace_abort_active_lord_combat(_origin_country_code, _target_country_code)
+    # 经营支柱 M4 v3: 两国议和撤除战时高价，转入战后重建紧缺行情
+    EconomyTrade2Utils.on_country_peace_reached(_origin_country_code, _target_country_code)
 
 func handle_country_change_to_war(_origin_country_code: String, _target_country_code: String) -> void :
     # MOD修复：相同国家不能对自己宣战
@@ -352,6 +354,8 @@ func handle_country_change_to_war(_origin_country_code: String, _target_country_
 
 
     GlobalMessageInterface.add_country_war_message(_origin_country_code, _target_country_code)
+    # 经营支柱 M4 v3: 两国宣战触发前线城市战时物资紧缺行情（直接写入原版价格修正表）
+    EconomyTrade2Utils.on_country_war_started(_origin_country_code, _target_country_code)
 
 func _refresh_country_frontline_data() -> void :
     # MOD修复：先清空所有国家的前线和邻国数据，再重新计算

@@ -6554,11 +6554,17 @@ static func _econ_intel_save_tip(_tip: Dictionary, _kind: String, _fee: int) -> 
         var _here: String = GlobalTempData.get_current_location_code()
         var _mult: float = EconomyTrade2Utils.get_intel_fee_multiplier(_here)
         if _mult < 1.0:
-            _net_fee = int(round(float(_fee) * _mult))
+            _net_fee = maxi(1, int(round(float(_fee) * _mult)))
             var _discount: int = _fee - _net_fee
             if _discount > 0:
                 WSData.update_money(_discount, false)
                 GlobalMessageInterface.add_message(MessageConstants.MESSAGE_ENUM.TRADE2_INTEL_DISCOUNT, [_discount])
+        elif _mult > 1.0:
+            var _target_fee: int = int(round(float(_fee) * _mult))
+            var _extra: int = mini(maxi(_target_fee - _fee, 0), WSData.get_player_money())
+            if _extra > 0 and WSData.update_money(-_extra, false):
+                _net_fee = _fee + _extra
+                GlobalMessageInterface.add_message(MessageConstants.MESSAGE_ENUM.TRADE2_INTEL_SURCHARGE, [_extra])
 
     EconomyIntelUtils.add_intel({
         "kind": _kind,
@@ -6756,12 +6762,9 @@ static func _econ_intel_ask_fee_text(_kind: String) -> String:
     var _fee: int = randi_range(EconomyIntelConstants.PAID_FEE_MIN, EconomyIntelConstants.PAID_FEE_MAX)
     var _near_city: String = EconomyTrade2Utils.find_nearest_city_code()
     var _mult: float = EconomyTrade2Utils.get_intel_fee_multiplier(_near_city)
-    var _vip_free: bool = false
-    if _mult < 1.0:
-        _fee = int(round(float(_fee) * _mult))
-        _vip_free = (_fee == 0)
+    if not is_equal_approx(_mult, 1.0):
+        _fee = maxi(1, int(round(float(_fee) * _mult)))
     _state["fee"] = _fee
-    _state["vip_free"] = _vip_free
     _econ_intel_ask_map()[_econ_intel_ask_team_uid()] = _state
     if WSData.get_player_money() < _fee:
         return EconomyIntelConstants.MSG_ASK_NO_MONEY.format([_fee])
@@ -6778,9 +6781,6 @@ static func _econ_intel_ask_pay(_kind: String) -> void:
         return
     var _fee: int = int(_state.get("fee", 0))
     if _fee <= 0:
-        if bool(_state.get("vip_free", false)):
-            _state["paid"] = true
-            _econ_intel_ask_map()[_econ_intel_ask_team_uid()] = _state
         return
     if WSData.get_player_money() < _fee:
         return

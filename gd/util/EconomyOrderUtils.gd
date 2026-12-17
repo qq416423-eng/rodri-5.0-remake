@@ -363,11 +363,16 @@ static func get_max_active_count() -> int:
     return int(EconomyOrderConstants.LICENSE_MAX_ACTIVE.get(get_license_tier(), 0))
 
 
-# 这张卡现在能不能接：返回空串表示能接，否则是不能接的原因（license / full / money）
-static func get_accept_block_reason(_order: Dictionary) -> String:
+# 这张卡现在能不能接：返回空串表示能接，否则是不能接的原因（license / relation / full / money）
+static func get_accept_block_reason(_order: Dictionary, _board_location_code: String = "") -> String:
     var _tier: String = str(_order.get(EconomyOrderConstants.FIELD_TIER, ""))
     if not is_tier_allowed(_tier):
         return "license"
+    if _tier == EconomyOrderConstants.TIER_MID or _tier == EconomyOrderConstants.TIER_URGENT:
+        var _loc: String = _board_location_code if not StringUtils.is_empty(_board_location_code) \
+            else str(_order.get(EconomyOrderConstants.FIELD_BOARD_LOCATION_CODE, ""))
+        if not StringUtils.is_empty(_loc) and not EconomyTrade2Utils.is_high_order_allowed(_loc):
+            return "relation"
     if get_active_order_count() >= get_max_active_count():
         return "full"
     if WSData.get_player_money() < int(_order.get(EconomyOrderConstants.FIELD_DEPOSIT, 0)):
@@ -402,7 +407,7 @@ static func accept_order(_board_location_code: String, _order_id: String) -> Dic
 static func _accept_order_dict(
     _board_location_code: String, _slot: Dictionary, _is_urgent: bool, _slot_index: int = -1
 ) -> Dictionary:
-    var _block: String = get_accept_block_reason(_slot)
+    var _block: String = get_accept_block_reason(_slot, _board_location_code)
     if _block != "":
         return {"ok": false, "reason": _block, "order": _slot}
 
@@ -448,7 +453,7 @@ static func _accept_order_dict(
     return {"ok": true, "reason": "", "order": _order}
 
 
-# 放弃订单：押金不退，追踪目标消失
+# 放弃订单：押金不退，追踪目标消失，扣原版城镇关系与声望
 static func abandon_order(_order_id: String) -> Dictionary:
     var _order: Dictionary = get_order_by_id(_order_id)
     if _order.is_empty():
@@ -460,6 +465,7 @@ static func abandon_order(_order_id: String) -> Dictionary:
     _drop_track(_order)
     get_stats()["failed"] = get_failed_count() + 1
     _prune_history()
+    EconomyTrade2Utils.on_order_failed(str(_order.get(EconomyOrderConstants.FIELD_DEST_LOCATION_CODE, "")))
 
     GlobalMessageInterface.add_message(MessageConstants.MESSAGE_ENUM.ORDER_ABANDONED, [
         int(_order.get(EconomyOrderConstants.FIELD_COUNT, 0)),
@@ -616,10 +622,9 @@ static func _complete_order(_order: Dictionary) -> void:
     )
     get_stats()["completed"] = get_completed_count() + 1
     _prune_history()
-    # 经营支柱 M4 行商 2.0: 完成订单增加目的城商誉（急单更多）
+    # 经营支柱 M4 v3: 完成订单增加目的城原版城镇关系（急单更多）
     EconomyTrade2Utils.on_order_completed(
         str(_order.get(EconomyOrderConstants.FIELD_DEST_LOCATION_CODE, "")),
-        _reward,
         str(_order.get(EconomyOrderConstants.FIELD_TIER, "")) == EconomyOrderConstants.TIER_URGENT
     )
 
@@ -646,7 +651,7 @@ static func on_player_enter_location(_location_code: String) -> void:
 
 # ------------------------------------------------------------------ 挂点：每天
 
-# 每天调用一次（EconomyTrackUtils.on_day_pass 开头）：过了期限还没交差的订单作废，押金不退
+# 每天调用一次（EconomyTrackUtils.on_day_pass 开头）：过了期限还没交差的订单作废，押金不退，扣城镇关系与声望
 static func on_day_pass() -> void:
     var _today: int = get_today()
     var _failed: int = 0
@@ -662,6 +667,7 @@ static func on_day_pass() -> void:
         _order[EconomyOrderConstants.FIELD_STATUS] = EconomyOrderConstants.STATUS_FAILED
         _drop_track(_order)
         _failed += 1
+        EconomyTrade2Utils.on_order_failed(str(_order.get(EconomyOrderConstants.FIELD_DEST_LOCATION_CODE, "")))
 
         GlobalMessageInterface.add_message(MessageConstants.MESSAGE_ENUM.ORDER_EXPIRED, [
             _to_int(_order.get(EconomyOrderConstants.FIELD_COUNT), 0),
