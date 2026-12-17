@@ -123,5 +123,45 @@ func _run() -> void:
     _ui._on_labor_delta(EconomyIndustryConstants.CHAIN_MINE, 1)
     _check(_ui._fx_layer.get_child_count() > 0, "Clicking + should spawn FloatingText visual feedback")
 
+
+    # 10. Overhauled ModMineInterface & ModLumberMillInterface smoke & signal tests
+    var _mine_ui: Control = Control.new()
+    _mine_ui.set_script(load("res://gd/game/mwBuild/specialBuild/ModMineInterface.gd"))
+    add_child(_mine_ui)
+    _mine_ui.show_interface()
+    var _mine_taken: Array = [0.0]
+    _mine_ui.connect("take_ore_confirm_sign", func(r): _mine_taken[0] = r)
+    _mine_ui.update_status({
+        "warnings": ["积水偏高，开采降效"],
+        "stats": [{"k": "深度", "v": "第2层", "c": "gold"}, {"k": "粮库", "v": "够8天", "c": "green"}],
+        "bars": [{"label": "本层矿量", "value": 3200.0, "max": 5000.0, "text": "3200/5000"}, {"label": "积水", "value": 68.0, "max": 100.0, "text": "68/100", "bad_high": true}],
+        "sliders": [{"label": "镇压值", "value": 12.0, "max": 15.0, "text": "12/15", "c": "yellow"}],
+        "chips": [{"text": "地下作业·不受天气", "c": "dim"}],
+        "ore_stock": {"iron": 42.5, "copper": 18.0, "silver": 3.2},
+        "detail": "测试详情",
+    })
+    _mine_ui._on_quick_pct(50)
+    _mine_ui._on_take_ore_pressed()
+    _check(is_equal_approx(float(_mine_taken[0]), 0.5), "ModMineInterface quick 50% + take emits 0.5")
+
+    var _lumb_ui: Control = Control.new()
+    _lumb_ui.set_script(load("res://gd/game/mwBuild/specialBuild/ModLumberMillInterface.gd"))
+    add_child(_lumb_ui)
+    _lumb_ui.show_interface()
+    var _wood_taken: Array = [0.0]
+    _lumb_ui.connect("take_wood_confirm_sign", func(r): _wood_taken[0] = r)
+    _lumb_ui.update_status({
+        "warnings": [],
+        "stats": [{"k": "工人", "v": "12人", "c": "white"}, {"k": "粮库", "v": "够11天", "c": "green"}],
+        "bars": [{"label": "工具耐久", "value": 28.0, "max": 100.0, "text": "28/100"}, {"label": "士气", "value": 78.0, "max": 100.0, "text": "78/100"}],
+        "sliders": [{"label": "防走失", "value": 92.0, "max": 100.0, "text": "92%"}],
+        "chips": [{"text": "晴天作业+10%", "c": "green"}],
+        "wood_stock": 85.4,
+        "detail": "伐木详情",
+    })
+    _lumb_ui._on_quick_pct(75)
+    _lumb_ui._on_take_wood_pressed()
+    _check(is_equal_approx(float(_wood_taken[0]), 0.75), "ModLumberMillInterface quick 75% + take emits 0.75")
+
     print("[EconIndustryTest] PASS=%d FAIL=%d" % [_pass, _fail])
     get_tree().quit(0 if _fail == 0 else 1)

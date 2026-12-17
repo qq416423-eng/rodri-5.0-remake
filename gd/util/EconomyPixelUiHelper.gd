@@ -1,0 +1,201 @@
+# 经营支柱原生像素 UI 精雕辅助库
+# 统一提供：16-bit 高光立体像素进度条、按钮按下回弹手感、飘字、高光闪动与原版音效
+class_name EconomyPixelUiHelper extends RefCounted
+
+const FLOAT_TEXT_SCENE: PackedScene = preload("res://tscn/game/interface/ws/FloatingText.tscn")
+const FONT_THEME: Theme = preload("res://tres/fontTheme/font_2.tres")
+const FRAME_RED_TEX: Texture2D = preload("res://resource/baseUI/message_red_frame.png")
+
+
+static func make_label(_text: String, _size: int = 16, _color: Color = EconomyUiKit.COLOR_TEXT, _shadow: bool = true) -> Label:
+    var _lbl: Label = Label.new()
+    _lbl.text = _text
+    _lbl.theme = FONT_THEME
+    _lbl.add_theme_font_size_override("font_size", _size)
+    _lbl.add_theme_color_override("font_color", _color)
+    if _shadow:
+        _lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.78))
+        _lbl.add_theme_constant_override("shadow_offset_x", 1)
+        _lbl.add_theme_constant_override("shadow_offset_y", 1)
+    return _lbl
+
+
+static func make_native_btn(_text: String, _min_size: Vector2 = Vector2(80, 40), _font_size: int = 16) -> Button:
+    var _btn: Button = Button.new()
+    _btn.text = _text
+    _btn.custom_minimum_size = _min_size
+    _btn.theme = FONT_THEME
+    _btn.add_theme_font_size_override("font_size", _font_size)
+    EconomyUiKit.apply_button_style(_btn)
+    wire_button_juice(_btn)
+    return _btn
+
+
+static func wire_button_juice(_btn: Button) -> void:
+    if _btn == null:
+        return
+    _btn.button_down.connect(func():
+        if not is_instance_valid(_btn) or _btn.disabled:
+            return
+        _btn.pivot_offset = _btn.size * 0.5
+        var _tw: Tween = _btn.create_tween()
+        _tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+        _tw.tween_property(_btn, "scale", Vector2(0.93, 0.93), 0.05)
+    )
+    _btn.button_up.connect(func():
+        if not is_instance_valid(_btn):
+            return
+        _btn.pivot_offset = _btn.size * 0.5
+        var _tw: Tween = _btn.create_tween()
+        _tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+        _tw.tween_property(_btn, "scale", Vector2(1.06, 1.06), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+        _tw.tween_property(_btn, "scale", Vector2.ONE, 0.11).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+    )
+
+
+static func play_sfx(_sfx_name: SoundConstants.SFX_NAME) -> void:
+    if GlobalSoundManager != null and GlobalSoundManager.has_method("play_sfx"):
+        GlobalSoundManager.play_sfx(_sfx_name)
+
+
+static func play_leather_close() -> void:
+    if GlobalSoundManager != null and GlobalSoundManager.has_method("play_leather_click_sfx"):
+        GlobalSoundManager.play_leather_click_sfx()
+
+
+static func punch(_ctrl: Control, _peak: float = 1.16, _dur: float = 0.18) -> void:
+    if _ctrl == null or not is_instance_valid(_ctrl):
+        return
+    _ctrl.pivot_offset = _ctrl.size * 0.5
+    var _tw: Tween = _ctrl.create_tween()
+    _tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+    _tw.tween_property(_ctrl, "scale", Vector2(_peak, _peak), _dur * 0.38).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+    _tw.tween_property(_ctrl, "scale", Vector2.ONE, _dur * 0.62).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+static func flash(_ctrl: Control, _col: Color) -> void:
+    if _ctrl == null or not is_instance_valid(_ctrl):
+        return
+    var _tw: Tween = _ctrl.create_tween()
+    _tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+    _tw.tween_property(_ctrl, "modulate", _col, 0.08)
+    _tw.tween_property(_ctrl, "modulate", Color.WHITE, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+static func pop_float(_fx_layer: Control, _anchor: Control, _text: String, _trend: int = 1, _offset: Vector2 = Vector2(0, -18)) -> void:
+    if _fx_layer == null or _anchor == null or not is_instance_valid(_anchor):
+        return
+    var _ft: FloatingText = FLOAT_TEXT_SCENE.instantiate() as FloatingText
+    if _ft == null:
+        return
+    var _rect: Rect2 = _anchor.get_global_rect()
+    var _pos: Vector2 = _rect.position + _rect.size * 0.5 + _offset
+    _ft.pop(_fx_layer, _pos, _text, _trend)
+
+
+static func red_frame_style(_margin: float = 8.0) -> StyleBoxTexture:
+    var _st: StyleBoxTexture = StyleBoxTexture.new()
+    _st.texture = FRAME_RED_TEX
+    _st.texture_margin_left = 24.0
+    _st.texture_margin_right = 24.0
+    _st.texture_margin_top = 8.0
+    _st.texture_margin_bottom = 10.0
+    _st.set_content_margin_all(_margin)
+    return _st
+
+
+# 16-bit 立体像素进度条（带顶部 3px 高光、底部 2px 暗棱、25/50/75% 刻度线）
+static func make_beveled_bar(_ratio: float, _fill_color: Color, _height: float = 16.0) -> Dictionary:
+    var _wrap: PanelContainer = PanelContainer.new()
+    _wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _wrap.custom_minimum_size = Vector2(0, _height)
+    var _bg: StyleBoxFlat = StyleBoxFlat.new()
+    _bg.bg_color = Color(0.08, 0.07, 0.06, 1.0)
+    _bg.border_width_left = 2
+    _bg.border_width_top = 2
+    _bg.border_width_right = 2
+    _bg.border_width_bottom = 2
+    _bg.border_color = Color(0.28, 0.24, 0.19, 1.0)
+    _wrap.add_theme_stylebox_override("panel", _bg)
+
+    var _track: Control = Control.new()
+    _track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _track.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    _track.clip_contents = true
+    _wrap.add_child(_track)
+
+    var _fill: ColorRect = ColorRect.new()
+    _fill.anchor_left = 0.0
+    _fill.anchor_top = 0.0
+    _fill.anchor_bottom = 1.0
+    _fill.anchor_right = clampf(_ratio, 0.0, 1.0)
+    _fill.color = _fill_color
+    _track.add_child(_fill)
+
+    # 顶部 3px 像素高光带
+    var _hi: ColorRect = ColorRect.new()
+    _hi.anchor_left = 0.0
+    _hi.anchor_right = 1.0
+    _hi.anchor_top = 0.0
+    _hi.anchor_bottom = 0.0
+    _hi.offset_bottom = 3.0
+    _hi.color = Color(1.0, 1.0, 1.0, 0.28)
+    _hi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _fill.add_child(_hi)
+
+    # 底部 2px 像素暗棱
+    var _sh: ColorRect = ColorRect.new()
+    _sh.anchor_left = 0.0
+    _sh.anchor_right = 1.0
+    _sh.anchor_top = 1.0
+    _sh.anchor_bottom = 1.0
+    _sh.offset_top = -2.0
+    _sh.color = Color(0.0, 0.0, 0.0, 0.34)
+    _sh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _fill.add_child(_sh)
+
+    # 25% / 50% / 75% 像素刻度线
+    for _t in [0.25, 0.50, 0.75]:
+        var _tick: ColorRect = ColorRect.new()
+        _tick.anchor_left = _t
+        _tick.anchor_right = _t
+        _tick.anchor_top = 0.0
+        _tick.anchor_bottom = 1.0
+        _tick.offset_left = -1.0
+        _tick.offset_right = 0.0
+        _tick.color = Color(0.0, 0.0, 0.0, 0.26)
+        _tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        _track.add_child(_tick)
+
+    return {"wrap": _wrap, "fill": _fill}
+
+
+static func color_by_name(_name: String) -> Color:
+    match _name:
+        "green":
+            return EconomyUiKit.COLOR_GOOD
+        "yellow", "gold":
+            return EconomyUiKit.COLOR_ACCENT
+        "red":
+            return EconomyUiKit.COLOR_BAD
+        "blue":
+            return Color(0.45, 0.74, 0.96, 1.0)
+        "dim":
+            return EconomyUiKit.COLOR_DIM
+        _:
+            return EconomyUiKit.COLOR_TEXT
+
+
+static func bar_color(_ratio: float, _bad_high: bool) -> Color:
+    var _r: float = clampf(_ratio, 0.0, 1.0)
+    if _bad_high:
+        if _r >= 0.70:
+            return EconomyUiKit.COLOR_BAD
+        if _r >= 0.40:
+            return EconomyUiKit.COLOR_ACCENT
+        return EconomyUiKit.COLOR_GOOD
+    if _r <= 0.25:
+        return EconomyUiKit.COLOR_BAD
+    if _r <= 0.55:
+        return EconomyUiKit.COLOR_ACCENT
+    return EconomyUiKit.COLOR_GOOD

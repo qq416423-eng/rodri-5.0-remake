@@ -89,6 +89,7 @@ func _make_native_btn(_text: String, _min_size: Vector2, _font_size: int = 16) -
         _btn.theme = _font_theme
     _btn.add_theme_font_size_override("font_size", _font_size)
     EconomyUiKit.apply_button_style(_btn)
+    EconomyPixelUiHelper.wire_button_juice(_btn)
     return _btn
 
 
@@ -368,31 +369,9 @@ func _build_chain_card(_cid: String) -> Control:
     _prog_row.add_theme_constant_override("separation", 8)
     _mid.add_child(_prog_row)
 
-    var _prog_wrap: PanelContainer = PanelContainer.new()
-    _prog_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    _prog_wrap.custom_minimum_size = Vector2(0, 16)
-    var _pbg: StyleBoxFlat = StyleBoxFlat.new()
-    _pbg.bg_color = Color(0.10, 0.09, 0.08, 1.0)
-    _pbg.border_width_left = 2
-    _pbg.border_width_top = 2
-    _pbg.border_width_right = 2
-    _pbg.border_width_bottom = 2
-    _pbg.border_color = Color(0.32, 0.27, 0.21, 1.0)
-    _prog_wrap.add_theme_stylebox_override("panel", _pbg)
-    _prog_row.add_child(_prog_wrap)
-
-    var _prog_track: Control = Control.new()
-    _prog_track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    _prog_track.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    _prog_wrap.add_child(_prog_track)
-
-    var _prog_fill: ColorRect = ColorRect.new()
-    _prog_fill.anchor_left = 0.0
-    _prog_fill.anchor_top = 0.0
-    _prog_fill.anchor_bottom = 1.0
-    _prog_fill.anchor_right = 0.0
-    _prog_fill.color = EconomyUiKit.COLOR_GOOD
-    _prog_track.add_child(_prog_fill)
+    var _bar_dict: Dictionary = EconomyPixelUiHelper.make_beveled_bar(0.0, EconomyUiKit.COLOR_GOOD, 18.0)
+    _prog_row.add_child(_bar_dict["wrap"])
+    var _prog_fill: ColorRect = _bar_dict["fill"]
 
     var _pct_lbl: Label = _make_label("0%", 14, EconomyUiKit.COLOR_DIM)
     _pct_lbl.custom_minimum_size = Vector2(42, 0)
@@ -640,6 +619,7 @@ func _refresh_ui(_animate: bool = true) -> void:
 
     _collect_btn.text = "收背包(%d)" % _yard_used if _yard_used > 0 else "收背包"
     _collect_btn.disabled = (_yard_used <= 0)
+    _collect_btn.modulate = Color(1.14, 1.04, 0.78, 1.0) if _yard_used > 0 else Color(0.84, 0.82, 0.80, 1.0)
     _to_wh_btn.disabled = (_yard_used <= 0 or not bool(_wh["has_warehouse"]) or int(_wh["free"]) <= 0)
     _last_preview = _p
 
