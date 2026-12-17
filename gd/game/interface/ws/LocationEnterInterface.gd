@@ -24,6 +24,10 @@ var gift_button_node: CommonButton = null
 # === 经营支柱 第九轮: 货铺卡 → 独立的货铺界面（挂法照布告栏界面那套）===
 var shop_interface_node: EconomyShopInterface = null
 
+# === 经营支柱 M11: 领地基础产业与劳动力调度入口（仅玩家自己的领地显示）===
+var industry_button_node: CommonButton = null
+var industry_interface_node: EconomyIndustryInterface = null
+
 # 信息按钮（布告栏 / 匀粮 / 行情 / 建造 / 城市信息面板）的淡入淡出 tween。
 # 只留一条：收起和恢复必须成对，两条 tween 同时改同一个 alpha 会互相打架（关货铺后按钮可能又变透明）
 var _info_tween: Tween = null
@@ -34,6 +38,7 @@ func _ready() -> void:
     _econ_setup_bounty_board()
     _econ_setup_gift_button()
     _econ_setup_shop_interface()
+    _econ_setup_industry_interface()
 
 
 # 布告栏按钮和界面只建一次。按钮用项目已有的按钮场景，图标用已有的酒馆图标
@@ -217,6 +222,10 @@ func init(_location_node: MWLocationBase):
     build_button_node.hide()
     if build_button_right_node != null:
         build_button_right_node.hide()
+    if industry_button_node != null:
+        industry_button_node.hide()
+    if industry_interface_node != null:
+        industry_interface_node.hide()
     location_code = _location_node.get_location_code()
 
     # 经营支柱 M2: 有杂货铺的据点才显示行情按钮
@@ -247,6 +256,9 @@ func init(_location_node: MWLocationBase):
     location_build_summary_list_node.hide()
     if LocationUtils.check_belongs_to_player(location_code):
         build_button_node.show()
+        if industry_button_node != null and EconomyIndustryUtils.is_player_fief(location_code):
+            industry_button_node.show()
+            _econ_place_industry_button()
         # MOD: 监狱建造按钮只在村庄显示
         if build_button_right_node != null:
             var _loc_type: String = LocationUtils.get_location_type(location_code)
@@ -277,6 +289,8 @@ func chide():
     # 经营支柱 第九轮: 离开据点时货铺界面跟着收起，不留到下一个据点
     if shop_interface_node != null:
         shop_interface_node.hide()
+    if industry_interface_node != null:
+        industry_interface_node.hide()
 
 func show_button() -> void :
     if self.visible:
@@ -372,4 +386,51 @@ func _on_market_button_custom_pressed() -> void:
 
 
 func _on_market_interface_close_sign() -> void:
+    pass
+
+
+# === 经营支柱 M11: 领地产业调度按钮与全屏界面（纯代码挂接，不改原版 .tscn）===
+func _econ_setup_industry_interface() -> void:
+    if industry_button_node == null:
+        var _button_scene = load("res://tscn/game/interface/button/MenuButtonM.tscn")
+        if _button_scene != null:
+            industry_button_node = _button_scene.instantiate() as CommonButton
+            industry_button_node.name = "EconomyIndustryButton"
+            industry_button_node.icon = load(EconomyIndustryConstants.UI_BTN_ICON_INDUSTRY)
+            industry_button_node.content = "产业"
+            industry_button_node.size = Vector2(88, 108)
+            $InfoRoot.add_child(industry_button_node)
+            industry_button_node.pressed.connect(_on_industry_button_pressed)
+            industry_button_node.hide()
+            _econ_place_button_label(industry_button_node)
+            _econ_place_industry_button.call_deferred()
+    if industry_interface_node == null:
+        industry_interface_node = EconomyIndustryInterface.new()
+        industry_interface_node.name = "EconomyIndustryInterface"
+        industry_interface_node.hide()
+        $FullScreenInterfaceRoot.add_child(industry_interface_node)
+        industry_interface_node.close_sign.connect(_on_industry_close_sign)
+
+
+func _econ_place_industry_button() -> void:
+    if industry_button_node == null or not industry_button_node.is_inside_tree():
+        return
+    if build_button_node == null or not build_button_node.is_inside_tree():
+        return
+    var _info_root: Control = $InfoRoot
+    var _rect: Rect2 = build_button_node.get_global_rect()
+    var _target: Vector2 = Vector2(_rect.position.x + _rect.size.x + 14.0, _rect.position.y)
+    industry_button_node.position = _info_root.get_global_transform().affine_inverse() * _target
+
+
+func _on_industry_button_pressed() -> void:
+    if industry_interface_node == null or location_code == "":
+        return
+    if not EconomyIndustryUtils.is_player_fief(location_code):
+        return
+    industry_interface_node.init(location_code)
+    industry_interface_node.show()
+
+
+func _on_industry_close_sign() -> void:
     pass

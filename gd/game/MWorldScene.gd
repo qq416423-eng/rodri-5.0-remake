@@ -4789,6 +4789,8 @@ func _on_mw_clock_and_day_light_controller_to_day_sign() -> void :
     # 经营支柱 第五轮: 货铺每日结算（卖货、进货、掌柜工钱），放在寄售结算之前
     EconomyShopUtils.on_day_pass()
     EconomyConsignUtils.on_day_pass()
+    # 经营支柱 M11: 玩家领地基础产业每日结算（维护费计入当期账本，产出优先自动入原版仓库）
+    EconomyIndustryUtils.on_day_pass()
     EconomyUtils.on_day_pass(_mod_facility_wage_estimate)
 
     # 经营支柱 M3 前置: 追踪目标过期检查（过了到期日还在进行中的标成已过期）
