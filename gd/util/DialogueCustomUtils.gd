@@ -6548,6 +6548,18 @@ static func _econ_intel_save_tip(_tip: Dictionary, _kind: String, _fee: int) -> 
     if StringUtils.is_empty(_location_code):
         return
 
+    var _source: String = str(_tip.get("source", EconomyIntelUtils.SOURCE_TAVERN))
+    var _net_fee: int = _fee
+    if _fee > 0 and _source == EconomyIntelUtils.SOURCE_TAVERN:
+        var _here: String = GlobalTempData.get_current_location_code()
+        var _mult: float = EconomyTrade2Utils.get_intel_fee_multiplier(_here)
+        if _mult < 1.0:
+            _net_fee = int(round(float(_fee) * _mult))
+            var _discount: int = _fee - _net_fee
+            if _discount > 0:
+                WSData.update_money(_discount, false)
+                GlobalMessageInterface.add_message(MessageConstants.MESSAGE_ENUM.TRADE2_INTEL_DISCOUNT, [_discount])
+
     EconomyIntelUtils.add_intel({
         "kind": _kind,
         "location_code": _location_code,
@@ -6555,11 +6567,12 @@ static func _econ_intel_save_tip(_tip: Dictionary, _kind: String, _fee: int) -> 
         "price": int(_tip.get("price", 0)),
         "hint": str(_tip.get("hint", "")),
         "day": int(WSData.system_counter),
-        "source": str(_tip.get("source", EconomyIntelUtils.SOURCE_TAVERN)),
-        "fee": _fee,
+        "source": _source,
+        "fee": _net_fee,
     })
     EconomyIntelUtils.mark_market_known(_location_code)
-    EconomyUtils.record_spend(_fee, EconomyConstants.CATEGORY_OTHER_SPEND)
+    if _net_fee > 0:
+        EconomyUtils.record_spend(_net_fee, EconomyConstants.CATEGORY_OTHER_SPEND)
 
 
 # ------------------------------------------------------------------ 第四轮：每队当天锁定一条说法
@@ -6741,7 +6754,14 @@ static func _econ_intel_ask_fee_text(_kind: String) -> String:
     if bool(_state.get("paid", false)):
         return EconomyIntelConstants.MSG_ASK_ALREADY_PAID
     var _fee: int = randi_range(EconomyIntelConstants.PAID_FEE_MIN, EconomyIntelConstants.PAID_FEE_MAX)
+    var _near_city: String = EconomyTrade2Utils.find_nearest_city_code()
+    var _mult: float = EconomyTrade2Utils.get_intel_fee_multiplier(_near_city)
+    var _vip_free: bool = false
+    if _mult < 1.0:
+        _fee = int(round(float(_fee) * _mult))
+        _vip_free = (_fee == 0)
     _state["fee"] = _fee
+    _state["vip_free"] = _vip_free
     _econ_intel_ask_map()[_econ_intel_ask_team_uid()] = _state
     if WSData.get_player_money() < _fee:
         return EconomyIntelConstants.MSG_ASK_NO_MONEY.format([_fee])
@@ -6758,6 +6778,9 @@ static func _econ_intel_ask_pay(_kind: String) -> void:
         return
     var _fee: int = int(_state.get("fee", 0))
     if _fee <= 0:
+        if bool(_state.get("vip_free", false)):
+            _state["paid"] = true
+            _econ_intel_ask_map()[_econ_intel_ask_team_uid()] = _state
         return
     if WSData.get_player_money() < _fee:
         return

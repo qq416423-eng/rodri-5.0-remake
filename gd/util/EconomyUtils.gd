@@ -82,10 +82,10 @@ static func _close_period(_data: Dictionary, _new_index: int) -> void :
     # 差额兜底：实际现金变化 - 已记分类净额 = 其他收支
     var _other_net: int = (_end_money - _start_money) - (_income - _spend)
     if _other_net > 0:
-        _accum[EconomyConstants.CATEGORY_OTHER_INCOME] = _other_net
+        _accum[EconomyConstants.CATEGORY_OTHER_INCOME] = int(_accum.get(EconomyConstants.CATEGORY_OTHER_INCOME, 0)) + _other_net
         _income += _other_net
     elif _other_net < 0:
-        _accum[EconomyConstants.CATEGORY_OTHER_SPEND] = - _other_net
+        _accum[EconomyConstants.CATEGORY_OTHER_SPEND] = int(_accum.get(EconomyConstants.CATEGORY_OTHER_SPEND, 0)) + (- _other_net)
         _spend += - _other_net
 
     var _record: Dictionary = {

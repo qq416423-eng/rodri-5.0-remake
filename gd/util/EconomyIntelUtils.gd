@@ -150,6 +150,8 @@ static func on_player_enter_location(_location_code: String) -> void:
 
     # 经营支柱 M4: 到了订单的目的城就提醒一句（没接单时什么也不做）
     EconomyOrderUtils.on_player_enter_location(_location_code)
+    # 经营支柱 M4 行商 2.0: 进城冷却官道风声（每城每天仅 1 次）
+    EconomyTrade2Utils.on_player_enter_location(_location_code)
 
 # ------------------------------------------------------------------ 内部：数据读写
 

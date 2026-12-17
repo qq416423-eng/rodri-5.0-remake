@@ -385,6 +385,8 @@ func _save() -> bool:
     var _intel_purchase: Dictionary = {}
     # 经营支柱 3a: 交易前的背包件数（货 uid -> 件数），用来算这次卖掉了多少件
     var _bag_before: Dictionary = _get_bag_count_dic()
+    var _trade2_buy_cost: int = 0
+    var _trade2_sell_income: int = 0
 
     match goods_exchange_type_enum:
         CommonConstants.GOODS_EXCHANGE_TYPE.LOCATION:
@@ -403,10 +405,8 @@ func _save() -> bool:
             EconomyTripUtils.on_trade_saved(
                 current_location_code, _trip_buy_cost, _trip_sell_income, _money_before
             )
-            # 经营支柱 M4: 累积本城商誉并在熟客/贵宾档发放成交返点（不改原版货架标价）
-            EconomyTrade2Utils.on_trade_saved(
-                current_location_code, _trip_buy_cost, _trip_sell_income
-            )
+            _trade2_buy_cost = _trip_buy_cost
+            _trade2_sell_income = _trip_sell_income
 
             # 经营支柱 3a: 记下这次从货架买进来的货和实付的钱（只读，不改价、不改界面）
             _intel_purchase = _get_shelf_purchase()
@@ -442,6 +442,13 @@ func _save() -> bool:
     WSData.save_my_goods(_left_goods_json_list)
     # 经营支柱 3a: 卖掉的货离开背包，买入均价只算货架买来的那些件
     _record_intel_leave(_bag_before, _left_goods_json_list, _intel_purchase)
+    # 经营支柱 M4 行商 2.0: 仅杂货铺计入商誉上限、货舱快照与风口卖出清单（武器/护甲/马市不计）
+    if goods_exchange_type_enum == CommonConstants.GOODS_EXCHANGE_TYPE.LOCATION \
+            and location_type_enum == LocationConstants.CITY_LOCATION_TYPE_ENUM.GROCERY:
+        EconomyTrade2Utils.on_grocery_trade_saved(
+            current_location_code, _trade2_buy_cost, _trade2_sell_income,
+            _bag_before, _left_goods_json_list, _intel_purchase
+        )
 
     match goods_exchange_type_enum:
         CommonConstants.GOODS_EXCHANGE_TYPE.LOCATION:

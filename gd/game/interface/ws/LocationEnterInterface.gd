@@ -91,6 +91,8 @@ func _econ_place_bounty_button() -> void:
 func _on_bounty_button_pressed() -> void:
     if bounty_board_interface_node == null or location_code == "":
         return
+    if caravan_interface_node != null:
+        caravan_interface_node.hide()
     bounty_board_interface_node.init(location_code)
     bounty_board_interface_node.show()
 
@@ -207,6 +209,10 @@ func _econ_place_caravan_button() -> void:
 func _on_caravan_button_pressed() -> void:
     if caravan_interface_node == null or location_code == "":
         return
+    if bounty_board_interface_node != null:
+        bounty_board_interface_node.hide()
+    if market_interface_node != null:
+        market_interface_node.hide()
     caravan_interface_node.open(location_code)
 
 
@@ -425,6 +431,8 @@ func _on_location_build_interface_close_page_sign() -> void :
 
 # 经营支柱 M2: 打开行情面板
 func _on_market_button_custom_pressed() -> void:
+    if caravan_interface_node != null:
+        caravan_interface_node.hide()
     market_interface_node.open(location_code)
 
 

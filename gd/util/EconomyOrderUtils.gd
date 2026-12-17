@@ -616,6 +616,12 @@ static func _complete_order(_order: Dictionary) -> void:
     )
     get_stats()["completed"] = get_completed_count() + 1
     _prune_history()
+    # 经营支柱 M4 行商 2.0: 完成订单增加目的城商誉（急单更多）
+    EconomyTrade2Utils.on_order_completed(
+        str(_order.get(EconomyOrderConstants.FIELD_DEST_LOCATION_CODE, "")),
+        _reward,
+        str(_order.get(EconomyOrderConstants.FIELD_TIER, "")) == EconomyOrderConstants.TIER_URGENT
+    )
 
     GlobalSoundManager.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
     GlobalMessageInterface.add_message(MessageConstants.MESSAGE_ENUM.ORDER_COMPLETED, [_reward, _deposit])

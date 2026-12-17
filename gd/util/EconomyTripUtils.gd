@@ -118,6 +118,8 @@ static func settle_trip_if_needed(_location_code: String, _money_now: int) -> Di
         EconomyConstants.TRIP_SUMMARY_FIELD_SELL_LOCATION_NAME: str(
             _trip.get(EconomyConstants.TRIP_FIELD_SELL_LOCATION_NAME, "")
         ),
+        "buy_location_code": _buy_location,
+        "sell_location_code": _sell_location,
         EconomyConstants.TRIP_SUMMARY_FIELD_START_DAY: int(_trip.get(EconomyConstants.TRIP_FIELD_START_DAY, 0)),
         EconomyConstants.TRIP_SUMMARY_FIELD_END_DAY: _today,
     }
@@ -136,6 +138,8 @@ static func on_player_leave_location(_location_code: String) -> void:
     var _summary: Dictionary = settle_trip_if_needed(_location_code, WSData.get_player_money())
     if _summary.is_empty():
         return
+    # 经营支柱 M4 行商 2.0: 跨城盈利结算返点/连赚/配货词条/风口加成（在 _summary 落账后发，不污染利润口径）
+    EconomyTrade2Utils.on_trip_settled(_summary)
     pop_trip_feedback(_location_code, _summary)
 
 

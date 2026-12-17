@@ -2241,7 +2241,13 @@ func _econ_track_setup() -> void:
     if _econ_road_event_interface_node == null:
         _econ_road_event_interface_node = EconomyRoadEventInterface.new()
         _econ_road_event_interface_node.name = "EconomyRoadEventInterface"
-        module_root_node.add_child(_econ_road_event_interface_node)
+        var _iface_root: Node = get_node_or_null("CanvasLayer/InterfaceRoot")
+        if _iface_root == null and module_root_node != null and module_root_node.get_parent() != null:
+            _iface_root = module_root_node.get_parent().get_node_or_null("InterfaceRoot")
+        if _iface_root != null:
+            _iface_root.add_child(_econ_road_event_interface_node)
+        else:
+            module_root_node.add_child(_econ_road_event_interface_node)
 
 
 # MOD: 存档迁移后的强制存档回调, 确保清零结果与迁移标志被持久化到存档文件

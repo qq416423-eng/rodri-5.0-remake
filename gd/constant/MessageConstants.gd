@@ -713,6 +713,38 @@ const MESSAGE_ENUM = {
         "color": MESSAGE_COLOR_ENUM.IMPORTANT,
         "type": MESSAGE_TYPE_ENUM.WARN,
     },
+
+    # === M4 行商 2.0（v2）新增 ===
+    # {0}=额外加成金额 {1}=加成来源（如「熟客 / 3连赚 / 重装大宗」）
+    TRADE2_TRIP_BONUS = {
+        "content": "行商加成 +{0} 德里（{1}）",
+        "color": MESSAGE_COLOR_ENUM.SUCCESS,
+        "type": MESSAGE_TYPE_ENUM.SUCCESS,
+    },
+    # {0}=城名 {1}=新档位名（熟客 / 贵宾）
+    TRADE2_REP_TIER_UP = {
+        "content": "你在{0}的商誉升为「{1}」！",
+        "color": MESSAGE_COLOR_ENUM.IMPORTANT,
+        "type": MESSAGE_TYPE_ENUM.SUCCESS,
+    },
+    # {0}=城名 {1}=风口主题 {2}=热门货名列表
+    TRADE2_BOOM_NEW = {
+        "content": "商路风口：{0}正逢「{1}」，跨城卖出{2}额外 +20% 净利",
+        "color": MESSAGE_COLOR_ENUM.IMPORTANT,
+        "type": MESSAGE_TYPE_ENUM.COMMON,
+    },
+    # {0}=省下的情报费
+    TRADE2_INTEL_DISCOUNT = {
+        "content": "凭本城商誉优惠，退回情报费 {0} 德里",
+        "color": MESSAGE_COLOR_ENUM.SUCCESS,
+        "type": MESSAGE_TYPE_ENUM.SUCCESS,
+    },
+    # {0}=车队档位名 {1}=本周期扣除的维护费
+    TRADE2_UPKEEP = {
+        "content": "车队维护：{0}本周期保养花费 {1} 德里",
+        "color": MESSAGE_COLOR_ENUM.COMMON,
+        "type": MESSAGE_TYPE_ENUM.COMMON,
+    },
 }
 
 
