@@ -14,9 +14,11 @@ var _revision: int = -1
 var _day: int = -1
 var _marker_by_id: Dictionary = {}
 var _flag_node: EconomyCaravanFlag = null
+var _caravan_badge_node: EconomyCaravanBadge = null
 
 func _ready() -> void :
     _ensure_flag()
+    _ensure_caravan_badge()
 
 
 # 执照旗子只挂一面（读档重进、场景重建都复用）
@@ -26,6 +28,15 @@ func _ensure_flag() -> void :
     _flag_node = FLAG_SCENE.instantiate()
     _flag_node.name = "EconomyCaravanFlag"
     add_child(_flag_node)
+
+
+# M4 行商 2.0: 大地图车队外观跟随徽章（1~4 级可见驮驴/货车/双车/护卫车队）
+func _ensure_caravan_badge() -> void :
+    if _caravan_badge_node != null and is_instance_valid(_caravan_badge_node):
+        return
+    _caravan_badge_node = EconomyCaravanBadge.new()
+    _caravan_badge_node.name = "EconomyCaravanBadge"
+    add_child(_caravan_badge_node)
 func _process(_delta: float) -> void :
     var _revision_now: int = EconomyTrackUtils.get_revision()
     var _day_now: int = int(WSData.get_system_counter())
@@ -71,3 +82,8 @@ func get_marker(_id: String) -> EconomyTrackMarker:
 # 执照旗子（M4 第 5 步）：测试和实拍脚本用它量位置
 func get_flag() -> EconomyCaravanFlag:
     return _flag_node
+
+
+# 车队跟随徽章（M4 行商 2.0）：测试和实拍脚本用它量位置
+func get_caravan_badge() -> EconomyCaravanBadge:
+    return _caravan_badge_node

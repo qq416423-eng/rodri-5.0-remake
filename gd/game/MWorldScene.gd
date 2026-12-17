@@ -1858,6 +1858,7 @@ const MOD_JOIN_COUNTRY_CG_PATH: Dictionary = {
 var _econ_track_panel_node: Control = null
 var _econ_track_marker_root_node: Node2D = null
 var _econ_price_sign_root_node: Node2D = null
+var _econ_road_event_interface_node: EconomyRoadEventInterface = null
 
 const GAME_INFO_INTERFACE = preload("res://tscn/game/interface/ws/GameInfoInterface.tscn")
 const PLAYER_REL_INFO_INTERFACE = preload("res://tscn/game/interface/ws/PlayerRelInfoInterface.tscn")
@@ -2237,6 +2238,10 @@ func _econ_track_setup() -> void:
             _econ_price_sign_root_node = _sign_scene.instantiate()
             _econ_price_sign_root_node.name = "EconomyPriceSignRoot"
             add_child(_econ_price_sign_root_node)
+    if _econ_road_event_interface_node == null:
+        _econ_road_event_interface_node = EconomyRoadEventInterface.new()
+        _econ_road_event_interface_node.name = "EconomyRoadEventInterface"
+        module_root_node.add_child(_econ_road_event_interface_node)
 
 
 # MOD: 存档迁移后的强制存档回调, 确保清零结果与迁移标志被持久化到存档文件
@@ -4791,6 +4796,9 @@ func _on_mw_clock_and_day_light_controller_to_day_sign() -> void :
     EconomyHireUtils.on_day_pass()
 
     EconomyDispatchUtils.on_day_pass()
+
+    # 经营支柱 M4 行商 2.0: 城市商誉缓衰减 + 官道行商 8 小事件日检
+    EconomyTrade2Utils.on_day_pass()
 
 func _mod_teleport_chihiro_home_daily() -> void:
     var _current_day: int = int(WSData.system_counter)

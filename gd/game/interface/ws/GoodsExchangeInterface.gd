@@ -403,6 +403,10 @@ func _save() -> bool:
             EconomyTripUtils.on_trade_saved(
                 current_location_code, _trip_buy_cost, _trip_sell_income, _money_before
             )
+            # 经营支柱 M4: 累积本城商誉并在熟客/贵宾档发放成交返点（不改原版货架标价）
+            EconomyTrade2Utils.on_trade_saved(
+                current_location_code, _trip_buy_cost, _trip_sell_income
+            )
 
             # 经营支柱 3a: 记下这次从货架买进来的货和实付的钱（只读，不改价、不改界面）
             _intel_purchase = _get_shelf_purchase()

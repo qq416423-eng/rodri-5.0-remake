@@ -467,6 +467,14 @@ func _handle_inventory_data():
 
 
 
+    if is_player:
+        var _extra_caravan_cap: int = EconomyTrade2Utils.get_extra_carrying_capacity()
+        if _extra_caravan_cap > 0:
+            carrying_capacity_list.append({
+                "carrying_capacity": _extra_caravan_cap,
+                "speed_reduction": EconomyTrade2Utils.get_caravan_speed_reduction(),
+            })
+
     carrying_capacity = 0
     for _carrying_capacity_json: Dictionary in carrying_capacity_list:
         carrying_capacity += _carrying_capacity_json.carrying_capacity
