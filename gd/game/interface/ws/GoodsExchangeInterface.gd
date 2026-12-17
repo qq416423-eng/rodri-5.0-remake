@@ -31,8 +31,16 @@ class_name GoodsExchangeInterface
 @onready var hero_info_root_node: Control = $HeroInfoRoot
 @onready var other_node: Control = $Other
 
-# 经营支柱 M4 v3: 实时负重/超载提示条（直接按原版 TeamInfo 载重公式算左栏预览，不新建独立面板）
+# 经营支柱 M4 v3: 实时负重/超载提示条（复用原版 BIMessageDarkFrame 像素九宫格 + fusion-pixel 字体 + 载具像素图标）
+const _TRADE2_FRAME_NORMAL_PATH: String = "res://resource/baseUI/message_dark_frame.png"
+const _TRADE2_FRAME_OVERLOAD_PATH: String = "res://resource/baseUI/message_red_frame.png"
+const _TRADE2_FONT_THEME_PATH: String = "res://tres/fontTheme/font_2.tres"
+const _TRADE2_PACK_ICON_PATH: String = "res://resource/icon/economy/trade2/caravan_lv0_pack.png"
+var _trade2_load_root_node: Control = null
+var _trade2_load_bg_node: NinePatchRect = null
+var _trade2_load_icon_node: TextureRect = null
 var _trade2_load_bar_node: Label = null
+var _trade2_load_fill_node: ColorRect = null
 
 
 @export var right_goods_title: String = ""
@@ -120,31 +128,108 @@ func _custom_ready() -> void :
 func _setup_trade2_load_bar() -> void :
     if _trade2_load_bar_node != null and is_instance_valid(_trade2_load_bar_node):
         return
+    var _root: Control = Control.new()
+    _root.name = "Trade2LoadRoot"
+    _root.layout_mode = 0
+    _root.offset_left = 48.0
+    _root.offset_top = 508.0
+    _root.offset_right = 376.0
+    _root.offset_bottom = 562.0
+    _root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _root.hide()
+
+    # 复用原版 BIMessageDarkFrame 像素九宫格底框（与下方 EGMoneyInterface 样式统一）
+    var _bg: NinePatchRect = NinePatchRect.new()
+    _bg.name = "LoadFrame"
+    _bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _bg.texture = load(_TRADE2_FRAME_NORMAL_PATH)
+    _bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    _bg.patch_margin_left = 16
+    _bg.patch_margin_top = 10
+    _bg.patch_margin_right = 16
+    _bg.patch_margin_bottom = 12
+    _bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _root.add_child(_bg)
+
+    var _hbox: HBoxContainer = HBoxContainer.new()
+    _hbox.name = "LoadContent"
+    _hbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _hbox.offset_left = 14.0
+    _hbox.offset_top = 6.0
+    _hbox.offset_right = -14.0
+    _hbox.offset_bottom = -8.0
+    _hbox.add_theme_constant_override("separation", 10)
+    _hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _root.add_child(_hbox)
+
+    # 左侧真实载具像素图标（复用游戏马市/商队像素贴图）
+    var _icon: TextureRect = TextureRect.new()
+    _icon.name = "CarriageIcon"
+    _icon.custom_minimum_size = Vector2(36.0, 36.0)
+    _icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    _icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    _icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    _icon.texture = load(_TRADE2_PACK_ICON_PATH)
+    _icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _hbox.add_child(_icon)
+
+    var _vbox: VBoxContainer = VBoxContainer.new()
+    _vbox.name = "LoadInfoStack"
+    _vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+    _vbox.add_theme_constant_override("separation", 4)
+    _vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _hbox.add_child(_vbox)
+
+    # 原版 fusion-pixel 像素字体主题
     var _lbl: Label = Label.new()
     _lbl.name = "Trade2LoadBar"
-    _lbl.layout_mode = 0
-    _lbl.offset_left = 24.0
-    _lbl.offset_top = 496.0
-    _lbl.offset_right = 400.0
-    _lbl.offset_bottom = 556.0
-    _lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _lbl.theme = load(_TRADE2_FONT_THEME_PATH)
+    _lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
     _lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    _lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     _lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    _lbl.add_theme_font_size_override("font_size", 14)
-    var _sb: StyleBoxFlat = StyleBoxFlat.new()
-    _sb.bg_color = Color(0.11, 0.09, 0.07, 0.80)
-    _sb.border_color = Color(0.55, 0.45, 0.30, 0.75)
-    _sb.set_border_width_all(1)
-    _sb.set_corner_radius_all(4)
-    _sb.content_margin_left = 8.0
-    _sb.content_margin_right = 8.0
-    _sb.content_margin_top = 4.0
-    _sb.content_margin_bottom = 4.0
-    _lbl.add_theme_stylebox_override("normal", _sb)
-    _lbl.hide()
-    hero_info_root_node.add_child(_lbl)
+    _vbox.add_child(_lbl)
+
+    # 像素风直角载重进度槽（无圆角无模糊，与原版像素 UI 保持一致）
+    var _track_border: ColorRect = ColorRect.new()
+    _track_border.name = "LoadTrackBorder"
+    _track_border.custom_minimum_size = Vector2(0.0, 10.0)
+    _track_border.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _track_border.color = Color(0.14, 0.10, 0.07, 1.0)
+    _track_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _vbox.add_child(_track_border)
+
+    var _track_inner: ColorRect = ColorRect.new()
+    _track_inner.name = "LoadTrackInner"
+    _track_inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _track_inner.offset_left = 2.0
+    _track_inner.offset_top = 2.0
+    _track_inner.offset_right = -2.0
+    _track_inner.offset_bottom = -2.0
+    _track_inner.color = Color(0.24, 0.18, 0.13, 1.0)
+    _track_inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _track_border.add_child(_track_inner)
+
+    var _fill: ColorRect = ColorRect.new()
+    _fill.name = "LoadFill"
+    _fill.anchor_left = 0.0
+    _fill.anchor_top = 0.0
+    _fill.anchor_right = 0.0
+    _fill.anchor_bottom = 1.0
+    _fill.offset_left = 0.0
+    _fill.offset_top = 0.0
+    _fill.offset_right = 0.0
+    _fill.offset_bottom = 0.0
+    _fill.color = Color(0.45, 0.72, 0.36, 1.0)
+    _fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _track_inner.add_child(_fill)
+
+    hero_info_root_node.add_child(_root)
+    _trade2_load_root_node = _root
+    _trade2_load_bg_node = _bg
+    _trade2_load_icon_node = _icon
     _trade2_load_bar_node = _lbl
+    _trade2_load_fill_node = _fill
 
 
 func _refresh_trade2_load_bar() -> void :
@@ -152,11 +237,15 @@ func _refresh_trade2_load_bar() -> void :
         return
     if goods_exchange_type_enum != CommonConstants.GOODS_EXCHANGE_TYPE.LOCATION \
             and goods_exchange_type_enum != CommonConstants.GOODS_EXCHANGE_TYPE.MY_ITEMS:
+        if _trade2_load_root_node != null and is_instance_valid(_trade2_load_root_node):
+            _trade2_load_root_node.hide()
         _trade2_load_bar_node.hide()
         return
 
     var _weight: float = 0.0
     var _cap: int = 0
+    var _best_cap_single: int = -1
+    var _best_icon_path: String = _TRADE2_PACK_ICON_PATH
     var _list = left_goods_list_interface_node.json if left_goods_list_interface_node != null else []
     if _list is Array:
         for _entry in _list:
@@ -178,20 +267,50 @@ func _refresh_trade2_load_bar() -> void :
                         < WeaponTypeConstants.EQUIPMENT_QUALITY_ENUM.COMMON:
                     continue
                 if _def.has("carrying_capacity"):
-                    _cap += int(_def.carrying_capacity) * _cnt
+                    var _single_cap: int = int(_def.carrying_capacity)
+                    _cap += _single_cap * _cnt
+                    var _cover: String = str(_def.get("cover_path", ""))
+                    if _single_cap > _best_cap_single and StringUtils.is_not_empty(_cover):
+                        _best_cap_single = _single_cap
+                        _best_icon_path = _cover
             else:
                 _weight += float(_def.get("weight", 0.0)) * float(_cnt)
 
     var _w_int: int = int(round(_weight))
+    var _ratio: float = 0.0
+    var _is_overloaded: bool = false
     if _cap <= 0 and _w_int > 0:
-        _trade2_load_bar_node.text = "负重 %d / 0 · 徒步减速（马市可购驮驴/货车）" % [_w_int]
-        _trade2_load_bar_node.add_theme_color_override("font_color", Color(0.95, 0.65, 0.35, 1.0))
+        _is_overloaded = true
+        _ratio = 1.0
+        _trade2_load_bar_node.text = "负重 %d/0 · 徒步减速" % [_w_int]
+        _trade2_load_bar_node.add_theme_color_override("font_color", Color(1.0, 0.88, 0.58, 1.0))
     elif _cap > 0 and _weight > float(_cap):
-        _trade2_load_bar_node.text = "负重 %d / %d · 超载减速！（建议减货或去马市添车）" % [_w_int, _cap]
-        _trade2_load_bar_node.add_theme_color_override("font_color", Color(0.96, 0.44, 0.38, 1.0))
+        _is_overloaded = true
+        _ratio = 1.0
+        _trade2_load_bar_node.text = "载重 %d/%d · 超载减速" % [_w_int, _cap]
+        _trade2_load_bar_node.add_theme_color_override("font_color", Color(1.0, 0.92, 0.86, 1.0))
     else:
-        _trade2_load_bar_node.text = "车马载重 %d / %d（未超载）" % [_w_int, _cap]
-        _trade2_load_bar_node.add_theme_color_override("font_color", Color(0.76, 0.90, 0.72, 1.0))
+        _ratio = clampf(_weight / float(max(_cap, 1)), 0.0, 1.0) if _cap > 0 else 0.0
+        _trade2_load_bar_node.text = "载重 %d/%d · 未超载" % [_w_int, _cap]
+        _trade2_load_bar_node.add_theme_color_override("font_color", Color(0.96, 0.92, 0.82, 1.0))
+
+    if _trade2_load_bg_node != null and is_instance_valid(_trade2_load_bg_node):
+        _trade2_load_bg_node.texture = load(_TRADE2_FRAME_OVERLOAD_PATH if _is_overloaded else _TRADE2_FRAME_NORMAL_PATH)
+    if _trade2_load_icon_node != null and is_instance_valid(_trade2_load_icon_node):
+        var _tex = load(_best_icon_path)
+        if _tex != null:
+            _trade2_load_icon_node.texture = _tex
+    if _trade2_load_fill_node != null and is_instance_valid(_trade2_load_fill_node):
+        _trade2_load_fill_node.anchor_right = _ratio
+        if _is_overloaded:
+            _trade2_load_fill_node.color = Color(0.92, 0.34, 0.26, 1.0)
+        elif _ratio >= 0.85:
+            _trade2_load_fill_node.color = Color(0.88, 0.65, 0.24, 1.0)
+        else:
+            _trade2_load_fill_node.color = Color(0.45, 0.72, 0.36, 1.0)
+
+    if _trade2_load_root_node != null and is_instance_valid(_trade2_load_root_node):
+        _trade2_load_root_node.show()
     _trade2_load_bar_node.show()
 
 
