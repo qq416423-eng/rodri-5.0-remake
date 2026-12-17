@@ -1,15 +1,15 @@
 # 罗德里 5.0 重置版 · 战斗优化交接
 
-本页给接手工程的人或 AI 使用。读完第 1、2 节先运行一次菜单，再根据任务跳转。当前工作基于经营支柱版第十八轮。战斗已合入骑兵压测、索敌和本轮节点更新优化。原有经营玩法的设计与进度从 [经营交接入口](docs/交给下一个AI-先读这里.md) 继续读。两条线都要保留。
+本页给接手工程的人或 AI 使用。读完第 1、2 节先运行一次菜单，再根据任务跳转。当前工作基于经营支柱版第十八轮。战斗已合入骑兵压测、索敌和本轮节点更新优化。当前源码已从主菜单移除两个压测入口。原有经营玩法的设计与进度从 [经营交接入口](docs/交给下一个AI-先读这里.md) 继续读。两条线都要保留。
 
 ## 1. 拿到文件，识别版本
 
-**最省事的起点是解压 rodri-nodes-source.zip，使用第 2 节命令导入，再打开 Rodri/project.godot。** 同级 Checks 存放测试工具和数据，请留在工程外。完整源码已含全部修改，无需再覆盖小包。单独下载本页时，把它和源码一起交给下一个 AI 即可。
+**从 GitHub 发布页下载无压测入口的源码，按第 2 节导入 project.godot。** 旧的 rodri-nodes-source.zip 和本表里的旧 GD 包生成于移除入口前。旧包附带的 Checks 仍可用于战斗性能对比。
 
 |手里有什么|如何继续|
 |---|---|
 |小型交接包 rodri-nodes-handoff.zip 加原仓库|在原工程外单独解压，使用 Python 3.11 运行 `python3 restore_project.py "/原版工程路径"`。它读取旧资源和 changes.zip，校验后新建 Rodri。旧工程原样保留。已有本地修改时先保存，另行合并。|
-|本轮完整源码|使用 Rodri 目录。压缩包不带 Git 历史和导入缓存。Android 预设已去掉签名配置，默认使用独立压测包名并导出未签名包。|
+|无压测入口版 GD 包|先把当前 gd/ 备份到工程外，再把解压出的 gd/ 放到 project.godot 同一级。适用于本仓库同一个 5.0 工程。|
 |仓库 qq416423-eng/rodri-5.0-remake 的 cc58440|新建工作分支，解压 rodri-nodes-all.zip 到含 project.godot 的目录，共 10 个 GD。或在干净的 cc58440 上用 git apply 应用 rodri-nodes.patch，补丁只含运行脚本。|
 |上一版索敌源码 9139e13|只需 rodri-nodes-update.zip，共 3 个 GD。保留上版其余文件。|
 |别的分支、有本地修改的副本|先备份并用 git diff 比对，再按文件合入。不能按照同名文件直接判断版本。|
@@ -44,23 +44,23 @@ grep -E 'SCRIPT ERROR|^ERROR:' ../second-import.log || true
 "$GODOT" --headless --path . --fixed-fps 60 --quit-after 3900 res://tools/ProbeMenuTeam.tscn
 ```
 
-直接进 TestBattleScene 使用默认测试队伍，可能停在布阵。600 人要从主菜单点「压力测试」下的「五星骑兵 300 vs 300」，或用 Checks 里的脚本。点弓兵可做另一种负载对照。观察左上或右上 FPS、存活数和返回主菜单按钮，退回后再进一次。
+直接进 TestBattleScene 使用默认测试队伍，可能停在布阵。用旧交接包的 Checks/perf 脚本运行 600 人骑兵压测。主菜单回归可运行 tools/TestStressButton.tscn，检查压测入口已移除，并模拟打开「新的冒险」。
 
 ## 3. 从界面追到战场
 
 |需要改的地方|先打开的文件和入口|
 |---|---|
 |主流程|project.godot 指向 tscn/game/GameRoot2.tscn。根脚本在 **tscn/game/GameRoot2.gd**。StartInterface 子场景用信号进入新游戏或存档。|
-|压测按钮|gd/game/StartInterface.gd 预加载 gd/game/StressTestButtons.gd。后者在 _ready 新建顶部布局，_add_button 连接 pressed。_start_stress_test 构造双方独立的字典，清空英雄，显示加载页，再切到测试场景。|
+|独立压测|gd/game/StressTestButtons.gd 保留开发探针所需的静态开关和参数。主菜单从 gd/game/StartInterface.gd 进入正常游戏流程。|
 |压测启动与统计|gd/data/test/TestTeamData.gd 保存测试双方静态数组。gd/test/TestBattleScene.gd 在 _ready 读取并清理 auto_start_battle，设置平原与初始距离，调用 _auto_start_battle。_process 每约一秒按实际经过时间刷新 FPS。返回菜单走 _return_to_menu。|
 |整场战斗|gd/game/BattleScene.gd 的 init 创建玩家、同盟和敌军，维护 living_*_soldier_node_list。查找 SoldierCrowdPhysics、SoldierBodyCompositeRenderer 的挂载位置。_update_dynamic_physics_fps 动态调整物理频率，离场走 _restore_physics_fps。|
 |单位与英雄|tscn/game/soldier/BSSoldier.tscn 为基座。同目录 BSSoldierPlayer、Enemy、Teammate 和各自 HeroOrLeader 变体继承基座。共同逻辑在 gd/game/soldier/BSSoldier.gd。BSSoldierProp.gd 的 init、init2 组装战场属性。|
 |兵种数据|gd/data/bsInfo/RegularSoldierData.gd 的 regular_soldier_list 才注册了 RegularSoldierData。gd/config/RegularSoldierData.gd 是备份。gd/global/GlobalSoldierInfo.gd 构建字典与缓存。组队另看 gd/util/TeamUtils.gd，兵种判定看 gd/util/SoldierUtils.gd。|
 |世界与存档|gd/game/MWorldScene.gd、gd/data/wsInfo/WSData.gd、gd/global/GlobalSave.gd。经营记账看 gd/util/EconomyUtils.gd。涉及读档或经济时先读 docs/交接文档-总.md，按相关 `tscn/test/Econ*` 场景实测。|
 
-**示例任务，临时改为 100 对 100。** 在副本里把 StressTestButtons.gd 的 COUNT 调到 100，并同步修改两个按钮标题。当前 COUNT 同时影响两种队伍。只想改骑兵时，把人数作为 _start_stress_test 的参数并让双方使用同一个值。运行后确认存活数是 100 vs 100。提交前决定是否保留该测试规格，并同步测试断言。Checks 的独立压测用 PER_SIDE，改菜单不会改脚本的默认人数。
+**示例任务，临时改为 100 对 100。** 在测试副本中用 Checks 的独立压测脚本，将 PER_SIDE 设为 100，确认双方各生成 100 名士兵。
 
-默认骑兵数据为 `regular_soldier_0053`、`horse_0001`、`oh_lance_0016`，初始距离 3000。弓兵为 `regular_soldier_0013`、`th_bow_0001`。需要测试英雄时，在测试副本中参照 TestTeamData 的英雄数据填充双方列表，避免被 _start_stress_test 清空。标准 600 骑兵场没有英雄，英雄显示由独立画面测试覆盖。
+默认骑兵数据为 `regular_soldier_0053`、`horse_0001`、`oh_lance_0016`，初始距离 3000。弓兵为 `regular_soldier_0013`、`th_bow_0001`。需要测试英雄时，在测试副本中参照 TestTeamData 的英雄数据填充双方列表，核对所用探针是否清空英雄列表。标准 600 骑兵场没有英雄，英雄显示由独立画面测试覆盖。
 
 ## 4. 改战斗时必须一起看的调用
 
@@ -140,18 +140,17 @@ BT="$ANDROID_SDK_ROOT/build-tools/34.0.0"
 "$BT/apksigner" verify --verbose --print-certs ../signed.apk
 "$BT/zipalign" -c 4 ../signed.apk
 python3 tools/battle_apk.py ../signed.apk
-python3 ../Checks/ship/regression.py . --apk ../signed.apk --godot "$GODOT" --results ../apk-rerun
 ```
 
-最终一步用 APK 中的资源启动桌面 Godot，模拟点击两种压测入口并返回。Android 的系统安装、权限、驱动、温控和真机触摸仍需单独验证。没有签名链时不承诺能覆盖安装。
+用 Godot 从源码运行 tools/TestStressButton.tscn 可检查菜单。旧交接包的 APK 菜单探针适用于仍有压测入口的旧版。Android 安装与真机触摸需要在手机上验证。
 
 ## 7. 接新需求时的两个例子
 
-**新增一组压测。** 先在 RegularSoldierData.gd 和 GlobalSoldierInfo.gd 核对 UID、星级与可用装备。再在 StressTestButtons._ready() 里用现有 _add_button 接入一个独立回调，把完整的单位字典交给 _start_stress_test。两边数组通过 duplicate(true) 分开，切换场景前显示加载页。只有骑兵场默认用 3000 的距离，特殊地图和初始距离在 TestBattleScene._ready 中根据 stress_kind 区分。给 tools/test_stress_button.gd 的按钮选择、_check_teams 和启动条件加入新分支。保持原来的骑兵、弓兵测试都能运行。若按钮放不下，分两行布局并检查最窄屏幕的可点击区域。
+**新增一组压测。** 在 RegularSoldierData.gd 和 GlobalSoldierInfo.gd 核对 UID、星级与装备。在独立探针里填充 TestTeamData 数组，按需要设置英雄列表、地图和初距。进入 TestBattleScene 后验证双方人数、兵种与装备。
 
 **修改追击选择。** 用目标已死亡、贴身就有新敌、木墙挡路、正在收招、守卫区域限制和行动中射击分别做最小用例。先在 tools/probe_charge_equivalence.gd 增加预期，再改 _nearby_melee_target 的选择规则。写目标统一走 _set_attack_target，检查原目标的锁定数量是否解除。若增加查询频率，同时记录搜索次数和每帧耗时，固定双方人数测试 15 Hz 与 60 Hz。旧数据和新数据分文件保存。不要只按杀敌数或双方平均距离判断索敌效果。
 
-若任务改到存档，先读 GlobalSave.save、cload、_load_by_save_path 和 WSData 的缺省值处理。新增字段应兼容缺字段的旧存档，分别验证新开、旧读、另存和再加载，避免在压测按钮中触发存档写入。
+若任务改到存档，先读 GlobalSave.save、cload、_load_by_save_path 和 WSData 的缺省值处理。新增字段应兼容缺字段的旧存档，分别验证新开、旧读、另存和再加载，用独立用户目录运行压测。
 
 ## 8. 继续开发的建议
 
