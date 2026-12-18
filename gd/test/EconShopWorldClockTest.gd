@@ -104,7 +104,9 @@ func _setup_world() -> void:
 
 # 一间小城货铺：钱箱够、掌柜 1 档在岗、货架上 8 件卖得动的货
 func _setup_shop() -> void:
-    WSData.player_data = {"money": 100000, "team": [], "goods": [], "morale": 60.0}
+    # 保留真实玩家队伍与节点共用的 UID 和成员，确保世界时钟能正常存档、发放经验。
+    WSData.player_data.money = 100000
+    WSData.player_data.morale = 60.0
     WSData.system_counter = 41.0
     WSData.economy_data = {}
     WSLocationData.init_data()

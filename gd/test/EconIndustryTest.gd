@@ -216,7 +216,7 @@ func _run() -> void:
     _check(bool(_qs_rush["ok"]) and is_equal_approx(float(_qs_rush["ratio"]), 0.95), "caravan_rush quick sell should use 95% ratio")
     _check(int(_qs_rush["net"]) > int(_qs_norm["net"]), "caravan_rush 95% payout should exceed 80% normal payout")
 
-    # 11. Stage 2: Steward unlock, 25/day real wage, 3 policies, overflow 85% sell, & insufficient funds pause
+    # 11. Stage 2: Steward unlock, 50/day real wage, 3 policies, overflow 65% sell, & insufficient funds pause
     EconomyIndustryUtils.get_fief_state(_loc)["alloc"] = {
         EconomyIndustryConstants.CHAIN_FARM: 2,
         EconomyIndustryConstants.CHAIN_WOOD: 0,
@@ -243,7 +243,7 @@ func _run() -> void:
     _check(int(EconomyIndustryUtils.get_fief_state(_loc)["alloc"][EconomyIndustryConstants.CHAIN_MINE]) >= 3, "windfall policy should auto-shift to mine")
     _check(str(EconomyIndustryUtils.get_fief_state(_loc)["intensity"]) != EconomyIndustryConstants.INTENSITY_PUSH, "windfall policy must NOT auto-enable push intensity")
 
-    # Stockpile policy: full warehouse -> non-food overflow auto-sells at 85%, food stays in yard (not auto-sold)
+    # Stockpile policy: full warehouse -> non-food overflow auto-sells at 65%, food stays in yard (not auto-sold)
     EconomyIndustryUtils.set_steward_policy(_loc, EconomyIndustryConstants.POLICY_STOCKPILE)
     EconomyIndustryUtils.get_fief_state(_loc)["yard"] = {}
     EconomyIndustryUtils.get_fief_state(_loc)["accum"] = {
@@ -257,7 +257,7 @@ func _run() -> void:
     var _inc_before_ov: int = int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_OTHER_INCOME, 0))
     WSData.system_counter += 1
     EconomyIndustryUtils.on_day_pass()
-    _check(int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_WAGE_FACILITY, 0)) == _wage_spend_before + 25, "steward should deduct 25/day to CATEGORY_WAGE_FACILITY")
+    _check(int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_WAGE_FACILITY, 0)) == _wage_spend_before + 50, "steward should deduct 50/day to CATEGORY_WAGE_FACILITY")
     _check(int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_OTHER_INCOME, 0)) > _inc_before_ov, "steward stockpile should auto-sell non-food overflow")
     _check(int(EconomyIndustryUtils.get_fief_state(_loc)["yard"].get("food_0001", 0)) > 0, "steward stockpile should retain food in yard instead of auto-selling")
 
@@ -266,7 +266,7 @@ func _run() -> void:
     WSData.system_counter += 1
     EconomyIndustryUtils.on_day_pass()
     var _del_paused: Dictionary = EconomyIndustryUtils.get_delegation_info(_loc)
-    _check(bool(_del_paused["paused"]) and str(_del_paused["paused_reason"]) != "", "steward should auto-pause when money < 25")
+    _check(bool(_del_paused["paused"]) and str(_del_paused["paused_reason"]) != "", "steward should auto-pause when money < 50")
     _check(WSData.get_player_money() >= 0, "money must never go negative when steward wage cannot be paid")
 
     WSData.player_data.money = 1000
@@ -275,10 +275,10 @@ func _run() -> void:
     EconomyIndustryUtils.on_day_pass()
     EconomyIndustryUtils.on_day_pass()
     _check(not bool(EconomyIndustryUtils.get_delegation_info(_loc)["paused"])
-        and int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_WAGE_FACILITY, 0)) == _before_resume + 25,
+        and int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_WAGE_FACILITY, 0)) == _before_resume + 50,
         "a funded steward should resume automatically and bill once on the new day")
 
-    # 12. Stage 3: Full auto unlock (20 steward days OR >=2 player fiefs), 45/day, 10% commission, happiness guardrails, override
+    # 12. Stage 3: Full auto unlock (20 steward days OR >=2 player fiefs), 100/day, 15% commission, happiness guardrails, override
     WSData.player_data.money = 5000
     _check(not bool(EconomyIndustryUtils.check_full_auto_unlock(_loc)["unlocked"]), "full auto should be locked before 20 steward days and with only 1 fief")
     if _loc2 != "":
@@ -301,12 +301,12 @@ func _run() -> void:
     WSData.system_counter += 1
     var _fa_wage_before: int = int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_WAGE_FACILITY, 0))
     EconomyIndustryUtils.on_day_pass()
-    _check(int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_WAGE_FACILITY, 0)) == _fa_wage_before + 45, "full auto should deduct 45/day to CATEGORY_WAGE_FACILITY")
+    _check(int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_WAGE_FACILITY, 0)) == _fa_wage_before + 100, "full auto should deduct 100/day to CATEGORY_WAGE_FACILITY")
     _check(str(EconomyIndustryUtils.get_fief_state(_loc)["intensity"]) == EconomyIndustryConstants.INTENSITY_REST, "full auto should switch to rest when happiness < 420")
 
-    # 10% commission vs M15 commission_exempt
+    # 15% commission vs M15 commission_exempt
     var _ov_comm: Dictionary = EconomyIndustryUtils._sell_overflow_units(_loc, "commodity_0001", 10, EconomyIndustryConstants.FULL_AUTO_COMMISSION_RATE)
-    _check(int(_ov_comm["commission"]) > 0 and int(_ov_comm["net"]) == int(_ov_comm["gross"]) - int(_ov_comm["commission"]), "full auto overflow sell should deduct 10% commission")
+    _check(int(_ov_comm["commission"]) > 0 and int(_ov_comm["net"]) == int(_ov_comm["gross"]) - int(_ov_comm["commission"]), "full auto overflow sell should deduct 15% commission")
     var _ov_exempt: Dictionary = EconomyIndustryUtils._sell_overflow_units(_loc, "commodity_0001", 10, 0.0)
     _check(int(_ov_exempt["commission"]) == 0 and int(_ov_exempt["net"]) == int(_ov_exempt["gross"]), "M15 commission_exempt should waive commission")
 

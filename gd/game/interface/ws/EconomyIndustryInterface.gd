@@ -273,14 +273,17 @@ func _build_ui() -> void:
     _quick_sell_btn.pressed.connect(_on_quick_sell_pressed)
     _wf_row.add_child(_quick_sell_btn)
 
-    # 3. 三段式托管条：[手动精玩] [委任管事 25/日] [全权托管 45/日] + 白话解锁/状态提示
+    # 3. 托管模式与每日费用
     var _mode_row: HBoxContainer = HBoxContainer.new()
     _mode_row.add_theme_constant_override("separation", 8)
     _vbox.add_child(_mode_row)
 
     for _mid in EconomyIndustryConstants.MODE_ORDER:
         var _mcfg: Dictionary = EconomyIndustryConstants.MODE_CONFIG[_mid]
-        var _mbtn: Button = _make_native_btn(str(_mcfg["btn_label"]), Vector2(146, 36), 14)
+        var _label := str(_mcfg["btn_label"])
+        if int(_mcfg["daily_wage"]) > 0:
+            _label += " %d/日" % int(_mcfg["daily_wage"])
+        var _mbtn: Button = _make_native_btn(_label, Vector2(146, 36), 14)
         _mbtn.pressed.connect(_on_mode_pressed.bind(_mid))
         _mode_row.add_child(_mbtn)
         _mode_btns[_mid] = _mbtn
@@ -598,7 +601,7 @@ func _refresh_ui(_animate: bool = true) -> void:
         _windfall_title_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_TEXT)
     _windfall_tip_lbl.text = str(_wf["short_tip"])
 
-    _windfall_shift_btn.disabled = not _has_prod_wf
+    _windfall_shift_btn.disabled = not _has_prod_wf or _del["mode"] != EconomyIndustryConstants.MODE_MANUAL
     _windfall_shift_btn.modulate = Color(1.18, 1.06, 0.74, 1.0) if _has_prod_wf else Color(0.76, 0.74, 0.72, 1.0)
 
     var _sell_cnt: int = int(_sellable["total_count"])
@@ -636,9 +639,14 @@ func _refresh_ui(_animate: bool = true) -> void:
         else:
             _mbtn.modulate = Color(0.84, 0.82, 0.80, 1.0)
 
+    var _sell_pct_auto := roundi(EconomyIndustryConstants.STEWARD_OVERFLOW_SELL_RATIO * 100.0)
+    var _fee_pct := roundi(float(_del["commission_rate"]) * 100.0)
     if _is_paused and str(_del["paused_reason"]) != "":
         _mode_hint_lbl.text = str(_del["paused_reason"])
         _mode_hint_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_BAD)
+    elif _cur_mode != EconomyIndustryConstants.MODE_MANUAL:
+        _mode_hint_lbl.text = "溢产按%d%%出售 · 售额扣费%d%%" % [_sell_pct_auto, _fee_pct]
+        _mode_hint_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_TEXT)
     elif not bool(_st_unlock["unlocked"]):
         _mode_hint_lbl.text = "管事解锁：%s" % str(_st_unlock["reason_text"])
         _mode_hint_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_DIM)
@@ -675,14 +683,13 @@ func _refresh_ui(_animate: bool = true) -> void:
 
     # 全权托管模式：运行状态条
     if _cur_mode == EconomyIndustryConstants.MODE_FULL_AUTO:
-        var _comm_txt: String = "免抽成" if bool(_del["commission_exempt"]) else "抽成10%"
         var _note_txt: String = str(_del["last_auto_note"])
         if _is_paused:
             _full_auto_status_lbl.text = "托管暂停：%s" % str(_del["paused_reason"])
             _full_auto_bar.add_theme_stylebox_override("panel", EconomyPixelUiHelper.red_frame_style(6.0))
         else:
-            _full_auto_status_lbl.text = "全权托管运行中（45/日 · 溢产85%%清仓/%s）%s" % [
-                _comm_txt,
+            _full_auto_status_lbl.text = "全权托管运行中（%d/日）%s" % [
+                int(_del["daily_wage"]),
                 (" · " + _note_txt) if _note_txt != "" else "",
             ]
             _full_auto_bar.add_theme_stylebox_override("panel", _make_green_frame_style(6.0))
@@ -711,8 +718,8 @@ func _refresh_ui(_animate: bool = true) -> void:
             _wf_badge.hide()
 
         (_w["teams_lbl"] as Label).text = "%d 队" % _teams
-        (_w["minus_btn"] as Button).disabled = (_teams <= 0)
-        (_w["plus_btn"] as Button).disabled = (_free_labor <= 0)
+        (_w["minus_btn"] as Button).disabled = (_teams <= 0 or _cur_mode != EconomyIndustryConstants.MODE_MANUAL)
+        (_w["plus_btn"] as Button).disabled = (_free_labor <= 0 or _cur_mode != EconomyIndustryConstants.MODE_MANUAL)
 
         var _aff_badge: Label = _w["aff_badge"]
         if bool(_aff["has_affinity"]):
@@ -803,14 +810,22 @@ func _refresh_ui(_animate: bool = true) -> void:
     if bool(_p["storage_full"]) and (_cur_mode == EconomyIndustryConstants.MODE_MANUAL or _is_paused):
         _notes.append("仓满暂停：请收货、快售或建仓库")
         _has_warn = true
+    if _p["hold_food"]:
+        _notes.append("粮仓与堆场已满，农队暂停")
+        _has_warn = true
+    if not _state.get("pending_output", {}).is_empty():
+        _notes.append("余货待入库")
+        _has_warn = true
     if _notes.size() == 0:
         if _cur_mode == EconomyIndustryConstants.MODE_STEWARD:
-            _notes.append("管事「%s」运转中 · 仓满溢出按 85%% 自动清仓" % str(_del["policy_name"]))
+            _notes.append("管事「%s」运转中" % str(_del["policy_name"]))
         elif _cur_mode == EconomyIndustryConstants.MODE_FULL_AUTO:
             _notes.append("全权托管护栏生效中 · 民心>650逢风口冲产，<420自动休养")
         else:
             _notes.append("三链运转平稳 · 点「一键追风」或 + / - 实时调配劳力")
 
+    if not _has_warn and float(_p["scale"]) < 1.0:
+        _notes.append("规模效率 %.1f%%" % (float(_p["scale"]) * 100.0))
     _warn_label.text = "   |   ".join(_notes)
     _warn_icon.texture = ICON_WARN if _has_warn else ICON_STAR
     if _has_warn:
@@ -823,7 +838,7 @@ func _refresh_ui(_animate: bool = true) -> void:
     var _yard_used: int = int(_p["yard_used"])
     var _last_sum: String = str(_state.get("last_summary", ""))
     if bool(_wh["has_warehouse"]):
-        _wh_label.text = "领地仓库 %d/%d（自动入库）" % [int(_wh["used"]), int(_wh["limit"])]
+        _wh_label.text = "领地仓库 %d/%d（自存货不参与快售）" % [int(_wh["used"]), int(_wh["limit"])]
     else:
         _wh_label.text = "露天堆场 %d/%d（建原版仓库后自动入库）" % [_yard_used, int(_p["yard_cap"])]
     if _last_sum != "":

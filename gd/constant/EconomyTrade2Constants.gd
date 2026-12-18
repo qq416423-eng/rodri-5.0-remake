@@ -192,7 +192,10 @@ const ROAD_EVENT_COOLDOWN_DAYS: int = 5
 const ROAD_EVENT_BASE_CHANCE: float = 0.25
 const ROAD_EVENT_CONTRABAND_BONUS: float = 0.10
 const ROAD_EVENT_OVERLOAD_BONUS: float = 0.08
-const BANDIT_REAL_SOLDIER_REQ: int = 18     # 吓退林间响马所需真实随行战力折算（只看真实兵力含临时兵）
+# 约 16 名满血雇佣护卫的战力起步。每 20 德里货物增加 1 点要求，防止高价货无限抬高门槛。
+const BANDIT_MIN_POWER: int = 600
+const BANDIT_MAX_POWER: int = 1800
+const BANDIT_VALUE_PER_POWER: int = 20
 const ECHO_DELAY_DAYS: int = 6
 
 const ROAD_EVENT_IDS: Array = [
@@ -264,7 +267,7 @@ const ROAD_EVENTS: Dictionary = {
         "bias_trait": TRAIT_LIGHT,
         "choices": [
             {"label": "破财消灾（交随身货值 12%）", "hint": "花钱保人货平安"},
-            {"label": "亮出随行兵锋硬顶", "hint": "只看真实兵力（含临时兵）：够硬吓退过路 +1 声望；不够被抢双倍且士气 -5"},
+            {"label": "亮出随行兵锋硬顶", "hint": "按健康战力与货值判定（含临时兵）：够硬吓退过路 +1 声望；不够被抢双倍且士气 -5"},
         ],
     },
     "stranded_merchant": {

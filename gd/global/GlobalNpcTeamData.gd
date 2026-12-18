@@ -128,6 +128,9 @@ func get_save_data() -> Dictionary:
 
 
 func npc_team_die(_npc_team_code: String) -> void :
+    # 临时追踪队伍没有首领刷新记录。
+    if not (spawn_trigger_power_value_data.get(_npc_team_code) is Dictionary):
+        return
     spawn_trigger_power_value_data.get(_npc_team_code).is_team_exist = false
 
     spawn_trigger_power_value_data.get(_npc_team_code).is_revival_allowed = true
@@ -154,7 +157,7 @@ func clear_npc_team_exist_flag(_npc_team_code: String) -> void:
         spawn_trigger_power_value_data[_npc_team_code]["is_team_exist"] = false
 
 func _get_hero_uid_list_by_npc_team_code(_npc_team_code: String) -> Array:
-    return npc_team_temp_data.get(_npc_team_code).hero_uid_list
+    return npc_team_temp_data.get(_npc_team_code, {}).get("hero_uid_list", [])
 
 func get_hero_uid_list_by_lord_hero_uid(_lord_hero_uid: String) -> Array:
     return lord_team_temp_data.get(_lord_hero_uid).hero_uid_list

@@ -345,10 +345,13 @@ func _test_visual() -> void :
 
 func _wait(_seconds: float) -> void :
     await get_tree().create_timer(_seconds, true).timeout
-    await RenderingServer.frame_post_draw
+    if DisplayServer.get_name() != "headless":
+        await RenderingServer.frame_post_draw
 
 
 func _shot(_name: String) -> void :
+    if DisplayServer.get_name() == "headless":
+        return
     var _image: Image = get_viewport().get_texture().get_image()
     _image.save_png(_out_dir + "/" + _name + ".png")
     print("TEXTFIT saved=", _out_dir + "/" + _name + ".png")

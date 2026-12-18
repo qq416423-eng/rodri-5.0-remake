@@ -28,6 +28,7 @@ func _ready() -> void:
     _test_voluntary_services()
     _test_merchant_loan_retry()
     _test_intel_without_quote()
+    _test_trade_risks()
     _test_m6_unit_cost_summary()
     _test_migration_and_rng_isolation()
     print("ECON_TRADE2_TEST pass=", _pass, " fail=", _fail)
@@ -387,7 +388,7 @@ func _test_road_events_zero_freebie() -> void:
         bool(_res_dry.get("ok", false)) and _dry_shelf == _after_shelf and WSData.get_player_money() == _m_rain,
         "dry=" + str(_dry_shelf))
 
-    # 5b. 响马拦路：选 1 列阵威慑完全依赖真实随行士兵人数（少兵吃亏，8+ 真兵威慑退敌且零印钞）
+    # 5b. 响马拦路：同人数不同战力与货值
     WSData.player_data.team = [SoldierUtils.get_player_hero_json()]
     WSData.player_data.goods = [{"item": {"uid": "commodity_0008"}, "count": 2}]
     var _m_before_b1: int = WSData.get_player_money()
@@ -396,8 +397,15 @@ func _test_road_events_zero_freebie() -> void:
     _check("兵力不足硬顶响马会吃亏扣钱",
         bool(_res_b1.get("ok", false)) and WSData.get_player_money() < _m_before_b1)
 
-    for _i in range(EconomyTrade2Constants.BANDIT_REAL_SOLDIER_REQ):
+    WSData.player_data.team = []
+    for _i in range(18):
+        WSData.player_data.team.append(_make_soldier("regular_soldier_0001"))
+    var _event := {"id":"bandit_toll", "near_city_code":_city_a}
+    _check("18 名新兵无法吓退响马", EconomyTrade2Utils.evaluate_event_choices(_event)[1].status == "risk")
+    WSData.player_data.team = []
+    for _i in range(18):
         WSData.player_data.team.append(_make_soldier())
+    _check("18 名精兵威慑成功", EconomyTrade2Utils.evaluate_event_choices(_event)[1].status == "pass")
     var _m_before_b2: int = WSData.get_player_money()
     EconomyTrade2Utils.trigger_road_event("bandit_toll", _city_a)
     var _res_b2: Dictionary = EconomyTrade2Utils.resolve_road_event(1)
@@ -600,3 +608,29 @@ func _test_migration_and_rng_isolation() -> void:
     var _actual_next: float = randf()
     _check("M4 v3 随机抽取不污染全局战斗 RNG", is_equal_approx(_expected_next, _actual_next),
         str(_expected_next) + " vs " + str(_actual_next))
+
+
+func _test_trade_risks() -> void:
+    var _event := {"id":"bandit_toll", "near_city_code":_city_a}
+    WSData.player_data.team = [_make_soldier(), _make_soldier()]
+    WSData.player_data.goods = [{"item":{"uid":"commodity_0008"}, "count":1}]
+    _check("两名满血御鹰卫可护送少量盐", EconomyTrade2Utils.evaluate_event_choices(_event)[1].status == "pass")
+    WSData.player_data.team[0].hp = 1
+    _check("残血成员按生命折算", EconomyTrade2Utils.evaluate_event_choices(_event)[1].status == "risk")
+    WSData.player_data.team[0].living_status = BSSoldierConstants.LIVING_STATUS_ENUM.SERIOUS_INJURY
+    _check("重伤成员不提供威慑", EconomyTrade2Utils.get_real_team_deterrence() == 335)
+    WSData.player_data.team[0] = _make_soldier()
+    WSData.player_data.goods[0].count = 20
+    _check("同队运送较高货值提示风险", EconomyTrade2Utils.evaluate_event_choices(_event)[1].status == "risk")
+    _check("极高货值有上限", EconomyTrade2Utils.get_bandit_power_required({"cargo_value":10000000}) == 1800)
+    WSData.player_data.goods = [{"item":{"uid":"commodity_0027"}, "count":2}]
+    for _id in ["bandit_toll", "toll_check", "patrol_contraband", "stranded_merchant"]:
+        WSData.player_data.money = 1
+        var _choice := 1 if _id == "stranded_merchant" else 0
+        var _pending := EconomyTrade2Utils.trigger_road_event(_id, _city_a)
+        _check(_id + " 缺钱禁用", EconomyTrade2Utils.evaluate_event_choices(_pending)[_choice].get("disabled", false))
+        var _rejected := EconomyTrade2Utils.resolve_road_event(_choice)
+        _check(_id + " 缺钱不能部分付款通关", not _rejected.ok and WSData.get_player_money() == 1 and EconomyTrade2Utils.has_pending_road_event())
+        WSData.player_data.money = 1000
+        var _paid := EconomyTrade2Utils.resolve_road_event(_choice)
+        _check(_id + " 补足费用可继续", _paid.ok and WSData.get_player_money() < 1000 and not EconomyTrade2Utils.has_pending_road_event())

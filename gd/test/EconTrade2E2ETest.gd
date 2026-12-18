@@ -12,7 +12,7 @@
 #   9. 真实 WSData.get_save_data() / load_save_data() 存档往返完整无损
 extends Node
 
-const EXPECTED_ASSERTIONS: int = 47
+const EXPECTED_ASSERTIONS: int = 51
 
 var _pass: int = 0
 var _fail: int = 0
@@ -36,6 +36,7 @@ func _ready() -> void:
     await _test_road_event_ui_lifecycle()
     _test_due_repayment_without_cargo()
     _test_facility_panels_and_reload()
+    _test_warehouse_exchange()
     await _test_save_load_roundtrip()
 
     if _pass + _fail != EXPECTED_ASSERTIONS:
@@ -466,3 +467,35 @@ func _test_save_load_roundtrip() -> void:
         and int(WSData.economy_data.get(EconomyTrade2Constants.FIELD_VERSION, 0)) == EconomyTrade2Constants.DATA_VERSION,
         "tier=" + str(EconomyTrade2Utils.get_player_carriage_tier()) \
         + " ver=" + str(WSData.economy_data.get(EconomyTrade2Constants.FIELD_VERSION, 0)))
+    _check("存档往返保留仓库自存货标记",
+        EconomyIndustryUtils.get_fief_state(_city_a).get("personal_stock", {}).get("commodity_0001", 0) == 2)
+
+
+func _test_warehouse_exchange() -> void:
+    var _city := WSLocationData.get_city_data(_city_a)
+    _city.owner_uid = SoldierUtils.get_player_hero_uid()
+    _city.warehouse = []
+    _city.build_slot = [{"code":"wh"}]
+    _city.build_info = {"wh":{"build_code":LocationBuildConstants.BUILD_CODE_ENUM.WAREHOUSE_SMALL,
+        "build_level":1, "build_status":LocationBuildConstants.BUILD_STATUS_ENUM.FINISH}}
+    var _uid := "commodity_0001"
+    WSData.player_data.goods = [{"item":{"uid":_uid}, "count":3}]
+    var _wh: WarehouseInterface = _mworld.warehouse_interface_node
+    _wh.init_warehouse(_city_a)
+    var _item: Dictionary = {}
+    for _box in _wh.left_goods_list_interface_node.grid_container_node.get_children():
+        if not _box.is_queued_for_deletion() and _box.item_json.get("uid") == _uid:
+            _item = _box.get_item_json()
+            break
+    _check("仓库界面能找到背包里的铁矿", not _item.is_empty())
+    if _item.is_empty():
+        return
+    _wh.left_goods_list_interface_node.subtract(_item, 2)
+    _wh.right_goods_list_interface_node.add(_item, 2)
+    _check("仓库确认后存入两件铁矿，背包保留一件", _wh._save()
+        and LocationUtils.get_goods_count(_city.warehouse, _uid) == 2
+        and LocationUtils.get_goods_count(WSData.get_player_goods(), _uid) == 1)
+    var _cash := WSData.get_player_money()
+    var _sale := EconomyIndustryUtils.quick_sell_all_industry_goods(_city_a)
+    _check("玩家存入的铁矿不会被快售", not _sale.ok and _cash == WSData.get_player_money()
+        and LocationUtils.get_goods_count(_city.warehouse, _uid) == 2)

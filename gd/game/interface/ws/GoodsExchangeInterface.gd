@@ -642,10 +642,13 @@ func _save() -> bool:
             pass
         CommonConstants.GOODS_EXCHANGE_TYPE.WAREHOUSE:
 
+            EconomyIndustryUtils.record_warehouse_exchange(current_location_code, _right_goods_json_list)
             WSLocationData.save_warehouse_data(current_location_code, _right_goods_json_list)
 
 
-    soldier_equipment_interface_node.save()
+    # 仓库没有英雄装备栏，保存时不能刷新空的英雄选择。
+    if goods_exchange_type_enum != CommonConstants.GOODS_EXCHANGE_TYPE.WAREHOUSE:
+        soldier_equipment_interface_node.save()
 
     change_money = 0
     expected_change_money = 0

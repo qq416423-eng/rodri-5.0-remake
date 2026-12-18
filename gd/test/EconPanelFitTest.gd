@@ -149,11 +149,14 @@ func _report_cover(_control: Control, _label: String) -> void :
 
 func _wait(_seconds: float = -1.0) -> void :
     await get_tree().create_timer(_delay if _seconds < 0.0 else _seconds, true).timeout
-    await RenderingServer.frame_post_draw
+    if DisplayServer.get_name() != "headless":
+        await RenderingServer.frame_post_draw
 
 
 func _shot(_name: String) -> void :
     await _wait()
+    if DisplayServer.get_name() == "headless":
+        return
     var _image: Image = get_viewport().get_texture().get_image()
     _image.save_png(_out_dir + "/" + _name + ".png")
     print("PANELFIT saved=", _out_dir + "/" + _name + ".png")

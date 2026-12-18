@@ -6,7 +6,7 @@
 #   3. 商队快售：当场按基准价 80%（急收风口 90%）折现入账，走 WSData + 账本
 #   4. 三段式减负演进：
 #      - 阶段 1 手动精玩 + 可选「防停产自动补给」（告急时 115% 急购价自动补齐，杜绝忘点停产）
-#      - 阶段 2 工头代管（owned && capacity >= 80，20 德里/日）：105% 自动维护 + 85% 超阈清仓，风口/矿脉耗尽留标志待拍板
+#      - 阶段 2 工头代管（owned && capacity >= 80，20 德里/日）：105% 自动维护 + 70% 超阈清仓，风口/矿脉耗尽留标志待拍板
 #      - 阶段 3 全权托管（owned && capacity >= 150 && foreman_days >= 15，35 德里/日 + 10% 清仓抽成）：风口健康自动赶工 + 全自动维护与折现，支持随时一键接管
 class_name EconomyFacilityAutoUtils
 extends RefCounted
@@ -30,7 +30,7 @@ const SPRINT_TOOL_WEAR_MULT: float = 1.35
 # 商队快售折现比例
 const QUICK_SELL_BASE_RATE: float = 0.80
 const QUICK_SELL_RUSH_RATE: float = 0.90
-const FOREMAN_AUTO_SELL_RATE: float = 0.85
+const FOREMAN_AUTO_SELL_RATE: float = 0.70
 
 # 自动维护与托管费用
 const RESERVE_COST_MULT: float = 1.15
@@ -555,15 +555,11 @@ static func tick_facility_day(_facility_type: String, _state_dict: Dictionary, _
     var _auto_sold_units: int = 0
     var _auto_sprint_triggered: bool = false
 
-    # 1. 推进风口轮换（每天仅推进一次）
-    var _win_evt: String = _advance_window(_ft, _st)
+    # 1. 今日产出、清仓、抽水按玩家看到的风口结算。
     var _win_info: Dictionary = get_window_info(_ft)
     var _in_window: bool = not _win_info.is_empty()
     var _water_mult: float = float(_win_info.get("water_delta_mult", 1.0))
     var _water_increase: float = (3.0 + float(_depth) * 2.0) * _water_mult
-    if _win_evt == "window_started":
-        _notices.append("风口开启：%s（%s，持续%d天）" % [str(_win_info.get("name", "")), str(_win_info.get("short_desc", "")), int(_st["window_days_left"])])
-
     # 2. 按模式执行当日工资、自动维护、自动赶工与自动清仓
     _st["pending_decision"] = ""
     _st["pending_decision_text"] = ""
@@ -663,7 +659,7 @@ static func tick_facility_day(_facility_type: String, _state_dict: Dictionary, _
 
     # 2c. 工头/全托管：库存超阈值自动折现
     if (_mode == MODE_FOREMAN or _mode == MODE_FULL) and _can_run_auto:
-        var _sell_rate: float = maxf(FOREMAN_AUTO_SELL_RATE, get_quick_sell_rate(_ft))
+        var _sell_rate: float = FOREMAN_AUTO_SELL_RATE + (get_quick_sell_rate(_ft) - QUICK_SELL_BASE_RATE)
         var _comm_rate: float = FULL_AUTO_COMMISSION_RATE if _mode == MODE_FULL else 0.0
         if _ft == FACILITY_MINE and (_state_dict.get("ore_stock") is Dictionary):
             var _ore: Dictionary = _state_dict["ore_stock"].duplicate(true)
@@ -691,16 +687,6 @@ static func tick_facility_day(_facility_type: String, _state_dict: Dictionary, _
                     _actions.append("auto_sell")
                     _notices.append("自动折现木材 %d 件（+%d德里）" % [_auto_sold_units, _auto_sold_income])
 
-    # 2d. 拍板提示（工头模式遇风口或矿脉耗尽；全托管遇矿脉耗尽）
-    if _ft == FACILITY_MINE and _vein <= 0.0:
-        _st["pending_decision"] = "vein_depleted"
-        _st["pending_decision_text"] = "本层矿脉已耗尽，请决定是否加深矿井"
-        _notices.append(_st["pending_decision_text"])
-    elif _mode == MODE_FOREMAN and _can_run_auto and _in_window and int(_st.get("sprint_days_left", 0)) <= 0:
-        _st["pending_decision"] = "window_active"
-        _st["pending_decision_text"] = "工头提示：%s（%s），待你拍板是否趁势赶工或快售" % [str(_win_info.get("name", "")), str(_win_info.get("short_desc", ""))]
-        _notices.append(_st["pending_decision_text"])
-
     # 3. 计算当日生效倍率（在扣减 sprint_days_left 前计算，确保赶工第 1 天立刻生效）
     var _sprint_days_before: int = int(_st.get("sprint_days_left", 0))
     var _sprint_active: bool = _sprint_days_before > 0
@@ -715,6 +701,22 @@ static func tick_facility_day(_facility_type: String, _state_dict: Dictionary, _
         _tool_wear_mult *= SPRINT_TOOL_WEAR_MULT
         _st["sprint_days_left"] = _sprint_days_before - 1
 
+    # 4. 所有当日倍率计算完成才轮换，下一次可操作的风口用于界面提示。
+    var _win_evt: String = _advance_window(_ft, _st)
+    var _next_win := get_window_info(_ft)
+    if _win_evt == "window_started":
+        _notices.append("风口开启：%s（%s，持续%d天）" % [str(_next_win.get("name", "")), str(_next_win.get("short_desc", "")), int(_st["window_days_left"])])
+
+    # 5. 拍板提示（工头模式遇风口或矿脉耗尽；全托管遇矿脉耗尽）
+    if _ft == FACILITY_MINE and _vein <= 0.0:
+        _st["pending_decision"] = "vein_depleted"
+        _st["pending_decision_text"] = "本层矿脉已耗尽，请决定是否加深矿井"
+        _notices.append(_st["pending_decision_text"])
+    elif _mode == MODE_FOREMAN and _can_run_auto and not _next_win.is_empty() and int(_st.get("sprint_days_left", 0)) <= 0:
+        _st["pending_decision"] = "window_active"
+        _st["pending_decision_text"] = "工头提示：%s（%s），待你拍板是否趁势赶工或快售" % [str(_next_win.get("name", "")), str(_next_win.get("short_desc", ""))]
+        _notices.append(_st["pending_decision_text"])
+
     if not _notices.is_empty():
         _st["last_day_summary"] = " · ".join(_notices)
     elif _mode != MODE_MANUAL:
@@ -726,8 +728,8 @@ static func tick_facility_day(_facility_type: String, _state_dict: Dictionary, _
         "day": _current_day,
         "mode": _mode,
         "window_id": str(_st.get("window_id", "")),
-        "window_name": str(_win_info.get("name", "")),
-        "window_desc": str(_win_info.get("short_desc", "")),
+        "window_name": str(_next_win.get("name", "")),
+        "window_desc": str(_next_win.get("short_desc", "")),
         "window_days_left": int(_st.get("window_days_left", 0)),
         "sprint_active": _sprint_active,
         "sprint_days_left": int(_st.get("sprint_days_left", 0)),

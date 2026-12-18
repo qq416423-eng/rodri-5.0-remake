@@ -69,9 +69,9 @@ static func soldier_simple_info_sort(_a: Dictionary, _b: Dictionary) -> bool:
     var _a_star = CommonUtils.get_value(_a, "star", 1000)
     var _b_star = CommonUtils.get_value(_b, "star", 1000)
 
-    if _a.is_leader:
+    if _a.get("is_leader", false):
         _a_star += 1000
-    if _b.is_leader:
+    if _b.get("is_leader", false):
         _b_star += 1000
 
     if _a.htype == BSSoldierConstants.H_TYPE_ENUM.HERO:

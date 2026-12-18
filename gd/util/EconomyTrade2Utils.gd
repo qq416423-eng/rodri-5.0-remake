@@ -556,7 +556,23 @@ static func get_real_team_deterrence() -> int:
     var _team_arr = WSData.player_data.get("team", [])
     if not (_team_arr is Array):
         return 0
-    return _team_arr.size()
+    # 与大地图队伍战力相同，只在响马事件预览和确认时计算。忽略旧档中的无效成员。
+    var _members: Array = []
+    for _member in _team_arr:
+        if not (_member is Dictionary) or not _member.has("uid"):
+            continue
+        if _member.get("living_status", -1) != BSSoldierConstants.LIVING_STATUS_ENUM.ACTIVE:
+            continue
+        if not GlobalSoldierInfo.soldier_dic.has(_member.uid) and not GlobalSoldierInfo.hero_dic.has(_member.uid):
+            continue
+        _members.append(_member)
+    return SoldierUtils.get_combat_power_total_by_simple_json_list(_members, true)
+
+
+static func get_bandit_power_required(_bag: Dictionary) -> int:
+    var _value := maxi(0, int(_bag.get("cargo_value", 0)))
+    return mini(EconomyTrade2Constants.BANDIT_MAX_POWER,
+        EconomyTrade2Constants.BANDIT_MIN_POWER + _value / EconomyTrade2Constants.BANDIT_VALUE_PER_POWER)
 
 
 static func _compute_toll_fee(_city: String, _bag: Dictionary, _ratio: float, _min_v: int, _max_v: int, _use_contraband_val: bool = false) -> int:
@@ -712,7 +728,6 @@ static func evaluate_event_choices(_event: Dictionary) -> Array:
     var _has_cover: bool = bool(_bag.get("has_rain_cover", false))
     var _rep_tier: int = get_city_rep_tier(_city)
     var _has_caravan_lic: bool = EconomyOrderUtils.get_license_tier() >= EconomyOrderConstants.LICENSE_CARAVAN
-    var _soldiers: int = get_real_team_deterrence()
 
     match _id:
         "broken_bridge":
@@ -745,7 +760,7 @@ static func evaluate_event_choices(_event: Dictionary) -> Array:
             var _fine: int = _compute_toll_fee(_city, _bag, 0.10, 120, 450, false)
             var _pass_t: bool = _rep_tier >= EconomyTrade2Constants.REP_TIER_VIP or _has_caravan_lic
             return [
-                {"status": "cost", "badge": "税 %d" % _fee, "detail": "按货值 5% 照章缴税放行"},
+                {"status": "cost", "disabled": _money < _fee, "badge": "税 %d" % _fee, "detail": "按货值 5% 照章缴税放行"},
                 {
                     "status": "pass" if _pass_t else "risk",
                     "badge": "免税" if _pass_t else "不足",
@@ -757,7 +772,7 @@ static func evaluate_event_choices(_event: Dictionary) -> Array:
             var _fine_c: int = _compute_toll_fee(_city, _bag, 0.18, 180, 680, true)
             var _pass_c: bool = _rep_tier >= EconomyTrade2Constants.REP_TIER_VIP and _has_caravan_lic
             return [
-                {"status": "cost", "badge": "税 %d" % _fee_c, "detail": "按稀罕货值 10% 补税，不掉关系"},
+                {"status": "cost", "disabled": _money < _fee_c, "badge": "税 %d" % _fee_c, "detail": "按稀罕货值 10% 补税，不掉关系"},
                 {
                     "status": "pass" if _pass_c else "risk",
                     "badge": "免罚" if _pass_c else "不足",
@@ -766,13 +781,15 @@ static func evaluate_event_choices(_event: Dictionary) -> Array:
             ]
         "bandit_toll":
             var _ransom: int = _compute_toll_fee(_city, _bag, 0.12, 120, 500, false)
-            var _pass_b: bool = _soldiers >= EconomyTrade2Constants.BANDIT_REAL_SOLDIER_REQ
+            var _power := get_real_team_deterrence()
+            var _required := get_bandit_power_required(_bag)
+            var _pass_b := _power >= _required
             return [
-                {"status": "cost", "badge": "交 %d" % _ransom, "detail": "按随身货值 12% 破财免灾"},
+                {"status": "cost", "disabled": _money < _ransom, "badge": "交 %d" % _ransom, "detail": "按随身货值 12% 破财免灾"},
                 {
                     "status": "pass" if _pass_b else "risk",
-                    "badge": "够硬" if _pass_b else "兵少",
-                    "detail": "随行真兵 %d/%d，列阵吓退响马平安过路！" % [_soldiers, EconomyTrade2Constants.BANDIT_REAL_SOLDIER_REQ] if _pass_b else "随行真兵仅 %d/%d，硬顶会被抢 %d 且士气 -5" % [_soldiers, EconomyTrade2Constants.BANDIT_REAL_SOLDIER_REQ, _ransom * 2],
+                    "badge": "够硬" if _pass_b else "不足",
+                    "detail": "护卫战力 %d/%d，列阵吓退响马平安过路！" % [_power, _required] if _pass_b else "护卫战力 %d/%d，硬顶会被抢 %d 且士气 -5" % [_power, _required, _ransom * 2],
                 },
             ]
         "stranded_merchant":
@@ -783,7 +800,7 @@ static func evaluate_event_choices(_event: Dictionary) -> Array:
                 _lend_hint = "已有一笔未还借款，可搭手修车 · 关系 +1" if _has_loan else "现金不足 60，仅搭手修车 · 关系 +1"
             return [
                 {"status": "cost" if _can_lend else "neutral", "badge": "借 60" if _can_lend else "修车", "detail": _lend_hint},
-                {"status": "cost" if _money >= 315 else "risk", "badge": "买 315", "detail": "花 315 七折买 2 袋盐（占载重 20）· 关系 -2" if _money >= 315 else "需 315 现款进货，现金不足"},
+                {"status": "cost" if _money >= 315 else "risk", "badge": "买 315", "disabled": _money < 315, "detail": "花 315 七折买 2 袋盐（占载重 20）· 关系 -2" if _money >= 315 else "需 315 现款进货，现金不足"},
             ]
         "refugee_aid":
             var _aid: Dictionary = {"status": "risk", "badge": "钱粮不足", "detail": "需要 3 份口粮或 60 德里", "disabled": true}
@@ -871,7 +888,9 @@ static func _resolve_road_event_internal(_pending: Dictionary, _choice_index: in
         "toll_check":
             var _fee: int = _compute_toll_fee(_city, _bag, 0.05, 60, 250, false)
             if _choice_index == 0:
-                _money_delta = -mini(_fee, WSData.get_player_money())
+                if WSData.get_player_money() < _fee:
+                    return {"ok": false, "summary": "现金不足，可选择另一种应对方式。"}
+                _money_delta = -_fee
                 _summary = "照章缴纳过关税 %d 德里，守卒验单放行。" % absi(_money_delta)
             else:
                 if _rep_tier >= EconomyTrade2Constants.REP_TIER_VIP or _has_caravan_lic:
@@ -885,7 +904,9 @@ static func _resolve_road_event_internal(_pending: Dictionary, _choice_index: in
         "patrol_contraband":
             var _fee_c: int = _compute_toll_fee(_city, _bag, 0.10, 100, 400, true)
             if _choice_index == 0:
-                _money_delta = -mini(_fee_c, WSData.get_player_money())
+                if WSData.get_player_money() < _fee_c:
+                    return {"ok": false, "summary": "现金不足，可选择另一种应对方式。"}
+                _money_delta = -_fee_c
                 _summary = "按规补缴稀罕货查验税 %d 德里，巡逻队挥手放行。" % absi(_money_delta)
             else:
                 if _rep_tier >= EconomyTrade2Constants.REP_TIER_VIP and _has_caravan_lic:
@@ -899,17 +920,19 @@ static func _resolve_road_event_internal(_pending: Dictionary, _choice_index: in
         "bandit_toll":
             var _ransom: int = _compute_toll_fee(_city, _bag, 0.12, 120, 500, false)
             if _choice_index == 0:
-                _money_delta = -mini(_ransom, WSData.get_player_money())
+                if WSData.get_player_money() < _ransom:
+                    return {"ok": false, "summary": "现金不足，可选择另一种应对方式。"}
+                _money_delta = -_ransom
                 _summary = "留下 %d 德里买路钱，响马收钱退入林中。" % absi(_money_delta)
             else:
-                var _soldiers: int = get_real_team_deterrence()
-                if _soldiers >= EconomyTrade2Constants.BANDIT_REAL_SOLDIER_REQ:
+                var _power := get_real_team_deterrence()
+                if _power >= get_bandit_power_required(_bag):
                     WSData.plus_player_reputation_value(1)
-                    _summary = "随行 %d 名真兵列阵迎敌，响马掂量后不敢动手自行退走（声望 +1）。" % _soldiers
+                    _summary = "护卫列阵迎敌（战力 %d），响马掂量后不敢动手自行退走（声望 +1）。" % _power
                 else:
                     _money_delta = -mini(_ransom * 2, WSData.get_player_money())
                     _morale_delta = -5.0
-                    _summary = "人手不足没能镇住响马，被迫多交 %d 德里才脱身（士气 -5）。" % absi(_money_delta)
+                    _summary = "战力不足没能镇住响马，被迫多交 %d 德里才脱身（士气 -5）。" % absi(_money_delta)
 
         "stranded_merchant":
             if _choice_index == 0:
@@ -929,7 +952,7 @@ static func _resolve_road_event_internal(_pending: Dictionary, _choice_index: in
                     _add_goods_to_bag("commodity_0008", 2)
                     _summary = "花 315 德里七折收下 2 袋盐入包（请自行找高价城脱手），%s关系 -2。" % _city_name
                 else:
-                    _summary = "手头现金不足 315 德里，没能盘下这批盐。"
+                    return {"ok": false, "summary": "购买这批盐需要 315 德里。"}
 
         "refugee_aid":
             if _choice_index == 0:

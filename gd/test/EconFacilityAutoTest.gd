@@ -154,7 +154,7 @@ func _run() -> void:
     _check(is_equal_approx(float(_r_resv["patches"]["timber_support"]), 100.0), "reserve patch sets timber=100")
 
     # =========================================================================
-    # 5. 阶段 2：工头代管（owned && capacity >= 80, 20/日, 105%维护, 85%清仓, 风口/枯竭留拍板）
+    # 5. 阶段 2：工头代管（owned && capacity >= 80, 20/日, 105%维护, 70%清仓, 风口/枯竭留拍板）
     # =========================================================================
     _reset_world(200000, 50)
     var _chk_fail1: Dictionary = EconomyFacilityAutoUtils.set_mode("mine", "foreman", false, 80)
@@ -174,12 +174,12 @@ func _run() -> void:
         "timber_support": 80.0,
         "depth": 1,
         "vein_stock": 2000.0,
-        "ore_stock": {"iron": 60.0, "copper": 0.0, "silver": 0.0}, # 60*150*0.85 = 7650
+        "ore_stock": {"iron": 60.0, "copper": 0.0, "silver": 0.0}, # 60*150*0.70 = 6300
     }, 50)
     _check(int(_r_fm["wage_paid"]) == 20, "foreman daily wage should be 20")
     _check(int(_r_fm["foreman_days"]) == 1, "foreman_days should increment to 1")
     _check(int(_r_fm["repair_cost"]) == 525, "foreman 105%% tool repair should cost 525, got %d" % int(_r_fm["repair_cost"]))
-    _check(int(_r_fm["auto_sold_income"]) == 7650 and int(_r_fm["auto_sold_commission"]) == 0, "foreman auto-sell 85% should yield 7650 with 0 commission")
+    _check(int(_r_fm["auto_sold_income"]) == 6300 and int(_r_fm["auto_sold_commission"]) == 0, "foreman auto-sell 70% should yield 6300 with 0 commission")
     _check(str(_r_fm["pending_decision"]) == "window_active", "foreman should flag window_active for player decision")
     _check(int(EconomyUtils.get_current().get(EconomyConstants.CATEGORY_WAGE_FACILITY, 0)) == 20, "foreman wage should write to CATEGORY_WAGE_FACILITY")
 
@@ -215,11 +215,11 @@ func _run() -> void:
         "timber_support": 90.0,
         "depth": 2,
         "vein_stock": 3000.0,
-        "ore_stock": {"iron": 60.0, "copper": 0.0, "silver": 0.0}, # gross 85% = 7650, 10% comm = 765, net = 6885
+        "ore_stock": {"iron": 60.0, "copper": 0.0, "silver": 0.0}, # gross 70% = 6300, 10% comm = 630, net = 5670
     }, 65)
     _check(int(_r_full["wage_paid"]) == 35, "full auto daily wage should be 35")
     _check(bool(_r_full["auto_sprint_triggered"]) and bool(_r_full["sprint_active"]), "full auto should auto-trigger sprint in healthy window")
-    _check(int(_r_full["auto_sold_commission"]) == 765 and int(_r_full["auto_sold_income"]) == 6885, "full auto should take 10%% commission (765) and net 6885, got comm=%d net=%d" % [int(_r_full["auto_sold_commission"]), int(_r_full["auto_sold_income"])])
+    _check(int(_r_full["auto_sold_commission"]) == 630 and int(_r_full["auto_sold_income"]) == 5670, "full auto should take 10%% commission (630) and net 5670, got comm=%d net=%d" % [int(_r_full["auto_sold_commission"]), int(_r_full["auto_sold_income"])])
 
     # 一键接管切回手动
     var _takeover: Dictionary = EconomyFacilityAutoUtils.set_mode("mine", "manual", true, 150)
@@ -314,6 +314,20 @@ func _run() -> void:
 
     _test_flood_forecast()
     _test_same_day_reload()
+    _reset_world(100000, 200)
+    EconomyFacilityAutoUtils.set_mode("lumber", "foreman", true, 80)
+    EconomyFacilityAutoUtils.force_window("lumber", "timber_rush", 5)
+    var _rush := EconomyFacilityAutoUtils.tick_facility_day("lumber", {
+        "owned": true, "capacity": 80, "workers_count": 10, "wood_stock": 80.5,
+        "tool_durability": 100.0, "morale": 80.0,
+    }, 200)
+    _check(_rush.auto_sold_income == 10080 and _rush.patches.wood_stock == 0.5, "rush auto earns 80% and preserves fractions")
+    _check(_rush.auto_sold_income < EconomyFacilityAutoUtils.calc_quick_sell_value("lumber", 80.5).payout, "manual beats auto during rush")
+    EconomyFacilityAutoUtils.force_window("mine", "dry_strata", 1)
+    var _last := EconomyFacilityAutoUtils.tick_facility_day("mine", {"depth": 3}, 200)
+    var _next := EconomyFacilityAutoUtils.tick_facility_day("mine", {"depth": 3}, 201)
+    _check(is_zero_approx(_last.water_increase) and is_equal_approx(_last.output_mult, 1.30), "honor last dry day")
+    _check(is_equal_approx(_next.water_increase, 9.0) and is_equal_approx(_next.output_mult, 1.0), "dry effect expires exactly once")
     print("EconFacilityAutoTest DONE: pass=%d fail=%d" % [_pass, _fail])
     get_tree().quit(0 if _fail == 0 else 1)
 

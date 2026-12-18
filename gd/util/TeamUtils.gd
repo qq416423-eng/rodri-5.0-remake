@@ -797,13 +797,14 @@ static func team_add_exp_old(_team_json: Array, _exp: int, _injured_allow = true
     if _exp <= 0:
         return
 
-    GlobalMessageInterface.add_message(MessageConstants.MESSAGE_ENUM.ACQUIRE_EXP, [_exp])
-
     var _handle_nop: = _team_json.size()
     for _simple_json: Dictionary in _team_json:
         if _simple_json.htype == BSSoldierConstants.H_TYPE_ENUM.HERO and SoldierUtils.hero_is_busy(_simple_json.uid):
             _handle_nop -= 1
 
+    if _handle_nop <= 0:
+        return
+    GlobalMessageInterface.add_message(MessageConstants.MESSAGE_ENUM.ACQUIRE_EXP, [_exp])
     var _pre_exp = _exp / _handle_nop
 
     for _simple_json: Dictionary in _team_json:
@@ -887,14 +888,15 @@ static func team_add_exp(
     if _exp <= 0:
         return false
 
-    if _need_message:
-        GlobalMessageInterface.add_message(MessageConstants.MESSAGE_ENUM.ACQUIRE_EXP, [_exp])
-
     var _handle_nop: = _team_json.size()
     for _simple_json: Dictionary in _team_json:
         if _simple_json.htype == BSSoldierConstants.H_TYPE_ENUM.HERO and SoldierUtils.hero_is_busy(_simple_json.uid):
             _handle_nop -= 1
 
+    if _handle_nop <= 0:
+        return false
+    if _need_message:
+        GlobalMessageInterface.add_message(MessageConstants.MESSAGE_ENUM.ACQUIRE_EXP, [_exp])
     var _pre_exp = _exp / _handle_nop
 
     # F4：满级英雄的「队伍里有没有停止升级英雄」检查，整个函数只查一次（null = 还没查过）

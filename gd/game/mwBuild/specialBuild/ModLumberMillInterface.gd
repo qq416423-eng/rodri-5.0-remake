@@ -622,7 +622,7 @@ func _apply_auto_state(_auto: Dictionary) -> void:
         match _mode:
             EconomyFacilityAutoUtils.MODE_FOREMAN:
                 var _fdays: int = int(_auto.get("foreman_days", 0))
-                _auto_hint_lbl.text = "工头代管(20金/日 · 已%d天)：105%%自动护工具 + 85%%超阈清仓，风口开启留你拍板" % _fdays
+                _auto_hint_lbl.text = "工头代管(20金/日 · 已%d天)：105%%自动护工具 + 超阈按70%%出售（急收80%%），风口开启留你拍板" % _fdays
             EconomyFacilityAutoUtils.MODE_FULL:
                 _auto_hint_lbl.text = "全权托管(35金/日+10%清仓抽成)：风口健康自动赶工 + 全自动维护折现，点「手动」随时接管"
             _:

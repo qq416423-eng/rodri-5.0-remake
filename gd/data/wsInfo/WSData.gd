@@ -468,7 +468,7 @@ func get_player_team_simple_json_list() -> Array:
     return player_data.team
 
 func get_player_money() -> int:
-    return player_data.money
+    return int(player_data.get("money", 0))
 
 
 func get_player_data() -> Dictionary:
@@ -1033,8 +1033,13 @@ func _handle_lord_disappear_bug() -> void :
 
 
 func _update_save_json(_team_data: Dictionary) -> void :
-    var _node = get_team_node(_team_data.uid)
-    _node.update_save_json()
+    # 地图切换、旧档或分队已解散时，保留最后一份数据。
+    var _uid := str(_team_data.get("uid", ""))
+    if _uid.is_empty():
+        return
+    var _node = get_team_node(_uid)
+    if is_instance_valid(_node) and not _node.is_queued_for_deletion():
+        _node.update_save_json()
 
 
 func delete_goods_count_ge(_count: int) -> void :
