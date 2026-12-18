@@ -1,0 +1,27 @@
+{
+  "apk": "rodri-6.1-m11-hotfix-arm64.apk",
+  "label": "罗德里·6.1修复版",
+  "package": "com.amfig.rodri2.cavalrybench",
+  "arm64_release_template": true,
+  "sdk_min": 21,
+  "sdk_target": 34,
+  "verified_zipalign": true,
+  "signature_schemes": [
+    "v1",
+    "v2",
+    "v3"
+  ],
+  "scripts_identical": 811,
+  "scenes_present": 693,
+  "permissions": [
+    "android.permission.MANAGE_EXTERNAL_STORAGE",
+    "android.permission.READ_EXTERNAL_STORAGE",
+    "android.permission.VIBRATE",
+    "android.permission.WRITE_EXTERNAL_STORAGE",
+    "android.permission.WAKE_LOCK",
+    "android.permission.MODIFY_AUDIO_SETTINGS",
+    "android.permission.READ_MEDIA_IMAGES"
+  ],
+  "bytes": 142644986,
+  "sha256": "78d4020c189a09a0c7cd5ce22c06b611be91a51ceba11778b74313cb90793510"
+}
