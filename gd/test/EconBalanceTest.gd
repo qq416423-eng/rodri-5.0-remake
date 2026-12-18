@@ -153,7 +153,60 @@ func edge_cases() -> void:
     WSData._update_save_json({"uid":"removed_squad"})
     check(EconomyIndustryUtils.get_auto_commission({"mode":"full_auto"}, 100) < 0.30, "commission cap")
     check(is_zero_approx(EconomyIndustryUtils.get_auto_commission({"mode":"manual"}, 100)), "no manual admin fee")
+    regression_cases(code)
     route_controls()
+
+func regression_cases(code: String) -> void:
+    # 读档后只取走一件。旧批次应先交货，不能用新批次抢走空位或为停工扣费。
+    setup(12, 1, EconomyIndustryConstants.MODE_MANUAL)
+    var city := WSLocationData.get_city_data(code)
+    GoodsUtils.add_goods(city.warehouse, "commodity_0003", EconomyIndustryUtils.get_warehouse_info(code).free)
+    var state := EconomyIndustryUtils.get_fief_state(code)
+    state.pending_output = {"commodity_0001":2}
+    state.yard = {"food_0001":11}
+    var before: Dictionary = state.accum.duplicate(true)
+    var p := EconomyIndustryUtils.get_daily_preview(code)
+    check(p.daily_upkeep == 0 and p.chains.farm.daily_rate == 0.0, "one slot reserved for old delivery")
+    WSData.system_counter += 1
+    EconomyIndustryUtils.on_day_pass()
+    check(state.yard.get("commodity_0001") == 1 and state.pending_output.get("commodity_0001") == 1, "old ore before new bread")
+    check(state.accum == before and WSData.get_player_money() == CAPITAL, "delivery alone costs no upkeep")
+    state.yard.food_0001 -= 1
+    WSData.system_counter += 1
+    EconomyIndustryUtils.on_day_pass()
+    check(state.pending_output.is_empty() and state.yard.get("commodity_0001") == 2 and WSData.get_player_money() == CAPITAL, "last delivery exactly fills storage")
+
+    setup(6, 1, EconomyIndustryConstants.MODE_STEWARD)
+    state = EconomyIndustryUtils.get_fief_state(code)
+    state.yard = {"food_0001":12}
+    WSData.player_data.money = 1
+    p = EconomyIndustryUtils.get_daily_preview(code)
+    check(p.delegation.paused and p.delegation_wage == 0 and p.daily_upkeep == 0, "pause before settlement when funds missing")
+    WSData.system_counter += 1
+    EconomyIndustryUtils.on_day_pass()
+    WSData.player_data.money = 50
+    p = EconomyIndustryUtils.get_daily_preview(code)
+    check(not p.delegation.paused and p.delegation_wage == 50 and p.daily_upkeep == 0, "wage takes priority when funds recover")
+    check(state.delegation.paused and WSData.get_player_money() == 50, "preview cannot resume or charge real steward")
+    WSData.system_counter += 1
+    EconomyIndustryUtils.on_day_pass()
+    check(is_equal_approx(state.accum.farm, fposmod(p.chains.farm.daily_rate, 1.0)), "preview includes unpaid maintenance penalty")
+
+    setup(6, 1, EconomyIndustryConstants.MODE_FULL_AUTO)
+    state = EconomyIndustryUtils.get_fief_state(code)
+    city.happiness_level = 700
+    EconomyIndustryUtils.set_windfall(code, EconomyIndustryConstants.WINDFALL_RICH_VEIN, 1, 5)
+    var original := state.duplicate(true)
+    p = EconomyIndustryUtils.get_daily_preview(code)
+    check(state == original, "preview never reallocates real workers")
+    check(p.intensity == EconomyIndustryConstants.INTENSITY_PUSH and p.chains.mine.teams == 3, "new windfall reallocates preview")
+    WSData.system_counter += 1
+    EconomyIndustryUtils.on_day_pass()
+    check(state.intensity == p.intensity and state.alloc.mine == p.chains.mine.teams, "auto settlement matches preview")
+    city.happiness_level = 400
+    p = EconomyIndustryUtils.get_daily_preview(code)
+    check(p.intensity == EconomyIndustryConstants.INTENSITY_REST and p.daily_upkeep == 0, "expired windfall and low morale")
+
 
 # 对照模型。每五天运 20 袋盐，产地与销地按固定库存重置；每十天完成一张战力 2500 的悬赏。
 # 按周期扣发军饷；不预测实际路程、战损、食物、装备与随机事件。

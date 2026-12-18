@@ -98,9 +98,9 @@ static func _ensure_v3_fields(_location_code: String, _state: Dictionary) -> voi
     if not _state.has("delegation") or not (_state["delegation"] is Dictionary):
         _state["delegation"] = {}
     var _del: Dictionary = _state["delegation"]
-    if not _del.has("mode"):
+    if not EconomyIndustryConstants.MODE_CONFIG.has(_del.get("mode", "")):
         _del["mode"] = EconomyIndustryConstants.MODE_MANUAL
-    if not _del.has("policy"):
+    if not EconomyIndustryConstants.POLICY_CONFIG.has(_del.get("policy", "")):
         _del["policy"] = EconomyIndustryConstants.POLICY_STEADY
     if not _del.has("steward_days"):
         _del["steward_days"] = 0
@@ -246,8 +246,10 @@ static func _advance_windfall(_location_code: String, _state: Dictionary, _today
 
 # 一键追风：把闲置/非风口产业的可用人手优先调到当前风口产业，同时保住基本口粮防亏空
 static func apply_windfall_shift(_location_code: String) -> Dictionary:
-    var _state: Dictionary = get_fief_state(_location_code)
-    var _wf: Dictionary = get_windfall(_location_code)
+    return _shift_for_windfall(_location_code, get_fief_state(_location_code), get_windfall(_location_code))
+
+
+static func _shift_for_windfall(_location_code: String, _state: Dictionary, _wf: Dictionary) -> Dictionary:
     if not bool(_wf["active"]):
         return {"ok": false, "reason": "no_windfall", "message": "当前暂无风口，无需追风"}
     var _target: String = str(_wf["chain_id"])
@@ -743,7 +745,7 @@ static func _apply_steward_policy_alloc(_location_code: String, _state: Dictiona
             # 逐利追风：有产出风口时自动挪人手，但绝不擅自开高强压榨民心
             var _wf: Dictionary = get_windfall(_location_code)
             if bool(_wf["active"]) and str(_wf["chain_id"]) != "":
-                apply_windfall_shift(_location_code)
+                _shift_for_windfall(_location_code, _state, _wf)
             else:
                 var _farm: int = int(ceil(float(_total) / 3.0))
                 var _rem: int = maxi(0, _total - _farm)
@@ -759,7 +761,7 @@ static func _apply_full_auto_rules(_location_code: String, _state: Dictionary) -
     var _wf: Dictionary = get_windfall(_location_code)
     var _has_prod_wf: bool = bool(_wf["active"]) and str(_wf["chain_id"]) != ""
     if _has_prod_wf:
-        apply_windfall_shift(_location_code)
+        _shift_for_windfall(_location_code, _state, _wf)
     else:
         var _total: int = get_total_labor(_location_code)
         var _alloc: Dictionary = _state["alloc"]
@@ -1067,23 +1069,45 @@ static func consume_fief_stock(_location_code: String, _uid: String, _count: int
 
 # ------------------------------------------------------------------ 实时产出与协同预览
 
+# 预览和日结共用同一调度逻辑。这里只更新传入的状态，扣钱和入账由日结执行。
+static func _plan_delegation(_location_code: String, _state: Dictionary) -> int:
+    var _del: Dictionary = _state["delegation"]
+    var _mode: String = _del["mode"]
+    if _mode == EconomyIndustryConstants.MODE_MANUAL:
+        return 0
+    var _wage: int = EconomyIndustryConstants.MODE_CONFIG[_mode]["daily_wage"]
+    var _reason := ""
+    if not get_warehouse_info(_location_code)["has_warehouse"]:
+        _reason = "仓库不可用，修复后自动恢复"
+    elif WSData.get_player_money() < _wage:
+        _reason = "资金不足（需%d德里/日），余额充足后自动恢复" % _wage
+    _del["paused"] = not _reason.is_empty()
+    _del["paused_reason"] = _reason
+    if _del["paused"]:
+        _del["last_auto_note"] = _reason
+        return 0
+    if _mode == EconomyIndustryConstants.MODE_STEWARD:
+        _apply_steward_policy_alloc(_location_code, _state)
+        _del["last_auto_note"] = "按「%s」方针调度" % str(EconomyIndustryConstants.POLICY_CONFIG[_del["policy"]]["name"])
+    else:
+        _apply_full_auto_rules(_location_code, _state)
+    return _wage
+
+
 static func get_daily_preview(_location_code: String) -> Dictionary:
-    var _state: Dictionary = get_fief_state(_location_code)
-    var _preview: Dictionary = _get_daily_production(_location_code, _state)
-    var _delegation: Dictionary = get_delegation_info(_location_code)
-    var _wage: int = int(_delegation["daily_wage"])
+    var _state := get_fief_state(_location_code).duplicate(true)
+    var _wage := _plan_delegation(_location_code, _state)
+    var _preview := _get_daily_production(_location_code, _state, WSData.get_player_money() - _wage)
+    var _delegation := get_delegation_info(_location_code)
+    for _field in ["paused", "paused_reason", "last_auto_note"]:
+        _delegation[_field] = _state["delegation"][_field]
     _preview["delegation"] = _delegation
-    _preview["delegation_wage"] = _wage if not bool(_delegation["paused"]) else 0
+    _preview["delegation_wage"] = _wage
     _preview["sellable"] = get_sellable_industry_summary(_location_code)
-    if bool(_preview["storage_full"]) and (_wage == 0 or bool(_delegation["paused"])):
-        _preview["daily_upkeep"] = 0
-        _preview["happiness_delta"] = _preview["idle_happiness_delta"]
-        for _chain: Dictionary in _preview["chains"].values():
-            _chain["daily_rate"] = 0.0
     return _preview
 
 
-static func _get_daily_production(_location_code: String, _state: Dictionary) -> Dictionary:
+static func _get_daily_production(_location_code: String, _state: Dictionary, _budget: int) -> Dictionary:
     var _total: int = get_total_labor(_location_code)
     var _alloc: Dictionary = _state["alloc"]
     var _farm: int = int(_alloc.get(EconomyIndustryConstants.CHAIN_FARM, 0))
@@ -1123,13 +1147,33 @@ static func _get_daily_production(_location_code: String, _state: Dictionary) ->
     # 仓储状态
     var _wh_info: Dictionary = get_warehouse_info(_location_code)
     var _yard_used: int = get_yard_total_count(_state)
-    var _storage_full: bool = (int(_wh_info["free"]) <= 0) and (_yard_used >= EconomyIndustryConstants.OPEN_YARD_CAPACITY)
-
-    # 备战方针禁止出售粮食。仓储无空位时农队暂停计费，林矿继续运转。
     var _del: Dictionary = _state["delegation"]
-    var _hold_food: bool = _storage_full and _del["mode"] == EconomyIndustryConstants.MODE_STEWARD and not _del["paused"] and _del["policy"] == EconomyIndustryConstants.POLICY_STOCKPILE
-    if _hold_food:
+    var _active: bool = _del["mode"] != EconomyIndustryConstants.MODE_MANUAL and not _del["paused"]
+    var _stockpile: bool = _active and _del["mode"] == EconomyIndustryConstants.MODE_STEWARD and _del["policy"] == EconomyIndustryConstants.POLICY_STOCKPILE
+    # 预留旧批次的交货位置。可外售的余货只占仓库，其他余货还会占用堆场。
+    var _wh_free := int(_wh_info["free"])
+    var _yard_free := maxi(0, EconomyIndustryConstants.OPEN_YARD_CAPACITY - _yard_used)
+    var _pending: Dictionary = _state.get("pending_output", {})
+    if not _pending.is_empty():
+        for _cid in EconomyIndustryConstants.CHAIN_ORDER:
+            var _cfg: Dictionary = EconomyIndustryConstants.CHAIN_CONFIG[_cid]
+            for _key in ["primary_uid", "byproduct_uid"]:
+                var _due := maxi(0, int(_pending.get(_cfg[_key], 0)))
+                var _stored := mini(_wh_free, _due)
+                _wh_free -= _stored
+                if not _active or (_stockpile and _cid == EconomyIndustryConstants.CHAIN_FARM):
+                    _yard_free -= _due - _stored
+    var _storage_full := _wh_free + _yard_free <= 0
+    var _paused := _storage_full and not _active
+    var _hold_food := _storage_full and _stockpile
+    if _paused:
+        _daily_upkeep = 0
+        _happy_delta = _idle_happy
+    elif _hold_food:
         _daily_upkeep -= _farm * int(_int_cfg["upkeep_per_team"])
+    var _unpaid := _budget < _daily_upkeep
+    if _unpaid:
+        _daily_upkeep = 0
     var _chains: Dictionary = {}
     for _cid in EconomyIndustryConstants.CHAIN_ORDER:
         var _cfg: Dictionary = EconomyIndustryConstants.CHAIN_CONFIG[_cid]
@@ -1148,8 +1192,10 @@ static func _get_daily_production(_location_code: String, _state: Dictionary) ->
         var _wf_hit: bool = bool(_wf["active"]) and str(_wf["chain_id"]) == _cid
         var _wf_mult: float = float(_wf["output_mult"]) if _wf_hit else 1.0
         var _daily_rate: float = float(_teams) * float(_cfg["base_daily_per_team"]) * float(_aff["mult"]) * _int_mult * _syn_mult * _ext_mult * _wf_mult * _scale
-        if _hold_food and _cid == EconomyIndustryConstants.CHAIN_FARM:
+        if _paused or (_hold_food and _cid == EconomyIndustryConstants.CHAIN_FARM):
             _daily_rate = 0.0
+        elif _unpaid:
+            _daily_rate *= EconomyIndustryConstants.UNPAID_UPKEEP_MULT
         _chains[_cid] = {
             "teams": _teams,
             "daily_rate": _daily_rate,
@@ -1171,6 +1217,7 @@ static func _get_daily_production(_location_code: String, _state: Dictionary) ->
         "idle_labor": _idle,
         "intensity": _intensity_id,
         "daily_upkeep": _daily_upkeep,
+        "unpaid_upkeep": _unpaid,
         "idle_happiness_delta": _idle_happy,
         "happiness_delta": _happy_delta,
         "food_shortage": _food_shortage,
@@ -1245,59 +1292,30 @@ static func _settle_fief_day(_location_code: String, _today: int = -1, _fief_cou
 
 
 static func _produce_and_settle(_location_code: String, _state: Dictionary, _fief_count: int) -> void:
-    # 3. 委任管事 / 全权托管日薪实扣与自动调度（余额不足自动暂停，绝不白嫖也不扣成负数）
     var _del: Dictionary = _state["delegation"]
-    var _mode: String = str(_del.get("mode", EconomyIndustryConstants.MODE_MANUAL))
-    var _delegation_active: bool = false
-    var _commission_rate: float = 0.0
-    if _mode == EconomyIndustryConstants.MODE_STEWARD or _mode == EconomyIndustryConstants.MODE_FULL_AUTO:
-        var _wage: int = int(EconomyIndustryConstants.MODE_CONFIG[_mode]["daily_wage"])
-        if not get_warehouse_info(_location_code)["has_warehouse"]:
-            _del["paused"] = true
-            _del["paused_reason"] = "仓库不可用，修复后自动恢复"
-            _del["last_auto_note"] = _del["paused_reason"]
-        elif WSData.update_money(-_wage):
-            _commission_rate = get_auto_commission(_del, _fief_count)
-            EconomyUtils.record_spend(_wage, EconomyConstants.CATEGORY_WAGE_FACILITY)
-            _del["steward_days"] = int(_del.get("steward_days", 0)) + 1
-            _del["paused"] = false
-            _del["paused_reason"] = ""
-            _delegation_active = true
-            if _mode == EconomyIndustryConstants.MODE_STEWARD:
-                _apply_steward_policy_alloc(_location_code, _state)
-                _del["last_auto_note"] = "按「%s」方针调度" % str(EconomyIndustryConstants.POLICY_CONFIG[_del["policy"]]["name"])
-            else:
-                _apply_full_auto_rules(_location_code, _state)
-        else:
-            _del["paused"] = true
-            _del["paused_reason"] = "资金不足（需%d德里/日），余额充足后自动恢复" % _wage
-            _del["last_auto_note"] = _del["paused_reason"]
+    var _mode: String = _del["mode"]
+    var _wage := _plan_delegation(_location_code, _state)
+    var _delegation_active := _wage > 0
+    var _commission_rate := 0.0
+    if _delegation_active:
+        WSData.update_money(-_wage)
+        EconomyUtils.record_spend(_wage, EconomyConstants.CATEGORY_WAGE_FACILITY)
+        _del["steward_days"] = int(_del.get("steward_days", 0)) + 1
+        _commission_rate = get_auto_commission(_del, _fief_count)
 
-    var _preview: Dictionary = _get_daily_production(_location_code, _state)
-    var _storage_paused: bool = bool(_preview["storage_full"]) and not _delegation_active
+    var _preview := _get_daily_production(_location_code, _state, WSData.get_player_money())
 
     # 4. 幸福度联动原版据点 happiness_level（与 M9 税收直接咬合）
     var _city: Dictionary = WSLocationData.get_city_data(_location_code)
-    var _h_delta: float = float(_preview["idle_happiness_delta"] if _storage_paused else _preview["happiness_delta"])
+    var _h_delta: float = float(_preview["happiness_delta"])
     if absf(_h_delta) > 0.001 and _city.has("happiness_level"):
         _city["happiness_level"] = clampf(float(_city["happiness_level"]) + _h_delta, 0.0, 1000.0)
 
-    # 5. 手动模式（或托管暂停时）仓储全满暂停产出；活跃托管模式允许仓满溢出自动清仓
-    if _storage_paused:
-        _state["last_summary"] = "仓库与堆场均已满，产出暂歇"
-        return
-
-    # 6. 扣减真实工具/补给维护费（现金不足则降效 40%，绝不扣成负数或卡死）
-    var _upkeep: int = int(_preview["daily_upkeep"])
-    var _pay_mult: float = 1.0
+    var _upkeep: int = _preview["daily_upkeep"]
     if _upkeep > 0:
-        if WSData.get_player_money() >= _upkeep:
-            WSData.update_money(-_upkeep)
-            EconomyUtils.record_spend(_upkeep, EconomyConstants.CATEGORY_BUILD)
-        else:
-            _pay_mult = EconomyIndustryConstants.UNPAID_UPKEEP_MULT
+        WSData.update_money(-_upkeep)
+        EconomyUtils.record_spend(_upkeep, EconomyConstants.CATEGORY_BUILD)
 
-    # 7. 先交付前日最后一批未能入库的主副产。同一链未交付前不再开工，避免绕过容量上限。
     var _produced_texts: Array = []
     var _total_auto_net: int = 0
     var _total_auto_sold: int = 0
@@ -1305,10 +1323,13 @@ static func _produce_and_settle(_location_code: String, _state: Dictionary, _fie
     var _chains: Dictionary = _preview["chains"]
     var _pending: Dictionary = _state.get("pending_output", {})
     _state["pending_output"] = _pending
+    var _stockpile := _mode == EconomyIndustryConstants.MODE_STEWARD and _policy == EconomyIndustryConstants.POLICY_STOCKPILE
+    # 先交付不能外售的待入库货物，避免前面的产业反复抢占空位。
     for _cid in EconomyIndustryConstants.CHAIN_ORDER:
+        if _pending.is_empty():
+            break
         var _cfg: Dictionary = EconomyIndustryConstants.CHAIN_CONFIG[_cid]
-        var _allow_sell: bool = _delegation_active and not (_mode == EconomyIndustryConstants.MODE_STEWARD and _policy == EconomyIndustryConstants.POLICY_STOCKPILE and _cid == EconomyIndustryConstants.CHAIN_FARM)
-        var _blocked := false
+        var _allow_sell: bool = _delegation_active and not (_stockpile and _cid == EconomyIndustryConstants.CHAIN_FARM)
         for _key in ["primary_uid", "byproduct_uid"]:
             var _uid: String = _cfg[_key]
             var _due: int = int(_pending.get(_uid, 0))
@@ -1319,13 +1340,17 @@ static func _produce_and_settle(_location_code: String, _state: Dictionary, _fie
             _total_auto_net += int(_retry["auto_net"])
             if _retry["dropped"] > 0:
                 _pending[_uid] = _retry["dropped"]
-                _blocked = true
             else:
                 _pending.erase(_uid)
-        if _blocked:
-            continue
+    if _preview["storage_full"] and not _delegation_active:
+        _state["last_summary"] = "仓库与堆场均已满，产出暂歇"
+        return
+
+    for _cid in EconomyIndustryConstants.CHAIN_ORDER:
+        var _cfg: Dictionary = EconomyIndustryConstants.CHAIN_CONFIG[_cid]
+        var _allow_sell: bool = _delegation_active and not (_stockpile and _cid == EconomyIndustryConstants.CHAIN_FARM)
         var _c_info: Dictionary = _chains[_cid]
-        var _rate: float = float(_c_info["daily_rate"]) * _pay_mult
+        var _rate: float = float(_c_info["daily_rate"])
         if _rate <= 0.0:
             continue
         var _accum: float = float(_state["accum"].get(_cid, 0.0)) + _rate
@@ -1363,7 +1388,7 @@ static func _produce_and_settle(_location_code: String, _state: Dictionary, _fie
     var _parts: Array = []
     if _produced_texts.size() > 0:
         _parts.append("昨日产出：" + "、".join(_produced_texts))
-    elif _pay_mult < 1.0:
+    elif _preview["unpaid_upkeep"]:
         _parts.append("资金不足，维护降效，正在蓄产中")
     else:
         _parts.append("劳力运转中，正在蓄产下一批货物")

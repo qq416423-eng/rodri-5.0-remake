@@ -799,6 +799,9 @@ func _refresh_ui(_animate: bool = true) -> void:
     if _is_paused:
         _notes.append(str(_del["paused_reason"]))
         _has_warn = true
+    if _p["unpaid_upkeep"]:
+        _notes.append("维护费不足，产量降至60%")
+        _has_warn = true
     if bool(_p["food_shortage"]):
         _notes.append("口粮偏紧：农耕需≥%d队（林矿-25%%，幸-1.5）" % int(_p["req_farm"]))
         _has_warn = true
