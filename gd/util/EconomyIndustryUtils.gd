@@ -83,6 +83,12 @@ static func _roll_windfall_dict(_location_code: String, _today: int, _prev_id: S
 
 static func _ensure_v3_fields(_location_code: String, _state: Dictionary) -> void:
     var _today: int = int(WSData.system_counter)
+    # 只补缺失或类型不符的字段，保留旧档已有的派工、库存和生产进度。
+    for key in ["alloc", "accum", "produced_counter", "yard", "ext_mods", "pending_output", "personal_stock"]:
+        if not _state.get(key) is Dictionary:
+            _state[key] = {}
+    if not EconomyIndustryConstants.INTENSITY_CONFIG.has(_state.get("intensity", "")):
+        _state["intensity"] = EconomyIndustryConstants.INTENSITY_NORMAL
     if not _state.has("windfall") or not (_state["windfall"] is Dictionary):
         _state["windfall"] = _roll_windfall_dict(_location_code, _today, "")
     var _wf: Dictionary = _state["windfall"]

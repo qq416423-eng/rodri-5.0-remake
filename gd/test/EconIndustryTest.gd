@@ -68,6 +68,18 @@ func _run() -> void:
     WSData.system_counter = 100
     WSData.economy_data.erase(EconomyIndustryConstants.DATA_KEY)
 
+    # 旧存档可能只有部分产业字段。补齐缺失值，保留已有派工、库存和生产进度。
+    var legacy := {"alloc": {"farm": 2}, "yard": {"commodity_0001": 3}, "accum": {"farm": 0.4}}
+    EconomyIndustryUtils._get_root()["fiefs"][_loc] = legacy
+    var restored := EconomyIndustryUtils.get_fief_state(_loc)
+    _check(restored.get("produced_counter") is Dictionary, "旧档补齐副产计数")
+    _check(restored.get("intensity") == EconomyIndustryConstants.INTENSITY_NORMAL, "旧档默认常规强度")
+    _check(restored.alloc.farm == 2 and restored.yard.commodity_0001 == 3 and restored.accum.farm == 0.4, "保留派工、库存和生产进度")
+    legacy.erase("accum")
+    restored = EconomyIndustryUtils.get_fief_state(_loc)
+    _check(restored.get("accum") is Dictionary, "旧档补齐生产进度")
+    WSData.economy_data.erase(EconomyIndustryConstants.DATA_KEY)
+
     # 1. Labor pool from real working-age pop (720 / 120 = 6 teams)
     var _total: int = EconomyIndustryUtils.get_total_labor(_loc)
     _check(_total == 6, "total labor should be 6 for 720 working_age, got %d" % _total)

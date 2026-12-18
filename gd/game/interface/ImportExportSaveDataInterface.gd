@@ -66,11 +66,9 @@ func _on_export_save_data_detail_list_import_save_data_sign(_save_summary_json: 
 
 
 func _on_import_confirm_box_confirm() -> void :
-    GlobalSave.import_save_data(
-        wait_to_import_save_summary_json, 
-        dir_path
-    )
-    has_imported = true
+    if GlobalSave.import_save_data(wait_to_import_save_summary_json, dir_path):
+        has_imported = true
+
 
 func _on_func_root_close_button_custom_pressed() -> void :
     _delete_page()

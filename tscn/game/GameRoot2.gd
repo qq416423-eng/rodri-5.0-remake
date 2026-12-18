@@ -137,11 +137,21 @@ func change_to_start_interface()-> void:
     GlobalSoundManager.change_music(GlobalSoundManager.BG_MUSIC_TYPE_ENUM.DEFAULT)
 
 
-func load_recent_save():
+var _pending_reload: Dictionary = {}
+
+
+func load_recent_save() -> bool:
+    # 先读完存档再开始退场，失败时保留当前世界和玩家进度。
+    if not _pending_reload.is_empty():
+        return true
+    _pending_reload = GlobalSave.read_snapshot(GlobalSave.current_save_code)
+    if _pending_reload.is_empty():
+        return false
     GlobalLoadPage.load_open_ani()
 
     self.add_child(GlobalNode.start_interface)
     start_interface.play_recover_node_animation_part01(true)
+    return true
 
 
 func _contine_mult_turn_battle()-> void:
@@ -294,7 +304,8 @@ func _on_start_interface_recover_animation_part_01_finish_sign(_is_to_world: boo
 
     if _is_to_world:
 
-        GlobalSave.reload()
+        GlobalSave.apply_snapshot(_pending_reload)
+        _pending_reload = {}
 
 
         _async_load_world()

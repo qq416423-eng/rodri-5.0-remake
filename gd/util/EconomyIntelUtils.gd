@@ -102,6 +102,16 @@ static func get_avg_cost(_commodity_uid: String) -> int:
     return int(round(float(_get_cost_basis().get(_commodity_uid, 0.0))))
 
 
+# 行情和城头价牌只显示仍有购入件数的成本，保留历史均价供账本查询。
+static func get_carried_avg_cost(_commodity_uid: String) -> int:
+    # 买入批次已全部离包时，剩余自产或战利品不能沿用上一批的价格。
+    # 没有数量记录的旧档仍按原有 cost_basis 显示。
+    var qty := _get_cost_qty()
+    if qty.has(_commodity_uid) and int(qty[_commodity_uid]) <= 0:
+        return 0
+    return get_avg_cost(_commodity_uid)
+
+
 # 买进一批之后调一次（货已经进背包了）：按件数加权，算出新的买入均价。
 # 均价用 float 存，保留小数；只在 get_avg_cost() 返回时取整。
 static func record_purchase(_commodity_uid: String, _count: int, _total_cost: int) -> void:

@@ -224,7 +224,7 @@ func _add_row(
     _row.init_row(_goods_uid, _text, _day, _freshness)
     if count > 0:
         var goods := "%s × %d" % [EconomyPriceUtils.get_goods_name(_goods_uid), count]
-        var cost := EconomyIntelUtils.get_avg_cost(_goods_uid)
+        var cost := EconomyIntelUtils.get_carried_avg_cost(_goods_uid)
         if cost > 0:
             goods += "   买入均价 %d 德里" % cost
         var caption := EconomyPixelUiHelper.make_label(goods, 16, EconomyUiKit.COLOR_TEXT, false)

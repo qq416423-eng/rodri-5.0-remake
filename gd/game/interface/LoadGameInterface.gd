@@ -40,6 +40,7 @@ func _ready() -> void :
     pass
 
 func init() -> void :
+    current_choose_save_node = null
 
     if GlobalSave.save_summary_dic.size() == 0:
         update_time_node.hide()
@@ -66,8 +67,11 @@ func init() -> void :
 func load(_save_index: int) -> void :
     init()
 
-    GlobalSave.cload(save_list_root_node.get_children()[_save_index].get_save_code())
-    load_save_success_sign.emit()
+    var slots := CommonUtils.get_children_not_null(save_list_root_node)
+    if _save_index < 0 or _save_index >= slots.size():
+        return
+    if GlobalSave.cload(slots[_save_index].get_save_code()):
+        load_save_success_sign.emit()
 
 func _update_detail(_save_summary_json: Dictionary) -> void :
     var _hero_json: Dictionary = _save_summary_json.player_hero_json
@@ -128,10 +132,9 @@ func _on_load_button_pressed() -> void :
     if CommonUtils.is_null(current_choose_save_node):
         return
 
-    hide()
-
-    GlobalSave.cload(current_choose_save_node.get_save_code())
-    load_save_success_sign.emit()
+    if GlobalSave.cload(current_choose_save_node.get_save_code()):
+        hide()
+        load_save_success_sign.emit()
 
 
 func _on_delete_button_pressed() -> void :
@@ -167,8 +170,16 @@ func _on_rename_save_name_button_custom_pressed() -> void :
 
 
 func _on_rename_box_rename_sign(_new_name: String) -> void :
-    current_choose_save_node.save_summary_json.save_name = _new_name
-    GlobalSave.save_save_summary_dic()
+    if CommonUtils.is_null(current_choose_save_node):
+        return
+    var summary: Dictionary = current_choose_save_node.save_summary_json
+    var previous := summary.duplicate()
+    summary.save_name = _new_name
+    if not GlobalSave.save_save_summary_dic():
+        summary.clear()
+        summary.merge(previous)
+        OS.alert("无法更新存档列表，请重试。", "改名失败")
+        return
 
     current_choose_save_node.refresh_save_name()
 

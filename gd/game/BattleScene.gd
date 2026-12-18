@@ -990,10 +990,9 @@ and WSData.get_player_terrain_type() == MWorldConstants.TERRAIN_TYPE_ENUM.DESERT
         _map_info.corner_positions[3], 
     )
 
-    var _map_instance = _map_info.map_node.instantiate()
-
-    if is_test and init_map_node != null:
-        _map_instance = init_map_node.instantiate()
+    # 主菜单演示和自选地图只实例化最终使用的场景，避免留下未入树的整张地图。
+    var _map_scene = init_map_node if is_test and init_map_node != null else _map_info.map_node
+    var _map_instance = _map_scene.instantiate()
 
     map_node.add_child(_map_instance)
     terrain_type = _map_instance.terrain_type
