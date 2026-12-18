@@ -1,0 +1,21 @@
+name: Publish verified M11 APK
+on:
+  push:
+    branches: [downloads/m11-balanced-apk]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore verified APK
+        run: |
+          cat rodri-6.1-m11-balanced-arm64.apk.part-* > rodri-6.1-m11-balanced-arm64.apk
+          sha256sum -c SHA256SUMS
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v6.1-m11-balanced rodri-6.1-m11-balanced-arm64.apk checks.json SHA256SUMS --clobber
+          gh release edit v6.1-m11-balanced --draft=false
