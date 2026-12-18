@@ -485,6 +485,52 @@ func disappear_animation() -> void :
     animation_player_node.play("diappear")
 
 
+const SQUAD_SCAN_DISTANCE_SQ := 80 * 80
+const TEAM_CONTACT_DISTANCE_SQ := 32 * 32
+
+
+func is_appointed_squad() -> bool:
+    return json.get("appointed_leader_uid", "") != ""
+
+
+# 队伍节点在退场、过城门或等待回收时，可能还留在警戒列表里。
+func available_for_squad_battle() -> bool:
+    if not is_inside_tree() or is_queued_for_deletion() or not is_open_detact or is_in_location:
+        return false
+    if team_info == null or get_active_nop() <= 0 or WSData.get_team_node(json.get("uid", "")) != self:
+        return false
+    if get_status() == MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.ATTACK or get_current_battle_id() != "":
+        return false
+    # 和进入 ATTACK 时的参战名单一致，不依赖可能尚未刷新的面板人数。
+    for member in json.get("team", []):
+        if member.get("living_status") == BSSoldierConstants.LIVING_STATUS_ENUM.ACTIVE:
+            return true
+    return false
+
+
+func can_target_squad_enemy(target) -> bool:
+    if CommonUtils.is_null(target) or not target is MWTeam or target == self:
+        return false
+    if target.is_player or target.is_appointed_squad():
+        return false
+    var behavior: Dictionary = json.get("behavior_data", {})
+    if behavior.get("appointed_state") == "FOLLOWING":
+        return false
+    if behavior.get("appointed_state") == "COMBAT_FOLLOW" or behavior.get("patrol_mode") == "replenish":
+        if global_position.distance_squared_to(target.global_position) > SQUAD_SCAN_DISTANCE_SQ:
+            return false
+    if not target.available_for_squad_battle():
+        return false
+    # 与碰撞处理一致，跳过免战的墨言、修女和斗奴主。
+    if target.get_leader_uid() in ["mod_hero_0002", "minor_hero_0012", "mod_slave_duel_host"]:
+        return false
+    if behavior.get("no_attack_lords", false) and target.get_team_role() == MWTeamConstants.TEAM_ROLE_ENUM.LORD:
+        return false
+    if target._is_village_garrison():
+        return behavior.get("can_attack_garrison", false)
+    return TeamUtils.get_team_rel_value(self, target) < 0
+
+
 func check_danger() -> bool:
     var _node_list = get_danger_node_list(false, true)
     return ArrayUtils.is_not_empty(_node_list)
@@ -524,7 +570,13 @@ func get_danger_node_list(
         _is_villain_boss = NpcTeamConfig.VILLAIN_BOSS_CONFIG.has(_npc_code)
 
     var _result = []
-    var _node_list = TeamUtils.get_rel_node_list(self, warning_team_list, MWTeamConstants.TEAM_REL_TYPE_ENUM.HOSTILE)
+    var _node_list: Array
+    if is_appointed_squad():
+        if not available_for_squad_battle():
+            return []
+        _node_list = warning_team_list.filter(can_target_squad_enemy)
+    else:
+        _node_list = TeamUtils.get_rel_node_list(self, warning_team_list, MWTeamConstants.TEAM_REL_TYPE_ENUM.HOSTILE)
 
     for _node: MWTeam in _node_list:
         if CommonUtils.is_null(_node):
@@ -538,10 +590,9 @@ func get_danger_node_list(
         if _node.get_leader_uid() == "mod_slave_duel_host":
             continue
 
-        # MOD: 村庄驻卫者/守军 — 只被玩家队伍攻击，其他队伍跳过
-        if _node._is_village_garrison():
-            if not self.is_player:
-                continue
+        # 任命分队已在 can_target_squad_enemy 中检查攻击驻军指令。
+        if _node._is_village_garrison() and not is_player and not is_appointed_squad():
+            continue
 
         if _is_power_than and TeamUtils.is_power_than(self, _node):
             # 强寇领主追击其他领主时，要求至少2倍战力才敢追
@@ -1390,12 +1441,20 @@ func maybe_handle_mw_team_node_collision() -> void :
     # 分团系统：敌对NPC检测附近是否有任命队伍
     if not is_player:
         _check_appointed_team_nearby()
+        if get_status() == MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.ATTACK:
+            return
 
     if CommonUtils.is_null(move_target_node) or not move_target_node.is_open_detact:
         change_status_to_thinking()
         return
 
     var _meet_mw_team_node: MWTeam = move_target_node
+
+    # 导航到达只表示到了上一次记录的位置。对方可能已走开。
+    if not is_player and not _meet_mw_team_node.is_player and (is_appointed_squad() or _meet_mw_team_node.is_appointed_squad()):
+        if global_position.distance_squared_to(_meet_mw_team_node.global_position) >= TEAM_CONTACT_DISTANCE_SQ:
+            set_move_target(_meet_mw_team_node.global_position)
+            return
 
     if is_player:
         handle_mw_team_node_collision(_meet_mw_team_node)
@@ -2152,9 +2211,13 @@ func _on_check_area_area_exited(area: Area2D) -> void :
 
 # 分团系统：检测附近是否有敌对任命队伍，有则触发战斗
 func _check_appointed_team_nearby() -> void :
+    if is_appointed_squad() or get_status() == MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.ATTACK:
+        return
     for _node in warning_team_list:
-        if _node is MWTeam and _node.json.get("appointed_leader_uid", "") != "":
+        if CommonUtils.is_not_null(_node) and _node is MWTeam and _node.is_appointed_squad():
             if global_position.distance_squared_to(_node.global_position) < 30 * 30:
+                if not _node.available_for_squad_battle() or not available_for_squad_battle():
+                    continue
                 var _rel_value: int = TeamUtils.get_team_rel_value(self, _node)
                 if _rel_value < 0:
                     handle_mw_team_node_collision(_node)

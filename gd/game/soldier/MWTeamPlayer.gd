@@ -262,6 +262,9 @@ func get_join_battle_team_info(_meet_team_node: MWTeam) -> Dictionary:
     var check_distance_square = battle_join_circle_radius * battle_join_circle_radius
 
     for _mw_team_node: MWTeam in warning_team_list:
+        # 分队统一走下面的 80 像素支援判定，不走普通友军的参战半径。
+        if CommonUtils.is_null(_mw_team_node) or _mw_team_node.is_appointed_squad():
+            continue
         if CommonUtils.get_distance_square(self, _mw_team_node) > check_distance_square:
             continue
 
@@ -335,7 +338,7 @@ func _add_supporting_lords_to_battle(_result: Dictionary, _meet_team_node: MWTea
 
 # 分队系统：检查玩家的任命英雄分队是否在80像素格内，自动加入玩家战斗
 func _add_nearby_appointed_teams_to_battle(_result: Dictionary, _meet_team_node: MWTeam) -> void :
-    var _appointed_join_distance_sq: float = 80.0 * 80.0
+    var _appointed_join_distance_sq := SQUAD_SCAN_DISTANCE_SQ
     
     var _all_team_nodes: Array = WSData.team_node_info.values()
     for _node in _all_team_nodes:
@@ -345,17 +348,16 @@ func _add_nearby_appointed_teams_to_battle(_result: Dictionary, _meet_team_node:
             continue
         
         # 只检查任命英雄分队
-        if _node.json.get("appointed_leader_uid", "") == "":
+        if CommonUtils.is_null(_node) or not _node.is_appointed_squad():
             continue
         
         # 检查是否已经在结果列表中
         if _result.left_team_node_list.has(_node) or _result.right_team_node_list.has(_node):
             continue
         
-        # 检查是否已经在战斗状态
-        if _node.get_status() == MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.ATTACK:
+        if not _node.available_for_squad_battle():
             continue
-        
+
         # 检查距离是否在80像素格内
         var _dist_sq: float = CommonUtils.get_distance_square(self, _node)
         if _dist_sq <= _appointed_join_distance_sq:
