@@ -15,15 +15,15 @@ const ICON_ARROW_UP: Texture2D = preload("res://resource/icon/economy/arrow_up.p
 const ICON_ARROW_DOWN: Texture2D = preload("res://resource/icon/economy/arrow_down.png")
 
 const CHAIN_SHORT_NAME: Dictionary = {
-    EconomyIndustryConstants.CHAIN_FARM: "农耕",
-    EconomyIndustryConstants.CHAIN_WOOD: "林木",
-    EconomyIndustryConstants.CHAIN_MINE: "矿冶",
+    EconomyIndustryConstants.CHAIN_FARM: "种田",
+    EconomyIndustryConstants.CHAIN_WOOD: "伐木",
+    EconomyIndustryConstants.CHAIN_MINE: "采矿",
 }
 
 const INTENSITY_SHORT_LABEL: Dictionary = {
-    EconomyIndustryConstants.INTENSITY_REST: "休养 · 产0.8 幸+",
-    EconomyIndustryConstants.INTENSITY_NORMAL: "常规 · 产1.0 稳",
-    EconomyIndustryConstants.INTENSITY_PUSH: "赶工 · 产1.35 幸-",
+    EconomyIndustryConstants.INTENSITY_REST: "慢工   免费",
+    EconomyIndustryConstants.INTENSITY_NORMAL: "正常   6/队",
+    EconomyIndustryConstants.INTENSITY_PUSH: "赶工   12/队",
 }
 
 var location_code: String = ""
@@ -67,7 +67,10 @@ var _collect_btn: Button = null
 var _to_wh_btn: Button = null
 
 var _intensity_btns: Dictionary = {}   # intensity_id -> Button
-var _preset_btns: Dictionary = {}      # preset_id -> Button
+var _balanced_btn: Button
+var _plan_btn: Button
+var _dialog: ColorRect
+var _summary_label: Label
 var _chain_widgets: Dictionary = {}    # chain_id -> widgets dict
 var _last_preview: Dictionary = {}
 
@@ -82,6 +85,7 @@ func _ready() -> void:
 
 
 func init(_location_code: String) -> void:
+    _dismiss_dialog()
     location_code = _location_code
     _last_preview = {}
     _refresh_ui(false)
@@ -197,8 +201,8 @@ func _build_ui() -> void:
     _panel.anchor_right = 0.5
     _panel.anchor_top = 0.5
     _panel.anchor_bottom = 0.5
-    _panel.offset_left = -560.0
-    _panel.offset_right = 560.0
+    _panel.offset_left = -606.0
+    _panel.offset_right = 606.0
     _panel.offset_top = -345.0
     _panel.offset_bottom = 345.0
     _panel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -212,7 +216,7 @@ func _build_ui() -> void:
 
     var _vbox: VBoxContainer = VBoxContainer.new()
     _vbox.clip_contents = true
-    _vbox.add_theme_constant_override("separation", 7)
+    _vbox.add_theme_constant_override("separation", 6)
     _panel.add_child(_vbox)
 
     # 1. 顶栏：据点名 + 3 枚原生图标数值胶囊 + 原生关闭按钮
@@ -221,6 +225,7 @@ func _build_ui() -> void:
     _vbox.add_child(_top_row)
 
     _title_label = _make_label("领地产业", 22, EconomyUiKit.COLOR_ACCENT)
+    _title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
     _title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _top_row.add_child(_title_label)
 
@@ -237,11 +242,11 @@ func _build_ui() -> void:
     _happy_pill_lbl = _p_happy["label"]
     _top_row.add_child(_p_happy["pill"])
 
-    var _close_btn: Button = _make_native_btn("关闭", Vector2(74, 36), 15)
+    var _close_btn: Button = _make_native_btn("关闭", Vector2(86, 44), 17)
     _close_btn.pressed.connect(_on_close_pressed)
     _top_row.add_child(_close_btn)
 
-    # 2. 金色风口横幅（今日风口 + 剩余天数 + 一句话建议 + 一键追风 / 商队快售大按钮）
+    # 2. 金色风口横幅（今日机会 + 剩余天数 + 一句话建议 + 一键追风 / 商队快售大按钮）
     _windfall_banner = PanelContainer.new()
     _windfall_banner.name = "WindfallBanner"
     _windfall_banner.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -259,17 +264,17 @@ func _build_ui() -> void:
     _wf_text_col.add_theme_constant_override("separation", 2)
     _wf_row.add_child(_wf_text_col)
 
-    _windfall_title_lbl = _make_label("今日风口", 17, EconomyUiKit.COLOR_ACCENT)
+    _windfall_title_lbl = _make_label("今日机会", 17, EconomyUiKit.COLOR_ACCENT)
     _wf_text_col.add_child(_windfall_title_lbl)
 
-    _windfall_tip_lbl = _make_label("", 13, EconomyUiKit.COLOR_TEXT)
+    _windfall_tip_lbl = _make_label("", 15, EconomyUiKit.COLOR_TEXT)
     _wf_text_col.add_child(_windfall_tip_lbl)
 
-    _windfall_shift_btn = _make_native_btn("一键追风", Vector2(118, 42), 16)
+    _windfall_shift_btn = _make_native_btn("优先生产", Vector2(138, 46), 16)
     _windfall_shift_btn.pressed.connect(_on_windfall_shift_pressed)
     _wf_row.add_child(_windfall_shift_btn)
 
-    _quick_sell_btn = _make_native_btn("商队快售", Vector2(168, 42), 15)
+    _quick_sell_btn = _make_native_btn("商队快售", Vector2(190, 46), 16)
     _quick_sell_btn.pressed.connect(_on_quick_sell_pressed)
     _wf_row.add_child(_quick_sell_btn)
 
@@ -283,12 +288,13 @@ func _build_ui() -> void:
         var _label := str(_mcfg["btn_label"])
         if int(_mcfg["daily_wage"]) > 0:
             _label += " %d/日" % int(_mcfg["daily_wage"])
-        var _mbtn: Button = _make_native_btn(_label, Vector2(146, 36), 14)
+        var _mbtn: Button = _make_native_btn(_label, Vector2(160, 42), 16)
         _mbtn.pressed.connect(_on_mode_pressed.bind(_mid))
         _mode_row.add_child(_mbtn)
         _mode_btns[_mid] = _mbtn
 
-    _mode_hint_lbl = _make_label("", 13, EconomyUiKit.COLOR_DIM)
+    _mode_hint_lbl = _make_label("", 15, EconomyUiKit.COLOR_DIM)
+    _mode_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     _mode_hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _mode_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
     _mode_row.add_child(_mode_hint_lbl)
@@ -298,8 +304,9 @@ func _build_ui() -> void:
     _manual_ctrl_row.add_theme_constant_override("separation", 8)
     _vbox.add_child(_manual_ctrl_row)
 
+    _manual_ctrl_row.add_child(_make_label("工作强度", 16))
     for _iid in EconomyIndustryConstants.INTENSITY_ORDER:
-        var _btn: Button = _make_native_btn(str(INTENSITY_SHORT_LABEL[_iid]), Vector2(0, 36), 14)
+        var _btn: Button = _make_native_btn(str(INTENSITY_SHORT_LABEL[_iid]), Vector2(140, 42), 16)
         _btn.pressed.connect(_on_intensity_pressed.bind(_iid))
         _manual_ctrl_row.add_child(_btn)
         _intensity_btns[_iid] = _btn
@@ -308,16 +315,12 @@ func _build_ui() -> void:
     _sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _manual_ctrl_row.add_child(_sp)
 
-    var _presets: Array = [
-        [EconomyIndustryConstants.PRESET_BALANCED, "均衡"],
-        [EconomyIndustryConstants.PRESET_MINE_FOCUS, "重矿"],
-        [EconomyIndustryConstants.PRESET_REST_RECOVER, "休养"],
-    ]
-    for _item in _presets:
-        var _pb: Button = _make_native_btn(str(_item[1]), Vector2(64, 36), 14)
-        _pb.pressed.connect(_on_preset_pressed.bind(str(_item[0])))
-        _manual_ctrl_row.add_child(_pb)
-        _preset_btns[str(_item[0])] = _pb
+    _balanced_btn = _make_native_btn("均衡派工", Vector2(126, 44), 16)
+    _balanced_btn.pressed.connect(_on_preset_pressed.bind(EconomyIndustryConstants.PRESET_BALANCED))
+    _manual_ctrl_row.add_child(_balanced_btn)
+    _plan_btn = _make_native_btn("比较派工方案", Vector2(172, 44), 17)
+    _plan_btn.pressed.connect(_show_plans)
+    _manual_ctrl_row.add_child(_plan_btn)
 
     # 3b. 委任管事子栏：3 选 1 方针按钮 + 管事履职进度
     _steward_policy_row = HBoxContainer.new()
@@ -327,7 +330,7 @@ func _build_ui() -> void:
 
     for _pid in EconomyIndustryConstants.POLICY_ORDER:
         var _pcfg: Dictionary = EconomyIndustryConstants.POLICY_CONFIG[_pid]
-        var _pbtn: Button = _make_native_btn(str(_pcfg["btn_label"]), Vector2(0, 36), 14)
+        var _pbtn: Button = _make_native_btn(str(_pcfg["btn_label"]), Vector2(140, 42), 16)
         _pbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         _pbtn.pressed.connect(_on_policy_pressed.bind(_pid))
         _steward_policy_row.add_child(_pbtn)
@@ -354,7 +357,7 @@ func _build_ui() -> void:
     _full_auto_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _fa_hb.add_child(_full_auto_status_lbl)
 
-    _override_btn = _make_native_btn("一键接管", Vector2(104, 34), 14)
+    _override_btn = _make_native_btn("一键接管", Vector2(110, 40), 16)
     _override_btn.pressed.connect(_on_override_pressed)
     _fa_hb.add_child(_override_btn)
 
@@ -381,7 +384,8 @@ func _build_ui() -> void:
     _warn_icon = EconomyUiKit.make_icon(ICON_STAR, Vector2(18, 18))
     _whb.add_child(_warn_icon)
 
-    _warn_label = _make_label("", 14, EconomyUiKit.COLOR_TEXT)
+    _warn_label = _make_label("", 16, EconomyUiKit.COLOR_TEXT)
+    _warn_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     _warn_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _whb.add_child(_warn_label)
 
@@ -410,19 +414,24 @@ func _build_ui() -> void:
     _foot_left.add_child(_wh_row)
 
     _wh_row.add_child(EconomyUiKit.make_icon(ICON_BUILD, Vector2(18, 18)))
-    _wh_label = _make_label("", 14, Color(0.24, 0.16, 0.12, 1.0))
+    _wh_label = _make_label("", 15, Color(0.24, 0.16, 0.12, 1.0))
     _wh_label.remove_theme_color_override("font_shadow_color")
     _wh_row.add_child(_wh_label)
+    _summary_label = _make_label("", 14, Color(0.24, 0.16, 0.12))
+    _summary_label.remove_theme_color_override("font_shadow_color")
+    _summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _summary_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _wh_row.add_child(_summary_label)
 
     _yard_icons_row = HBoxContainer.new()
     _yard_icons_row.add_theme_constant_override("separation", 10)
     _foot_left.add_child(_yard_icons_row)
 
-    _to_wh_btn = _make_native_btn("存仓库", Vector2(98, 40), 15)
+    _to_wh_btn = _make_native_btn("转入仓库", Vector2(110, 46), 16)
     _to_wh_btn.pressed.connect(_on_transfer_wh_pressed)
     _foot_row.add_child(_to_wh_btn)
 
-    _collect_btn = _make_native_btn("收背包", Vector2(118, 40), 15)
+    _collect_btn = _make_native_btn("装入背包", Vector2(130, 46), 16)
     _collect_btn.pressed.connect(_on_collect_pressed)
     _foot_row.add_child(_collect_btn)
 
@@ -485,10 +494,10 @@ func _build_chain_card(_cid: String) -> Control:
     _sp_mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _top_line.add_child(_sp_mid)
 
-    var _rate_lbl: Label = _make_label("+0.00/日", 17, EconomyUiKit.COLOR_TEXT)
+    var _rate_lbl: Label = _make_label("+0.00/日", 18, EconomyUiKit.COLOR_TEXT)
     _top_line.add_child(_rate_lbl)
 
-    var _by_lbl: Label = _make_label("", 13, EconomyUiKit.COLOR_DIM)
+    var _by_lbl: Label = _make_label("", 15, EconomyUiKit.COLOR_DIM)
     _top_line.add_child(_by_lbl)
 
     # 像素蓄产槽（带深色边框与百分比标）
@@ -517,7 +526,7 @@ func _build_chain_card(_cid: String) -> Control:
     _step_row.add_theme_constant_override("separation", 8)
     _right.add_child(_step_row)
 
-    var _minus_btn: Button = _make_native_btn("-", Vector2(48, 38), 18)
+    var _minus_btn: Button = _make_native_btn("-", Vector2(62, 48), 18)
     _minus_btn.pressed.connect(_on_labor_delta.bind(_cid, -1))
     _step_row.add_child(_minus_btn)
 
@@ -526,7 +535,7 @@ func _build_chain_card(_cid: String) -> Control:
     _teams_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     _step_row.add_child(_teams_lbl)
 
-    var _plus_btn: Button = _make_native_btn("+", Vector2(48, 38), 18)
+    var _plus_btn: Button = _make_native_btn("+", Vector2(62, 48), 18)
     _plus_btn.pressed.connect(_on_labor_delta.bind(_cid, 1))
     _step_row.add_child(_plus_btn)
 
@@ -571,13 +580,13 @@ func _refresh_ui(_animate: bool = true) -> void:
     var _sellable: Dictionary = _p["sellable"]
 
     _title_label.text = "%s · 产业" % _city_name
-    _labor_pill_lbl.text = "%d/%d 队 (休%d)" % [int(_p["used_labor"]), int(_p["total_labor"]), int(_p["idle_labor"])]
+    _labor_pill_lbl.text = "已派 %d/%d 队   空闲 %d" % [int(_p["used_labor"]), int(_p["total_labor"]), int(_p["idle_labor"])]
     var _total_daily_cost: int = int(_p["daily_upkeep"]) + int(_p["delegation_wage"])
-    _upkeep_pill_lbl.text = "-%d/日" % _total_daily_cost
+    _upkeep_pill_lbl.text = "日支出 %d" % _total_daily_cost
 
     var _h_delta: float = float(_p["happiness_delta"])
     var _h_sign: String = "+" if _h_delta >= 0.0 else ""
-    _happy_pill_lbl.text = "幸 %s%.1f" % [_h_sign, _h_delta]
+    _happy_pill_lbl.text = "民心 %s%.1f/日" % [_h_sign, _h_delta]
     if _h_delta < -0.05:
         _happy_pill_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_BAD)
         _happy_arrow_icon.texture = ICON_ARROW_DOWN
@@ -594,23 +603,27 @@ func _refresh_ui(_animate: bool = true) -> void:
     var _is_caravan_rush: bool = _wf_active and str(_wf["id"]) == EconomyIndustryConstants.WINDFALL_CARAVAN_RUSH
     _windfall_banner.add_theme_stylebox_override("panel", _make_gold_banner_style(_wf_active))
     if _wf_active:
-        _windfall_title_lbl.text = "今日风口：%s（%s） · 剩 %d 天" % [str(_wf["name"]), str(_wf["badge"]), int(_wf["days_left"])]
+        _windfall_title_lbl.text = "%s  ·  %s  ·  还剩 %d 天" % [str(_wf["name"]), str(_wf["badge"]), int(_wf["days_left"])]
         _windfall_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.90, 0.36, 1.0))
     else:
-        _windfall_title_lbl.text = "今日风口：平淡期 · 约 %d 天后轮换" % maxi(1, int(_wf["days_until_next"]))
+        _windfall_title_lbl.text = "正常生产  ·  约 %d 天后有新机会" % maxi(1, int(_wf["days_until_next"]))
         _windfall_title_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_TEXT)
-    _windfall_tip_lbl.text = str(_wf["short_tip"])
+    _windfall_tip_lbl.text = str(_wf["short_tip"]) if _wf_active else "先点「均衡派工」，再用 + 和 - 调人。每天结算，进度满一格就收一件。"
+    _windfall_shift_btn.visible = _has_prod_wf and _del["mode"] == EconomyIndustryConstants.MODE_MANUAL
+    if _has_prod_wf:
+        _windfall_shift_btn.text = "优先" + str(CHAIN_SHORT_NAME[_wf["chain_id"]])
+    if not _wf_active and _del["mode"] != EconomyIndustryConstants.MODE_MANUAL:
+        _windfall_tip_lbl.text = "每天结算工资与维护费。想亲自调人，点「自己派工」。"
 
     _windfall_shift_btn.disabled = not _has_prod_wf or _del["mode"] != EconomyIndustryConstants.MODE_MANUAL
     _windfall_shift_btn.modulate = Color(1.18, 1.06, 0.74, 1.0) if _has_prod_wf else Color(0.76, 0.74, 0.72, 1.0)
 
     var _sell_cnt: int = int(_sellable["total_count"])
     var _sell_val: int = int(_sellable["est_value"])
-    var _sell_pct: int = int(round(float(_sellable["ratio"]) * 100.0))
     if _sell_cnt > 0:
-        _quick_sell_btn.text = "商队快售 %d%% (+%d)" % [_sell_pct, _sell_val]
+        _quick_sell_btn.text = "卖货 %d件  共%d德里" % [_sell_cnt, _sell_val]
     else:
-        _quick_sell_btn.text = "商队快售 %d%%" % _sell_pct
+        _quick_sell_btn.text = "暂无可卖的货"
     _quick_sell_btn.disabled = (_sell_cnt <= 0)
     if _sell_cnt > 0 and _is_caravan_rush:
         _quick_sell_btn.modulate = Color(1.22, 1.08, 0.68, 1.0)
@@ -632,6 +645,10 @@ func _refresh_ui(_animate: bool = true) -> void:
             _locked = not bool(_st_unlock["unlocked"])
         elif _mid == EconomyIndustryConstants.MODE_FULL_AUTO:
             _locked = not bool(_fa_unlock["unlocked"])
+        var _config: Dictionary = EconomyIndustryConstants.MODE_CONFIG[_mid]
+        _mbtn.text = ("● " if _mid == _cur_mode else ("锁 " if _locked else "")) + str(_config.btn_label)
+        if _config.daily_wage > 0:
+            _mbtn.text += " %d/日" % _config.daily_wage
         if _mid == _cur_mode:
             _mbtn.modulate = Color(1.18, 1.06, 0.74, 1.0) if not _is_paused else Color(1.15, 0.78, 0.72, 1.0)
         elif _locked:
@@ -645,7 +662,9 @@ func _refresh_ui(_animate: bool = true) -> void:
         _mode_hint_lbl.text = str(_del["paused_reason"])
         _mode_hint_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_BAD)
     elif _cur_mode != EconomyIndustryConstants.MODE_MANUAL:
-        _mode_hint_lbl.text = "溢产按%d%%出售 · 售额扣费%d%%" % [_sell_pct_auto, _fee_pct]
+        _mode_hint_lbl.text = "仓库放不下时按原价的%d%%卖出，另扣货款的%d%%" % [_sell_pct_auto, _fee_pct]
+        if _cur_mode == EconomyIndustryConstants.MODE_STEWARD and _del.policy == EconomyIndustryConstants.POLICY_STOCKPILE:
+            _mode_hint_lbl.text += "（粮食保留）"
         _mode_hint_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_TEXT)
     elif not bool(_st_unlock["unlocked"]):
         _mode_hint_lbl.text = "管事解锁：%s" % str(_st_unlock["reason_text"])
@@ -654,7 +673,7 @@ func _refresh_ui(_animate: bool = true) -> void:
         _mode_hint_lbl.text = "全权托管：%s" % str(_fa_unlock["reason_text"])
         _mode_hint_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_DIM)
     else:
-        _mode_hint_lbl.text = "三段式托管均已解锁 · 随时自由切换"
+        _mode_hint_lbl.text = "可随时请管事或自己接手"
         _mode_hint_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_GOOD)
 
     # 根据当前模式切换子控制栏
@@ -666,6 +685,7 @@ func _refresh_ui(_animate: bool = true) -> void:
     var _cur_int: String = str(_p["intensity"])
     for _iid in EconomyIndustryConstants.INTENSITY_ORDER:
         var _btn: Button = _intensity_btns[_iid]
+        _btn.text = ("● " if _iid == _cur_int else "") + str(INTENSITY_SHORT_LABEL[_iid])
         if _iid == _cur_int:
             _btn.modulate = Color(1.14, 1.03, 0.78, 1.0)
         else:
@@ -731,7 +751,7 @@ func _refresh_ui(_animate: bool = true) -> void:
         var _syn_badge: Label = _w["syn_badge"]
         var _syn_mult: float = float(_ci["synergy_mult"])
         if _cid == EconomyIndustryConstants.CHAIN_MINE and bool(_p["pit_prop_bonus"]):
-            _syn_badge.text = "[坑木+20%]"
+            _syn_badge.text = "[木材充足 +20%]"
             _syn_badge.add_theme_color_override("font_color", EconomyUiKit.COLOR_GOOD)
             _syn_badge.show()
         elif _syn_mult < 0.99:
@@ -756,10 +776,10 @@ func _refresh_ui(_animate: bool = true) -> void:
 
         var _by_lbl: Label = _w["by_lbl"]
         if bool(_ci["byproduct_active"]):
-            _by_lbl.text = "+%s" % str(_cfg["byproduct_name"])
+            _by_lbl.text = "再产%d件得%s" % [_ci.until_bonus, _cfg.byproduct_name]
             _by_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_ACCENT)
         else:
-            _by_lbl.text = "(%d队出%s)" % [int(_cfg["byproduct_min_teams"]), str(_cfg["byproduct_name"])]
+            _by_lbl.text = "%d队可得%s" % [int(_cfg["byproduct_min_teams"]), str(_cfg["byproduct_name"])]
             _by_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_DIM)
 
         # 蓄产槽平滑过渡
@@ -770,7 +790,7 @@ func _refresh_ui(_animate: bool = true) -> void:
             _tw.tween_property(_fill, "anchor_right", _accum, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
         else:
             _fill.anchor_right = _accum
-        (_w["pct_lbl"] as Label).text = "%d%%" % int(round(_accum * 100.0))
+        (_w["pct_lbl"] as Label).text = "下件 %d%%" % int(floor(_accum * 100.0))
 
         if _teams <= 0:
             _fill.color = Color(0.36, 0.34, 0.30, 1.0)
@@ -803,15 +823,14 @@ func _refresh_ui(_animate: bool = true) -> void:
         _notes.append("维护费不足，产量降至60%")
         _has_warn = true
     if bool(_p["food_shortage"]):
-        _notes.append("口粮偏紧：农耕需≥%d队（林矿-25%%，幸-1.5）" % int(_p["req_farm"]))
+        _notes.append("缺粮，伐木和采矿少25%%，民心-1.5。种田至少要%d队" % int(_p["req_farm"]))
         _has_warn = true
     if bool(_p["pit_prop_bonus"]):
-        _notes.append("坑木充沛：矿冶+20%")
+        _notes.append("木材充足，采矿+20%")
     elif bool(_p["pit_prop_shortage"]):
-        _notes.append("缺坑木：林木为0，矿冶-20%")
+        _notes.append("缺木材，采矿少20%。调一队去伐木")
         _has_warn = true
     if bool(_p["storage_full"]) and (_cur_mode == EconomyIndustryConstants.MODE_MANUAL or _is_paused):
-        _notes.append("仓满暂停：请收货、快售或建仓库")
         _has_warn = true
     if _p["hold_food"]:
         _notes.append("粮仓与堆场已满，农队暂停")
@@ -823,13 +842,22 @@ func _refresh_ui(_animate: bool = true) -> void:
         if _cur_mode == EconomyIndustryConstants.MODE_STEWARD:
             _notes.append("管事「%s」运转中" % str(_del["policy_name"]))
         elif _cur_mode == EconomyIndustryConstants.MODE_FULL_AUTO:
-            _notes.append("全权托管护栏生效中 · 民心>650逢风口冲产，<420自动休养")
+            _notes.append("民心低于420会休养，高于650且遇到增产机会会赶工")
         else:
-            _notes.append("三链运转平稳 · 点「一键追风」或 + / - 实时调配劳力")
+            _notes.append("点「比较派工方案」选目标，也可以用 + 和 - 自己派工")
 
     if not _has_warn and float(_p["scale"]) < 1.0:
-        _notes.append("规模效率 %.1f%%" % (float(_p["scale"]) * 100.0))
-    _warn_label.text = "   |   ".join(_notes)
+        _notes.append("人手越多，每队效率越低。当前 %.1f%%" % (float(_p["scale"]) * 100.0))
+    if _p.storage_full and (_cur_mode == EconomyIndustryConstants.MODE_MANUAL or _is_paused):
+        _notes = ["仓满停工，先卖货或把堆场的货装入背包。腾出的位置优先存放上次的余货。"]
+    if _cur_mode == EconomyIndustryConstants.MODE_MANUAL and not _has_warn:
+        if _free_labor == 0:
+            _notes.push_front("没有空闲队，先点 - 再点 + 调人")
+        if _cur_int == EconomyIndustryConstants.INTENSITY_PUSH:
+            _notes.push_front("赶工增产35%，每天多耗民心")
+        elif _cur_int == EconomyIndustryConstants.INTENSITY_REST:
+            _notes.push_front("慢工少产20%，免维护费并恢复民心")
+    _warn_label.text = "   ·   ".join(_notes)
     _warn_icon.texture = ICON_WARN if _has_warn else ICON_STAR
     if _has_warn:
         _warn_bar.add_theme_stylebox_override("panel", EconomyPixelUiHelper.red_frame_style(8.0))
@@ -841,13 +869,13 @@ func _refresh_ui(_animate: bool = true) -> void:
     var _yard_used: int = int(_p["yard_used"])
     var _last_sum: String = str(_state.get("last_summary", ""))
     if bool(_wh["has_warehouse"]):
-        _wh_label.text = "领地仓库 %d/%d（自存货不参与快售）" % [int(_wh["used"]), int(_wh["limit"])]
+        _wh_label.text = "仓库 %d/%d（自存货不卖）" % [int(_wh["used"]), int(_wh["limit"])]
     else:
-        _wh_label.text = "露天堆场 %d/%d（建原版仓库后自动入库）" % [_yard_used, int(_p["yard_cap"])]
-    if _last_sum != "":
-        _wh_label.text += "  ·  " + _last_sum
+        _wh_label.text = "露天堆场 %d/%d（建仓库后自动入库）" % [_yard_used, int(_p["yard_cap"])]
+    _summary_label.text = _last_sum
 
     for _ch in _yard_icons_row.get_children():
+        _ch.hide()
         _ch.queue_free()
 
     var _yard: Dictionary = _state.get("yard", {})
@@ -872,7 +900,7 @@ func _refresh_ui(_animate: bool = true) -> void:
         _empty_lbl.remove_theme_color_override("font_shadow_color")
         _yard_icons_row.add_child(_empty_lbl)
 
-    _collect_btn.text = "收背包(%d)" % _yard_used if _yard_used > 0 else "收背包"
+    _collect_btn.text = "装入背包(%d)" % _yard_used if _yard_used > 0 else "装入背包"
     _collect_btn.disabled = (_yard_used <= 0)
     _collect_btn.modulate = Color(1.14, 1.04, 0.78, 1.0) if _yard_used > 0 else Color(0.84, 0.82, 0.80, 1.0)
     _to_wh_btn.disabled = (_yard_used <= 0 or not bool(_wh["has_warehouse"]) or int(_wh["free"]) <= 0)
@@ -887,7 +915,7 @@ func _on_windfall_shift_pressed() -> void:
         _play_sfx(SoundConstants.SFX_NAME.BUTTON_CLICK_0002_SWITCH)
         _refresh_ui(true)
         _punch_control(_windfall_shift_btn, 1.18, 0.18)
-        _pop_float(_windfall_shift_btn, str(_res.get("message", "已一键追风!")), 1, Vector2(0, -22))
+        _pop_float(_windfall_shift_btn, str(_res.get("message", "已优先安排人手")), 1, Vector2(0, -22))
         var _tcid: String = str(_res.get("target_chain", ""))
         if _chain_widgets.has(_tcid):
             _flash_control(_chain_widgets[_tcid]["card"], Color(1.26, 1.18, 0.82, 1.0))
@@ -898,11 +926,163 @@ func _on_windfall_shift_pressed() -> void:
 
 
 func _on_quick_sell_pressed() -> void:
-    var _res: Dictionary = EconomyIndustryUtils.quick_sell_warehouse_goods(location_code, "", -1)
+    var quote := EconomyIndustryUtils.get_sellable_industry_summary(location_code)
+    if quote.total_count <= 0:
+        _refresh_ui(false)
+        return
+    var box := _open_dialog("把哪些货卖给商队？", "按原价的%d%%收购仓库和堆场的产物。自己存入且有记录的货物会留下。" % roundi(quote.ratio * 100))
+    var supplies := 0
+    var materials := 0
+    var material_value := 0
+    for uid in EconomyIndustryUtils.get_industry_goods_uids():
+        var count := int(quote.counts.get(uid, 0))
+        if count < 1:
+            continue
+        var price := int(quote["values"][uid])
+        if uid.begins_with("food_"):
+            supplies += count
+        else:
+            materials += count
+            material_value += price
+        var row := HBoxContainer.new()
+        row.add_theme_constant_override("separation", 18)
+        box.add_child(row)
+        var goods := GoodsUtils.get_json_by_uid(uid)
+        row.add_child(EconomyUiKit.make_icon(load(goods.cover_path), Vector2(42, 42)))
+        var item := _make_label("%s   × %d" % [goods.name, count], 19)
+        item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        row.add_child(item)
+        row.add_child(_make_label("+%d 德里" % price, 19, EconomyUiKit.COLOR_ACCENT))
+        var sell := _make_native_btn("只卖这种", Vector2(152, 50), 17)
+        sell.name = "Sell_" + uid
+        sell.pressed.connect(_sell_confirmed.bind(quote, uid, false))
+        row.add_child(sell)
+    var actions := HBoxContainer.new()
+    actions.add_theme_constant_override("separation", 20)
+    box.add_child(actions)
+    if supplies > 0 and materials > 0:
+        var keep := _make_native_btn("留下粮食，卖其余货  +%d" % material_value, Vector2(340, 56), 18)
+        keep.name = "KeepFood"
+        keep.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        keep.pressed.connect(_sell_confirmed.bind(quote, "", true))
+        actions.add_child(keep)
+    if quote["values"].size() > 1:
+        var all := _make_native_btn("全卖 %d 件  +%d" % [quote.total_count, quote.est_value], Vector2(310, 56), 18)
+        all.name = "SellAll"
+        all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        all.pressed.connect(_sell_confirmed.bind(quote, "", false))
+        actions.add_child(all)
+
+
+func _dismiss_dialog() -> void:
+    if is_instance_valid(_dialog):
+        _dialog.hide()
+        _dialog.queue_free()
+    _dialog = null
+
+
+func _open_dialog(title: String, hint: String) -> VBoxContainer:
+    _dismiss_dialog()
+    _dialog = ColorRect.new()
+    _dialog.color = Color(0.02, 0.02, 0.02, 0.81)
+    _dialog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _dialog.mouse_filter = Control.MOUSE_FILTER_STOP
+    add_child(_dialog)
+    var center := CenterContainer.new()
+    center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _dialog.add_child(center)
+    var panel := PanelContainer.new()
+    panel.custom_minimum_size.x = 960
+    panel.add_theme_stylebox_override("panel", EconomyUiKit.frame_style())
+    center.add_child(panel)
+    var box := VBoxContainer.new()
+    box.add_theme_constant_override("separation", 12)
+    panel.add_child(box)
+    var top := HBoxContainer.new()
+    box.add_child(top)
+    var heading := _make_label(title, 23, EconomyUiKit.COLOR_ACCENT)
+    heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    top.add_child(heading)
+    var cancel := _make_native_btn("返回", Vector2(112, 48), 17)
+    cancel.name = "Cancel"
+    cancel.pressed.connect(_dismiss_dialog)
+    top.add_child(cancel)
+    var tip := _make_label(hint, 17)
+    tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    box.add_child(tip)
+    return box
+
+
+func _show_plans() -> void:
+    if not _manual_ctrl_row.visible:
+        return
+    var box := _open_dialog("今天想让领地做什么？", "每行按今天的条件估算。先看人手、日产和花费，点「采用」才会改变派工。")
+    var grid := GridContainer.new()
+    grid.columns = 8
+    grid.add_theme_constant_override("h_separation", 18)
+    grid.add_theme_constant_override("v_separation", 13)
+    box.add_child(grid)
+    for title in ["目标", "种田 / 伐木 / 采矿", "面包", "木材", "铁矿", "日支出", "民心/日", ""]:
+        var label := _make_label(title, 16, EconomyUiKit.COLOR_ACCENT)
+        label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        grid.add_child(label)
+    var choices := [
+        ["", "当前派工"],
+        [EconomyIndustryConstants.PRESET_BALANCED, "均衡生产"],
+        [EconomyIndustryConstants.PRESET_FOOD, "全力备粮"],
+        [EconomyIndustryConstants.PRESET_MINE_FOCUS, "优先采矿"],
+        [EconomyIndustryConstants.PRESET_REST_RECOVER, "恢复民心"],
+    ]
+    var any_unpaid := false
+    for choice in choices:
+        var key: String = choice[0]
+        var plan := EconomyIndustryUtils.get_daily_preview(location_code) if key == "" else EconomyIndustryUtils.preview_preset(location_code, key)
+        if plan.is_empty():
+            continue
+        var tint := EconomyUiKit.COLOR_ACCENT if key == "" else EconomyUiKit.COLOR_TEXT
+        grid.add_child(_make_label(choice[1], 18, tint))
+        var chains: Dictionary = plan.chains
+        grid.add_child(_make_label("  %d    /    %d    /    %d" % [chains.farm.teams, chains.wood.teams, chains.mine.teams], 18, tint))
+        for cid in EconomyIndustryConstants.CHAIN_ORDER:
+            grid.add_child(_make_label("%.2f" % chains[cid].daily_rate, 18, tint))
+        if plan.unpaid_upkeep:
+            any_unpaid = true
+            grid.add_child(_make_label("钱不足", 17, EconomyUiKit.COLOR_BAD))
+        else:
+            grid.add_child(_make_label(str(plan.daily_upkeep), 18, tint))
+        grid.add_child(_make_label("%+.1f" % plan.happiness_delta, 18, EconomyUiKit.COLOR_BAD if plan.happiness_delta < 0 else tint))
+        if key == "":
+            grid.add_child(_make_label("使用中", 16, EconomyUiKit.COLOR_GOOD))
+        else:
+            var apply := _make_native_btn("采用", Vector2(112, 48), 17)
+            apply.name = "Plan_" + key
+            apply.pressed.connect(_on_preset_pressed.bind(key))
+            grid.add_child(apply)
+    var note := "均衡生产留一队休息。恢复民心只派少量人种田，用慢工免维护费。其余方案用正常速度。"
+    if _last_preview.storage_full:
+        note = "库房和堆场都满了。先卖货或收货，再开工。"
+    elif any_unpaid:
+        note = "标有「钱不足」的方案付不起维护费，表里已按六成产量计算。选「恢复民心」可以免维护费。"
+    var footer := _make_label(note, 16, EconomyUiKit.COLOR_ACCENT)
+    footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    box.add_child(footer)
+
+
+func _sell_confirmed(quote: Dictionary, uid: String, keep_food: bool) -> void:
+    if not is_instance_valid(_dialog):
+        return
+    _dismiss_dialog()
+    if not EconomyIndustryUtils.is_player_fief(location_code):
+        return
+    if EconomyIndustryUtils.get_sellable_industry_summary(location_code) != quote:
+        _refresh_ui(false)
+        _pop_float(_quick_sell_btn, "库存或价格已变，请重新选择", 0)
+        return
+    var _res := EconomyIndustryUtils.quick_sell_all_industry_goods(location_code, -1.0, 0.0, true) if keep_food else EconomyIndustryUtils.quick_sell_warehouse_goods(location_code, uid)
     if bool(_res.get("ok", false)):
         _play_sfx(SoundConstants.SFX_NAME.COIN_0001)
         _refresh_ui(true)
-        _punch_control(_quick_sell_btn, 1.18, 0.18)
+        _punch_control(_quick_sell_btn, 1.05, 0.18)
         _flash_control(_windfall_banner, Color(1.24, 1.18, 0.88, 1.0))
         _pop_float(_quick_sell_btn, "快售 %d 件 +%d 德里!" % [int(_res["sold"]), int(_res["net"])], 1, Vector2(0, -24))
     else:
@@ -916,14 +1096,14 @@ func _on_mode_pressed(_mode_id: String) -> void:
     if bool(_res.get("ok", false)):
         _play_sfx(SoundConstants.SFX_NAME.BUTTON_CLICK_0002_SWITCH)
         _refresh_ui(true)
-        _punch_control(_btn, 1.14, 0.16)
+        _punch_control(_btn, 1.05, 0.16)
         _pop_float(_btn, str(_res.get("message", "已切换模式")), 1, Vector2(0, -20))
         for _cid in EconomyIndustryConstants.CHAIN_ORDER:
             _punch_control(_chain_widgets[_cid]["teams_lbl"], 1.18, 0.16)
     else:
         _play_sfx(SoundConstants.SFX_NAME.BUTTON_CLICK_0001)
-        _punch_control(_btn, 1.06, 0.12)
-        _pop_float(_btn, str(_res.get("message", "尚未解锁")), -1, Vector2(0, -22))
+        _mode_hint_lbl.text = str(_res.get("message", "尚未解锁"))
+        _mode_hint_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_ACCENT)
 
 
 func _on_policy_pressed(_policy_id: String) -> void:
@@ -932,7 +1112,7 @@ func _on_policy_pressed(_policy_id: String) -> void:
     if bool(_res.get("ok", false)):
         _play_sfx(SoundConstants.SFX_NAME.BUTTON_CLICK_0002_SWITCH)
         _refresh_ui(true)
-        _punch_control(_btn, 1.14, 0.16)
+        _punch_control(_btn, 1.05, 0.16)
         _pop_float(_btn, str(_res.get("message", "已切换方针")), 1, Vector2(0, -20))
         for _cid in EconomyIndustryConstants.CHAIN_ORDER:
             _flash_control(_chain_widgets[_cid]["card"], Color(1.14, 1.12, 0.96, 1.0))
@@ -944,7 +1124,7 @@ func _on_override_pressed() -> void:
         _play_sfx(SoundConstants.SFX_NAME.BUTTON_CLICK_0002_SWITCH)
         _refresh_ui(true)
         _punch_control(_mode_btns[EconomyIndustryConstants.MODE_MANUAL], 1.18, 0.18)
-        _pop_float(_mode_btns[EconomyIndustryConstants.MODE_MANUAL], "已一键接管为手动精玩!", 1, Vector2(0, -22))
+        _pop_float(_mode_btns[EconomyIndustryConstants.MODE_MANUAL], "已改为自己派工", 1, Vector2(0, -22))
 
 
 func _on_labor_delta(_cid: String, _delta: int) -> void:
@@ -960,7 +1140,7 @@ func _on_labor_delta(_cid: String, _delta: int) -> void:
     _punch_control(_anchor, 1.16, 0.14)
     _punch_control(_w["icon_box"], 1.15, 0.18)
     _punch_control(_w["teams_lbl"], 1.24, 0.18)
-    _punch_control(_w["rate_lbl"], 1.14, 0.18)
+    _flash_control(_w["rate_lbl"], Color(1.3, 1.3, 1.1))
     _flash_control(_w["card"], Color(1.16, 1.12, 0.96, 1.0) if _delta > 0 else Color(1.08, 0.92, 0.90, 1.0))
     _pop_float(_anchor, "+1 队" if _delta > 0 else "-1 队", 1 if _delta > 0 else -1)
 
@@ -973,7 +1153,7 @@ func _on_labor_delta(_cid: String, _delta: int) -> void:
 
     # 协同触发/解除时的即时大飘字反馈
     if not _prev_pit and bool(_last_preview.get("pit_prop_bonus", false)):
-        _pop_float(_chain_widgets[EconomyIndustryConstants.CHAIN_MINE]["card"], "坑木协同 矿冶+20%!", 1, Vector2(0, -10))
+        _pop_float(_chain_widgets[EconomyIndustryConstants.CHAIN_MINE]["card"], "木材充足，采矿+20%!", 1, Vector2(0, -10))
         _flash_control(_chain_widgets[EconomyIndustryConstants.CHAIN_MINE]["card"], Color(1.22, 1.16, 0.85, 1.0))
     elif not _prev_food and bool(_last_preview.get("food_shortage", false)):
         _pop_float(_warn_bar, "口粮偏紧! 林矿-25%", -1, Vector2(0, -12))
@@ -986,22 +1166,23 @@ func _on_intensity_pressed(_iid: String) -> void:
     _play_sfx(SoundConstants.SFX_NAME.BUTTON_CLICK_0002_SWITCH)
     _refresh_ui(true)
     var _btn: Button = _intensity_btns[_iid]
-    _punch_control(_btn, 1.12, 0.16)
+    _punch_control(_btn, 1.05, 0.16)
     var _trend: int = 1 if _iid == EconomyIndustryConstants.INTENSITY_REST else (-1 if _iid == EconomyIndustryConstants.INTENSITY_PUSH else 0)
-    var _msg: String = "休养模式 幸+1.2" if _iid == EconomyIndustryConstants.INTENSITY_REST else ("赶工开启 产×1.35!" if _iid == EconomyIndustryConstants.INTENSITY_PUSH else "常规节奏")
+    var _msg: String = "慢工：产量少20%，民心+1.2" if _iid == EconomyIndustryConstants.INTENSITY_REST else ("赶工：产量多35%，民心-2.5" if _iid == EconomyIndustryConstants.INTENSITY_PUSH else "常规节奏")
     _pop_float(_btn, _msg, _trend)
     for _cid in EconomyIndustryConstants.CHAIN_ORDER:
-        _punch_control(_chain_widgets[_cid]["rate_lbl"], 1.15, 0.18)
+        _flash_control(_chain_widgets[_cid]["rate_lbl"], Color(1.3, 1.3, 1.1))
 
 
 func _on_preset_pressed(_preset_id: String) -> void:
     if not EconomyIndustryUtils.apply_preset(location_code, _preset_id):
         return
     _play_sfx(SoundConstants.SFX_NAME.BUTTON_CLICK_0002_SWITCH)
+    var _btn := _plan_btn if is_instance_valid(_dialog) else _balanced_btn
+    _dismiss_dialog()
     _refresh_ui(true)
-    var _btn: Button = _preset_btns.get(_preset_id, null)
-    _punch_control(_btn, 1.15, 0.16)
-    _pop_float(_btn, "已切换配比", 1)
+    _punch_control(_btn, 1.05, 0.16)
+    _pop_float(_btn, "已按方案派工", 1)
     for _cid in EconomyIndustryConstants.CHAIN_ORDER:
         _flash_control(_chain_widgets[_cid]["card"], Color(1.12, 1.10, 0.96, 1.0))
         _punch_control(_chain_widgets[_cid]["teams_lbl"], 1.22, 0.18)
@@ -1028,6 +1209,7 @@ func _on_transfer_wh_pressed() -> void:
 
 
 func _on_close_pressed() -> void:
+    _dismiss_dialog()
     EconomyPixelUiHelper.play_leather_close()
     self.hide()
     close_sign.emit()

@@ -27,7 +27,22 @@ func _ready() -> void :
     remove_all_button_node.show()
     remove_all_button_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+# 普通世界消息会盖住产业面板。暂停队列和已显示消息的动画，
+# 不影响重要消息、确认框、居中提示，也不清空待阅读的内容。
+func set_management_view(in_town: bool, in_panel: bool) -> void:
+    message_root_node.visible = not in_panel
+    message_root_node.process_mode = Node.PROCESS_MODE_DISABLED if in_panel else Node.PROCESS_MODE_INHERIT
+    # 据点左上方有城名、人口和领主信息，普通消息改放在中间空白处。
+    var x := 0.5 if in_town else 0.0
+    message_root_node.anchor_left = x
+    message_root_node.anchor_right = x
+    message_root_node.offset_left = -136.0 if in_town else 16.0
+    message_root_node.offset_right = 136.0 if in_town else 288.0
+
+
 func _physics_process(delta):
+    if not message_root_node.visible:
+        return
     if counter == 0 and message_list.size() > 0:
 
         var _message_info: Dictionary = message_list.pop_front()

@@ -11,10 +11,10 @@ class_name LocationEnterInterface extends Control
 @onready var market_button_node: CommonButton = $InfoRoot / MarketButton
 @onready var market_interface_node: EconomyMarketInterface = $MarketInterface
 
-# === MOD: 右侧镜像建造按钮（与左侧建造按钮完全相同，水平镜像到右侧同等位置）===
+# === MOD: 村庄特殊建造按钮===
 var build_button_right_node: CommonButton = null
 
-# === 经营支柱 M3: 布告栏入口（按钮在关闭按钮左边，点开是布告栏界面）===
+# === 经营支柱 M3: 布告栏入口===
 var bounty_button_node: CommonButton = null
 var bounty_board_interface_node: EconomyBountyBoardInterface = null
 
@@ -39,27 +39,128 @@ func _ready() -> void:
     _econ_setup_gift_button()
     _econ_setup_shop_interface()
     _econ_setup_industry_interface()
+    build_button_node.name_node.text = "建造"
+    build_button_right_node.name_node.text = "特殊建造"
+    for button in [market_button_node, bounty_button_node, gift_button_node,
+            industry_button_node, build_button_node, build_button_right_node]:
+        _fit_action_label(button)
+    _layout_location_actions()
+    resized.connect(_layout_location_actions, CONNECT_DEFERRED)
+    location_build_summary_list_node.get_node("PanelContainer").resized.connect(_layout_location_actions, CONNECT_DEFERRED)
 
 
-# 布告栏按钮和界面只建一次。按钮用项目已有的按钮场景，图标用已有的酒馆图标
+# 保留原来的木牌、按下反馈和触摸范围，名称直接排在牌内。
+func _fit_action_label(button: CommonButton) -> void:
+    button.icon_node.show()
+    button.icon_node.position = Vector2(8, 13)
+    button.icon_node.size = Vector2(72, 46)
+    button.icon_node.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+    button.icon_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var caption: Label = button.name_node
+    caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    caption.set_anchors_preset(Control.PRESET_TOP_LEFT)
+    caption.position = Vector2(0, 56)
+    caption.size = Vector2(88, 21)
+    caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    caption.add_theme_font_size_override("font_size", 14 if button == build_button_right_node else 16)
+    caption.add_theme_color_override("font_color", Color("42281b"))
+    caption.show()
+
+
+# 布告栏用一张带蜡封的悬赏令。和原有图标一样，每个像素占 2×2。
+static func _notice_icon() -> Texture2D:
+    const ROWS = [
+        "       oooo       ",
+        "      ohhhho      ",
+        "  ooooooxxoooooo  ",
+        " oHHHHHHhhHHHHHHo ",
+        " ohlpppppppppplho ",
+        "  ohppppppppppho  ",
+        "  ohpppoxooppplo  ",
+        "  ohppoxxxoppplo  ",
+        "  olpppoxopppplo  ",
+        "  olppoxxxoppplo  ",
+        "  olpoxxxxxopplo  ",
+        "  olpppppppppplo  ",
+        "  olpohhohhopplo  ",
+        "  olpppppppprolo  ",
+        "  olphohhoprRrro  ",
+        "  olppppppprrrro  ",
+        " ohHHHHHHHHorrol  ",
+        " olhhhhhhhororol  ",
+        "  oooooooo o oo   ",
+    ]
+    return _pixel_icon(ROWS)
+
+
+# 按行情看价格，按货铺做交易。用天平把两个入口区分开。
+static func _market_icon() -> Texture2D:
+    const ROWS = [
+        "         oo         ",
+        "        oHho        ",
+        "         ox         ",
+        "   ooooooHHoooooo   ",
+        "  oHlllllHhlllllHo  ",
+        "   oooooohhoooooo   ",
+        "   o o   Hx   o o   ",
+        "  o  o   Hx   o  o  ",
+        "  o   o  Hx  o   o  ",
+        " o    o  Hx  o    o ",
+        " o     o Hx o     o ",
+        "oHHHHHHHoHxoHHHHHHHo",
+        " olllllo Hx olllllo ",
+        "  oxxxo  Hx  oxxxo  ",
+        "        oHho        ",
+        "        oHho        ",
+        "       oHllho       ",
+        "     ooHHHhhhoo     ",
+        "     oxxxxxxxxo     ",
+    ]
+    return _pixel_icon(ROWS)
+
+
+static func _pixel_icon(rows: Array) -> Texture2D:
+    var colors := {"o": Color("6a4636"), "h": Color("b48354"), "H": Color("ffe5a6"),
+        "l": Color("d5a669"), "p": Color("f4d391"), "x": Color("7c5340"),
+        "r": Color("af4334"), "R": Color("ea8050")}
+    var canvas := Image.create(rows[0].length(), rows.size(), false, Image.FORMAT_RGBA8)
+    for y in rows.size():
+        for x in rows[y].length():
+            var dot: String = rows[y][x]
+            if dot != " ":
+                canvas.set_pixel(x, y, colors[dot])
+    canvas.resize(canvas.get_width() * 2, canvas.get_height() * 2, Image.INTERPOLATE_NEAREST)
+    return ImageTexture.create_from_image(canvas)
+
+
+func _layout_location_actions() -> void:
+    # 行情贴着特产栏，村民事务在右手边。中央留给地图，底部保留原有店铺。
+    market_button_node.position = Vector2(-286, 8)
+    bounty_button_node.position = Vector2(482, 58)
+    gift_button_node.position = Vector2(482, -56)
+    # 村庄管理从右向左排列，缺少入口时自动收拢。
+    var x := 482
+    for button in [build_button_right_node, build_button_node, industry_button_node]:
+        if button.visible:
+            button.position = Vector2(x, -310)
+            x -= 98
+    # 建筑数量变化时，摘要栏向左加宽，右端与管理按钮对齐。
+    var summary: PanelContainer = location_build_summary_list_node.get_node("PanelContainer")
+    location_build_summary_list_node.position = Vector2(602 - summary.size.x, -190)
+
+
+# 布告栏按钮和界面只建一次。按钮使用项目已有的场景
 func _econ_setup_bounty_board() -> void:
     if bounty_button_node == null:
         var _button_scene = load("res://tscn/game/interface/button/MenuButtonM.tscn")
         if _button_scene != null:
             bounty_button_node = _button_scene.instantiate() as CommonButton
             bounty_button_node.name = "BountyBoardButton"
-            bounty_button_node.icon = load("res://resource/icon/locationButtonIcon/tavern_icon.png")
+            bounty_button_node.icon = _notice_icon()
             bounty_button_node.content = EconomyBountyTextConstants.BTN_BOARD
-            # 放在关闭按钮左边，位置见 _econ_place_bounty_button
-            bounty_button_node.size = Vector2(88, 108)
-            # ButtonRoot 画在城市图片（PlatformRoot）下面，按钮放在关闭按钮左边会被图片盖住，
-            # 所以挂到 InfoRoot：画在图片上面、全屏界面（布告栏、行情面板）下面
             $InfoRoot.add_child(bounty_button_node)
             bounty_button_node.pressed.connect(_on_bounty_button_pressed)
-            # 位置等布局算完再摆
-            _econ_place_bounty_button.call_deferred()
-            # 这个按钮场景默认不显示文字，这里把文字打开并摆到按钮正上方
-            _econ_place_button_label(bounty_button_node)
     if bounty_board_interface_node == null:
         var _board_scene = load("res://tscn/game/interface/ws/EconomyBountyBoardInterface.tscn")
         if _board_scene != null:
@@ -68,24 +169,9 @@ func _econ_setup_bounty_board() -> void:
             $FullScreenInterfaceRoot.add_child(bounty_board_interface_node)
             bounty_board_interface_node.close_sign.connect(_on_bounty_board_close_sign)
 
-# 布告栏按钮摆在右下角原版按钮的上面。位置按原版按钮的实际位置算，界面布局变了也不用改数字。
-# （原来摆在关闭按钮左边，正好被原版的队伍菜单按钮压住，实拍只露出「布告栏」三个字）
+# 保留货铺触控测试使用的定位入口，所有按钮统一排版。
 func _econ_place_bounty_button() -> void:
-    if bounty_button_node == null or not bounty_button_node.is_inside_tree():
-        return
-    var _close_button: Control = $ButtonRoot / CloseButton
-    var _info_root: Control = $InfoRoot
-    var _anchor: Control = _close_button
-    var _mworld: Node = GlobalNode.mworld_scene
-    if _mworld != null:
-        var _team_button: Control = _mworld.get_node_or_null(
-            "CanvasLayer/ButtonRoot/RBSpace/HBoxContainer/TeamMenuButton"
-        ) as Control
-        if _team_button != null and _team_button.is_visible_in_tree():
-            _anchor = _team_button
-    var _rect: Rect2 = _anchor.get_global_rect()
-    var _target: Vector2 = Vector2(_rect.position.x, _rect.position.y - bounty_button_node.size.y - 8.0)
-    bounty_button_node.position = _info_root.get_global_transform().affine_inverse() * _target
+    _layout_location_actions()
 
 
 func _on_bounty_button_pressed() -> void:
@@ -108,41 +194,17 @@ func _econ_setup_gift_button() -> void:
         return
     gift_button_node = _button_scene.instantiate() as CommonButton
     gift_button_node.name = "VillageGiftButton"
-    gift_button_node.icon = load("res://resource/icon/locationButtonIcon/grocery_icon.png")
+    gift_button_node.icon = preload("res://resource/icon/locationButtonIcon/grocery_icon.png")
     gift_button_node.content = EconomyDistressConstants.BTN_GIFT
-    gift_button_node.size = Vector2(88, 108)
     # 和布告栏按钮同一个父节点：画在城市图片上面、全屏界面下面
     $InfoRoot.add_child(gift_button_node)
     gift_button_node.pressed.connect(_on_gift_button_pressed)
     # 默认藏着，只有据点界面开在村庄上时才显示
     gift_button_node.hide()
-    _econ_place_gift_button.call_deferred()
-    # 这个按钮场景默认不显示文字，这里把文字打开并摆到按钮正上方
-    _econ_place_button_label(gift_button_node)
 
 
-# 菜单按钮（MenuButtonM）的文字：按钮贴图从 -8 开始画，默认位置会压在贴图顶边上，
-# 下半截字就看不清了。这里统一摆到按钮正上方：整行在贴图上沿之上、水平居中。
-func _econ_place_button_label(_button: CommonButton) -> void :
-    if _button == null or _button.name_node == null:
-        return
-    var _label: Label = _button.name_node
-    _label.show()
-    _label.position = Vector2(-8.0, -34.0)
-    _label.size = Vector2(88.0, 24.0)
-
-
-# 匀粮按钮摆在布告栏按钮正上方：先让布告栏按钮按原版按钮算出位置，再往上错一格
 func _econ_place_gift_button() -> void:
-    if gift_button_node == null or not gift_button_node.is_inside_tree():
-        return
-    if bounty_button_node == null:
-        return
-    # 布告栏按钮的位置要现算（界面布局可能变了），算完才有它上面的空位
-    _econ_place_bounty_button()
-    # 中间多留 30 像素：布告栏按钮的文字在它正上方（见 _econ_place_button_label），不能被匀粮按钮压住
-    gift_button_node.position = bounty_button_node.position \
-        - Vector2(0.0, gift_button_node.size.y + 38.0)
+    _layout_location_actions()
 
 
 func _on_gift_button_pressed() -> void:
@@ -173,9 +235,15 @@ func _on_shop_interface_close_sign() -> void:
 
 # 经营支柱 M2: 行情按钮（文字从常量来）和行情面板
 func _econ_setup_market_button() -> void:
+    # 行情在旧场景中使用纯文字边框，沿用同组建造按钮的三态底图。
+    market_button_node.texture_normal = build_button_node.texture_normal
+    market_button_node.texture_pressed = build_button_node.texture_pressed
+    market_button_node.texture_hover = build_button_node.texture_hover
+    market_button_node.stretch_mode = build_button_node.stretch_mode
+    market_button_node.custom_minimum_size = build_button_node.custom_minimum_size
+    market_button_node.size = build_button_node.size
+    market_button_node.icon_node.texture = _market_icon()
     CommonUtils.set_text(market_button_node.name_node, EconomyTextConstants.BTN_MARKET)
-    market_button_node.name_node.visible = true
-    market_button_node.name_node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     market_button_node.custom_pressed.connect(_on_market_button_custom_pressed)
     market_interface_node.close_sign.connect(_on_market_interface_close_sign)
 
@@ -183,30 +251,18 @@ func _econ_setup_market_button() -> void:
 func _mod_setup_right_build_button() -> void:
     if build_button_right_node != null:
         return
-    # MOD: 监狱建造按钮——复制左侧建造按钮（保留图标/文字/样式/尺寸），镜像到右侧同等位置
-    # 命名为"监狱建造按钮"方便查找；功能与左侧建造按钮相同，点击均打开建造管理界面
-    build_button_right_node = build_button_node.duplicate() as CommonButton
+    # 保留独立的特殊建造回调，不复制普通建造的信号连接。
+    build_button_right_node = build_button_node.duplicate(Node.DUPLICATE_USE_INSTANTIATION | Node.DUPLICATE_SCRIPTS) as CommonButton
     if build_button_right_node == null:
         return
     build_button_right_node.name = "PrisonBuildButton"
-    # 尝试把按钮文字改为"特殊建造"（监狱+铸钱厂入口），便于玩家区分
-    if build_button_right_node.has_method("update_text"):
-        build_button_right_node.update_text("特殊建造")
-    elif build_button_right_node.has_node("Text"):
-        CommonUtils.set_text(build_button_right_node.get_node("Text"), "特殊建造")
-    # 水平镜像：翻转左右锚点与偏移，垂直位置保持不变，整体往左偏移避免脱离主UI
-    var _al: float = build_button_node.anchor_left
-    var _ar: float = build_button_node.anchor_right
-    var _ol: float = build_button_node.offset_left
-    var _or: float = build_button_node.offset_right
-    var _shift_left: float = 80.0
-    build_button_right_node.anchor_left = 1.0 - _ar
-    build_button_right_node.anchor_right = 1.0 - _al
-    build_button_right_node.offset_left = -_or - _shift_left
-    build_button_right_node.offset_right = -_ol - _shift_left
-    # 加入同一父节点，保证布局坐标系一致
     build_button_node.get_parent().add_child(build_button_right_node)
-    # MOD: 镜像按钮连接到监狱建造处理（只显示监狱），左侧按钮保持原建造处理
+    # 特殊建造沿用锤子，角落加原有星标，以免两个入口难以区分。
+    var star := TextureRect.new()
+    star.texture = preload("res://resource/icon/star_icon_14.png")
+    star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    star.position = Vector2(49, 31)
+    build_button_right_node.icon_node.add_child(star)
     build_button_right_node.pressed.connect(_on_prison_build_button_pressed)
     build_button_right_node.hide()
 
@@ -245,6 +301,12 @@ func init(_location_node: MWLocationBase):
         platform_root_node.add_child(_node_instance)
         _node_instance.connect("enter_city_location", _on_mw_location_planform_base_enter_city_location)
         current_node = _node_instance
+        if _location_node is MWLocationVillage:
+            var background: TextureRect = current_node.get_node_or_null("BackgroundRoot/PlanformPic")
+            if background != null and background.texture == null:
+                # 只有缺少底图的村庄才借用现有村景。原图优先。
+                var index := 1 + posmod(int(location_code.trim_prefix("MWVillage")) - 1, 20)
+                background.texture = load("res://resource/mw/localtion/village/planform/village_%04d.png" % index)
 
         _node_instance.init_button(_location_node.get_location_code())
 
@@ -258,8 +320,7 @@ func init(_location_node: MWLocationBase):
         build_button_node.show()
         if industry_button_node != null and EconomyIndustryUtils.is_player_fief(location_code):
             industry_button_node.show()
-            _econ_place_industry_button()
-        # MOD: 监狱建造按钮只在村庄显示
+        # 特殊建造只在村庄显示
         if build_button_right_node != null:
             var _loc_type: String = LocationUtils.get_location_type(location_code)
             if _loc_type == LocationConstants.LOCATION_TYPE_ENUM.VILLAGE:
@@ -269,8 +330,9 @@ func init(_location_node: MWLocationBase):
         _refresh_location_build_summary_list()
 
     # 每次打开据点都重新摆一次布告栏按钮和匀粮按钮（布局可能因为窗口尺寸变了）
-    _econ_place_bounty_button()
-    _econ_place_gift_button()
+    _layout_location_actions()
+
+
 func _refresh_location_build_summary_list() -> void :
     location_build_summary_list_node.init(location_code)
 
@@ -396,31 +458,17 @@ func _econ_setup_industry_interface() -> void:
         if _button_scene != null:
             industry_button_node = _button_scene.instantiate() as CommonButton
             industry_button_node.name = "EconomyIndustryButton"
-            industry_button_node.icon = load(EconomyIndustryConstants.UI_BTN_ICON_INDUSTRY)
+            industry_button_node.icon = preload(EconomyIndustryConstants.UI_BTN_ICON_INDUSTRY)
             industry_button_node.content = "产业"
-            industry_button_node.size = Vector2(88, 108)
             $InfoRoot.add_child(industry_button_node)
             industry_button_node.pressed.connect(_on_industry_button_pressed)
             industry_button_node.hide()
-            _econ_place_button_label(industry_button_node)
-            _econ_place_industry_button.call_deferred()
     if industry_interface_node == null:
         industry_interface_node = EconomyIndustryInterface.new()
         industry_interface_node.name = "EconomyIndustryInterface"
         industry_interface_node.hide()
         $FullScreenInterfaceRoot.add_child(industry_interface_node)
         industry_interface_node.close_sign.connect(_on_industry_close_sign)
-
-
-func _econ_place_industry_button() -> void:
-    if industry_button_node == null or not industry_button_node.is_inside_tree():
-        return
-    if build_button_node == null or not build_button_node.is_inside_tree():
-        return
-    var _info_root: Control = $InfoRoot
-    var _rect: Rect2 = build_button_node.get_global_rect()
-    var _target: Vector2 = Vector2(_rect.position.x + _rect.size.x + 14.0, _rect.position.y)
-    industry_button_node.position = _info_root.get_global_transform().affine_inverse() * _target
 
 
 func _on_industry_button_pressed() -> void:

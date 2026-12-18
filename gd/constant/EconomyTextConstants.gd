@@ -268,12 +268,12 @@ const CONSIGN_DONE: String = "（商队收下 {0} 件{1}，约 {3} 天后到{2}�
 # === 批次3a2 新增 ===
 # ---------------------------------------------------------------- 情报册（3a-2）
 
-const TITLE_INTEL_BOOK: String = "情报册"
+const TITLE_INTEL_BOOK: String = "行情 · 情报册"
 const TITLE_INTEL_CARRIED: String = "手里的货"
 const TITLE_INTEL_WHERE_BUY: String = "去哪进货"
 
 # 顶部一句话：这些价是听来的，不是今天的真价
-const INTEL_HINT: String = "价是听来的，不是今天的真价。越旧越不准。"
+const INTEL_HINT: String = "向路上的村民或商队打听行情。免费消息可能有误，旧消息也会过时，到店再核对。"
 
 # 手里的货：{0}=城名 {1}=价（已经带「约」或「???（旧消息）」）
 const INTEL_CARRIED_SELL: String = "{0} 卖 {1}"

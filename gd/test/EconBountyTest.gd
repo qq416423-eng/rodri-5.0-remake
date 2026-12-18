@@ -982,7 +982,9 @@ func _clear_accepted_bounties() -> void :
 
 
 func _test_location_entry() -> void :
-    # 上一节把板上的卡接完了，这里先摆一轮新悬赏，不然打开是空榜
+    # 这一节要验证有卡时的入口。地图上同模板的强盗会排除所有本地候选，
+    # 重抽无法改变候选集合，所以像其他入口用例一样先清掉测试地图的残留队伍。
+    await _clear_bandit_teams()
     _board_with_slots(_fief_code, EconomyConfig.BOUNTY_ROUND_MIN_COUNT)
     var _interface: LocationEnterInterface = _mworld.location_enter_interface_node
     _check("据点界面有布告栏按钮", _interface.bounty_button_node != null and is_instance_valid(_interface.bounty_button_node))

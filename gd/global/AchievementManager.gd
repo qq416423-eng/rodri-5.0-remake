@@ -107,6 +107,11 @@ func _process(_delta: float) -> void:
 
 # ==================== 成就按钮 ====================
 
+func set_entry_visible(enabled: bool) -> void:
+	if is_instance_valid(_achievement_button):
+		_achievement_button.visible = enabled
+
+
 func _create_button() -> void:
 	_achievement_button = Button.new()
 	_achievement_button.text = "成就"

@@ -58,7 +58,85 @@ const COLOR_OLD: Color = Color(0.55, 0.55, 0.55, 1.0)
 var location_code: String = ""
 
 
+# 只用当前据点货架和玩家已打听的行情。试算不写存档，不补货，也不揭示外地现价。
+var _examples: Array = []
+var _example_idx := 0
+var _example_title: Label
+var _example_tip: Label
+var _next_goods: Button
+
+
+func _build_local_guide() -> void:
+    var panel := $Panel as PanelContainer
+    panel.offset_top = -286
+    panel.offset_bottom = 286
+    var stack := $Panel/VBox as VBoxContainer
+    var line := HBoxContainer.new()
+    line.add_theme_constant_override("separation", 14)
+    stack.add_child(line)
+    stack.move_child(line, 1)
+    var text := VBoxContainer.new()
+    text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    line.add_child(text)
+    _example_title = EconomyPixelUiHelper.make_label("", 19, EconomyUiKit.COLOR_ACCENT, false)
+    _example_tip = EconomyPixelUiHelper.make_label("", 17, EconomyUiKit.COLOR_TEXT, false)
+    for label in [_example_title, _example_tip]:
+        label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        text.add_child(label)
+    _next_goods = EconomyPixelUiHelper.make_native_btn("换一种货", Vector2(154, 52), 17)
+    _next_goods.pressed.connect(_next_example)
+    line.add_child(_next_goods)
+    hint_node.add_theme_font_size_override("font_size", 16)
+    close_button_node.custom_minimum_size = Vector2(100, 46)
+
+
+func _fill_local_guide() -> void:
+    _examples.clear()
+    _example_idx = 0
+    if EconomyPriceUtils.has_grocery(location_code):
+        var shelf: Array = WSLocationData.get_city_data(location_code).get("goods_grocery", [])
+        for item in shelf:
+            var uid := str(item.get("item", {}).get("uid", ""))
+            if uid == "" or int(item.get("count", 0)) < 1 or not GoodsUtils.is_commodity(uid):
+                continue
+            var ratio := EconomyPriceUtils.get_location_price_ratio(location_code, uid)
+            var cost := EconomyPriceUtils.get_buy_unit_price(uid, ratio)
+            if cost > 0:
+                _examples.append({"uid": uid, "cost": cost, "ratio": ratio})
+    # 先展示买得起的货，同等条件下先看本地折扣最大的。
+    var money: int = WSData.get_player_money() if not _examples.is_empty() else 0
+    _examples.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+        if (a.cost <= money) != (b.cost <= money):
+            return a.cost <= money
+        return a.ratio < b.ratio if a.ratio != b.ratio else a.cost < b.cost
+    )
+    _next_goods.visible = _examples.size() > 1
+    _display_example()
+
+
+func _next_example() -> void:
+    if not _examples.is_empty():
+        _example_idx = (_example_idx + 1) % _examples.size()
+        _display_example()
+
+
+func _display_example() -> void:
+    if _examples.is_empty():
+        _example_title.text = "第一次跑商怎么做？"
+        _example_tip.text = "先去有货的杂货铺少买一件，再到别处看卖价。卖价比买价高，才有差价可赚。"
+        return
+    var item: Dictionary = _examples[_example_idx]
+    _example_title.text = "本地杂货铺  ·  %s  先买 1 件约 %d 德里" % [EconomyPriceUtils.get_goods_name(item.uid), item.cost]
+    var shortfall: int = item.cost - WSData.get_player_money()
+    if shortfall > 0:
+        _example_tip.text = "买一件还差 %d 德里。先看看手里的货能卖多少，记得留出军饷。" % shortfall
+    else:
+        _example_tip.text = "到别处卖到 %d 德里才有差价。先少买试试，路费和军饷另算。" % (item.cost + 1)
+
+
 func _ready() -> void:
+    _build_local_guide()
+    CommonUtils.set_text(title_node, EconomyTextConstants.TITLE_INTEL_BOOK)
     close_button_node.text = (EconomyTextConstants.BTN_CLOSE)
     CommonUtils.set_text(hint_node, EconomyTextConstants.INTEL_HINT)
     CommonUtils.set_text(carried_title_node, EconomyTextConstants.TITLE_INTEL_CARRIED)
@@ -72,6 +150,7 @@ func _ready() -> void:
 # 打开面板并刷新
 func open(_location_code: String) -> void:
     location_code = _location_code
+    $Panel/VBox/Scroll.scroll_vertical = 0
     show()
     refresh()
 
@@ -89,6 +168,7 @@ func refresh() -> void:
 func refresh_with_intel(_intel_list: Array) -> void:
     CommonUtils.set_text(title_node, EconomyTextConstants.TITLE_INTEL_BOOK)
     var _today: int = int(WSData.get_system_counter())
+    _fill_local_guide()
     _fill_carried_list(_intel_list, _today)
     _fill_buy_list(_intel_list, _today)
 
@@ -98,20 +178,22 @@ func refresh_with_intel(_intel_list: Array) -> void:
 # 手里的货：背包里每种货一行（没在背包里的货一行都不列）
 func _fill_carried_list(_intel_list: Array, _today: int) -> void:
     CommonUtils.clear_node(carried_list_node)
-    var _carried_uid_list: Array = get_carried_uid_list()
+    var counts := EconomyPriceUtils.get_carried_commodity_count_dic()
+    var _carried_uid_list: Array = counts.keys()
+    _carried_uid_list.sort()
     if _carried_uid_list.is_empty():
         _add_empty_label(carried_list_node, EconomyTextConstants.INTEL_EMPTY_CARRIED)
         return
 
     for _goods_uid: String in _carried_uid_list:
-        var _entry: Dictionary = pick_best_sell_entry(get_sell_entry_list(_intel_list, _goods_uid))
+        var _entry: Dictionary = pick_best_sell_entry(get_sell_entry_list(_intel_list, _goods_uid), _today)
         var _day: int = -1
         var _freshness: int = FRESH_NORMAL
         if not _entry.is_empty():
             _day = int(_entry.get(INTEL_FIELD_DAY, 0))
             _freshness = get_freshness(_day, _today)
         _add_row(
-            carried_list_node, _goods_uid, build_carried_line(_goods_uid, _entry, _today), _day, _freshness
+            carried_list_node, _goods_uid, build_carried_line(_goods_uid, _entry, _today), _day, _freshness, counts[_goods_uid]
         )
 
 
@@ -135,11 +217,21 @@ func _fill_buy_list(_intel_list: Array, _today: int) -> void:
 
 
 func _add_row(
-    _list_node: VBoxContainer, _goods_uid: String, _text: String, _day: int, _freshness: int
+    _list_node: VBoxContainer, _goods_uid: String, _text: String, _day: int, _freshness: int, count: int = 0
 ) -> void:
     var _row: EconomyMarketRow = ROW_SCENE.instantiate()
     _list_node.add_child(_row)
     _row.init_row(_goods_uid, _text, _day, _freshness)
+    if count > 0:
+        var goods := "%s × %d" % [EconomyPriceUtils.get_goods_name(_goods_uid), count]
+        var cost := EconomyIntelUtils.get_avg_cost(_goods_uid)
+        if cost > 0:
+            goods += "   买入均价 %d 德里" % cost
+        var caption := EconomyPixelUiHelper.make_label(goods, 16, EconomyUiKit.COLOR_TEXT, false)
+        caption.custom_minimum_size.x = 312
+        caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+        _row.add_child(caption)
+        _row.move_child(caption, 1)
 
 
 func _add_empty_label(_list_node: VBoxContainer, _text: String) -> void:
@@ -211,11 +303,20 @@ static func get_sell_entry_list(_intel_list: Array, _goods_uid: String) -> Array
 
 
 # 手里的货一行只写一条销路：卖得最贵的那座城（写两条孩子就看不过来了）
-static func pick_best_sell_entry(_sell_entry_list: Array) -> Dictionary:
-    for _entry in _sell_entry_list:
-        if _entry is Dictionary:
-            return _entry
-    return {}
+static func pick_best_sell_entry(_sell_entry_list: Array, today: int = -1) -> Dictionary:
+    # 同一档内仍按价高优先，过期高价不再挤掉新打听到的销路。
+    var best := {}
+    var tier := FRESH_OLD + 1
+    for entry in _sell_entry_list:
+        if not entry is Dictionary:
+            continue
+        var age := get_freshness(int(entry.get(INTEL_FIELD_DAY, 0)), today)
+        if age < tier:
+            best = entry
+            tier = age
+            if tier == FRESH_NORMAL:
+                break
+    return best
 
 
 # 手里的货那一行的字：{城} 卖 {价}；没打听到就写「还没打听到销路」

@@ -1907,7 +1907,30 @@ var mobile_two_finger_distance: float = 0.0
 signal location_light()
 signal location_turn_off_light()
 
+func _sync_management_hud() -> void:
+    if not is_instance_valid(location_enter_interface_node) or not is_inside_tree():
+        return
+    var town := location_enter_interface_node.is_visible_in_tree()
+    var panel := false
+    for view in [location_enter_interface_node.industry_interface_node, location_enter_interface_node.market_interface_node,
+            location_enter_interface_node.shop_interface_node, goods_exchange_interface_node.market_interface_node, mod_mine_interface_node, mod_lumber_mill_interface_node]:
+        if is_instance_valid(view) and view.is_visible_in_tree():
+            panel = true
+            break
+    GlobalMessageInterface.set_management_view(town, panel)
+    var achievements := get_node_or_null("AchievementManager")
+    if achievements != null:
+        achievements.set_entry_visible(not town and not panel)
+
+
 func _ready():
+    if not Engine.is_editor_hint():
+        location_enter_interface_node.visibility_changed.connect(_sync_management_hud)
+        for view in [location_enter_interface_node.industry_interface_node, location_enter_interface_node.market_interface_node,
+                location_enter_interface_node.shop_interface_node, goods_exchange_interface_node.market_interface_node]:
+            if is_instance_valid(view):
+                view.visibility_changed.connect(_sync_management_hud)
+        tree_exiting.connect(GlobalMessageInterface.set_management_view.bind(false, false))
 
     GlobalMessageInterface.connect("important_message_box_close_sign", _important_message_box_close_follow_up)
 
@@ -6996,6 +7019,7 @@ func _open_lumber_mill_interface():
         mod_lumber_mill_interface_node.connect("auto_mode_changed", _mod_facility_on_mode_changed.bind("lumber"))
         mod_lumber_mill_interface_node.connect("reserve_toggle_requested", _mod_facility_on_reserve_toggled.bind("lumber"))
         canvas_layer_node.add_child(mod_lumber_mill_interface_node)
+        mod_lumber_mill_interface_node.visibility_changed.connect(_sync_management_hud)
     mod_lumber_mill_interface_node.show_interface()
     _mod_lumber_mill_refresh_panel()
     print("[MapMod] 伐木场经营面板已打开")
@@ -7029,6 +7053,8 @@ func _mod_lumber_mill_refresh_panel() -> void:
                 _star_count[1] += 1
     # ---- 警告(置顶, 带行动提示) ----
     var _warnings: Array = []
+    if _mod_lumber_mill_workers.is_empty():
+        _warnings.append("还没开工。先点「管理工人」派人，再到「管理粮库」存粮。")
     if _mod_lumber_mill_tool_durability <= 0.0:
         _warnings.append("工具已损坏,工人无法产出 → 点「补给工具」")
     elif _mod_lumber_mill_tool_durability < 20.0:
@@ -7045,7 +7071,7 @@ func _mod_lumber_mill_refresh_panel() -> void:
     if not _mod_lumber_mill_owned:
         var _rent_chk: int = int(_mod_lumber_mill_rent_end_day - WSData.system_counter)
         if _rent_chk <= 3:
-            _warnings.append("租期仅剩" + str(_rent_chk) + "天!到期工人解散 → 点「与管理员对话」")
+            _warnings.append("租期仅剩" + str(_rent_chk) + "天!到期工人解散 → 点「找管事」")
     # ---- 关键数值(2列) ----
     var _daily_wood: int = int(_mod_lumber_mill_calc_daily_wood())
     var _daily_food: int = _mod_lumber_mill_calc_daily_food()  # 点/天(每人30点)
@@ -7059,9 +7085,9 @@ func _mod_lumber_mill_refresh_panel() -> void:
         {"k": "木材存量", "v": str(int(_mod_lumber_mill_wood)) + "个", "c": "white"},
     ]
     if _mod_typhoon_active:
-        _stats.append({"k": "预计日产", "v": "0(台风停工)", "c": "red"})
+        _stats.append({"k": "基础日产", "v": "0(台风停工)", "c": "red"})
     else:
-        _stats.append({"k": "预计日产", "v": str(_daily_wood) + "木/天", "c": "green"})
+        _stats.append({"k": "基础日产", "v": str(_daily_wood) + "木/天", "c": "green"})
     # MOD v11: 粮库按点数显示(消耗单位), 不再用"份"(份是堆叠数, 与消耗不同口径)
     var _food_pts_txt: String = _mod_format_points(_food_pts) + "点"
     if _food_days >= 9999:
@@ -7170,8 +7196,8 @@ func _mod_lumber_mill_refresh_panel() -> void:
     ]
     # ---- 详情小字 ----
     var _detail: String = "1星" + str(_star_count[1]) + " · 2星" + str(_star_count[2]) + " · 3星" + str(_star_count[3]) + " · 4星" + str(_star_count[4]) + " · 5星" + str(_star_count[5])
-    _detail += "\n日耗" + _mod_format_points(_daily_food) + "点粮/天 · 稀有木材每40木出1 · 补工具50金/次"
-    _detail += "\n镇压规则: 士兵镇压值vs俘虏被镇压值同表(1/2/3/5/8), 比例即抵扣(7/10抵扣70%逃跑, 10/10不逃); 缺粮减半"
+    _detail += "\n日耗" + _mod_format_points(_daily_food) + "点粮/天 · 稀有木材每40木出1 · 补工具每人50金"
+    _detail += "\n防逃：镇压值达到需求的一半，逃跑几率减半。达到全部需求就不会逃跑，缺粮时镇压值减半。"
     _detail += "\n引路规则: 每" + str(MOD_LUMBER_MILL_GUIDE_COVER_PER) + "人需1名向导, 满覆盖俘虏走失2%→0.1%"
     mod_lumber_mill_interface_node.update_status({
         "warnings": _warnings,
@@ -9230,6 +9256,7 @@ func _open_mine_interface():
         mod_mine_interface_node.connect("auto_mode_changed", _mod_facility_on_mode_changed.bind("mine"))
         mod_mine_interface_node.connect("reserve_toggle_requested", _mod_facility_on_reserve_toggled.bind("mine"))
         canvas_layer_node.add_child(mod_mine_interface_node)
+        mod_mine_interface_node.visibility_changed.connect(_sync_management_hud)
     mod_mine_interface_node.show_interface()
     _mod_mine_refresh_panel()
     print("[MapMod] 采矿场界面已打开")
@@ -9369,12 +9396,14 @@ func _mod_mine_refresh_panel() -> void:
     var _silver: int = int(_mod_mine_ore_stock.get("silver", 0.0))
     # ---- 警告(置顶, 带行动提示) ----
     var _warnings: Array = []
+    if _mod_mine_workers.is_empty():
+        _warnings.append("还没开工。先点「管理工人」派人，再到「管理粮库」存粮。")
     if _mod_mine_water_level >= 80.0:
         _warnings.append("积水严重已停工! → 点「排水」")
     elif _mod_mine_water_level >= 60.0:
         _warnings.append("积水较高 → 建议点「排水」")
     if _mod_mine_timber_support < 20.0:
-        _warnings.append("支撑不足,矿难风险大增 → 点「补充木材支撑」")
+        _warnings.append("支撑不足,矿难风险大增 → 点「补充支撑木」")
     if _mod_mine_tool_durability <= 0.0:
         # MOD修复: 耐久0时tool_mod=0, 产出直接归零(并非减半), 文案与伐木场统一
         _warnings.append("工具已损坏,工人无法产出 → 点「补给工具」")
@@ -9392,7 +9421,7 @@ func _mod_mine_refresh_panel() -> void:
     if not _mod_mine_owned:
         var _rent_chk: int = int(_mod_mine_rent_end_day - WSData.system_counter)
         if _rent_chk <= 3:
-            _warnings.append("租期仅剩" + str(_rent_chk) + "天!到期工人解散 → 点「与管理员对话」")
+            _warnings.append("租期仅剩" + str(_rent_chk) + "天!到期工人解散 → 点「找管事」")
     # ---- 关键数值(2列) ----
     var _daily_food: int = _mod_mine_calc_daily_food()  # 点/天(每人30点)
     var _food_pts: int = _mod_get_edible_food_points(_mod_mine_food)  # 点数(真实存量)
@@ -9485,7 +9514,7 @@ func _mod_mine_refresh_panel() -> void:
     # ---- 详情小字 ----
     var _detail: String = "浅层产铜为主 · 深层产银为主 · 每层5000挖完不恢复"
     _detail += "\n日耗粮" + _mod_format_points(_daily_food) + "点 · 支撑满100可大幅降低矿难风险"
-    _detail += "\n镇压规则: 士兵镇压值vs俘虏被镇压值同表(1/2/3/5/8), 比例即抵扣(7/10抵扣70%逃跑, 10/10不逃); 缺粮减半"
+    _detail += "\n防逃：镇压值达到需求的一半，逃跑几率减半。达到全部需求就不会逃跑，缺粮时镇压值减半。"
     mod_mine_interface_node.update_status({
         "warnings": _warnings,
         "stats": _stats,
@@ -11880,7 +11909,6 @@ func _mod_facility_show_action_result(_ft: String, _action: String, _ok: bool, _
 
 func _mod_facility_on_reserve_toggled(_enabled: bool, _ft: String) -> void:
     EconomyFacilityAutoUtils.set_reserve_auto_repair(_ft, _enabled)
-    _mod_msg("防停产自动补给已" + ("开启（急购115%价）" if _enabled else "关闭"), 2.2, true)
     if _ft == "mine":
         _mod_mine_refresh_panel()
     else:

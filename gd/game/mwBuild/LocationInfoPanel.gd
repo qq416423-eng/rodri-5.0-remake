@@ -168,6 +168,45 @@ func hide_emoji_tip() -> void :
 
 # 经营支柱 M4 v3: 城镇商贸身份条（直接读原版城镇关系，无独立商誉）
 var merchant_rep_line_node: Label = null
+var _trade_note: NinePatchRect
+
+
+func _ready() -> void:
+    # 和城镇信息栏共用一块纸色底，特产、行商身份不再各自浮一块黑底。
+    _trade_note = NinePatchRect.new()
+    _trade_note.name = "TradeNote"
+    _trade_note.texture = preload("res://resource/baseUI/message_frame.png")
+    _trade_note.patch_margin_left = 8
+    _trade_note.patch_margin_right = 8
+    _trade_note.patch_margin_top = 8
+    _trade_note.patch_margin_bottom = 8
+    _trade_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _trade_note.hide()
+    $InfoRoot.add_child(_trade_note)
+    $InfoRoot.move_child(_trade_note, specialty_line_node.get_index())
+    specialty_line_node.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+    specialty_line_node.add_theme_color_override("font_color", Color("462b1b"))
+    specialty_line_node.add_theme_font_size_override("font_size", 16)
+    specialty_line_node.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    specialty_line_node.offset_left = -18
+    specialty_line_node.offset_right = 310
+    specialty_line_node.offset_top = 267
+    specialty_line_node.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+
+func _fit_trade_note() -> void:
+    _trade_note.visible = specialty_line_node.visible
+    if not _trade_note.visible:
+        return
+    var y := specialty_line_node.offset_top
+    specialty_line_node.offset_bottom = y + maxf(40, specialty_line_node.get_combined_minimum_size().y)
+    var bottom := specialty_line_node.offset_bottom
+    if merchant_rep_line_node.visible:
+        merchant_rep_line_node.offset_top = bottom + 4
+        bottom += 4 + maxf(26, merchant_rep_line_node.get_combined_minimum_size().y)
+        merchant_rep_line_node.offset_bottom = bottom
+    _trade_note.position = Vector2(-34, y - 12)
+    _trade_note.size = Vector2(360, bottom - y + 24)
 
 
 func _ensure_merchant_rep_line() -> Label:
@@ -176,21 +215,12 @@ func _ensure_merchant_rep_line() -> Label:
     var _lbl: Label = Label.new()
     _lbl.name = "MerchantRepLine"
     _lbl.layout_mode = 0
-    _lbl.offset_left = -2.0
-    _lbl.offset_top = 316.0
-    _lbl.offset_right = 294.0
-    _lbl.offset_bottom = 354.0
+    _lbl.offset_left = -18
+    _lbl.offset_right = 310
     _lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     _lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    _lbl.add_theme_font_size_override("font_size", 13)
-    var _sb: StyleBoxFlat = StyleBoxFlat.new()
-    _sb.bg_color = Color(0.0, 0.0, 0.0, 0.62)
-    _sb.set_corner_radius_all(4)
-    _sb.content_margin_left = 6.0
-    _sb.content_margin_right = 6.0
-    _sb.content_margin_top = 4.0
-    _sb.content_margin_bottom = 4.0
-    _lbl.add_theme_stylebox_override("normal", _sb)
+    _lbl.add_theme_font_size_override("font_size", 14)
     $InfoRoot.add_child(_lbl)
     merchant_rep_line_node = _lbl
     return _lbl
@@ -201,6 +231,7 @@ func _refresh_merchant_rep_line(_location_code: String) -> void :
     if LocationUtils.get_location_type(_location_code) != LocationConstants.LOCATION_TYPE_ENUM.CITY \
             or not EconomyPriceUtils.has_grocery(_location_code):
         _lbl.hide()
+        _fit_trade_note()
         return
 
     var _rel: int = EconomyTrade2Utils.get_city_relation(_location_code)
@@ -209,19 +240,17 @@ func _refresh_merchant_rep_line(_location_code: String) -> void :
     var _name: String = str(_tier.get("name", "陌生人"))
     var _perk: String = str(_tier.get("benefit", ""))
     _lbl.text = "行商[%s·关系%d] %s" % [_name, _rel, _perk]
-    var _col: Color = Color(0.88, 0.85, 0.78, 1.0)
+    var _col: Color = Color("553421")
     match _tier_id:
         EconomyTrade2Constants.REP_TIER_HOSTILE:
-            _col = Color(0.95, 0.50, 0.44, 1.0)
+            _col = Color("8b261a")
         EconomyTrade2Constants.REP_TIER_REGULAR:
-            _col = Color(0.62, 0.90, 0.62, 1.0)
+            _col = Color("28541e")
         EconomyTrade2Constants.REP_TIER_VIP:
-            _col = Color(0.98, 0.86, 0.45, 1.0)
+            _col = Color("743914")
     _lbl.add_theme_color_override("font_color", _col)
-    var _top: float = specialty_line_node.offset_bottom + 4.0 if specialty_line_node.visible else 262.0
-    _lbl.offset_top = _top
-    _lbl.offset_bottom = _top + 38.0
     _lbl.show()
+    _fit_trade_note()
 
 
 # 经营支柱 M2: 本地特产（便宜）一行。只有有杂货铺的据点才显示。

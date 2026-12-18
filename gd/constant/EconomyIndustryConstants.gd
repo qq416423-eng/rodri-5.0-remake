@@ -1,4 +1,4 @@
-# 经营支柱 M11: 领地基础产业与劳动力调度常量（v3 三段式演进：手动精玩 → 委任管事 → 全权托管）
+# 经营支柱 M11: 领地基础产业与劳动力调度常量（v3 三段式演进：自己派工 → 委任管事 → 全权托管）
 # 严守红线：不造平行人口/平行货币/平行仓库，所有素材 100% 走路径 1（原版素材复用）
 class_name EconomyIndustryConstants
 
@@ -96,27 +96,27 @@ const LARGE_WORKFORCE_MULT: float = 0.65
 const WINDFALL_CONFIG: Dictionary = {
     WINDFALL_RICH_VEIN: {
         "name": "富矿脉",
-        "badge": "风口 +45%",
+        "badge": "增产45%",
         "chain_id": CHAIN_MINE,
         "output_mult": 1.45,
         "quick_sell_ratio": QUICK_SELL_BASE_RATIO,
-        "short_tip": "矿冶产出 +45%，建议点「一键追风」把人手优先调往矿坑",
+        "short_tip": "多派矿工能多挖铁。配上伐木队，还能提高采矿效率。",
     },
     WINDFALL_ANCIENT_FOREST: {
         "name": "百年老林",
-        "badge": "风口 +45%",
+        "badge": "增产45%",
         "chain_id": CHAIN_WOOD,
         "output_mult": 1.45,
         "quick_sell_ratio": QUICK_SELL_BASE_RATIO,
-        "short_tip": "林木产出 +45%，建议点「一键追风」趁机满编伐木",
+        "short_tip": "现在适合囤木材。派满 3 队伐木，还能得到稀有木材。",
     },
     WINDFALL_BUMPER_HARVEST: {
         "name": "丰年麦浪",
-        "badge": "风口 +40%",
+        "badge": "增产40%",
         "chain_id": CHAIN_FARM,
         "output_mult": 1.40,
         "quick_sell_ratio": QUICK_SELL_BASE_RATIO,
-        "short_tip": "农耕产出 +40%，建议点「一键追风」趁丰年囤足口粮",
+        "short_tip": "现在适合备粮。派满 2 队种田，还能收获苹果。",
     },
     WINDFALL_CARAVAN_RUSH: {
         "name": "商队急收",
@@ -124,7 +124,7 @@ const WINDFALL_CONFIG: Dictionary = {
         "chain_id": "",
         "output_mult": 1.00,
         "quick_sell_ratio": QUICK_SELL_CARAVAN_RUSH_RATIO,
-        "short_tip": "过路商队高价急收（95%），建议点「商队快售」清仓变现",
+        "short_tip": "商队平时按原价的八成收货，今天能卖到九五折。",
     },
 }
 
@@ -139,8 +139,8 @@ const STEWARD_DAILY_WAGE: int = 50
 const FULL_AUTO_DAILY_WAGE: int = 100
 const MODE_CONFIG: Dictionary = {
     MODE_MANUAL: {
-        "name": "手动精玩",
-        "btn_label": "手动精玩",
+        "name": "自己派工",
+        "btn_label": "自己派工",
         "daily_wage": 0,
     },
     MODE_STEWARD: {
@@ -167,17 +167,17 @@ const POLICY_ORDER: Array = [POLICY_STEADY, POLICY_STOCKPILE, POLICY_WINDFALL]
 const POLICY_CONFIG: Dictionary = {
     POLICY_STEADY: {
         "name": "稳健守成",
-        "btn_label": "稳健守成 · 均分常规",
+        "btn_label": "均衡生产 · 平分人手",
         "short_desc": "均分人手 + 锁定常规强度，溢产自动清仓",
     },
     POLICY_STOCKPILE: {
         "name": "备战囤料",
-        "btn_label": "备战囤料 · 矿林满编",
+        "btn_label": "备战囤料 · 不卖粮食",
         "short_desc": "优先满编矿/林，粮食留底不自动外售",
     },
     POLICY_WINDFALL: {
         "name": "逐利追风",
-        "btn_label": "逐利追风 · 自动追风",
+        "btn_label": "抓住时机 · 优先增产",
         "short_desc": "逢风口自动挪人手，不擅自开高强压民心",
     },
 }
@@ -236,6 +236,7 @@ const CHAIN_CONFIG: Dictionary = {
 }
 
 # 快捷预设方案 ID
+const PRESET_FOOD: String = "food"
 const PRESET_BALANCED: String = "balanced"
 const PRESET_MINE_FOCUS: String = "mine_focus"
 const PRESET_REST_RECOVER: String = "rest_recover"

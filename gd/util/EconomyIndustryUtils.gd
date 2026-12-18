@@ -1,7 +1,7 @@
 # 经营支柱 M11: 领地基础产业与劳动力调度核心工具（v3 三段式演进）
 #
 # 设计要点：
-#   - 阶段 1（前中期手动精玩）：现场风口（每 5-7 天轮换、持续 4-6 天）+ 一键追风 + 过路商队快售（80%，商队急收 95%）。
+#   - 阶段 1（前中期自己派工）：现场风口（每 5-7 天轮换、持续 4-6 天）+ 一键追风 + 过路商队快售（80%，商队急收 95%）。
 #   - 阶段 2（中后期委任管事）：已建仓库 + 运营 >=2 处产业（或商队主执照）解锁；日薪 50 德里实扣记账，
 #     余额不足自动暂停不白嫖；3 选 1 方针（稳健守成 / 备战囤料 / 逐利追风）；仓满溢出 65% 自动清仓入账。
 #   - 阶段 3（大后期全权托管）：已建仓库 + 管事满 20 天（或 >=2 座玩家领地）解锁；日薪 100 德里 + 托管变现 15% 抽成
@@ -200,7 +200,7 @@ static func get_windfall(_location_code: String) -> Dictionary:
             "days_left": 0,
             "next_rotate_day": _next_day,
             "days_until_next": _days_until_next,
-            "short_tip": "暂无新风口（约 %d 天后轮换），按常规配比稳步生产" % maxi(1, _days_until_next),
+            "short_tip": "正常生产，约 %d 天后会有新机会" % maxi(1, _days_until_next),
         }
     var _cfg: Dictionary = EconomyIndustryConstants.WINDFALL_CONFIG[_wf_id]
     return {
@@ -251,10 +251,10 @@ static func apply_windfall_shift(_location_code: String) -> Dictionary:
 
 static func _shift_for_windfall(_location_code: String, _state: Dictionary, _wf: Dictionary) -> Dictionary:
     if not bool(_wf["active"]):
-        return {"ok": false, "reason": "no_windfall", "message": "当前暂无风口，无需追风"}
+        return {"ok": false, "reason": "no_windfall", "message": "目前没有增产机会，按平时的安排生产即可"}
     var _target: String = str(_wf["chain_id"])
     if _target == "" or not EconomyIndustryConstants.CHAIN_CONFIG.has(_target):
-        return {"ok": false, "reason": "caravan_rush", "message": "当前为商队急收（95%），请直接点「商队快售」"}
+        return {"ok": false, "reason": "caravan_rush", "message": "商队按原价的95%收购，点「卖货」查看报价"}
 
     var _total: int = get_total_labor(_location_code)
     var _alloc: Dictionary = _state["alloc"]
@@ -289,7 +289,7 @@ static func _shift_for_windfall(_location_code: String, _state: Dictionary, _wf:
         "ok": true,
         "target_chain": _target,
         "teams": int(_alloc[_target]),
-        "message": "已追风至%s（%d 队）" % [_tname, int(_alloc[_target])],
+        "message": "已给%s派了 %d 队" % [_tname, int(_alloc[_target])],
     }
 
 
@@ -377,16 +377,19 @@ static func get_sellable_industry_summary(_location_code: String) -> Dictionary:
     var _ratio: float = get_quick_sell_ratio(_location_code)
     var _total_cnt: int = 0
     var _est_value: int = 0
+    var _values: Dictionary = {}
     for _u in _counts.keys():
         var _c: int = int(_counts[_u])
         if _c <= 0:
             continue
         _total_cnt += _c
         var _unit: int = get_goods_unit_base_price(_location_code, str(_u))
-        _est_value += maxi(1, int(floor(float(_c) * float(_unit) * _ratio)))
+        _values[_u] = maxi(1, int(floor(float(_c) * float(_unit) * _ratio)))
+        _est_value += int(_values[_u])
     return {
         "total_count": _total_cnt,
         "est_value": _est_value,
+        "values": _values,
         "ratio": _ratio,
         "counts": _counts,
     }
@@ -579,11 +582,11 @@ static func check_steward_unlock(_location_code: String) -> Dictionary:
     var _unlocked: bool = _has_wh and _chain_or_lic
     var _reason: String = ""
     if not _has_wh and not _chain_or_lic:
-        _reason = "需建仓库+2处产业(或商队主执照)"
+        _reason = "先建仓库，再给两种产业派工或取得商队主执照"
     elif not _has_wh:
         _reason = "需先在本领地建造仓库"
     elif not _chain_or_lic:
-        _reason = "需运营≥2处产业(或持商队主执照)"
+        _reason = "给两种产业派工，或取得商队主执照"
     return {
         "unlocked": _unlocked,
         "has_warehouse": _has_wh,
@@ -707,8 +710,8 @@ static func override_to_manual(_location_code: String) -> Dictionary:
     _del["mode"] = EconomyIndustryConstants.MODE_MANUAL
     _del["paused"] = false
     _del["paused_reason"] = ""
-    _del["last_auto_note"] = "已一键接管为手动精玩"
-    return {"ok": true, "mode": EconomyIndustryConstants.MODE_MANUAL, "message": "已接管为手动精玩"}
+    _del["last_auto_note"] = "已切换到自己派工"
+    return {"ok": true, "mode": EconomyIndustryConstants.MODE_MANUAL, "message": "已接管为自己派工"}
 
 
 static func _apply_steward_policy_alloc(_location_code: String, _state: Dictionary) -> void:
@@ -782,10 +785,10 @@ static func _apply_full_auto_rules(_location_code: String, _state: Dictionary) -
         _state["delegation"]["last_auto_note"] = "民心偏低(%.0f)，自动切休养保税基" % _happy
     elif _happy > EconomyIndustryConstants.FULL_AUTO_HAPPY_PUSH_THRESHOLD and _has_prod_wf:
         _state["intensity"] = EconomyIndustryConstants.INTENSITY_PUSH
-        _state["delegation"]["last_auto_note"] = "民心充沛(%.0f)+风口「%s」，自动赶工冲产" % [_happy, str(_wf["name"])]
+        _state["delegation"]["last_auto_note"] = "民心高（%.0f），趁「%s」自动赶工" % [_happy, str(_wf["name"])]
     else:
         _state["intensity"] = EconomyIndustryConstants.INTENSITY_NORMAL
-        _state["delegation"]["last_auto_note"] = "自动随风口与人口运转中"
+        _state["delegation"]["last_auto_note"] = "根据增产机会和人手自动派工"
 
 
 # ------------------------------------------------------------------ 玩家操作：调拨劳力 / 切换强度 / 快捷预设
@@ -816,10 +819,28 @@ static func set_intensity(_location_code: String, _intensity_id: String) -> bool
 
 
 static func apply_preset(_location_code: String, _preset_id: String) -> bool:
-    var _state: Dictionary = get_fief_state(_location_code)
-    var _total: int = get_total_labor(_location_code)
+    return _assign_preset(get_fief_state(_location_code), get_total_labor(_location_code), _preset_id)
+
+
+# 使用与日结相同的产量和维护费公式。对比方案时只改变副本，确认前不占用劳力。
+static func preview_preset(_location_code: String, _preset_id: String) -> Dictionary:
+    var _draft := get_fief_state(_location_code).duplicate(true)
+    if _draft.delegation.mode != EconomyIndustryConstants.MODE_MANUAL:
+        return {}
+    if not _assign_preset(_draft, get_total_labor(_location_code), _preset_id):
+        return {}
+    return _get_daily_production(_location_code, _draft, WSData.get_player_money())
+
+
+static func _assign_preset(_state: Dictionary, _total: int, _preset_id: String) -> bool:
     var _alloc: Dictionary = _state["alloc"]
     match _preset_id:
+        EconomyIndustryConstants.PRESET_FOOD:
+            _alloc[EconomyIndustryConstants.CHAIN_FARM] = _total
+            _alloc[EconomyIndustryConstants.CHAIN_WOOD] = 0
+            _alloc[EconomyIndustryConstants.CHAIN_MINE] = 0
+            _state["intensity"] = EconomyIndustryConstants.INTENSITY_NORMAL
+            return true
         EconomyIndustryConstants.PRESET_BALANCED:
             # 均衡自足：确保口粮与坑木均不亏空，保留 1 队休整
             var _work: int = maxi(1, _total - 1)
@@ -1206,6 +1227,7 @@ static func _get_daily_production(_location_code: String, _state: Dictionary, _b
             "windfall_mult": _wf_mult,
             "windfall_badge": str(_wf["badge"]) if _wf_hit else "",
             "byproduct_active": _teams >= int(_cfg["byproduct_min_teams"]),
+            "until_bonus": int(_cfg["byproduct_every"]) - int(_state.get("produced_counter", {}).get(_cid, 0)) % int(_cfg["byproduct_every"]),
         }
 
     return {

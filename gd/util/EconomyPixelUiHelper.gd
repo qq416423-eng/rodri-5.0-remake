@@ -206,3 +206,29 @@ static func bar_color(_ratio: float, _bad_high: bool) -> Color:
     if _r <= 0.55:
         return EconomyUiKit.COLOR_ACCENT
     return EconomyUiKit.COLOR_GOOD
+
+
+# 产量、维修和售价提示在两个设施界面保持一致。
+static func facility_hint(auto: Dictionary, mine: bool) -> String:
+    var mode: String = auto.get("mode", EconomyFacilityAutoUtils.MODE_MANUAL)
+    if mode == EconomyFacilityAutoUtils.MODE_FOREMAN:
+        var limit := EconomyFacilityAutoUtils.FOREMAN_MINE_SELL_THRESHOLD if mine else EconomyFacilityAutoUtils.FOREMAN_LUMBER_SELL_THRESHOLD
+        return "工头已上任%d天。维修贵5%%，库存满%d件就按七折全卖，急收时八折。赶工由你决定。" % [auto.get("foreman_days", 0), limit]
+    if mode == EconomyFacilityAutoUtils.MODE_FULL:
+        var limit := EconomyFacilityAutoUtils.FULL_MINE_SELL_THRESHOLD if mine else EconomyFacilityAutoUtils.FULL_LUMBER_SELL_THRESHOLD
+        return "自动维修，遇到机会会花钱赶工。库存满%d件就全卖，另扣货款的10%%。点「手动」接管。" % limit
+    if auto.get("reserve_auto_repair", false):
+        return "工具或支撑木不足20、积水达到75或即将淹井时，自动花钱维护，比手动贵15%。" if mine else "工具耐久不足20时，自动花钱补满，比手动贵15%。"
+    return "先安排工人和粮食，再检查工具。手动维护最省钱，开启自动维护要多花15%。"
+
+
+# 长警告和详情只滚动左栏，保留右边的操作按钮和顶部关闭键。
+static func facility_scroll(parent: PanelContainer, content: VBoxContainer) -> ScrollContainer:
+    var scroll := ScrollContainer.new()
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    scroll.scroll_deadzone = 8
+    parent.add_child(scroll)
+    content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    scroll.add_child(content)
+    return scroll

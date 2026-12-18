@@ -52,6 +52,7 @@ var _stat_grid: GridContainer = null
 var _gauge_grid: GridContainer = null
 var _chip_row: HFlowContainer = null
 var _detail_toggle_btn: Button = null
+var _status_scroll: ScrollContainer
 var _detail_panel: PanelContainer = null
 var _detail_lbl: Label = null
 var _detail_expanded: bool = false
@@ -77,6 +78,10 @@ func _ready() -> void:
 
 
 func show_interface() -> void:
+    _detail_expanded = false
+    _detail_panel.hide()
+    _detail_toggle_btn.text = "看详情"
+    _status_scroll.scroll_vertical = 0
     visible = true
 
 
@@ -136,11 +141,11 @@ func _build_ui() -> void:
     _title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _top.add_child(_title)
 
-    _detail_toggle_btn = EconomyPixelUiHelper.make_native_btn("? 详情", Vector2(84, 34), 14)
+    _detail_toggle_btn = EconomyPixelUiHelper.make_native_btn("看详情", Vector2(96, 42), 16)
     _detail_toggle_btn.pressed.connect(_on_toggle_detail)
     _top.add_child(_detail_toggle_btn)
 
-    var _close_btn: Button = EconomyPixelUiHelper.make_native_btn("关闭", Vector2(76, 34), 14)
+    var _close_btn: Button = EconomyPixelUiHelper.make_native_btn("关闭", Vector2(86, 42), 16)
     _close_btn.pressed.connect(func():
         EconomyPixelUiHelper.play_leather_close()
         close_page_sign.emit()
@@ -211,17 +216,18 @@ func _build_ui() -> void:
     _wf_text_vb.add_theme_constant_override("separation", 2)
     _wf_hb.add_child(_wf_text_vb)
 
-    _windfall_title_lbl = EconomyPixelUiHelper.make_label("现场风口 · 平稳期", 16, Color(0.32, 0.17, 0.08, 1.0), false)
+    _windfall_title_lbl = EconomyPixelUiHelper.make_label("正常生产", 16, Color(0.32, 0.17, 0.08, 1.0), false)
     _wf_text_vb.add_child(_windfall_title_lbl)
 
-    _windfall_desc_lbl = EconomyPixelUiHelper.make_label("趁风口点击赶工可获 +50% 产出，急收期快售可达 90% 折现", 13, Color(0.38, 0.24, 0.14, 1.0), false)
+    _windfall_desc_lbl = EconomyPixelUiHelper.make_label("赶工能提高产量，也会加快工具损耗。", 15, Color(0.38, 0.24, 0.14, 1.0), false)
+    _windfall_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     _wf_text_vb.add_child(_windfall_desc_lbl)
 
-    _sprint_btn = EconomyPixelUiHelper.make_native_btn("趁势赶工 120金", Vector2(154, 40), 15)
+    _sprint_btn = EconomyPixelUiHelper.make_native_btn("趁势赶工 120金", Vector2(165, 46), 16)
     _sprint_btn.pressed.connect(_on_sprint_pressed)
     _wf_hb.add_child(_sprint_btn)
 
-    _quick_sell_btn = EconomyPixelUiHelper.make_native_btn("商队快售 (80%)", Vector2(168, 40), 15)
+    _quick_sell_btn = EconomyPixelUiHelper.make_native_btn("全卖 (原价80%)", Vector2(230, 46), 16)
     _quick_sell_btn.pressed.connect(_on_quick_sell_pressed)
     _wf_hb.add_child(_quick_sell_btn)
 
@@ -248,30 +254,30 @@ func _build_ui() -> void:
     var _ab_lbl: Label = EconomyPixelUiHelper.make_label("托管模式", 14, EconomyUiKit.COLOR_ACCENT)
     _ab_row.add_child(_ab_lbl)
 
-    var _btn_manual: Button = EconomyPixelUiHelper.make_native_btn("手动", Vector2(90, 32), 14)
+    var _btn_manual: Button = EconomyPixelUiHelper.make_native_btn("手动", Vector2(90, 42), 16)
     _btn_manual.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _btn_manual.pressed.connect(_on_mode_btn_pressed.bind(EconomyFacilityAutoUtils.MODE_MANUAL))
     _ab_row.add_child(_btn_manual)
     _mode_btns[EconomyFacilityAutoUtils.MODE_MANUAL] = _btn_manual
 
-    _reserve_btn = EconomyPixelUiHelper.make_native_btn("防停产:关", Vector2(118, 32), 14)
+    _reserve_btn = EconomyPixelUiHelper.make_native_btn("防停产:关", Vector2(118, 42), 16)
     _reserve_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _reserve_btn.pressed.connect(_on_reserve_toggle_pressed)
     _ab_row.add_child(_reserve_btn)
 
-    var _btn_foreman: Button = EconomyPixelUiHelper.make_native_btn("工头 20/日", Vector2(120, 32), 14)
+    var _btn_foreman: Button = EconomyPixelUiHelper.make_native_btn("工头 20/日", Vector2(120, 42), 16)
     _btn_foreman.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _btn_foreman.pressed.connect(_on_mode_btn_pressed.bind(EconomyFacilityAutoUtils.MODE_FOREMAN))
     _ab_row.add_child(_btn_foreman)
     _mode_btns[EconomyFacilityAutoUtils.MODE_FOREMAN] = _btn_foreman
 
-    var _btn_full: Button = EconomyPixelUiHelper.make_native_btn("全托管 35/日", Vector2(132, 32), 14)
+    var _btn_full: Button = EconomyPixelUiHelper.make_native_btn("全托管 35/日", Vector2(132, 42), 16)
     _btn_full.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _btn_full.pressed.connect(_on_mode_btn_pressed.bind(EconomyFacilityAutoUtils.MODE_FULL))
     _ab_row.add_child(_btn_full)
     _mode_btns[EconomyFacilityAutoUtils.MODE_FULL] = _btn_full
 
-    _auto_hint_lbl = EconomyPixelUiHelper.make_label("手动精玩：亲手维护最省钱，开启「防停产」可在工具告急时自动急购(115%)防停工", 13, Color(0.96, 0.91, 0.78, 1.0))
+    _auto_hint_lbl = EconomyPixelUiHelper.make_label("手动精玩：亲手维护最省钱，开启「防停产」可在工具告急时自动急购(115%)防停工", 15, Color(0.96, 0.91, 0.78, 1.0))
     _auto_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     _ab_vb.add_child(_auto_hint_lbl)
 
@@ -291,7 +297,7 @@ func _build_ui() -> void:
 
     var _left_vb: VBoxContainer = VBoxContainer.new()
     _left_vb.add_theme_constant_override("separation", 6)
-    _left_panel.add_child(_left_vb)
+    _status_scroll = EconomyPixelUiHelper.facility_scroll(_left_panel, _left_vb)
 
     _warn_wrap = PanelContainer.new()
     _warn_wrap.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -331,7 +337,7 @@ func _build_ui() -> void:
     _detail_panel.hide()
     _left_vb.add_child(_detail_panel)
 
-    _detail_lbl = EconomyPixelUiHelper.make_label("", 13, EconomyUiKit.COLOR_DIM)
+    _detail_lbl = EconomyPixelUiHelper.make_label("", 15, EconomyUiKit.COLOR_TEXT)
     _detail_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     _detail_panel.add_child(_detail_lbl)
 
@@ -372,7 +378,7 @@ func _build_ui() -> void:
     var _qrow: HBoxContainer = HBoxContainer.new()
     _qrow.add_theme_constant_override("separation", 6)
     for _pct in [25, 50, 75, 100]:
-        var _qb: Button = EconomyPixelUiHelper.make_native_btn("全部" if _pct == 100 else "%d%%" % _pct, Vector2(0, 30), 13)
+        var _qb: Button = EconomyPixelUiHelper.make_native_btn("全部" if _pct == 100 else "%d%%" % _pct, Vector2(0, 40), 15)
         _qb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         _qb.pressed.connect(_on_quick_pct.bind(_pct))
         _qrow.add_child(_qb)
@@ -387,7 +393,7 @@ func _build_ui() -> void:
     _wood_slider.value_changed.connect(_on_wood_slider_changed)
     _wt_vb.add_child(_wood_slider)
 
-    _wood_take_btn = EconomyPixelUiHelper.make_native_btn("取出木材入包", Vector2(0, 38), 16)
+    _wood_take_btn = EconomyPixelUiHelper.make_native_btn("取出木材入包", Vector2(0, 44), 16)
     _wood_take_btn.pressed.connect(_on_take_wood_pressed)
     _wt_vb.add_child(_wood_take_btn)
 
@@ -401,7 +407,7 @@ func _build_ui() -> void:
     _act_vb.add_theme_constant_override("separation", 8)
     _act_panel.add_child(_act_vb)
 
-    _act_vb.add_child(EconomyPixelUiHelper.make_label("林场日常管护", 15, EconomyUiKit.COLOR_ACCENT))
+    _act_vb.add_child(EconomyPixelUiHelper.make_label("林场管理", 15, EconomyUiKit.COLOR_ACCENT))
 
     var _grid: GridContainer = GridContainer.new()
     _grid.columns = 2
@@ -410,9 +416,9 @@ func _build_ui() -> void:
     _grid.add_theme_constant_override("v_separation", 8)
     _act_vb.add_child(_grid)
 
-    _add_action_btn(_grid, "workers", "管工人", manage_workers_sign)
-    _add_action_btn(_grid, "food", "管粮库", manage_food_sign)
-    _add_action_btn(_grid, "tools", "补工具", supply_tools_sign)
+    _add_action_btn(_grid, "workers", "管理工人", manage_workers_sign)
+    _add_action_btn(_grid, "food", "管理粮库", manage_food_sign)
+    _add_action_btn(_grid, "tools", "补给工具", supply_tools_sign)
     _add_action_btn(_grid, "manager", "找管事", talk_manager_sign)
 
     _fx_layer = Control.new()
@@ -474,6 +480,7 @@ func _apply_rich(_data: Dictionary) -> void:
         _warn_wrap.hide()
 
     for _ch in _stat_grid.get_children():
+        _ch.hide()
         _ch.queue_free()
     for _s in _data.get("stats", []):
         var _tile: PanelContainer = PanelContainer.new()
@@ -490,11 +497,13 @@ func _apply_rich(_data: Dictionary) -> void:
         _hb.add_child(EconomyPixelUiHelper.make_label(str(_s.get("k", "")), 14, EconomyUiKit.COLOR_DIM))
         var _vl: Label = EconomyPixelUiHelper.make_label(str(_s.get("v", "")), 14, EconomyPixelUiHelper.color_by_name(str(_s.get("c", "white"))))
         _vl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        _vl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         _vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
         _hb.add_child(_vl)
         _stat_grid.add_child(_tile)
 
     for _ch in _gauge_grid.get_children():
+        _ch.hide()
         _ch.queue_free()
     var _urgent_tools: bool = false
     for _b in _data.get("bars", []):
@@ -517,10 +526,11 @@ func _apply_rich(_data: Dictionary) -> void:
 
     if _action_btns.has("tools"):
         var _tb: Button = _action_btns["tools"]
-        _tb.text = "急补工具!" if _urgent_tools else "补工具"
+        _tb.text = "补给工具 !" if _urgent_tools else "补给工具"
         _tb.modulate = Color(1.18, 0.86, 0.78, 1.0) if _urgent_tools else Color.WHITE
 
     for _ch in _chip_row.get_children():
+        _ch.hide()
         _ch.queue_free()
     for _c in _data.get("chips", []):
         var _cp: PanelContainer = PanelContainer.new()
@@ -534,6 +544,8 @@ func _apply_rich(_data: Dictionary) -> void:
         _chip_row.add_child(_cp)
 
     _detail_lbl.text = str(_data.get("detail", ""))
+    _detail_toggle_btn.visible = not _detail_lbl.text.is_empty()
+    _detail_panel.visible = _detail_expanded and _detail_toggle_btn.visible
 
     if _data.has("wood_stock"):
         _wood_stock_cache = float(_data.get("wood_stock", 0.0))
@@ -559,20 +571,20 @@ func _apply_auto_state(_auto: Dictionary) -> void:
 
     if _win_id != "":
         _windfall_banner.modulate = Color(1.06, 1.01, 0.88, 1.0)
-        _windfall_title_lbl.text = "金色风口 · %s（剩%d天）" % [_win_name, _win_days]
+        _windfall_title_lbl.text = "今日机会 · %s（剩%d天）" % [_win_name, _win_days]
         var _sub: String = _win_desc
         if _sprint_days > 0:
-            _sub += "  |  赶工中（剩%d天 · 产出+50%%）" % _sprint_days
+            _sub += "  |  赶工中（剩%d天 · 增产50%%，工具多耗35%%）" % _sprint_days
         else:
-            _sub += "  |  趁势赶工可额外 +50% 产出"
+            _sub += "  |  赶工增产50%，工具多耗35%"
         _windfall_desc_lbl.text = _sub
     else:
         _windfall_banner.modulate = Color(0.92, 0.90, 0.86, 1.0)
-        _windfall_title_lbl.text = "林场平稳 · 距下轮风口约 %d 天" % maxi(_win_cd, 1)
+        _windfall_title_lbl.text = "林场平稳 · 新机会约在 %d 天后" % maxi(_win_cd, 1)
         if _sprint_days > 0:
-            _windfall_desc_lbl.text = "赶工中（剩%d天 · 产出+30%% · 工具损耗×1.35）" % _sprint_days
+            _windfall_desc_lbl.text = "赶工中（剩%d天 · 增产30%%，工具多耗35%%）" % _sprint_days
         else:
-            _windfall_desc_lbl.text = "可随时点「商队快售」当场折现，或等风口开启后趁势赶工"
+            _windfall_desc_lbl.text = "赶工增产30%，工具多耗35%。等有机会时赶工可增产50%。"
 
     if _sprint_days > 0:
         _sprint_btn.disabled = true
@@ -580,15 +592,15 @@ func _apply_auto_state(_auto: Dictionary) -> void:
         _sprint_btn.modulate = Color(1.08, 0.98, 0.72, 1.0)
     else:
         _sprint_btn.disabled = false
-        _sprint_btn.text = "趁势赶工 %d金" % _sprint_cost
+        _sprint_btn.text = "赶工3天  %d金" % _sprint_cost
         _sprint_btn.modulate = Color(1.18, 1.05, 0.74, 1.0) if _win_id != "" else Color.WHITE
 
     _quick_sell_btn.disabled = (_qs_units <= 0)
     if _qs_units > 0:
-        _quick_sell_btn.text = "快售 +%d金(%d%%)" % [_qs_payout, _qs_rate_pct]
+        _quick_sell_btn.text = "全卖 +%d金 (原价%d%%)" % [_qs_payout, _qs_rate_pct]
         _quick_sell_btn.modulate = Color(1.18, 1.05, 0.72, 1.0) if _qs_rate_pct >= 90 else Color(1.06, 1.02, 0.90, 1.0)
     else:
-        _quick_sell_btn.text = "商队快售(%d%%)" % _qs_rate_pct
+        _quick_sell_btn.text = "暂无整件可卖"
         _quick_sell_btn.modulate = Color(0.84, 0.82, 0.80, 1.0)
 
     var _mode: String = str(_auto.get("mode", EconomyFacilityAutoUtils.MODE_MANUAL))
@@ -603,7 +615,8 @@ func _apply_auto_state(_auto: Dictionary) -> void:
     _b_manual.text = "● 手动" if _mode == EconomyFacilityAutoUtils.MODE_MANUAL else "手动(接管)"
     _b_manual.modulate = Color(1.16, 1.04, 0.76, 1.0) if _mode == EconomyFacilityAutoUtils.MODE_MANUAL else Color(0.86, 0.85, 0.82, 1.0)
 
-    _reserve_btn.text = "防停产:开" if _reserve_on else "防停产:关"
+    _reserve_btn.visible = _mode == EconomyFacilityAutoUtils.MODE_MANUAL
+    _reserve_btn.text = "自动维护  开" if _reserve_on else "自动维护  关"
     _reserve_btn.modulate = Color(0.88, 1.14, 0.88, 1.0) if _reserve_on else Color(0.84, 0.84, 0.82, 1.0)
 
     _b_foreman.text = ("● 工头 20/日" if _mode == EconomyFacilityAutoUtils.MODE_FOREMAN else "工头 20/日") if _foreman_ok else "锁·工头 20/日"
@@ -619,17 +632,7 @@ func _apply_auto_state(_auto: Dictionary) -> void:
         _auto_hint_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_ACCENT)
     else:
         _auto_hint_lbl.add_theme_color_override("font_color", Color(0.96, 0.91, 0.78, 1.0))
-        match _mode:
-            EconomyFacilityAutoUtils.MODE_FOREMAN:
-                var _fdays: int = int(_auto.get("foreman_days", 0))
-                _auto_hint_lbl.text = "工头代管(20金/日 · 已%d天)：105%%自动护工具 + 超阈按70%%出售（急收80%%），风口开启留你拍板" % _fdays
-            EconomyFacilityAutoUtils.MODE_FULL:
-                _auto_hint_lbl.text = "全权托管(35金/日+10%清仓抽成)：风口健康自动赶工 + 全自动维护折现，点「手动」随时接管"
-            _:
-                if _reserve_on:
-                    _auto_hint_lbl.text = "手动+防停产：工具耐久<20时自动按115%急购补齐，绝不白停工"
-                else:
-                    _auto_hint_lbl.text = "手动精玩：亲手维护最省钱；开启「防停产」可防忘点停工；买断且容量≥80解锁工头"
+        _auto_hint_lbl.text = EconomyPixelUiHelper.facility_hint(_auto, false)
 
 
 func _make_gauge_cell(_label: String, _val_text: String, _ratio: float, _color: Color) -> Control:
@@ -653,9 +656,11 @@ func _make_gauge_cell(_label: String, _val_text: String, _ratio: float, _color: 
     _card.add_child(_vb)
     var _row: HBoxContainer = HBoxContainer.new()
     var _l1: Label = EconomyPixelUiHelper.make_label(_label, 14, EconomyUiKit.COLOR_TEXT)
-    _l1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _row.add_child(_l1)
     var _l2: Label = EconomyPixelUiHelper.make_label(_val_text, 13, _color)
+    _l2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _l2.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    _l2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     _row.add_child(_l2)
     _vb.add_child(_row)
     var _bar: Dictionary = EconomyPixelUiHelper.make_beveled_bar(_ratio, _color, 16.0)
@@ -709,7 +714,7 @@ func _on_reserve_toggle_pressed() -> void:
     var _next: bool = not bool(_auto_state_cache.get("reserve_auto_repair", false))
     EconomyPixelUiHelper.play_sfx(SoundConstants.SFX_NAME.BUTTON_CLICK_0002_SWITCH)
     EconomyPixelUiHelper.punch(_reserve_btn, 1.12, 0.16)
-    EconomyPixelUiHelper.pop_float(_fx_layer, _reserve_btn, "防停产已开启" if _next else "防停产已关闭", 1 if _next else 0, Vector2(0, -18))
+    EconomyPixelUiHelper.pop_float(_fx_layer, _reserve_btn, "自动维护已开启" if _next else "自动维护已关闭", 1 if _next else 0, Vector2(0, -18))
     reserve_toggle_requested.emit(_next)
 
 
@@ -731,6 +736,7 @@ func _update_wood_preview() -> void:
     var _normal: int = _wood_int - _rare
 
     for _ch in _wood_counts_row.get_children():
+        _ch.hide()
         _ch.queue_free()
     for _pair in [[ICON_WOOD, "普木", _normal], [ICON_RARE_WOOD, "稀木", _rare]]:
         var _hb: HBoxContainer = HBoxContainer.new()
@@ -762,4 +768,10 @@ func _on_toggle_detail() -> void:
     EconomyPixelUiHelper.play_sfx(SoundConstants.SFX_NAME.BUTTON_CLICK_0002_SWITCH)
     _detail_expanded = not _detail_expanded
     _detail_panel.visible = _detail_expanded and _detail_lbl.text != ""
-    _detail_toggle_btn.text = "收起" if _detail_expanded else "? 详情"
+    _detail_toggle_btn.text = "收起" if _detail_expanded else "看详情"
+    if _detail_expanded:
+        await get_tree().process_frame
+        if is_inside_tree() and _detail_panel.visible:
+            _status_scroll.ensure_control_visible(_detail_panel)
+    else:
+        _status_scroll.scroll_vertical = 0
