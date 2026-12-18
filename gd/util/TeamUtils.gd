@@ -339,6 +339,10 @@ static func generate_revive_lord_team_json(_hero_uid: String, _location_code: St
 static func get_rel_node_list(_my_team_node, other_team_node_list, _team_rel_type_enum):
     var _result = []
     for _node in other_team_node_list:
+        if CommonUtils.is_null(_node):
+            continue
+        if _node.is_appointed_squad() and not _node.available_for_squad_battle():
+            continue
         var _rel_value = get_team_rel_value(_my_team_node, _node)
         match _team_rel_type_enum:
             MWTeamConstants.TEAM_REL_TYPE_ENUM.HOSTILE:
@@ -699,6 +703,14 @@ static func get_battle_team_type_opposite(_battle_team_type_enum: String) -> Str
 
 
 static func join_battle(_node1: MWTeam, _node2: MWTeam) -> String:
+    # 仅限制分队在大地图上直接交战，玩家对话和援军另有规则。
+    if CommonUtils.is_null(_node1) or CommonUtils.is_null(_node2) or _node1 == _node2:
+        return ""
+    if not _node1.is_player and not _node2.is_player and (_node1.is_appointed_squad() or _node2.is_appointed_squad()):
+        if _node1.global_position.distance_squared_to(_node2.global_position) >= MWTeam.TEAM_CONTACT_DISTANCE_SQ:
+            return ""
+        if not _node1.available_for_squad_battle() or not _node2.available_for_squad_battle():
+            return ""
     var _battle_id = _node1.get_current_battle_id()
     if StringUtils.is_not_empty(_battle_id)\
 and WSData.has_battle_id(_battle_id)\

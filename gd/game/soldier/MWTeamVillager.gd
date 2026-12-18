@@ -382,23 +382,7 @@ func _replenish_patrol_scan_enemies() -> void :
     if _replenish_scan_counter % 15 != 0:
         return
 
-    for _uid in WSData.team_node_info:
-        var _node = WSData.team_node_info[_uid]
-        if not is_instance_valid(_node) or _node == self:
-            continue
-        if _node.is_queued_for_deletion():
-            continue
-        if _node.is_player:
-            continue
-        var _rel: int = TeamUtils.get_team_rel_value(self, _node)
-        if _rel >= 0:
-            continue
-        var _dist: float = global_position.distance_to(_node.global_position)
-        if _dist <= 80:
-            # 发现敌人，追击——攻击优先于补兵
-            set_move_target_node(_node)
-            change_status_to_pursue()
-            return
+    _scan_squad_enemies()
 
 
 # 分团系统：任命队伍巡逻时战力对比——只有高20%才攻击，否则逃跑
@@ -419,23 +403,16 @@ func _combat_follow_scan_enemies() -> void :
     if _combat_follow_scan_counter % 15 != 0:
         return
 
-    for _uid in WSData.team_node_info:
-        var _node = WSData.team_node_info[_uid]
-        if not is_instance_valid(_node) or _node == self:
-            continue
-        if _node.is_queued_for_deletion():
-            continue
-        if _node.is_player:
-            continue
-        var _rel: int = TeamUtils.get_team_rel_value(self, _node)
-        if _rel >= 0:
-            # MOD: can_attack_garrison 模式下允许攻击同国驻卫者/守军
-            if not (_behavior_data.get("can_attack_garrison", false) and _node._is_village_garrison()):
-                continue
-        var _dist: float = global_position.distance_to(_node.global_position)
-        if _dist <= 80:
-            # 追击敌人，追到后自动触发碰撞进入战斗
-            set_move_target_node(_node)
+    _scan_squad_enemies()
+
+
+func _scan_squad_enemies() -> void:
+    if not is_appointed_squad() or not available_for_squad_battle():
+        return
+    # 初次扫描和后续换敌使用同一警戒列表和距离限制。
+    for node in warning_team_list:
+        if can_target_squad_enemy(node):
+            set_move_target_node(node)
             change_status_to_pursue()
             return
 
@@ -451,8 +428,10 @@ func handle_mw_team_node_collision(_meet_mw_team_node: MWTeam) -> void :
     # 巡逻模式或跟随作战模式下才做战力对比
     var _is_combat_mode: bool = _behavior_data.get("patrol_radius", 0) > 0 or _behavior_data.get("appointed_state", "") == "COMBAT_FOLLOW"
     if _is_combat_mode and not self.is_player and not _meet_mw_team_node.is_player:
-        var _rel_value: int = TeamUtils.get_team_rel_value(self, _meet_mw_team_node)
-        if _rel_value >= 0:
+        if is_appointed_squad():
+            if not available_for_squad_battle() or not can_target_squad_enemy(_meet_mw_team_node):
+                return
+        elif TeamUtils.get_team_rel_value(self, _meet_mw_team_node) >= 0:
             # MOD: can_attack_garrison 模式下允许攻击同国驻卫者/守军
             if not (_behavior_data.get("can_attack_garrison", false) and _meet_mw_team_node._is_village_garrison()):
                 return
@@ -461,8 +440,8 @@ func handle_mw_team_node_collision(_meet_mw_team_node: MWTeam) -> void :
         var _enemy_power: float = float(_meet_mw_team_node.get_combat_power())
         if _my_power > _enemy_power * 1.2:
             # 战利品系统：保存敌方队伍数据
-            json["_pending_loot_enemy_team"] = _meet_mw_team_node.json.team.duplicate(true)
-            TeamUtils.join_battle(self, _meet_mw_team_node)
+            if not TeamUtils.join_battle(self, _meet_mw_team_node).is_empty():
+                json["_pending_loot_enemy_team"] = _meet_mw_team_node.json.team.duplicate(true)
         else:
             # 战力不足，逃跑
             change_status_to_flee()
