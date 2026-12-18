@@ -303,6 +303,9 @@ func _test_avg_cost() -> void :
     _check("再买 10 件共 1000：均价 75（白来的 10 件不算）", EconomyIntelUtils.get_avg_cost(TEST_GOODS) == 75, "实际 " + str(EconomyIntelUtils.get_avg_cost(TEST_GOODS)))
     # 买来的 20 件都离开了背包（卖掉、托运）：之后买的按新价算
     EconomyIntelUtils.record_leave(TEST_GOODS, 20)
+    _put_goods_in_bag(TEST_GOODS, 10)
+    _check("仅余自产货物时不显示上一批买入均价", EconomyIntelUtils.get_carried_avg_cost(TEST_GOODS) == 0)
+    _check("行情隐藏旧买价时保留历史均价", EconomyIntelUtils.get_avg_cost(TEST_GOODS) == 75)
     _put_goods_in_bag(TEST_GOODS, 20)
     EconomyIntelUtils.record_purchase(TEST_GOODS, 10, 2000)
     _check("买来的都卖掉后再买 10 件共 2000：均价 200", EconomyIntelUtils.get_avg_cost(TEST_GOODS) == 200, "实际 " + str(EconomyIntelUtils.get_avg_cost(TEST_GOODS)))
@@ -505,6 +508,15 @@ func _test_save_roundtrip() -> void :
         (_saved_economy is Dictionary) and _saved_economy.get("intel") is Array
         and _saved_economy.get("intel").size() == _intel_size
     )
+
+    # 将整个世界写入独立的测试文件，验证真实存档能通过字段校验并保留经营进度。
+    var path := "user://test-world-%d-%d.dat" % [OS.get_process_id(), Time.get_ticks_usec()]
+    _check("世界存档写入成功", GlobalSave._save_to_file_by_path_atomic(path, GlobalSave._get_save_data()))
+    var world := GlobalSave._read_with_backup(path, true)
+    _check("可读回完整世界存档", not world.is_empty())
+    if not world.is_empty():
+        _save = world.ws_data
+    DirAccess.remove_absolute(path)
 
     # 读档（真实 load_save_data）
     WSData.economy_data = {}

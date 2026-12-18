@@ -18,7 +18,13 @@ static func init_dialogue_gd(_soldier_node: BSSoldier) -> void :
     if StringUtils.is_empty(_dialogue_gd_path):
         _dialogue_gd_path = "res://gd/game/dialogue/BaseDialogue.gd"
 
+    # 战斗对话是 Node，交给对应士兵管理生命周期。
+    if is_instance_valid(_soldier_node.dialogue_gd):
+        _soldier_node.dialogue_gd.queue_free()
     _soldier_node.dialogue_gd = CommonUtils.load_gd(_dialogue_gd_path)
+    if _soldier_node.dialogue_gd == null:
+        _soldier_node.dialogue_gd = BaseDialogue.new()
+    _soldier_node.add_child(_soldier_node.dialogue_gd)
 
 static func check_allow_chat(_soldier_node: BSSoldier) -> bool:
     if not GlobalPlayerConfig.battle_enable_chat_bubble:

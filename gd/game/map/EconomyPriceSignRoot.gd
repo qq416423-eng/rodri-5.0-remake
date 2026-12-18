@@ -3,7 +3,7 @@
 # 什么时候挂（三条都满足才挂）：
 #   ① 这座城的行情玩家知道（打听过，或亲自去过）：EconomyIntelUtils.is_market_known()
 #   ② 背包里有这种货
-#   ③ 在这里卖一件的钱 > 你的买入均价：EconomyIntelUtils.get_avg_cost()
+#   ③ 在这里卖一件的钱 > 你的买入均价：EconomyIntelUtils.get_carried_avg_cost()
 #      （没买过的货均价是 0：不知道赚不赚，不挂）
 # 会亏钱的不挂（卖价 ≤ 买入均价）。每座城最多一块牌，只写最赚的那一种货（利润 = 卖价 − 均价 最大）。
 # 卖价一律用 EconomyPriceUtils.get_sell_unit_price()，和杂货铺里显示的价是同一个算法。
@@ -35,7 +35,7 @@ func _make_signature() -> String:
     var _parts: Array = [str(int(WSData.get_system_counter())), str(EconomyPriceUtils.get_price_modifiers().size())]
     var _carried: Dictionary = get_carried_commodity_count_dic()
     for _uid: String in _carried.keys():
-        _parts.append(_uid + ":" + str(_carried[_uid]) + ":" + str(EconomyIntelUtils.get_avg_cost(_uid)))
+        _parts.append(_uid + ":" + str(_carried[_uid]) + ":" + str(EconomyIntelUtils.get_carried_avg_cost(_uid)))
     # 知道了哪些城的行情会直接决定挂不挂牌，所以也算进签名里
     for _location_code: String in EconomyPriceUtils.get_grocery_location_code_list():
         if EconomyIntelUtils.is_market_known(_location_code):
@@ -68,7 +68,7 @@ static func get_sign_info(_location_code: String, _carried: Dictionary) -> Dicti
 
     var _avg_cost_dic: Dictionary = {}
     for _uid: String in _carried_on_shelf.keys():
-        _avg_cost_dic[_uid] = EconomyIntelUtils.get_avg_cost(_uid)
+        _avg_cost_dic[_uid] = EconomyIntelUtils.get_carried_avg_cost(_uid)
     return pick_sign_goods(_location_code, _carried_on_shelf, _avg_cost_dic)
 
 

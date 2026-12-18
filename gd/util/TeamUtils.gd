@@ -1224,7 +1224,7 @@ static func repair_mw_team_json(_mw_team_json: Dictionary):
         MWTeamConstants.TEAM_ROLE_ENUM.VILLAGER, MWTeamConstants.TEAM_ROLE_ENUM.MERCHANT_CONVOY
     ].has(_mw_team_json.team_role)\
 and not _mw_team_json.has("belong_country"):
-        _mw_team_json.belong_country = LocationUtils.get_belong_country(_mw_team_json.origin_location_code)
+        _mw_team_json.belong_country = LocationUtils.get_belong_country(str(_mw_team_json.get("origin_location_code", "")))
 
 static func repair_simple_json(_simple_json_list: Array, _need_set_leader: = true):
     if ArrayUtils.is_empty(_simple_json_list):

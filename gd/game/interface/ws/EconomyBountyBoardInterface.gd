@@ -65,7 +65,6 @@ func _ready() -> void :
     _build_tabs()
     _build_license_root()
     _build_confirm_box()
-    mask_node.gui_input.connect(_on_mask_gui_input)
     _fit_to_screen()
 
 

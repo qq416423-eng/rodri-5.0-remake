@@ -1990,7 +1990,7 @@ and (_event.position - mobile_initial_positions[0]).length_squared() < MobileCon
 
 
 # bug8-sid: 读档后重建 sid 计数器 — 调用点(机制与锚点见 SoldierUtils.rebuild_sid_counter)
-# 时序: GameRoot2._on_start_interface_recover_animation_part_01_finish_sign() 先 GlobalSave.reload(),
+# 时序: GameRoot2._on_start_interface_recover_animation_part_01_finish_sign() 先 GlobalSave.apply_snapshot(),
 # 再 _enter_world() → init(), 所以此处读档已完成, 且在任何队伍落地(MWTeam 初始化会补发 sid)之前。
 # 只读扫描, 不改写任何存档数据。
 func _rebuild_soldier_sid_counter_from_save() -> void:
@@ -2241,8 +2241,8 @@ func _econ_track_setup() -> void:
 
 # MOD: 存档迁移后的强制存档回调, 确保清零结果与迁移标志被持久化到存档文件
 func _mod_do_force_save() -> void:
-    GlobalSave.save(false, false)
-    print("[ModMigration] 迁移数据已强制存档完成")
+    if GlobalSave.save(false, false):
+        print("[ModMigration] 迁移数据已强制存档完成")
 
 
 # MOD: 旧存档迁移 — 将伐木场/采矿场的假俘虏替换为真实俘虏数据
@@ -4997,7 +4997,8 @@ func _on_m_world_main_menu_back_main_menu_sign() -> void :
 
 
 func _on_m_world_main_menu_load_recent_save_sign() -> void :
-    GlobalNode.game_root.load_recent_save()
+    if not GlobalNode.game_root.load_recent_save():
+        _follow_up_close_menu()
 
 
 func _on_common_camera_mobile_click_sign(_position: Vector2) -> void :
@@ -6022,7 +6023,7 @@ func _mod_trigger_ska_economy_daily() -> void:
     # 确保经济系统关闭 (不生成商队)
     if _city_node.open_economic_system:
         _city_node.open_economic_system = false
-        _city_node.trade_city_code_list = []
+        _city_node.trade_city_code_list.clear()
         print("[MapMod] 斯卡城经济系统已关闭 (不生成商队)")
     # 检查EconomicSystem子节点
     var _econ = _city_node.get_node_or_null("EconomicSystem")
@@ -6275,7 +6276,7 @@ func _place_island_city() -> void:
     city_node.position = ISLAND_CITY_POS
     # MOD: 关闭经济系统, 不生成斯卡商队 (商队跨海问题未解决)
     city_node.open_economic_system = false
-    city_node.trade_city_code_list = []
+    city_node.trade_city_code_list.clear()
 
     # add_child触发_ready(), 此时city_data已就绪
     city_root.add_child(city_node)
@@ -6286,7 +6287,7 @@ func _place_island_city() -> void:
         city_node.init(city_data)
         # MOD: init之后再次确保经济系统关闭 (init可能重置经济系统设置)
         city_node.open_economic_system = false
-        city_node.trade_city_code_list = []
+        city_node.trade_city_code_list.clear()
         print("[MapMod] 斯卡城经济系统: open=", city_node.open_economic_system, " (已关闭, 不生成商队)")
         city_node.connect("choose", _choose_location)
         self.connect("location_light", city_node.light)
