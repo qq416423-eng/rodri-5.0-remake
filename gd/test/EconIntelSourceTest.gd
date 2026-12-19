@@ -43,6 +43,11 @@ func _ready() -> void :
     _test_day_rollover()
     _test_old_save()
     _test_dialogue_wiring()
+    _test_selected_goods()
+    _test_beans_only()
+    GlobalLocationData.set_location_node(VILLAGE_CODE, null)
+    if is_instance_valid(_village):
+        _village.free()
     print("ECON_INTEL_SOURCE_TEST pass=", _pass, " fail=", _fail)
     get_tree().quit(1 if _fail > 0 else 0)
 
@@ -450,7 +455,8 @@ func _test_villager() -> void :
     _check("找到村民所属城（有杂货铺、货架上有货的城）", _owner != "", _owner)
     if _owner == "":
         return
-    _village = MWLocationVillage.new()
+    if not is_instance_valid(_village):
+        _village = MWLocationVillage.new()
     _village.master_location_name = _owner
     GlobalLocationData.set_location_node(VILLAGE_CODE, _village)
     _fill_bag_with_shelf(VILLAGE_CODE)
@@ -691,6 +697,9 @@ func _test_asked_today() -> void :
 func _test_dialogue_wiring() -> void :
     var _convoy_list: Array = MerchantConvoyDialogue.MERCHANT_CONVOY_DIALOGUE_0001 \
         .get("next", {}).get("option_list", [])
+    var _convoy_entry := _find_option(_convoy_list, "打听行情")
+    _check("convoy 主菜单只留一个行情入口", not _convoy_entry.is_empty() and _find_option(_convoy_list, "直接打听").is_empty() and _find_option(_convoy_list, "付费打听").is_empty())
+    _convoy_list = _convoy_entry.get("market_choices", [])
     var _convoy_direct: Dictionary = _find_option(_convoy_list, "直接打听")
     var _convoy_paid: Dictionary = _find_option(_convoy_list, "付费打听")
     _check("商队对话里有「直接打听」", not _convoy_direct.is_empty())
@@ -724,6 +733,9 @@ func _test_dialogue_wiring() -> void :
 
     var _villager_list: Array = TempDialogue.VILLAGER_DIALOGUE_0001 \
         .get("next", {}).get("option_list", [])
+    var _villager_entry := _find_option(_villager_list, "打听行情")
+    _check("villager 主菜单只留一个行情入口", not _villager_entry.is_empty() and _find_option(_villager_list, "直接打听").is_empty() and _find_option(_villager_list, "付费打听").is_empty())
+    _villager_list = _villager_entry.get("market_choices", [])
     var _villager_direct: Dictionary = _find_option(_villager_list, "直接打听")
     var _villager_paid: Dictionary = _find_option(_villager_list, "付费打听")
     _check("村民对话里有「直接打听」", not _villager_direct.is_empty())
@@ -821,7 +833,8 @@ func _test_direct_wrong_rate() -> void :
 
     # 村民也一样按 40% 编
     _reset_state(10000, DAY)
-    _village = MWLocationVillage.new()
+    if not is_instance_valid(_village):
+        _village = MWLocationVillage.new()
     _village.master_location_name = _origin
     GlobalLocationData.set_location_node(VILLAGE_CODE, _village)
     _fill_bag_with_shelf(VILLAGE_CODE)
@@ -905,7 +918,8 @@ func _test_paid_villager() -> void :
     if _owner == "":
         _check("村民付费测试需要一座有货的城", false)
         return
-    _village = MWLocationVillage.new()
+    if not is_instance_valid(_village):
+        _village = MWLocationVillage.new()
     _village.master_location_name = _owner
     GlobalLocationData.set_location_node(VILLAGE_CODE, _village)
     _fill_bag_with_shelf(VILLAGE_CODE)
@@ -1064,7 +1078,8 @@ func _test_old_save() -> void :
 
     # 村民也一样
     _reset_state(10000, DAY)
-    _village = MWLocationVillage.new()
+    if not is_instance_valid(_village):
+        _village = MWLocationVillage.new()
     _village.master_location_name = _origin
     GlobalLocationData.set_location_node(VILLAGE_CODE, _village)
     _fill_bag_with_shelf(VILLAGE_CODE)
@@ -1129,3 +1144,67 @@ func _second_reply_func_name(_option: Dictionary) -> String:
         if _func_list is Array and not _func_list.is_empty():
             return str(_func_list[0].get("func_name", ""))
     return ""
+
+
+func _test_selected_goods() -> void:
+    var city := _find_convoy_origin()
+    for source in ["convoy", "villager"]:
+        _reset_state(10000, DAY)
+        _put_goods_in_bag(TEST_GOODS, 1)
+        _set_team("multi_" + source, city if source == "convoy" else VILLAGE_CODE)
+        var template: Dictionary = MerchantConvoyDialogue.MERCHANT_CONVOY_DIALOGUE_0001 if source == "convoy" else TempDialogue.VILLAGER_DIALOGUE_0001
+        var menu := preload("res://gd/util/MarketDialogueMenu.gd").new()
+        var entry := _find_option(template.next.option_list, "打听行情")
+        var questions := menu.open(entry)
+        _check(source + " 只带一种商品也可问当地其他货物", menu.goods.size() >= 2)
+        if menu.goods.size() < 2:
+            continue
+        var first := menu.selected
+        var page := menu.navigate({"market_action": "list"})
+        _check(source + " 每页最多三件货", page.option_list.filter(func(o): return o.market_action == "pick").size() <= 3)
+        menu.navigate({"market_action": "random"})
+        var second := menu.selected
+        _check(source + " 随机换货不重复", first != second)
+        _check(source + " 浏览不扣款也不产生情报", WSData.get_player_money() == 10000 and _intel_count() == 0)
+        for uid in [first, second]:
+            questions = menu.navigate({"market_action": "pick", "goods": uid})
+            var direct: Dictionary = questions.option_list[0].next.content[0]
+            var line := DialogueUtils.handle_str_from_func("#{0}", direct.str_from_func)
+            _check(source + " 说的是所选货物", line.contains(EconomyPriceUtils.get_goods_name(uid)), line)
+            _check(source + " 情报册记的是所选货物", EconomyIntelUtils.get_intel_list().back().commodity_uid == uid)
+        questions = menu.navigate({"market_action": "pick", "goods": first})
+        var paid: Dictionary = questions.option_list[1].next
+        var fee := _parse_fee(DialogueUtils.handle_str_from_func("#{0}", paid.content[0].str_from_func))
+        var action: Dictionary = paid.content[0].custom_func
+        for i in range(2):
+            Callable(DialogueCustomUtils, action.func_name).callv(action.params)
+        var verified := DialogueUtils.handle_str_from_func("#{0}", paid.next.content[0].str_from_func)
+        _check(source + " 只收一次核实费", fee > 0 and WSData.get_player_money() == 10000 - fee)
+        _check(source + " 核实没有串货", verified.contains(EconomyPriceUtils.get_goods_name(first)) and not DialogueCustomUtils._econ_intel_ask_state(source, second).paid)
+
+
+func _test_beans_only() -> void:
+    _reset_state(10000, DAY)
+    _put_goods_in_bag("food_0029", 1)
+    var entry := _find_option(MerchantConvoyDialogue.MERCHANT_CONVOY_DIALOGUE_0001.next.option_list, "打听行情")
+    var answers := []
+    var common := 0
+    for city: String in WSLocationData.city_data.keys():
+        if not EconomyPriceUtils.has_grocery(city) or LocationUtils.get_location_type(city) != LocationConstants.LOCATION_TYPE_ENUM.CITY:
+            continue
+        _set_team("bean_" + city, city)
+        var menu := preload("res://gd/util/MarketDialogueMenu.gd").new()
+        var questions := menu.open(entry)
+        if menu.goods.size() < 2:
+            continue
+        if DialogueCustomUtils._econ_intel_convoy_candidate_list(city).size() == 1:
+            common += 1
+        var reply: Dictionary = questions.option_list[0].next.content[0]
+        var line := DialogueUtils.handle_str_from_func("#{0}", reply.str_from_func)
+        var label := EconomyPriceUtils.get_goods_name(menu.selected)
+        _check("只带干豆，商队回答符合当地货架和选项", line.contains(label) and LocationUtils.has_goods_on_grocery_shelf(city, menu.selected), line)
+        if not answers.is_empty():
+            _check("换商队不连报同名商品", answers.back() != label, line)
+        answers.append(label)
+    print("BEAN_TEST single_candidate=", common, " answers=", answers)
+    _check("只带干豆也能连续打听不同商队", answers.size() >= 3)

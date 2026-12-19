@@ -23,6 +23,9 @@ func _on_pressed():
     emit_signal("cpressed", option_json)
 
     GlobalSoundManager.play_sfx(sound_type)
+    # 切到子菜单时旧按钮已被回收，无需再启动退场动画。
+    if is_queued_for_deletion():
+        return
 
     var _tween = get_tree().create_tween()
     _tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
