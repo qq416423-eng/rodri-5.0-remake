@@ -71,6 +71,8 @@ func _shot(_name: String) -> void :
     if _dlg != null and not _dlg.is_content_show_finish:
         _dlg._confirm()
         await _frames(1)
+    if DisplayServer.get_name() == "headless":
+        return
     await _wait()
     get_viewport().get_texture().get_image().save_png(_out_dir + "/" + _name + ".png")
     print("INTELSHOT saved=", _out_dir + "/" + _name + ".png")
@@ -184,6 +186,7 @@ func _shot_convoy_direct(_team_node: Node) -> void :
     await _frames(3)
     await _shot("43_convoy_options")
     _print_ask_debug(EconomyIntelConstants.ASK_KIND_CONVOY)
+    await _open_market()
     var _names: Array = _option_names()
     _check("商队选项里有直接打听",
         _names.any(func(_n: String) -> bool: return _n.contains("直接打听")), str(_names))
@@ -203,6 +206,7 @@ func _shot_convoy_paid(_team_node: Node) -> void :
     await _meet(_team_node)
     await _frames(3)
     var _money_before: int = WSData.get_player_money()
+    await _open_market()
     if await _click_option("付费打听"):
         var _fee_text: String = await _next_line()
         print("INTELSHOT 商队付费打听·报金额=", _fee_text)
@@ -235,6 +239,7 @@ func _shot_villager_direct(_team_node: Node) -> void :
     await _frames(3)
     await _shot("47_villager_options")
     _print_ask_debug(EconomyIntelConstants.ASK_KIND_VILLAGER)
+    await _open_market()
     var _names: Array = _option_names()
     _check("村民选项里有直接打听",
         _names.any(func(_n: String) -> bool: return _n.contains("直接打听")), str(_names))
@@ -254,6 +259,7 @@ func _shot_villager_paid(_team_node: Node) -> void :
     await _meet(_team_node)
     await _frames(3)
     var _money_before: int = WSData.get_player_money()
+    await _open_market()
     if await _click_option("付费打听"):
         var _fee_text: String = await _next_line()
         print("INTELSHOT 村民付费打听·报金额=", _fee_text)
@@ -483,6 +489,7 @@ func _setup_world() -> void :
     await get_tree().process_frame
     _mworld.mw_clock_and_day_light_controller_node.stop()
 
+    SoldierUtils.get_player_hero_json().merge({"morality_value": 0, "reputation_value": 0})
     for _code: String in WSLocationData.city_data.keys():
         if LocationUtils.get_location_type(_code) != LocationConstants.LOCATION_TYPE_ENUM.CITY:
             continue
@@ -515,3 +522,12 @@ func _setup_world() -> void :
     WSData.player_data.goods = _goods
     # 本城货架上真有的货也得在背包里：第四轮的候选是「货架 × 背包」
     _add_shelf_goods(_location_code)
+
+func _open_market() -> void:
+    var money := WSData.get_player_money()
+    _check("行情入口", await _click_option("打听行情"))
+    if await _click_option("换件货问问"):
+        _check("切换随机货物", await _click_option("随机换一件"))
+    _check("返回主菜单", await _click_option("返回"))
+    _check("再次进入", await _click_option("打听行情"))
+    _check("切换菜单没有扣费", WSData.get_player_money() == money)

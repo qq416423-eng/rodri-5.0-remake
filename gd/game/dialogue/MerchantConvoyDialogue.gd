@@ -115,79 +115,87 @@ const MERCHANT_CONVOY_DIALOGUE_0001: = {
                         "clist": ["#{0}"]
                     }
                 ]
-            }, 
+            },
             {
-                # 经营支柱 第四轮: 直接打听。商队免费，40% 是编的
-                "otype": OPTION_TYPE_ENUM.TALK, 
-                "oname": "直接打听", 
-                "custom_choose_func": {
-                    "func_name": "can_ask_convoy_market"
-                }, 
-                "turn": DialogueConstants.SPEAKER_ENUM.A, 
-                "content": [
+                "otype": OPTION_TYPE_ENUM.TALK,
+                "oname": "打听行情",
+                "market_source": "convoy",
+                "custom_choose_func": {"func_name": "can_ask_convoy_market"},
+                "market_choices": [
                     {
-                        "clist": [EconomyIntelConstants.MSG_ASK_DIRECT]
-                    }
-                ], 
-                "next": {
-                    "step_type": STEP_TYPE_ENUM.DIALOG, 
-                    "turn": DialogueConstants.SPEAKER_ENUM.B, 
-                    "content": [
-                        {
-                            "str_from_func": [
-                                {
-                                    "func_name": "convoy_market_direct_text"
-                                }
-                            ], 
-                            "clist": ["#{0}"]
-                        }
-                    ]
-                }
-            }, 
-            {
-                # 经营支柱 第四轮: 付费打听。20~80 德里，一定正确
-                "otype": OPTION_TYPE_ENUM.TALK, 
-                "oname": "付费打听", 
-                "custom_choose_func": {
-                    "func_name": "can_ask_convoy_market"
-                }, 
-                "turn": DialogueConstants.SPEAKER_ENUM.A, 
-                "content": [
-                    {
-                        "clist": [EconomyIntelConstants.MSG_ASK_PAID]
-                    }
-                ], 
-                "next": {
-                    "step_type": STEP_TYPE_ENUM.DIALOG, 
-                    "turn": DialogueConstants.SPEAKER_ENUM.B, 
-                    "content": [
-                        {
-                            "str_from_func": [
-                                {
-                                    "func_name": "convoy_market_paid_fee_text"
-                                }
-                            ], 
-                            "clist": ["#{0}"], 
-                            "custom_func": {
-                                "func_name": "convoy_market_paid_pay"
-                            }
-                        }
-                    ], 
-                    "next": {
-                        "step_type": STEP_TYPE_ENUM.DIALOG, 
-                        "turn": DialogueConstants.SPEAKER_ENUM.B, 
+                        # 经营支柱 第四轮: 直接打听。商队免费，40% 是编的
+                        "otype": OPTION_TYPE_ENUM.TALK,
+                        "oname": "直接打听",
+                        "custom_choose_func": {
+                            "func_name": "can_ask_convoy_market"
+                        },
+                        "turn": DialogueConstants.SPEAKER_ENUM.A,
                         "content": [
                             {
-                                "str_from_func": [
-                                    {
-                                        "func_name": "convoy_market_paid_text"
-                                    }
-                                ], 
-                                "clist": ["#{0}"]
+                                "clist": [EconomyIntelConstants.MSG_ASK_DIRECT]
                             }
-                        ]
+                        ],
+                        "next": {
+                            "step_type": STEP_TYPE_ENUM.DIALOG,
+                            "turn": DialogueConstants.SPEAKER_ENUM.B,
+                            "content": [
+                                {
+                                    "str_from_func": [
+                                        {
+                                            "func_name": "convoy_market_direct_text"
+                                        }
+                                    ],
+                                    "clist": ["#{0}"]
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        # 经营支柱 第四轮: 付费打听。20~80 德里，一定正确
+                        "otype": OPTION_TYPE_ENUM.TALK,
+                        "oname": "付费打听",
+                        "custom_choose_func": {
+                            "func_name": "can_ask_convoy_market"
+                        },
+                        "turn": DialogueConstants.SPEAKER_ENUM.A,
+                        "content": [
+                            {
+                                "clist": [EconomyIntelConstants.MSG_ASK_PAID]
+                            }
+                        ],
+                        "next": {
+                            "step_type": STEP_TYPE_ENUM.DIALOG,
+                            "turn": DialogueConstants.SPEAKER_ENUM.B,
+                            "content": [
+                                {
+                                    "str_from_func": [
+                                        {
+                                            "func_name": "convoy_market_paid_fee_text"
+                                        }
+                                    ],
+                                    "clist": ["#{0}"],
+                                    "custom_func": {
+                                        "func_name": "convoy_market_paid_pay"
+                                    }
+                                }
+                            ],
+                            "next": {
+                                "step_type": STEP_TYPE_ENUM.DIALOG,
+                                "turn": DialogueConstants.SPEAKER_ENUM.B,
+                                "content": [
+                                    {
+                                        "str_from_func": [
+                                            {
+                                                "func_name": "convoy_market_paid_text"
+                                            }
+                                        ],
+                                        "clist": ["#{0}"]
+                                    }
+                                ]
+                            }
+                        }
                     }
-                }
+                ],
             }, 
 
             {

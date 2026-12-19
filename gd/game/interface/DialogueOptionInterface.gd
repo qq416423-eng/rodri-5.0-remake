@@ -6,6 +6,9 @@ class_name DialogueOptionInterface
 
 const DIALOGUE_OPTION_CONTENT_BOX_ADAPTIVE = preload("res://tscn/game/interface/ws/DialogueOptionContentBoxAdaptive.tscn")
 
+var _market_menu := preload("res://gd/util/MarketDialogueMenu.gd").new()
+var _market_parent: Dictionary = {}
+
 var init_postion_x: = 400
 var init_position_y: = 0
 
@@ -30,8 +33,10 @@ func _ready():
 
 
 func init(
-    _dialogue_json: Dictionary
+    _dialogue_json: Dictionary, market_page := false
 ):
+    if not market_page:
+        _market_parent = _dialogue_json
     clear()
 
 
@@ -64,11 +69,19 @@ func init(
         var dialogue_option_button_instance = dialogue_option_button_node.instantiate() as DialogueOptionButton
         v_box_container_node.add_child(dialogue_option_button_instance)
         dialogue_option_button_instance.init(_option_json)
-        dialogue_option_button_instance.connect("pressed_retract_finish", chide)
+        if not _option_json.has("market_source") and not _option_json.has("market_action"):
+            dialogue_option_button_instance.connect("pressed_retract_finish", chide)
         dialogue_option_button_instance.connect("cpressed", _choose)
 
 func _choose(_option_json):
-    emit_signal("choose", _option_json)
+    if _option_json.has("market_source"):
+        init(_market_menu.open(_option_json), true)
+    elif _option_json.has("market_action"):
+        init(_market_parent if _option_json.market_action == "back" else _market_menu.navigate(_option_json), true)
+    else:
+        emit_signal("choose", _option_json)
+        return
+    cshow()
 
 func clear():
     CommonUtils.clear_node(v_box_container_node)
