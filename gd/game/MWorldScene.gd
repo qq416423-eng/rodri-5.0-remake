@@ -4817,6 +4817,8 @@ func _on_mw_clock_and_day_light_controller_to_day_sign() -> void :
     # 放最后是为了让结算时的现金包含当天所有收支，账本净利润才和实际钱的变化对得上
     # 经营支柱 3b: 商队寄售到期结算（按目的地城当日价，抽三成）。放在账本结算之前，
     # 寄售收入才记在它所属的那一期
+    # 经营支柱 v3.1 Phase 1: 后台市场经济日结（先于货铺/产业推进当天供需态势，不新建 Timer、不弹窗）
+    EconomyMarketBgUtils.on_day_pass()
     # 经营支柱 第五轮: 货铺每日结算（卖货、进货、掌柜工钱），放在寄售结算之前
     EconomyShopUtils.on_day_pass()
     EconomyConsignUtils.on_day_pass()

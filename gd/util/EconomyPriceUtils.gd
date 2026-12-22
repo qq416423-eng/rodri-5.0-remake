@@ -78,7 +78,8 @@ static func get_temp_price_modifier_record(_location_code: String, _goods_uid: S
 # 乘完夹回最低折扣（GoodsConfig.COMMODITY_MIN_DISCOUNT）：修正后价格也不能低于底价。
 # 不带修正时原公式本来就有这个底线，所以夹值对没有修正的价格没有影响。
 static func apply_temp_price_modifier(_location_code: String, _goods_uid: String, _price_ratio: float) -> float:
-    var _result: float = _price_ratio * get_temp_price_modifier_ratio(_location_code, _goods_uid)
+    var _bg_ratio: float = EconomyMarketBgUtils.get_price_bridge_ratio(_location_code, _goods_uid)
+    var _result: float = _price_ratio * get_temp_price_modifier_ratio(_location_code, _goods_uid) * _bg_ratio
     return maxf(_result, GoodsConfig.COMMODITY_MIN_DISCOUNT)
 
 

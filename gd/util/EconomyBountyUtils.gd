@@ -562,7 +562,13 @@ static func get_notice_lines(_location_code: String) -> Array:
     var _seed: int = abs(_location_code.hash())
     var _start: int = (_seed + _cycle_index * 3) % _pool.size()
     var _count: int = 2 + _seed % 2
-    for _index in range(_count):
+    # 经营支柱 v3.1 Phase 1: 试点据点优先展示 1 条后台市场真实动向，总条数仍严守 2~3 条
+    var _bg_rumor: String = EconomyMarketBgUtils.get_top_rumor_for_location(_location_code)
+    var _pool_need: int = _count
+    if _bg_rumor != "":
+        _lines.append(_bg_rumor)
+        _pool_need = maxi(_count - 1, 1)
+    for _index in range(_pool_need):
         _lines.append(str(_pool[(_start + _index) % _pool.size()]))
     return _lines
 
