@@ -30,17 +30,19 @@ const CARD_TEXT_WIDTH: float = EconomyConfig.BOUNTY_CARD_WIDTH - 24.0 - 24.0
 # 这种 18 个字的一行会把卡撑到 345 宽，三张并排就出屏了
 const CARD_FONT_SIZE: int = 15
 
-# 经营支柱 M4: 订单页的页签、执照条和放弃确认框（都在代码里建，不改 tscn）
+# 经营支柱 M4 / v3.1: 订单页与本地市集页的页签、执照条和放弃确认框（都在代码里建，不改 tscn）
 const TAB_BOUNTY: String = "bounty"
 const TAB_ORDER: String = "order"
+const TAB_MARKET: String = "market"
 const CONFIRM_BOX_SCENE: PackedScene = preload("res://tscn/game/interface/other/ConfirmBox.tscn")
 
 var tab_row_node: HBoxContainer = null
 var tab_bounty_button: Button = null
 var tab_order_button: Button = null
+var tab_market_button: Button = null
 var license_root_node: VBoxContainer = null
 var confirm_box_node: ConfirmBox = null
-# 现在停在哪个页签（bounty / order）
+# 现在停在哪个页签（bounty / order / market）
 var current_tab: String = TAB_BOUNTY
 # 等着确认放弃的那张订单
 var _pending_abandon_id: String = ""
@@ -85,7 +87,7 @@ func init(_location_code: String) -> void :
 func _fit_to_screen() -> void :
     var _view: Vector2 = get_viewport_rect().size
     var _width: float = clampf(_view.x - 24.0, 320.0, 1040.0)
-    var _height_cap: float = 680.0 if current_tab == TAB_ORDER else 500.0
+    var _height_cap: float = 680.0 if (current_tab == TAB_ORDER or current_tab == TAB_MARKET) else 500.0
     var _height: float = clampf(_view.y - 24.0, 240.0, _height_cap)
     panel_node.offset_left = -_width * 0.5
     panel_node.offset_top = -_height * 0.5
@@ -99,6 +101,9 @@ func refresh() -> void :
     _clear_cards()
     if current_tab == TAB_ORDER:
         _refresh_order_page()
+        return
+    if current_tab == TAB_MARKET:
+        _refresh_market_page()
         return
     _refresh_bounty_page()
 
@@ -377,8 +382,11 @@ func _build_tabs() -> void :
     tab_bounty_button.pressed.connect(_on_tab_pressed.bind(TAB_BOUNTY))
     tab_order_button = _make_tab_button(EconomyOrderTextConstants.TAB_ORDER, _group)
     tab_order_button.pressed.connect(_on_tab_pressed.bind(TAB_ORDER))
+    tab_market_button = _make_tab_button("本地市集", _group)
+    tab_market_button.pressed.connect(_on_tab_pressed.bind(TAB_MARKET))
     tab_row_node.add_child(tab_bounty_button)
     tab_row_node.add_child(tab_order_button)
+    tab_row_node.add_child(tab_market_button)
     _vbox.add_child(tab_row_node)
     _vbox.move_child(tab_row_node, 1)
 
@@ -410,17 +418,24 @@ func _build_confirm_box() -> void :
     confirm_box_node.cancel.connect(_on_abandon_canceled)
 
 
-# 页签显示不显示：村庄、城堡没有订单页；停在订单页但这座城不能挂单时退回悬赏页
+# 页签显示不显示：村庄、城堡没有订单页；本地市集覆盖全大陆 8 城与 39 村枢纽
 func _refresh_tabs() -> void :
     var _has_order: bool = EconomyOrderUtils.is_order_location(location_code)
+    var _has_market: bool = EconomyMarketBgUtils.is_market_board_location(location_code)
     if tab_order_button != null:
         tab_order_button.visible = _has_order
-    if not _has_order:
+    if tab_market_button != null:
+        tab_market_button.visible = _has_market
+    if current_tab == TAB_ORDER and not _has_order:
+        current_tab = TAB_BOUNTY
+    if current_tab == TAB_MARKET and not _has_market:
         current_tab = TAB_BOUNTY
     if tab_bounty_button != null:
         tab_bounty_button.button_pressed = current_tab == TAB_BOUNTY
     if tab_order_button != null:
         tab_order_button.button_pressed = current_tab == TAB_ORDER
+    if tab_market_button != null:
+        tab_market_button.button_pressed = current_tab == TAB_MARKET
     if license_root_node != null:
         license_root_node.visible = current_tab == TAB_ORDER
 
@@ -672,10 +687,18 @@ func get_hint_text() -> String:
     return str(hint_node.text)
 
 
+func has_market_tab() -> bool:
+    return tab_market_button != null and tab_market_button.visible
+
+
 func press_tab(_tab: String) -> void :
     if _tab == TAB_ORDER:
         if tab_order_button != null and tab_order_button.visible:
             _on_tab_pressed(TAB_ORDER)
+        return
+    if _tab == TAB_MARKET:
+        if tab_market_button != null and tab_market_button.visible:
+            _on_tab_pressed(TAB_MARKET)
         return
     _on_tab_pressed(TAB_BOUNTY)
 
@@ -806,3 +829,154 @@ func press_abandon_confirm() -> void :
     if confirm_box_node == null:
         return
     confirm_box_node.confirm_button_node.pressed.emit()
+
+
+# ------------------------------------------------------------------ v3.1 本地市集页
+
+func _refresh_market_page() -> void :
+    _refresh_notices_clear()
+    var _snap: Dictionary = EconomyMarketBgUtils.get_city_market_snapshot(location_code)
+    if _snap.is_empty():
+        CommonUtils.set_text(hint_node, "此地暂无市集行情。")
+        empty_hint_node.text = "眼下城里供需平稳，暂无急单，过两天再来看看"
+        empty_hint_node.visible = true
+        cards_root_node.add_child(_build_empty_signboard())
+        return
+
+    CommonUtils.set_text(hint_node, "%s市况：%s · %s · %s" % [
+        str(_snap.get("node_name", "")),
+        str(_snap.get("shortage_text", "")),
+        str(_snap.get("surplus_text", "")),
+        str(_snap.get("buying_power_text", "")),
+    ])
+
+    var _offers: Array = _snap.get("offers", [])
+    empty_hint_node.text = "眼下供需平稳，暂无紧缺分单或清仓货，过两天再来看看"
+    empty_hint_node.visible = _offers.is_empty()
+
+    var _root: VBoxContainer = VBoxContainer.new()
+    _root.name = "MarketRoot"
+    _root.add_theme_constant_override("separation", 8)
+    _root.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    cards_root_node.add_child(_root)
+
+    if _offers.is_empty():
+        _root.add_child(_build_empty_signboard())
+        return
+
+    var _row: HBoxContainer = HBoxContainer.new()
+    _row.alignment = BoxContainer.ALIGNMENT_CENTER
+    _row.add_theme_constant_override("separation", 14)
+    _root.add_child(_row)
+    var _shown: int = mini(_offers.size(), 3)
+    for _i in range(_shown):
+        _row.add_child(_build_market_offer_card(_offers[_i]))
+
+
+func _build_market_offer_card(_offer: Dictionary) -> Control:
+    var _vbox: VBoxContainer = _build_card_root("", 6)
+    var _oid: String = str(_offer.get("id", ""))
+    var _otype: String = str(_offer.get("type", ""))
+    var _days_left: int = maxi(int(_offer.get("expire_day", 0)) - int(WSData.get_system_counter()), 0)
+
+    var _title: Label = _build_card_row(str(_offer.get("title", "本地商情")))
+    _title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _vbox.add_child(_title)
+
+    if _otype == "split_deal":
+        var _need: Dictionary = _offer.get("need", {})
+        var _parts: Array = []
+        for _uid: String in _need.keys():
+            var _lbl: String = str(EconomyMarketBgConstants.GOODS_LABEL.get(_uid, _uid))
+            _parts.append("%s×%d" % [_lbl, int(_need[_uid])])
+        _vbox.add_child(_build_card_row("交货：%s" % " + ".join(_parts)))
+        _vbox.add_child(_build_card_row("买方实付：%d 德里" % int(_offer.get("total_payout", 0))))
+        _vbox.add_child(_build_card_row("剩余期限：%d 天" % _days_left))
+        var _sp: Control = Control.new()
+        _sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+        _vbox.add_child(_sp)
+        var _btn: Button = EconomyUiKit.make_button("交货收款", Vector2(140, 38))
+        _btn.pressed.connect(_on_market_offer_action.bind(_oid, "deliver"))
+        _vbox.add_child(_btn)
+    elif _otype == "clearance":
+        var _uid: String = str(_offer.get("goods_uid", ""))
+        var _lbl: String = str(EconomyMarketBgConstants.GOODS_LABEL.get(_uid, _uid))
+        _vbox.add_child(_build_card_row("甩卖：%s × %d" % [_lbl, int(_offer.get("qty", 0))]))
+        _vbox.add_child(_build_card_row("实付总价：%d 德里" % int(_offer.get("total_cost", 0))))
+        _vbox.add_child(_build_card_row("剩余期限：%d 天" % _days_left))
+        var _sp2: Control = Control.new()
+        _sp2.size_flags_vertical = Control.SIZE_EXPAND_FILL
+        _vbox.add_child(_sp2)
+        var _btn2: Button = EconomyUiKit.make_button("低价扫货", Vector2(140, 38))
+        _btn2.pressed.connect(_on_market_offer_action.bind(_oid, "buy"))
+        _vbox.add_child(_btn2)
+    elif _otype == "carrier_crunch":
+        var _suid: String = str(_offer.get("stuck_uid", ""))
+        var _sqty: int = int(_offer.get("stuck_qty", 0))
+        if _suid != "" and _sqty > 0:
+            _vbox.add_child(_build_card_row("压货：%s×%d（%d 德里）" % [
+                str(EconomyMarketBgConstants.GOODS_LABEL.get(_suid, _suid)), _sqty, int(_offer.get("buyout_cost", 0))
+            ]))
+        else:
+            _vbox.add_child(_build_card_row("商号周转吃紧，可转介或垫资"))
+        _vbox.add_child(_build_card_row("期限：%d 天 · 三选一出路" % _days_left))
+        var _sp3: Control = Control.new()
+        _sp3.size_flags_vertical = Control.SIZE_EXPAND_FILL
+        _vbox.add_child(_sp3)
+        if _suid != "" and _sqty > 0:
+            var _b1: Button = EconomyUiKit.make_button("折价接盘", Vector2(140, 34))
+            _b1.pressed.connect(_on_market_offer_action.bind(_oid, "buyout"))
+            _vbox.add_child(_b1)
+        var _b2: Button = EconomyUiKit.make_button("转介邻城", Vector2(140, 34))
+        _b2.pressed.connect(_on_market_offer_action.bind(_oid, "redirect"))
+        _vbox.add_child(_b2)
+        var _b3: Button = EconomyUiKit.make_button("垫资周转", Vector2(140, 34))
+        _b3.pressed.connect(_on_market_offer_action.bind(_oid, "advance"))
+        _vbox.add_child(_b3)
+
+    return _vbox.get_parent().get_parent()
+
+
+func _on_market_offer_action(_offer_id: String, _choice_key: String) -> void :
+    var _res: Dictionary = EconomyMarketBgUtils.execute_offer(_offer_id, _choice_key)
+    if bool(_res.get("ok", false)):
+        GlobalSoundManager.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
+    var _msg: String = str(_res.get("summary", ""))
+    if _msg != "":
+        GlobalMessageInterface.show_center_message(_msg, 2.5)
+    refresh()
+
+
+func _get_market_root() -> Node:
+    for _child in cards_root_node.get_children():
+        if _child.name == "MarketRoot":
+            return _child
+    return null
+
+
+func get_market_card_count() -> int:
+    var _root: Node = _get_market_root()
+    if _root == null:
+        return 0
+    var _count: int = 0
+    for _row in _root.get_children():
+        if not (_row is HBoxContainer):
+            continue
+        for _child in _row.get_children():
+            if _child is PanelContainer:
+                _count += 1
+    return _count
+
+
+func press_market_button_by_text(_text: String) -> bool:
+    var _root: Node = _get_market_root()
+    if _root == null:
+        return false
+    var _buttons: Array = []
+    _collect_buttons(_root, _buttons)
+    for _button in _buttons:
+        if str(_button.text) == _text:
+            _button.pressed.emit()
+            return true
+    return false
+

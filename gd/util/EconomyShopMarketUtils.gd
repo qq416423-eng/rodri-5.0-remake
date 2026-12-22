@@ -140,6 +140,13 @@ static func get_market(_location_code: String, _day: int) -> Dictionary:
         mini(MARKET_MAX_GOODS, _candidate_list.size())
     )
     var _rest_list: Array = _candidate_list.duplicate()
+    # 经营支柱 v3.1 Phase 3: 后台市场激活时，优先反映该城真实紧俏(涨)与真实过剩(跌)商品
+    var _bg_override: Dictionary = EconomyMarketBgUtils.get_shop_market_override(_location_code, _candidate_list, _want_count)
+    for _bg_uid: String in _bg_override.keys():
+        if _result.size() >= _want_count:
+            break
+        _result[_bg_uid] = float(_bg_override[_bg_uid])
+        _rest_list.erase(_bg_uid)
     while _result.size() < _want_count and not _rest_list.is_empty():
         var _pick_index: int = _rand_int(
             _location_code, _day, "market_pick_" + str(_result.size()), _rest_list.size()

@@ -181,6 +181,9 @@ static func _refresh_goods(
 ) -> void :
 
     var _expect_goods_list: = _get_location_expect_goods_list(_city_data[_specialty_field], _stock_value, _expect_categories_num)
+    # 经营支柱 v3.1 Phase 2: 后台市场激活时，按真实供需压力调节核心民生品期望货架，抑制 10 天均值回归套利
+    if _goods_field == "goods_grocery" and _city_data.has("location_code"):
+        EconomyMarketBgUtils.adjust_expected_grocery_shelf(str(_city_data.location_code), _expect_goods_list)
 
     var _real_goods_list: = _get_location_real_goods_list(
         _city_data[_goods_field], _expect_goods_list, 

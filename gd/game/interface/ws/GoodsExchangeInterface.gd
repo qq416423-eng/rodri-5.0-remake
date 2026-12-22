@@ -720,6 +720,20 @@ func _record_intel_leave(_before: Dictionary, _after_list: Array, _shelf_purchas
     # 经营支柱 M4: 卖掉的货告诉订单层一声（只在杂货铺交易时通知，仓库和战利品不算）
     if goods_exchange_type_enum == CommonConstants.GOODS_EXCHANGE_TYPE.LOCATION:
         EconomyOrderUtils.on_goods_sold(current_location_code, _before, _after, _shelf_purchase)
+        # 经营支柱 v3.1 Phase 2: 玩家杂货铺买卖真实回流后台供需与价格压力
+        var _sold_map: Dictionary = {}
+        var _bought_map: Dictionary = {}
+        for _uid_b: String in _shelf_purchase.keys():
+            var _brow = _shelf_purchase[_uid_b]
+            if _brow is Dictionary:
+                var _bcnt: int = maxi(int(_brow.get("count", 0)), 0)
+                if _bcnt > 0:
+                    _bought_map[_uid_b] = _bcnt
+        for _uid_s: String in _before.keys():
+            var _sdiff: int = int(_before.get(_uid_s, 0)) - int(_after.get(_uid_s, 0)) + int(_bought_map.get(_uid_s, 0))
+            if _sdiff > 0:
+                _sold_map[_uid_s] = _sdiff
+        EconomyMarketBgUtils.on_player_grocery_trade(current_location_code, _sold_map, _bought_map)
 
 
 # 经营支柱 3a: 按实付记买入均价。件数用货架条目的件数，不用「买前买后的背包件数差」：

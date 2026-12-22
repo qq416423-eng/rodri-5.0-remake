@@ -545,12 +545,19 @@ static func _sell_overflow_units(_location_code: String, _uid: String, _count: i
     if _count <= 0:
         return {"sold": 0, "gross": 0, "commission": 0, "net": 0}
     var _unit: int = get_goods_unit_base_price(_location_code, _uid)
-    var _gross: int = maxi(1, int(floor(float(_count) * float(_unit) * EconomyIndustryConstants.STEWARD_OVERFLOW_SELL_RATIO)))
+    var _fallback_unit: int = maxi(1, int(floor(float(_unit) * EconomyIndustryConstants.STEWARD_OVERFLOW_SELL_RATIO)))
+    # 经营支柱 v3.1 Phase 3: 优先对接后台真实买方预算（出价不低于保底价时真钱买真货），吃不下再走保底折算
+    var _real_buy: Dictionary = EconomyMarketBgUtils.try_buy_fief_overflow(_location_code, _uid, _count, _fallback_unit)
+    var _real_sold: int = mini(int(_real_buy.get("sold", 0)), _count)
+    var _real_gross: int = maxi(int(_real_buy.get("gross", 0)), 0)
+    var _rem: int = _count - _real_sold
+    var _rem_gross: int = maxi(1, int(floor(float(_rem) * float(_unit) * EconomyIndustryConstants.STEWARD_OVERFLOW_SELL_RATIO))) if _rem > 0 else 0
+    var _gross: int = maxi(1, _real_gross + _rem_gross)
     var _comm: int = int(floor(float(_gross) * clampf(_commission_rate, 0.0, 0.5)))
     var _net: int = maxi(1, _gross - _comm)
     WSData.update_money(_net)
     EconomyUtils.record_income(_net, EconomyConstants.CATEGORY_OTHER_INCOME)
-    return {"sold": _count, "gross": _gross, "commission": _comm, "net": _net}
+    return {"sold": _count, "gross": _gross, "commission": _comm, "net": _net, "real_buyer_sold": _real_sold}
 
 
 # ------------------------------------------------------------------ 阶段 2/3：委任管事 & 全权托管解锁与策略

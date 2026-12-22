@@ -1,12 +1,12 @@
-# 经营支柱 v3.1 第一阶段：后台市场经济循环核心引擎（Phase 0 / Phase 1）
+# 经营支柱 v3.1：全大陆后台市场经济循环核心引擎（Phase 0 ~ Phase 4 完整版）
 #
-# 纪律：
-#   - 计时只用 WSData.system_counter 的整数日，不新建 Timer、不挂 _process、不增 Autoload
-#   - 存档放在 EconomyUtils.get_economy_data()["market_bg"]，老存档缺键时懒初始化，不碰 M4 trade2_version
-#   - 严格守恒：无玩家介入时，全系统（7 类主体现金 + 在途托管现金）每日总和误差恒为 0；
-#     每笔商品流转均对应真实产耗与库存增减，绝不凭空印钱或刷货
-#   - 零战争自转：不依赖国家宣战/停战，仅靠居民三层需求（需要/买得起/愿意买）、作坊排产、
-#     工具与车轴磨损、商号周转金约束与跨城运力竞争，即可产生多周期波动与真实经营机会
+# 核心目标：
+#   - 即使零玩家参与、零战争，全大陆 8 座大城、39 座村庄、5 种核心民生品与 4 家跨城商号
+#     也能靠真实产销、三层需求（需要/买得起/愿意买）、工资回流、工具与车轴磨损自主运转与演化
+#   - 严守不变量：现金总量（15 类主体现金 + 在途托管 - 玩家净投入）每日误差恒为 0；
+#     货物总量（主体库存 + 在途货物 - 累计产出 + 累计消耗 - 玩家净卖入）每日误差恒为 0
+#   - 双向联动：布告栏「本地市集」原子分单/清仓/三选一替代收益、杂货铺买卖回流、
+#     货架防套利均值回归抑制、大地图真实商队抵达与遇袭、玩家货铺真实客流、M11 领地真实买家接盘
 class_name EconomyMarketBgUtils
 extends RefCounted
 
@@ -15,7 +15,6 @@ const C = preload("res://gd/constant/EconomyMarketBgConstants.gd")
 
 # ------------------------------------------------------------------ 存档与状态读写
 
-# 返回运行态字典（不存在时按默认场景懒初始化；用于需要推进或读取完整状态的场合）
 static func get_state(_scenario: String = "default") -> Dictionary:
 	var _econ: Dictionary = EconomyUtils.get_economy_data()
 	var _state = _econ.get(C.DATA_KEY)
@@ -23,12 +22,19 @@ static func get_state(_scenario: String = "default") -> Dictionary:
 		_state = build_initial_state(int(WSData.get_system_counter()), _scenario)
 		_econ[C.DATA_KEY] = _state
 	else:
-		_ensure_state_fields(_state)
+		# v1 -> v2 平滑升级：保留 enabled，重建全大陆闭环而不影响玩家钱包/M1/M4/M11
+		if int(_state.get("schema_version", 0)) < C.SCHEMA_VERSION:
+			var _was_enabled: bool = bool(_state.get("enabled", true))
+			var _prev_day: int = int(_state.get("last_sim_day", int(WSData.get_system_counter())))
+			_state = build_initial_state(_prev_day, "default")
+			_state["enabled"] = _was_enabled
+			_econ[C.DATA_KEY] = _state
+		else:
+			_ensure_state_fields(_state)
 	return _state
 
 
-# 只读检查：存档里是否已经有已初始化且至少跑过一天的后台市场数据
-# （老测试直接清 economy_data = {} 后查价格时不会触发懒初始化，保证 100% 零回归）
+# 只读检查：存档中是否已激活且至少演进过 1 天（老测试未推进前返回 false，确保 100% 零回归）
 static func has_active_state() -> bool:
 	if not C.FEATURE_ENABLED:
 		return false
@@ -43,7 +49,6 @@ static func has_active_state() -> bool:
 	return int(_state.get("sim_ticks", 0)) > 0
 
 
-# 重置试点后台市场（供无头测试/三态分化验证使用，可切换场景参数）
 static func reset_state(_start_day: int = 0, _scenario: String = "default") -> Dictionary:
 	var _econ: Dictionary = EconomyUtils.get_economy_data()
 	var _state: Dictionary = build_initial_state(_start_day, _scenario)
@@ -56,14 +61,18 @@ static func set_enabled(_enabled: bool) -> void:
 	_state["enabled"] = _enabled
 
 
-# 构造初始闭环世界（支持 3 种自然分化预设：default / cash_crunch / village_glut）
+static func resolve_node_code(_location_code: String) -> String:
+	return str(C.LOCATION_TO_NODE.get(_location_code, ""))
+
+
+# 构造全大陆初始闭环世界（支持 default / cash_crunch / village_glut 三种无战争历史起点）
 static func build_initial_state(_start_day: int = 0, _scenario: String = "default") -> Dictionary:
 	var _nodes: Dictionary = {}
-	for _loc: String in C.PILOT_LOCATIONS:
+	for _loc: String in C.ALL_NODES:
 		var _price_bp: Dictionary = {}
 		var _deferred: Dictionary = {}
-		for _uid: String in C.PILOT_GOODS:
-			_price_bp[_uid] = C.BP_ONE
+		for _uid: String in C.CORE_GOODS:
+			_price_bp[_uid] = _get_structural_base_bp(_loc, _uid)
 			_deferred[_uid] = 0
 		_nodes[_loc] = {
 			"price_bp": _price_bp,
@@ -72,88 +81,58 @@ static func build_initial_state(_start_day: int = 0, _scenario: String = "defaul
 			"last_supply": _make_zero_stock(),
 		}
 
-	# 反映原版特产倾斜的初始价格锚（克里斯塔拉缺布稍贵、产区略便宜）
-	_nodes[C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 10800
-	_nodes[C.LOC_KRISTALA]["price_bp"][C.GOODS_WAX] = 9600
-	_nodes[C.LOC_LIGHT_VILLAGE]["price_bp"][C.GOODS_LINEN] = 8800
-	_nodes[C.LOC_LIGHT_VILLAGE]["price_bp"][C.GOODS_BREAD] = 9000
-	_nodes[C.LOC_WING_VILLAGE]["price_bp"][C.GOODS_WAX] = 8800
-	_nodes[C.LOC_WING_VILLAGE]["price_bp"][C.GOODS_TIMBER] = 8800
-	_nodes[C.LOC_DELA]["price_bp"][C.GOODS_LINEN] = 10400
-	_nodes[C.LOC_DELA]["price_bp"][C.GOODS_WAX] = 10500
-
 	var _actors: Dictionary = {
+		# 2 座河谷具名试点村（延续 v3.1 故事锚点）
 		C.ACTOR_LIGHT_VILLAGE: {
 			"loc": C.LOC_LIGHT_VILLAGE,
 			"cash": 900,
-			"stock": {C.GOODS_BREAD: 6, C.GOODS_LINEN: 7, C.GOODS_WAX: 2, C.GOODS_TIMBER: 2},
+			"stock": {C.GOODS_BREAD: 6, C.GOODS_LINEN: 7, C.GOODS_WAX: 2, C.GOODS_TIMBER: 2, C.GOODS_SALT: 2},
 			"tool_wear": 18,
 			"status": "normal",
-			"need_acc": {C.GOODS_BREAD: 0, C.GOODS_LINEN: 0, C.GOODS_WAX: 0, C.GOODS_TIMBER: 0},
+			"need_acc": _make_zero_stock(),
 		},
 		C.ACTOR_WING_VILLAGE: {
 			"loc": C.LOC_WING_VILLAGE,
 			"cash": 850,
-			"stock": {C.GOODS_BREAD: 3, C.GOODS_LINEN: 2, C.GOODS_WAX: 7, C.GOODS_TIMBER: 6},
+			"stock": {C.GOODS_BREAD: 3, C.GOODS_LINEN: 2, C.GOODS_WAX: 7, C.GOODS_TIMBER: 6, C.GOODS_SALT: 2},
 			"tool_wear": 15,
 			"status": "normal",
-			"need_acc": {C.GOODS_BREAD: 0, C.GOODS_LINEN: 0, C.GOODS_WAX: 0, C.GOODS_TIMBER: 0},
+			"need_acc": _make_zero_stock(),
 		},
+		# 克里斯塔拉中枢市民与城外大车场
 		C.ACTOR_KRISTALA_HH: {
 			"loc": C.LOC_KRISTALA,
 			"cash": 1450,
-			"stock": {C.GOODS_BREAD: 4, C.GOODS_LINEN: 2, C.GOODS_WAX: 2, C.GOODS_TIMBER: 2},
+			"stock": {C.GOODS_BREAD: 4, C.GOODS_LINEN: 2, C.GOODS_WAX: 3, C.GOODS_TIMBER: 2, C.GOODS_SALT: 2},
 			"unmet_days": 0,
 			"status": "normal",
-			"need_acc": {C.GOODS_BREAD: 0, C.GOODS_LINEN: 0, C.GOODS_WAX: 0, C.GOODS_TIMBER: 0},
+			"need_acc": _make_zero_stock(),
 		},
 		C.ACTOR_KRISTALA_DEPOT: {
 			"loc": C.LOC_KRISTALA,
 			"cash": 1150,
-			"stock": {C.GOODS_BREAD: 0, C.GOODS_LINEN: 2, C.GOODS_WAX: 2, C.GOODS_TIMBER: 2},
+			"stock": {C.GOODS_BREAD: 0, C.GOODS_LINEN: 2, C.GOODS_WAX: 2, C.GOODS_TIMBER: 2, C.GOODS_SALT: 0},
 			"backlog": 1,
 			"status": "normal",
-			"need_acc": {C.GOODS_BREAD: 0, C.GOODS_LINEN: 0, C.GOODS_WAX: 0, C.GOODS_TIMBER: 0},
+			"need_acc": _make_zero_stock(),
 		},
-		C.ACTOR_DELA_HH: {
-			"loc": C.LOC_DELA,
-			"cash": 1350,
-			"stock": {C.GOODS_BREAD: 5, C.GOODS_LINEN: 3, C.GOODS_WAX: 2, C.GOODS_TIMBER: 4},
-			"unmet_days": 0,
-			"status": "normal",
-			"need_acc": {C.GOODS_BREAD: 0, C.GOODS_LINEN: 0, C.GOODS_WAX: 0, C.GOODS_TIMBER: 0},
-		},
-		C.ACTOR_BLUE_BANNER: {
-			"loc": C.LOC_KRISTALA,
-			"cash": 1200,
-			"stock": {C.GOODS_BREAD: 0, C.GOODS_LINEN: 1, C.GOODS_WAX: 1, C.GOODS_TIMBER: 0},
-			"cart_wear": 20,
-			"status": "active",
-			"capacity": C.CARRIER_CAPACITY_BLUE,
-			"safety_cash": C.CARRIER_SAFETY_CASH_BLUE,
-			"min_margin": C.CARRIER_MIN_UNIT_MARGIN_BLUE,
-			"last_route": "",
-			"idle_days": 0,
-			"trips_done": 0,
-		},
-		C.ACTOR_DELA_CARRIER: {
-			"loc": C.LOC_DELA,
-			"cash": 1300,
-			"stock": {C.GOODS_BREAD: 0, C.GOODS_LINEN: 1, C.GOODS_WAX: 0, C.GOODS_TIMBER: 1},
-			"cart_wear": 12,
-			"status": "active",
-			"capacity": C.CARRIER_CAPACITY_DELA,
-			"safety_cash": C.CARRIER_SAFETY_CASH_DELA,
-			"min_margin": C.CARRIER_MIN_UNIT_MARGIN_DELA,
-			"last_route": "",
-			"idle_days": 0,
-			"trips_done": 0,
-		},
+		# 其余 7 座大城（市民家户 + 直属腹地村庄聚合体）
+		C.ACTOR_ALTALIS_HH: _make_city_actor(C.LOC_ALTALIS, 1300, {C.GOODS_BREAD: 7, C.GOODS_LINEN: 5, C.GOODS_WAX: 3, C.GOODS_TIMBER: 3, C.GOODS_SALT: 2}),
+		C.ACTOR_VERINDOR_HH: _make_city_actor(C.LOC_VERINDOR, 1300, {C.GOODS_BREAD: 4, C.GOODS_LINEN: 2, C.GOODS_WAX: 6, C.GOODS_TIMBER: 7, C.GOODS_SALT: 2}),
+		C.ACTOR_DELA_HH: _make_city_actor(C.LOC_DELA, 1350, {C.GOODS_BREAD: 6, C.GOODS_LINEN: 6, C.GOODS_WAX: 2, C.GOODS_TIMBER: 4, C.GOODS_SALT: 2}),
+		C.ACTOR_TELEN_HH: _make_city_actor(C.LOC_TELEN, 1350, {C.GOODS_BREAD: 6, C.GOODS_LINEN: 6, C.GOODS_WAX: 3, C.GOODS_TIMBER: 3, C.GOODS_SALT: 2}),
+		C.ACTOR_RANDAL_HH: _make_city_actor(C.LOC_RANDAL, 1300, {C.GOODS_BREAD: 4, C.GOODS_LINEN: 3, C.GOODS_WAX: 6, C.GOODS_TIMBER: 7, C.GOODS_SALT: 2}),
+		C.ACTOR_GIRSHA_HH: _make_city_actor(C.LOC_GIRSHA, 1350, {C.GOODS_BREAD: 3, C.GOODS_LINEN: 2, C.GOODS_WAX: 5, C.GOODS_TIMBER: 2, C.GOODS_SALT: 7}),
+		C.ACTOR_IDORA_HH: _make_city_actor(C.LOC_IDORA, 1400, {C.GOODS_BREAD: 3, C.GOODS_LINEN: 2, C.GOODS_WAX: 5, C.GOODS_TIMBER: 2, C.GOODS_SALT: 8}),
+		# 4 家自主跨城商号
+		C.ACTOR_BLUE_BANNER: _make_carrier_actor(C.LOC_KRISTALA, 1200, {C.GOODS_BREAD: 0, C.GOODS_LINEN: 1, C.GOODS_WAX: 1, C.GOODS_TIMBER: 0, C.GOODS_SALT: 0}, 20, C.CARRIER_MIN_UNIT_MARGIN_LOCAL),
+		C.ACTOR_DELA_CARRIER: _make_carrier_actor(C.LOC_DELA, 1300, {C.GOODS_BREAD: 0, C.GOODS_LINEN: 1, C.GOODS_WAX: 0, C.GOODS_TIMBER: 1, C.GOODS_SALT: 0}, 12, C.CARRIER_MIN_UNIT_MARGIN_LONG),
+		C.ACTOR_STEPPE_CARAVAN: _make_carrier_actor(C.LOC_TELEN, 1300, {C.GOODS_BREAD: 0, C.GOODS_LINEN: 1, C.GOODS_WAX: 0, C.GOODS_TIMBER: 0, C.GOODS_SALT: 1}, 14, C.CARRIER_MIN_UNIT_MARGIN_LOCAL),
+		C.ACTOR_OASIS_GUILD: _make_carrier_actor(C.LOC_IDORA, 1350, {C.GOODS_BREAD: 0, C.GOODS_LINEN: 0, C.GOODS_WAX: 0, C.GOODS_TIMBER: 0, C.GOODS_SALT: 2}, 10, C.CARRIER_MIN_UNIT_MARGIN_LONG),
 	}
 
-	# 三种无需战争、仅由真实生计初始条件引发的历史分化场景
 	if _scenario == "cash_crunch":
-		# 场景 B：蓝旗商号前期垫资压货手头偏紧、车轴临近大修，大车场积压修篷单
+		# 场景 B：蓝旗商号垫资压货手头偏紧、车轴临近大修，大车场积压修篷单
 		_actors[C.ACTOR_BLUE_BANNER]["cash"] = 240
 		_actors[C.ACTOR_BLUE_BANNER]["cart_wear"] = 58
 		_actors[C.ACTOR_BLUE_BANNER]["stock"][C.GOODS_TIMBER] = 3
@@ -167,7 +146,7 @@ static func build_initial_state(_start_day: int = 0, _scenario: String = "defaul
 		_actors[C.ACTOR_KRISTALA_HH]["cash"] = 1750
 		_nodes[C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 11400
 	elif _scenario == "village_glut":
-		# 场景 C：光村织布丰产压库，克里斯塔拉市民刚买完粮手头紧缩，被迫暂缓买布
+		# 场景 C：光村织布压库滞销，克里斯塔拉市民手头紧缩暂缓买布
 		_actors[C.ACTOR_LIGHT_VILLAGE]["stock"][C.GOODS_LINEN] = 15
 		_actors[C.ACTOR_LIGHT_VILLAGE]["cash"] = 220
 		_actors[C.ACTOR_KRISTALA_HH]["cash"] = 300
@@ -180,8 +159,6 @@ static func build_initial_state(_start_day: int = 0, _scenario: String = "defaul
 	var _state: Dictionary = {
 		"schema_version": C.SCHEMA_VERSION,
 		"enabled": true,
-		"pilot_region_id": C.PILOT_REGION_ID,
-		"scenario": _scenario,
 		"last_sim_day": _start_day,
 		"sim_ticks": 0,
 		"next_seq": 1,
@@ -205,6 +182,9 @@ static func build_initial_state(_start_day: int = 0, _scenario: String = "defaul
 				"pause": 0,
 				"repair": 0,
 			},
+			"world_convoy_arrivals": 0,
+			"world_convoy_raids": 0,
+			"player_deals": 0,
 		},
 		"invariant_initial_cash": 0,
 	}
@@ -212,6 +192,33 @@ static func build_initial_state(_start_day: int = 0, _scenario: String = "defaul
 	_state["invariant_initial_cash"] = get_total_cash(_state)
 	_state["stats"]["initial_goods"] = get_total_goods(_state)
 	return _state
+
+
+static func _make_city_actor(_loc: String, _cash: int, _stock: Dictionary) -> Dictionary:
+	return {
+		"loc": _loc,
+		"cash": _cash,
+		"stock": _stock,
+		"unmet_days": 0,
+		"status": "normal",
+		"need_acc": _make_zero_stock(),
+	}
+
+
+static func _make_carrier_actor(_loc: String, _cash: int, _stock: Dictionary, _wear: int, _min_margin: int) -> Dictionary:
+	return {
+		"loc": _loc,
+		"cash": _cash,
+		"stock": _stock,
+		"cart_wear": _wear,
+		"status": "active",
+		"capacity": C.CARRIER_CAPACITY,
+		"safety_cash": C.CARRIER_SAFETY_CASH,
+		"min_margin": _min_margin,
+		"last_route": "",
+		"idle_days": 0,
+		"trips_done": 0,
+	}
 
 
 static func _ensure_state_fields(_state: Dictionary) -> void:
@@ -229,33 +236,29 @@ static func _ensure_state_fields(_state: Dictionary) -> void:
 		_state["escrow_cash"] = 0
 	if not _state.has("player_net_cash_out"):
 		_state["player_net_cash_out"] = 0
-	if not (_state.get("nodes") is Dictionary):
-		_state["nodes"] = build_initial_state(int(_state.get("last_sim_day", 0)))["nodes"]
-	if not (_state.get("actors") is Dictionary):
-		_state["actors"] = build_initial_state(int(_state.get("last_sim_day", 0)))["actors"]
 	if not (_state.get("in_transit") is Array):
 		_state["in_transit"] = []
 	if not (_state.get("offers") is Array):
 		_state["offers"] = []
 	if not (_state.get("rumor_ring") is Array):
 		_state["rumor_ring"] = []
-	if not (_state.get("stats") is Dictionary):
+	if not (_state.get("nodes") is Dictionary) or not (_state.get("actors") is Dictionary):
+		var _fresh: Dictionary = build_initial_state(int(_state.get("last_sim_day", 0)))
+		_state["nodes"] = _fresh["nodes"]
+		_state["actors"] = _fresh["actors"]
+		_state["stats"] = _fresh["stats"]
+		_state["invariant_initial_cash"] = _fresh["invariant_initial_cash"]
+	elif not (_state.get("stats") is Dictionary):
 		_state["stats"] = {
 			"produced": _make_zero_stock(),
 			"consumed": _make_zero_stock(),
 			"player_net_sold": _make_zero_stock(),
 			"initial_goods": get_total_goods(_state),
-			"carrier_modes": {
-				"full_dispatch": 0,
-				"reduced_dispatch": 0,
-				"route_switch": 0,
-				"liquidate": 0,
-				"pause": 0,
-				"repair": 0,
-			},
+			"carrier_modes": {"full_dispatch": 0, "reduced_dispatch": 0, "route_switch": 0, "liquidate": 0, "pause": 0, "repair": 0},
+			"world_convoy_arrivals": 0,
+			"world_convoy_raids": 0,
+			"player_deals": 0,
 		}
-	if not _state.has("invariant_initial_cash"):
-		_state["invariant_initial_cash"] = get_total_cash(_state)
 
 
 static func _make_zero_stock() -> Dictionary:
@@ -264,13 +267,12 @@ static func _make_zero_stock() -> Dictionary:
 		C.GOODS_LINEN: 0,
 		C.GOODS_WAX: 0,
 		C.GOODS_TIMBER: 0,
+		C.GOODS_SALT: 0,
 	}
 
 
-# ------------------------------------------------------------------ 每日入口
+# ------------------------------------------------------------------ 每日主入口
 
-# 每天由 MWorldScene 每日链调用一次（放于货铺/领地之前）。
-# 幂等：同一世界日重复调用不会双算；若跳过多天则按日补算（上限 MAX_CATCHUP_DAYS）。
 static func on_day_pass() -> int:
 	if not C.FEATURE_ENABLED:
 		return 0
@@ -278,10 +280,8 @@ static func on_day_pass() -> int:
 	var _econ: Dictionary = EconomyUtils.get_economy_data()
 	var _raw = _econ.get(C.DATA_KEY)
 	if not (_raw is Dictionary) or (_raw as Dictionary).is_empty():
-		# 首次触发（含老存档冷启动）：以昨天为起点初始化，使得当天立即演进 1 天
 		_econ[C.DATA_KEY] = build_initial_state(_today - 1, "default")
-	var _state: Dictionary = _econ[C.DATA_KEY]
-	_ensure_state_fields(_state)
+	var _state: Dictionary = get_state()
 	if not bool(_state.get("enabled", true)):
 		return 0
 
@@ -299,7 +299,6 @@ static func on_day_pass() -> int:
 	return _steps
 
 
-# 显式推进指定天数（供 Phase 0 离线长跑与三态测试调用）
 static func step_days(_state: Dictionary, _days: int) -> int:
 	_ensure_state_fields(_state)
 	if not bool(_state.get("enabled", true)) or _days <= 0:
@@ -311,41 +310,25 @@ static func step_days(_state: Dictionary, _days: int) -> int:
 	return _days
 
 
-# ------------------------------------------------------------------ 每日 6 步闭环仿真
+# ------------------------------------------------------------------ 每日 6 步全大陆仿真
 
 static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
 	_state["sim_ticks"] = int(_state.get("sim_ticks", 0)) + 1
-	_reset_daily_node_counters(_state)
+	var _nodes: Dictionary = _state["nodes"]
+	for _loc: String in C.ALL_NODES:
+		_nodes[_loc]["daily_traded"] = _make_zero_stock()
 
-	# Step 1: 在途商队到货入库 & 过期机会清理
-	_step1_settle_arrivals_and_expiries(_state, _day)
-
-	# Step 2: 居民消费、工具/车架磨损与大车场接单消耗（区分需要/买得起/愿意买）
+	_step1_settle_arrivals_loans_and_expiries(_state, _day)
 	_step2_consumption_and_wear(_state, _day)
-
-	# Step 3: 产区与作坊排产（查原料/工具/现金 → 发真实工钱 → 产出真实库存）
 	_step3_production_and_wages(_state, _day)
-
-	# Step 4: 本地市场撮合与供需价格发现（有钱的真实买单 vs 真实库存）
 	_step4_local_clearing_and_pricing(_state, _day)
-
-	# Step 5: 商号与跨城同行自主经营（算净利与安全垫 → 满载/缩量/改线/清仓/停运/修车）
 	_step5_autonomous_merchants(_state, _day)
-
-	# Step 6: 态势整理、自然分单衍生与 1 句可读传闻
 	_step6_update_offers_and_rumors(_state, _day)
 
 
-static func _reset_daily_node_counters(_state: Dictionary) -> void:
-	var _nodes: Dictionary = _state["nodes"]
-	for _loc: String in C.PILOT_LOCATIONS:
-		var _node: Dictionary = _nodes[_loc]
-		_node["daily_traded"] = _make_zero_stock()
+# ------------------------------------------------------------------ Step 1: 在途到货、到期垫资奉还、过期机会清理
 
-
-# ------------------------------------------------------------------ Step 1: 到货与清理
-
-static func _step1_settle_arrivals_and_expiries(_state: Dictionary, _day: int) -> void:
+static func _step1_settle_arrivals_loans_and_expiries(_state: Dictionary, _day: int) -> void:
 	var _transit: Array = _state["in_transit"]
 	var _actors: Dictionary = _state["actors"]
 	for _i in range(_transit.size() - 1, -1, -1):
@@ -365,54 +348,69 @@ static func _step1_settle_arrivals_and_expiries(_state: Dictionary, _day: int) -
 			_carrier["loc"] = _to_loc
 			if _qty > 0:
 				_add_stock(_carrier, _uid, _qty)
-		# 到货搬运工钱从在途托管池转入目的城居民钱包（严格守恒）
 		if _porter_escrow > 0:
-			var _porter_actor: String = C.ACTOR_DELA_HH if _to_loc == C.LOC_DELA else C.ACTOR_KRISTALA_HH
+			var _porter_actor: String = _get_city_hh_for_loc(_to_loc)
 			var _escrow_now: int = int(_state.get("escrow_cash", 0))
 			var _pay: int = mini(_porter_escrow, _escrow_now)
-			if _pay > 0:
+			if _pay > 0 and _actors.has(_porter_actor):
 				_state["escrow_cash"] = _escrow_now - _pay
 				_actors[_porter_actor]["cash"] = int(_actors[_porter_actor]["cash"]) + _pay
 		_transit.remove_at(_i)
 
-	# 清理过期机会（不影响任何已完成交易）
+	# 玩家垫资到期奉还（从商号真实钱包扣还给玩家，严格守恒，商号真没钱则延期至有钱为止）
+	var _loans: Array = _state.get("player_loans", [])
+	for _k in range(_loans.size() - 1, -1, -1):
+		var _loan = _loans[_k]
+		if not (_loan is Dictionary):
+			_loans.remove_at(_k)
+			continue
+		if int(_loan.get("due_day", 0)) > _day:
+			continue
+		var _cid: String = str(_loan.get("carrier", ""))
+		var _amt: int = maxi(int(_loan.get("amount", 0)), 0)
+		if not _actors.has(_cid) or _amt <= 0:
+			_loans.remove_at(_k)
+			continue
+		var _carrier: Dictionary = _actors[_cid]
+		if int(_carrier.get("cash", 0)) >= _amt + 120:
+			_carrier["cash"] = int(_carrier["cash"]) - _amt
+			_state["player_net_cash_out"] = int(_state.get("player_net_cash_out", 0)) - _amt
+			WSData.update_money(_amt, true)
+			EconomyUtils.record_income(_amt, EconomyConstants.CATEGORY_OTHER_INCOME)
+			_push_rumor(_state, _day, "repay_%s" % _cid, str(_loan.get("loc", C.LOC_KRISTALA)),
+				"%s周转顺了，托人把你垫的 %d 德里原额送回。" % [_get_carrier_name(_cid), _amt])
+			_loans.remove_at(_k)
+
+	# 清理过期或已完成机会
 	var _offers: Array = _state["offers"]
 	for _j in range(_offers.size() - 1, -1, -1):
 		var _offer = _offers[_j]
-		if not (_offer is Dictionary) or int(_offer.get("expire_day", 0)) <= _day:
+		if not (_offer is Dictionary) or bool(_offer.get("done", false)) or int(_offer.get("expire_day", 0)) <= _day:
 			_offers.remove_at(_j)
 
 
-# ------------------------------------------------------------------ Step 2: 消耗、磨损与三层需求
+# ------------------------------------------------------------------ Step 2: 全大陆消耗与磨损
 
 static func _step2_consumption_and_wear(_state: Dictionary, _day: int) -> void:
 	var _actors: Dictionary = _state["actors"]
 	var _nodes: Dictionary = _state["nodes"]
 
-	# 2.1 光村织户/农户：每 2 天吃 1 份黑面包（优先吃自产库存）
+	# 2.1 光村 & 翼村消耗
 	var _lv: Dictionary = _actors[C.ACTOR_LIGHT_VILLAGE]
 	if _day % 2 == 0:
-		if _get_stock(_lv, C.GOODS_BREAD) > 0:
-			_consume_stock(_state, _lv, C.GOODS_BREAD, 1)
-		else:
-			_add_need_acc(_lv, C.GOODS_BREAD, 1)
+		_consume_or_defer_household(_state, _lv, _nodes[C.LOC_LIGHT_VILLAGE], C.GOODS_BREAD, 1)
+	if _day % 6 == 0:
+		_consume_or_defer_household(_state, _lv, _nodes[C.LOC_LIGHT_VILLAGE], C.GOODS_SALT, 1)
 
-	# 2.2 翼村蜡户/林户：每 2 天需 1 份黑面包，每 5 天需 1 匹亚麻布
 	var _wv: Dictionary = _actors[C.ACTOR_WING_VILLAGE]
 	if _day % 2 == 0:
-		if _get_stock(_wv, C.GOODS_BREAD) > 0:
-			_consume_stock(_state, _wv, C.GOODS_BREAD, 1)
-		else:
-			_add_need_acc(_wv, C.GOODS_BREAD, 1)
-			_add_deferred_need(_nodes[C.LOC_WING_VILLAGE], C.GOODS_BREAD, 1)
+		_consume_or_defer_household(_state, _wv, _nodes[C.LOC_WING_VILLAGE], C.GOODS_BREAD, 1)
 	if _day % 5 == 0:
-		if _get_stock(_wv, C.GOODS_LINEN) > 0:
-			_consume_stock(_state, _wv, C.GOODS_LINEN, 1)
-		else:
-			_add_need_acc(_wv, C.GOODS_LINEN, 1)
-			_add_deferred_need(_nodes[C.LOC_WING_VILLAGE], C.GOODS_LINEN, 1)
+		_consume_or_defer_household(_state, _wv, _nodes[C.LOC_WING_VILLAGE], C.GOODS_LINEN, 1)
+	if _day % 6 == 3:
+		_consume_or_defer_household(_state, _wv, _nodes[C.LOC_WING_VILLAGE], C.GOODS_SALT, 1)
 
-	# 2.3 克里斯塔拉市民家户：日耗口粮，周期耗布/蜡/木
+	# 2.2 全大陆 8 座大城居民消费（各城按节拍耗 5 类民生品，保证东西部各城真实呼吸）
 	var _khh: Dictionary = _actors[C.ACTOR_KRISTALA_HH]
 	var _knode: Dictionary = _nodes[C.LOC_KRISTALA]
 	_consume_or_defer_household(_state, _khh, _knode, C.GOODS_BREAD, 1)
@@ -422,29 +420,37 @@ static func _step2_consumption_and_wear(_state: Dictionary, _day: int) -> void:
 		_consume_or_defer_household(_state, _khh, _knode, C.GOODS_WAX, 1)
 	if _day % 4 == 0:
 		_consume_or_defer_household(_state, _khh, _knode, C.GOODS_TIMBER, 1)
+	if _day % 3 == 0:
+		_consume_or_defer_household(_state, _khh, _knode, C.GOODS_SALT, 1)
 
-	# 市民手头宽裕时，每 3 天向大车场付一笔城内短驳/车轮修补费（资金回流作坊）
 	if _day % 3 == 0 and int(_khh["cash"]) > C.HH_KRISTALA_SAFETY_CASH + 500:
 		if _transfer_cash(_khh, _actors[C.ACTOR_KRISTALA_DEPOT], C.TOWN_CARTING_SERVICE_FEE):
 			_actors[C.ACTOR_KRISTALA_DEPOT]["backlog"] = mini(int(_actors[C.ACTOR_KRISTALA_DEPOT]["backlog"]) + 1, 8)
 
-	# 2.4 德拉市民与作坊聚合户（邻城消费循环）
-	var _dhh: Dictionary = _actors[C.ACTOR_DELA_HH]
-	var _dnode: Dictionary = _nodes[C.LOC_DELA]
-	if _day % 2 == 1:
-		_consume_or_defer_household(_state, _dhh, _dnode, C.GOODS_BREAD, 1)
-	if _day % 3 == 0:
-		_consume_or_defer_household(_state, _dhh, _dnode, C.GOODS_LINEN, 1)
-	if _day % 3 == 1:
-		_consume_or_defer_household(_state, _dhh, _dnode, C.GOODS_WAX, 1)
-	if _day % 4 == 2:
-		_consume_or_defer_household(_state, _dhh, _dnode, C.GOODS_TIMBER, 1)
+	# 其余 7 城居民消耗（按城索引错峰，避免同日同步共振）
+	var _other_cities: Array[String] = [
+		C.LOC_ALTALIS, C.LOC_VERINDOR, C.LOC_DELA, C.LOC_TELEN, C.LOC_RANDAL, C.LOC_GIRSHA, C.LOC_IDORA
+	]
+	for _idx in range(_other_cities.size()):
+		var _city: String = _other_cities[_idx]
+		var _hh: Dictionary = _actors[C.NODE_PRIMARY_ACTOR[_city]]
+		var _cnode: Dictionary = _nodes[_city]
+		var _phase: int = _day + _idx
+		if _phase % 2 == 0:
+			_consume_or_defer_household(_state, _hh, _cnode, C.GOODS_BREAD, 1)
+		if _phase % 3 == 0:
+			_consume_or_defer_household(_state, _hh, _cnode, C.GOODS_LINEN, 1)
+		if _phase % 3 == 1:
+			_consume_or_defer_household(_state, _hh, _cnode, C.GOODS_WAX, 1)
+		if _phase % 3 == 2:
+			_consume_or_defer_household(_state, _hh, _cnode, C.GOODS_TIMBER, 1)
+		if _phase % 4 == 1:
+			_consume_or_defer_household(_state, _hh, _cnode, C.GOODS_SALT, 1)
 
-	# 2.5 克里斯塔拉大车场：有积压修篷/修轴单时，消耗真实材料并给市民伙计发工钱
+	# 2.3 克里斯塔拉大车场修篷/修轴单消耗 + 发工钱
 	var _depot: Dictionary = _actors[C.ACTOR_KRISTALA_DEPOT]
 	var _backlog: int = int(_depot.get("backlog", 0))
 	if _backlog > 0:
-		# 修篷单需要 2 匹亚麻布 + 1 块蜡（对齐 v3.1），修轴单需要 1 木材 + 1 蜡块
 		var _can_canopy: bool = _get_stock(_depot, C.GOODS_LINEN) >= 2 and _get_stock(_depot, C.GOODS_WAX) >= 1
 		var _can_axle: bool = _get_stock(_depot, C.GOODS_TIMBER) >= 1 and _get_stock(_depot, C.GOODS_WAX) >= 1
 		if _can_canopy and int(_depot["cash"]) >= C.DEPOT_JOB_WORKER_WAGE:
@@ -460,7 +466,6 @@ static func _step2_consumption_and_wear(_state: Dictionary, _day: int) -> void:
 			_depot["backlog"] = _backlog - 1
 			_depot["status"] = "normal"
 		else:
-			# 缺料停修：推高城里对应缺口需求
 			_depot["status"] = "waiting_materials"
 			if _get_stock(_depot, C.GOODS_LINEN) < 2:
 				_add_deferred_need(_knode, C.GOODS_LINEN, 1)
@@ -482,13 +487,13 @@ static func _consume_or_defer_household(
 		_hh["unmet_days"] = mini(int(_hh.get("unmet_days", 0)) + 1, 30)
 
 
-# ------------------------------------------------------------------ Step 3: 产区与作坊排产
+# ------------------------------------------------------------------ Step 3: 产区排产与工资回流
 
 static func _step3_production_and_wages(_state: Dictionary, _day: int) -> void:
 	var _actors: Dictionary = _state["actors"]
 	var _nodes: Dictionary = _state["nodes"]
 
-	# 3.1 光村：产黑面包 + 亚麻布；织机磨损需木材 + 蜡块 + 修机工钱（流向克里斯塔拉/德拉工匠）
+	# 3.1 光村：产黑面包 + 亚麻布
 	var _lv: Dictionary = _actors[C.ACTOR_LIGHT_VILLAGE]
 	var _lv_wear: int = int(_lv.get("tool_wear", 0))
 	if _lv_wear >= 40:
@@ -505,11 +510,9 @@ static func _step3_production_and_wages(_state: Dictionary, _day: int) -> void:
 			if _get_stock(_lv, C.GOODS_WAX) < 1:
 				_add_deferred_need(_nodes[C.LOC_LIGHT_VILLAGE], C.GOODS_WAX, 1)
 
-	# 口粮产出：稳定维持基础生计
 	if _get_stock(_lv, C.GOODS_BREAD) < 12:
 		_produce_stock(_state, _lv, C.GOODS_BREAD, 1 if _day % 2 == 0 else 2)
 
-	# 亚麻布排产：滞销压库自动降产，织机坏了停产
 	var _linen_stock: int = _get_stock(_lv, C.GOODS_LINEN)
 	if _lv_wear >= 82:
 		_lv["status"] = "tool_broken"
@@ -521,13 +524,12 @@ static func _step3_production_and_wages(_state: Dictionary, _day: int) -> void:
 		_lv["tool_wear"] = mini(_lv_wear + 5 * _out_linen, 100)
 		_lv["status"] = "normal"
 
-	# 光村织户资金宽裕时，向城里磨坊/铁匠/行会付常规加工与器具费，避免货币单向沉淀在产区
 	if int(_lv["cash"]) > 950:
 		_transfer_cash(_lv, _actors[C.ACTOR_KRISTALA_HH], C.VILLAGE_CRAFT_SERVICE_FEE)
 	if _day % 3 == 0 and int(_lv["cash"]) > 1300:
 		_transfer_cash(_lv, _actors[C.ACTOR_DELA_HH], C.LOOM_REPAIR_SERVICE_FEE)
 
-	# 3.2 翼村：产蜡块 + 木材；工具磨损有钱请城外车场精修，手头紧也能用自产木材应急修补不致永久停产
+	# 3.2 翼村：产蜡块 + 木材（含木材应急自修防止死锁）
 	var _wv: Dictionary = _actors[C.ACTOR_WING_VILLAGE]
 	var _wv_wear: int = int(_wv.get("tool_wear", 0))
 	if _wv_wear >= 45 and _get_stock(_wv, C.GOODS_TIMBER) >= 1:
@@ -562,34 +564,41 @@ static func _step3_production_and_wages(_state: Dictionary, _day: int) -> void:
 	if _day % 3 == 2 and int(_wv["cash"]) > 950:
 		_transfer_cash(_wv, _actors[C.ACTOR_KRISTALA_DEPOT], C.WING_TOOL_REPAIR_FEE)
 
-	# 3.3 德拉：邻城具备基础面包与木材小额产出，资金宽裕时给克里斯塔拉车场/市民发中转服务费
-	var _dhh: Dictionary = _actors[C.ACTOR_DELA_HH]
-	if _day % 2 == 0 and _get_stock(_dhh, C.GOODS_BREAD) < 10:
-		_produce_stock(_state, _dhh, C.GOODS_BREAD, 1)
-	if _day % 3 == 0 and _get_stock(_dhh, C.GOODS_TIMBER) < 9:
-		_produce_stock(_state, _dhh, C.GOODS_TIMBER, 1)
-	if _day % 4 == 0 and int(_dhh["cash"]) > 1400:
-		_transfer_cash(_dhh, _actors[C.ACTOR_KRISTALA_DEPOT], C.DELA_GUILD_UPKEEP_FEE)
-	if _day % 4 == 2 and int(_dhh["cash"]) > 1550:
-		_transfer_cash(_dhh, _actors[C.ACTOR_KRISTALA_HH], C.DELA_GUILD_UPKEEP_FEE)
+	# 3.3 其余 7 城腹地村庄聚合产出（严格按各城原版特产谱系产出，压库自动停产）
+	var _hinterland_cities: Array[String] = [
+		C.LOC_ALTALIS, C.LOC_VERINDOR, C.LOC_DELA, C.LOC_TELEN, C.LOC_RANDAL, C.LOC_GIRSHA, C.LOC_IDORA
+	]
+	for _idx in range(_hinterland_cities.size()):
+		var _city: String = _hinterland_cities[_idx]
+		var _prof: Dictionary = C.CITY_PRODUCTION_PROFILE[_city]
+		var _hh: Dictionary = _actors[C.NODE_PRIMARY_ACTOR[_city]]
+		var _p1: String = str(_prof["primary"])
+		var _p2: String = str(_prof["secondary"])
+		if (_day + _idx) % 2 == 0 and _get_stock(_hh, _p1) < 12:
+			_produce_stock(_state, _hh, _p1, 2 if _get_stock(_hh, _p1) < 7 else 1)
+		if (_day + _idx) % 3 == 0 and _get_stock(_hh, _p2) < 10:
+			_produce_stock(_state, _hh, _p2, 1)
+		# 城市间定期行会/驿路互通费用（防止单一城市无限吸干全大陆货币，严格守恒）
+		if (_day + _idx) % 4 == 0 and int(_hh["cash"]) > 1500:
+			var _target_hh: String = C.ACTOR_KRISTALA_DEPOT if _idx % 2 == 0 else C.ACTOR_KRISTALA_HH
+			_transfer_cash(_hh, _actors[_target_hh], C.REGIONAL_UPKEEP_FEE)
 
-	# 3.4 商号伙计与车夫工钱（对齐 v3.0 资金闭环：蓝旗商号盈利后给伙计发工钱回流市民钱包）
+	# 3.4 4 家商号伙计与车夫工钱（盈利后流回总部城市市民钱包）
 	if _day % 3 == 0:
-		var _blue: Dictionary = _actors[C.ACTOR_BLUE_BANNER]
-		if int(_blue["cash"]) > 850:
-			_transfer_cash(_blue, _actors[C.ACTOR_KRISTALA_HH], C.DEPOT_JOB_WORKER_WAGE)
-		var _dc: Dictionary = _actors[C.ACTOR_DELA_CARRIER]
-		if int(_dc["cash"]) > 900:
-			_transfer_cash(_dc, _actors[C.ACTOR_DELA_HH], C.DEPOT_JOB_WORKER_WAGE)
+		for _cid: String in C.CARRIER_ACTORS:
+			var _carrier: Dictionary = _actors[_cid]
+			if int(_carrier["cash"]) > 900:
+				var _home_hh: String = _get_city_hh_for_loc(str(C.CARRIER_HOME_CITY[_cid]))
+				_transfer_cash(_carrier, _actors[_home_hh], C.DEPOT_JOB_WORKER_WAGE)
 
 
-# ------------------------------------------------------------------ Step 4: 本地撮合与供需定价
+# ------------------------------------------------------------------ Step 4: 本地出清与全大陆价格发现
 
 static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> void:
 	var _actors: Dictionary = _state["actors"]
 	var _nodes: Dictionary = _state["nodes"]
 
-	# 4.1 商号在当前所在城镇向本地买方真实出货（严格检验买方的需要 / 买得起 / 愿意买）
+	# 4.1 商号在所在节点向真实有钱买方出货
 	for _carrier_id: String in C.CARRIER_ACTORS:
 		var _carrier: Dictionary = _actors[_carrier_id]
 		var _loc: String = str(_carrier.get("loc", ""))
@@ -597,20 +606,21 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 			continue
 		var _node: Dictionary = _nodes[_loc]
 		var _liquidating: bool = str(_carrier.get("status", "")) == "liquidating"
-		for _uid: String in C.PILOT_GOODS:
+		for _uid: String in C.CORE_GOODS:
 			var _avail: int = _get_stock(_carrier, _uid)
 			if _avail <= 0:
 				continue
 			var _ask_price: int = get_node_unit_price(_state, _loc, _uid)
 			if _liquidating:
 				_ask_price = maxi(int(_ask_price * 86 / 100), 1)
-			var _buyers: Array[String] = _get_local_buyers_for(_loc, _uid)
-			for _buyer_id: String in _buyers:
+			var _buyers: Array = _get_local_buyers_for(_loc, _uid)
+			for _buyer_id in _buyers:
 				_avail = _get_stock(_carrier, _uid)
 				if _avail <= 0:
 					break
-				var _buyer: Dictionary = _actors[_buyer_id]
-				var _buy_qty: int = _compute_buyer_willing_qty(_state, _buyer_id, _buyer, _loc, _uid, _ask_price, _avail)
+				var _bid_s: String = str(_buyer_id)
+				var _buyer: Dictionary = _actors[_bid_s]
+				var _buy_qty: int = _compute_buyer_willing_qty(_state, _bid_s, _buyer, _loc, _uid, _ask_price, _avail)
 				if _buy_qty <= 0:
 					continue
 				var _total_cost: int = _buy_qty * _ask_price
@@ -621,7 +631,7 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 		if _liquidating and _get_total_actor_stock(_carrier) <= 0:
 			_carrier["status"] = "active"
 
-	# 4.2 同一地点的本地直接撮合（例如光村/翼村之间无直通，但克里斯塔拉内市民若有余粮/余木可给车场）
+	# 4.2 克里斯塔拉本地市民余货向车场微调撮合
 	var _khh: Dictionary = _actors[C.ACTOR_KRISTALA_HH]
 	var _depot: Dictionary = _actors[C.ACTOR_KRISTALA_DEPOT]
 	for _uid: String in [C.GOODS_LINEN, C.GOODS_WAX, C.GOODS_TIMBER]:
@@ -631,15 +641,10 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 				_move_stock(_khh, _depot, _uid, 1)
 				_record_node_traded(_nodes[C.LOC_KRISTALA], _uid, 1)
 
-	# 4.3 每日价格发现（一次遍历汇总各地实时库存，避免 O(locations × goods × actors) 重复扫描）
+	# 4.3 一次 O(actors) 遍历聚合 10 节点库存 → 全大陆供需价格发现
 	var _supply_map: Dictionary = {}
-	for _loc_init: String in C.PILOT_LOCATIONS:
-		_supply_map[_loc_init] = {
-			C.GOODS_BREAD: 0,
-			C.GOODS_LINEN: 0,
-			C.GOODS_WAX: 0,
-			C.GOODS_TIMBER: 0,
-		}
+	for _loc_init: String in C.ALL_NODES:
+		_supply_map[_loc_init] = _make_zero_stock()
 	for _aid: String in _actors.keys():
 		var _a: Dictionary = _actors[_aid]
 		var _aloc: String = str(_a.get("loc", ""))
@@ -647,41 +652,32 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 			continue
 		var _bucket: Dictionary = _supply_map[_aloc]
 		var _ast: Dictionary = _a["stock"]
-		for _uid: String in C.PILOT_GOODS:
+		for _uid: String in C.CORE_GOODS:
 			_bucket[_uid] = int(_bucket[_uid]) + int(_ast.get(_uid, 0))
 
-	for _loc: String in C.PILOT_LOCATIONS:
+	for _loc: String in C.ALL_NODES:
 		var _node: Dictionary = _nodes[_loc]
-		var _target_map: Dictionary = C.NODE_TARGET_STOCK[_loc]
+		var _target_map: Dictionary = _get_node_target_map(_loc)
 		var _buyer_cash: int = _get_location_consumer_cash(_state, _loc)
 		var _cash_soft_bp: int = 0
 		if _buyer_cash < 500:
-			# 居民手头紧：购买力压低成交意愿价
 			_cash_soft_bp = -650
-		elif _buyer_cash > 1600:
+		elif _buyer_cash > 1650:
 			_cash_soft_bp = 300
 
 		var _loc_supply: Dictionary = _supply_map[_loc]
 		var _node_def: Dictionary = _node["deferred_need"]
 		var _node_bp: Dictionary = _node["price_bp"]
 		var _node_last: Dictionary = _node["last_supply"]
-		for _uid: String in C.PILOT_GOODS:
+		for _uid: String in C.CORE_GOODS:
 			var _supply: int = int(_loc_supply[_uid])
 			_node_last[_uid] = _supply
 			var _target: int = int(_target_map[_uid])
 			var _deferred: int = int(_node_def[_uid])
-
-			# 基准特产偏置（产区天生成本略低，消费城略高）
 			var _base_bp: int = _get_structural_base_bp(_loc, _uid)
 			var _supply_bp: int = clampi((_target - _supply) * 420, -2000, 2200)
 			var _demand_bp: int = mini(_deferred * 360, 1800)
-
-			# 产区压库且现金吃紧时，主动再降出厂价求变现
-			var _glut_cut_bp: int = 0
-			if _loc == C.LOC_LIGHT_VILLAGE and _uid == C.GOODS_LINEN and _supply >= 10:
-				_glut_cut_bp = -550
-			elif _loc == C.LOC_WING_VILLAGE and (_uid == C.GOODS_WAX or _uid == C.GOODS_TIMBER) and _supply >= 10:
-				_glut_cut_bp = -500
+			var _glut_cut_bp: int = -550 if _supply >= 10 else 0
 
 			var _target_bp: int = clampi(
 				_base_bp + _supply_bp + _demand_bp + _cash_soft_bp + _glut_cut_bp,
@@ -693,19 +689,29 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 			_node_bp[_uid] = clampi(_cur_bp + _step_delta, C.PRICE_BP_MIN, C.PRICE_BP_MAX)
 
 
+static func _get_node_target_map(_loc: String) -> Dictionary:
+	if _loc == C.LOC_LIGHT_VILLAGE:
+		return C.VILLAGE_LIGHT_TARGET_STOCK
+	if _loc == C.LOC_WING_VILLAGE:
+		return C.VILLAGE_WING_TARGET_STOCK
+	return C.DEFAULT_CITY_TARGET_STOCK
+
+
 static func _get_structural_base_bp(_loc: String, _uid: String) -> int:
 	if _loc == C.LOC_LIGHT_VILLAGE and (_uid == C.GOODS_LINEN or _uid == C.GOODS_BREAD):
 		return 9000
 	if _loc == C.LOC_WING_VILLAGE and (_uid == C.GOODS_WAX or _uid == C.GOODS_TIMBER):
 		return 9000
-	if _loc == C.LOC_KRISTALA and _uid == C.GOODS_LINEN:
-		return 10600
-	if _loc == C.LOC_DELA and (_uid == C.GOODS_LINEN or _uid == C.GOODS_WAX):
-		return 10300
+	if C.CITY_PRODUCTION_PROFILE.has(_loc):
+		var _prof: Dictionary = C.CITY_PRODUCTION_PROFILE[_loc]
+		if _uid == str(_prof["primary"]):
+			return 9200
+		if _uid == str(_prof["shortage"]):
+			return 10700
 	return C.BP_ONE
 
 
-# 三层需求核心判定：需要（Need）× 买得起（Affordability）× 愿意买（Willingness）
+# 三层需求核心：需要 × 买得起 × 愿意买
 static func _compute_buyer_willing_qty(
 	_state: Dictionary, _buyer_id: String, _buyer: Dictionary,
 	_loc: String, _uid: String, _unit_price: int, _max_avail: int
@@ -717,9 +723,8 @@ static func _compute_buyer_willing_qty(
 	var _ref: int = int(C.REF_PRICE.get(_uid, 100))
 	var _deferred: int = int(_state["nodes"][_loc]["deferred_need"].get(_uid, 0))
 
-	# 1) 需要层（Need）：确定期望补货量
 	var _want: int = 0
-	var _safety_cash: int = C.HH_KRISTALA_SAFETY_CASH
+	var _safety_cash: int = C.HH_SAFETY_CASH
 	var _willing_bp: int = 11200
 
 	if _buyer_id == C.ACTOR_KRISTALA_DEPOT:
@@ -730,53 +735,49 @@ static func _compute_buyer_willing_qty(
 		elif _uid == C.GOODS_WAX or _uid == C.GOODS_TIMBER:
 			_want = maxi(2 + mini(_backlog, 1) - _stock_now, 0)
 		_willing_bp = 12200 + mini(_backlog * 400, 1300)
-	elif _buyer_id == C.ACTOR_KRISTALA_HH or _buyer_id == C.ACTOR_DELA_HH:
-		_safety_cash = C.HH_KRISTALA_SAFETY_CASH if _buyer_id == C.ACTOR_KRISTALA_HH else C.HH_DELA_SAFETY_CASH
-		var _target_hold: int = 4 if _uid == C.GOODS_BREAD else 3
-		_want = maxi(_target_hold + mini(_deferred, 2) - _stock_now, 0)
-		if _uid == C.GOODS_BREAD:
-			# 口粮刚需：只要买得起，即便涨价也会先买 1~2 份保命
-			_safety_cash = 0
-			_willing_bp = C.PRICE_BP_MAX
-		else:
-			# 非口粮：结合被压抑需求与手头宽裕程度决定意愿上限
-			_willing_bp = 11000 + mini(_deferred * 350, 1500)
-			if _cash < _safety_cash + 220:
-				_willing_bp -= 900
 	elif _buyer_id == C.ACTOR_LIGHT_VILLAGE:
 		_safety_cash = C.VILLAGE_SAFETY_CASH
 		if _uid == C.GOODS_TIMBER or _uid == C.GOODS_WAX:
 			var _need_cap: int = 3 if int(_buyer.get("tool_wear", 0)) >= 35 else 2
 			_want = maxi(_need_cap - _stock_now, 0)
 			_willing_bp = 12400 if int(_buyer.get("tool_wear", 0)) >= 50 else 11200
+		elif _uid == C.GOODS_SALT:
+			_want = maxi(2 - _stock_now, 0)
+			_willing_bp = 11200
 	elif _buyer_id == C.ACTOR_WING_VILLAGE:
 		_safety_cash = C.VILLAGE_SAFETY_CASH
 		if _uid == C.GOODS_BREAD:
 			_safety_cash = 40
 			_want = maxi(4 - _stock_now, 0)
 			_willing_bp = C.PRICE_BP_MAX
-		elif _uid == C.GOODS_LINEN:
+		elif _uid == C.GOODS_LINEN or _uid == C.GOODS_SALT:
 			_want = maxi(3 - _stock_now, 0)
 			_willing_bp = 11400
+	else:
+		# 全大陆 8 座大城居民家户统一遵循三层需求
+		var _target_hold: int = 4 if _uid == C.GOODS_BREAD else 3
+		_want = maxi(_target_hold + mini(_deferred, 2) - _stock_now, 0)
+		if _uid == C.GOODS_BREAD:
+			_safety_cash = 0
+			_willing_bp = C.PRICE_BP_MAX
+		else:
+			_willing_bp = 11000 + mini(_deferred * 350, 1500)
+			if _cash < _safety_cash + 220:
+				_willing_bp -= 900
 
 	if _want <= 0:
 		return 0
-
-	# 2) 愿意买层（Willingness）：超出心理价位则暂缓或减量
 	var _willing_price: int = int(round(float(_ref) * float(_willing_bp) / float(C.BP_ONE)))
 	if _unit_price > _willing_price:
 		return 0
-
-	# 3) 买得起层（Affordability）：留出安全垫现金后能买几件
 	var _spendable: int = maxi(_cash - _safety_cash, 0)
 	var _afford: int = _spendable / _unit_price
 	if _afford <= 0:
 		return 0
-
 	return mini(mini(_want, _afford), _max_avail)
 
 
-# ------------------------------------------------------------------ Step 5: 商人自主经营
+# ------------------------------------------------------------------ Step 5: 4 家商号全大陆自主经营
 
 static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 	var _actors: Dictionary = _state["actors"]
@@ -784,12 +785,9 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 
 	for _carrier_id: String in C.CARRIER_ACTORS:
 		var _carrier: Dictionary = _actors[_carrier_id]
-
-		# 若该商号已有货物在途，本轮等待到货（单车队不影分身）
 		if _has_in_transit(_state, _carrier_id):
 			continue
 
-		# 5.1 车轴磨损大修判定：真掏钱给大车场，没钱修则先清仓或停运
 		var _wear: int = int(_carrier.get("cart_wear", 0))
 		if _wear >= C.CART_REPAIR_TRIGGER_WEAR:
 			if int(_carrier["cash"]) >= C.CART_REPAIR_FEE:
@@ -798,11 +796,10 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 				_actors[C.ACTOR_KRISTALA_DEPOT]["backlog"] = mini(int(_actors[C.ACTOR_KRISTALA_DEPOT]["backlog"]) + 1, 8)
 				_carrier["status"] = "repairing"
 				_modes["repair"] = int(_modes.get("repair", 0)) + 1
-				_push_rumor(_state, _day, _carrier_id, C.LOC_KRISTALA,
-					"%s车轴磨得厉害，停在克里斯塔拉大车场修车。" % _get_carrier_name(_carrier_id))
+				_push_rumor(_state, _day, "rep_%s" % _carrier_id, str(_carrier.get("loc", C.LOC_KRISTALA)),
+					"%s车轴磨得厉害，正在克里斯塔拉大车场修车。" % _get_carrier_name(_carrier_id))
 				continue
 			else:
-				# 钱不够修车：手里有货就折价清仓换现金，没货就停运
 				if _get_total_actor_stock(_carrier) > 0:
 					_carrier["status"] = "liquidating"
 					_modes["liquidate"] = int(_modes.get("liquidate", 0)) + 1
@@ -812,33 +809,30 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 					_modes["pause"] = int(_modes.get("pause", 0)) + 1
 				continue
 
-		# 5.2 如果手里压着未卖掉的库存且现金吃紧，优先折价清仓回笼本钱
 		var _held_total: int = _get_total_actor_stock(_carrier)
-		var _safety: int = int(_carrier.get("safety_cash", 260))
+		var _safety: int = int(_carrier.get("safety_cash", C.CARRIER_SAFETY_CASH))
 		if _held_total >= 2 and int(_carrier["cash"]) < _safety:
 			_carrier["status"] = "liquidating"
 			_modes["liquidate"] = int(_modes.get("liquidate", 0)) + 1
-			_push_rumor(_state, _day, _carrier_id, str(_carrier.get("loc", C.LOC_KRISTALA)),
-				"%s手头本钱吃紧，正在%s降价清仓回笼现金。" % [
+			_push_rumor(_state, _day, "liq_%s" % _carrier_id, str(_carrier.get("loc", C.LOC_KRISTALA)),
+				"%s本钱吃紧，正在%s降价清仓回笼现金。" % [
 					_get_carrier_name(_carrier_id),
 					_get_loc_name(str(_carrier.get("loc", C.LOC_KRISTALA)))
 				])
 			continue
 
-		# 5.3 若手里已有 1 件以上旧货，先评估直接运往出价最高的城/村脱手
 		if _held_total > 0:
 			var _carry_uid: String = _pick_largest_stock_uid(_carrier)
 			var _carry_qty: int = _get_stock(_carrier, _carry_uid)
 			var _cur_loc: String = str(_carrier.get("loc", C.LOC_KRISTALA))
-			var _best_dest: String = _pick_best_sell_destination(_state, _cur_loc, _carry_uid)
+			var _best_dest: String = _pick_best_sell_destination(_state, _carrier_id, _cur_loc, _carry_uid)
 			if _best_dest != "" and _best_dest != _cur_loc:
 				var _days: int = _get_route_days(_cur_loc, _best_dest)
-				var _porter_fee: int = _carry_qty * (_get_porter_unit_fee(_days))
+				var _porter_fee: int = _carry_qty * _get_porter_unit_fee(_days)
 				if int(_carrier["cash"]) >= _porter_fee:
 					_dispatch_transit(_state, _carrier_id, _carrier, _cur_loc, _best_dest, _carry_uid, _carry_qty, _days, _porter_fee, _day)
 					continue
 
-		# 5.4 扫描全部可达商路（起点产区 → 终点买方），择优发车
 		var _plan: Dictionary = _evaluate_best_trade_route(_state, _carrier_id, _carrier)
 		if _plan.is_empty():
 			_carrier["status"] = "paused"
@@ -855,15 +849,13 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 		var _unit_porter: int = _get_porter_unit_fee(_days)
 		var _unit_outlay: int = _buy_price + _unit_porter
 		var _avail_qty: int = int(_plan["avail_qty"])
-		var _cap: int = int(_carrier.get("capacity", 4))
+		var _cap: int = int(_carrier.get("capacity", C.CARRIER_CAPACITY))
 
-		# 现金安全垫决定：满载发车 vs 缩量周转
 		var _cash_now: int = int(_carrier["cash"])
 		var _budget_full: int = maxi(_cash_now - _safety, 0)
 		var _qty: int = mini(mini(_avail_qty, _cap), _budget_full / _unit_outlay)
 		var _is_reduced: bool = false
 		if _qty <= 0:
-			# 动用部分安全垫做 1~2 件小单周转（但至少保留 80 德里底线）
 			var _tight_budget: int = maxi(_cash_now - 80, 0)
 			_qty = mini(mini(_avail_qty, 2), _tight_budget / _unit_outlay)
 			_is_reduced = _qty > 0
@@ -874,7 +866,6 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 			_modes["pause"] = int(_modes.get("pause", 0)) + 1
 			continue
 
-		# 真实向产区/卖方买货（钱直接转入产区钱包）
 		var _seller: Dictionary = _actors[_from_actor_id]
 		var _goods_cost: int = _qty * _buy_price
 		var _porter_total: int = _qty * _unit_porter
@@ -884,7 +875,6 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 			continue
 		_move_stock(_seller, _carrier, _uid, _qty)
 
-		# 记录是否发生了改线
 		var _route_key: String = "%s->%s:%s" % [_from_loc, _to_loc, _uid]
 		var _prev_route: String = str(_carrier.get("last_route", ""))
 		if _prev_route != "" and _prev_route != _route_key:
@@ -906,12 +896,11 @@ static func _dispatch_transit(
 	_from_loc: String, _to_loc: String, _uid: String, _qty: int,
 	_days: int, _porter_fee: int, _day: int
 ) -> void:
-	# 搬运费拆为出发装车费（立付起点或最近城镇居民）+ 到货卸车费（进在途托管池）
 	var _actual_porter: int = mini(_porter_fee, int(_carrier["cash"]))
 	var _half_load: int = _actual_porter / 2
 	var _half_unload: int = _actual_porter - _half_load
 	if _half_load > 0:
-		var _load_hh: String = C.ACTOR_DELA_HH if _from_loc == C.LOC_DELA else C.ACTOR_KRISTALA_HH
+		var _load_hh: String = _get_city_hh_for_loc(_from_loc)
 		_transfer_cash(_carrier, _state["actors"][_load_hh], _half_load)
 	if _half_unload > 0:
 		_carrier["cash"] = int(_carrier["cash"]) - _half_unload
@@ -940,13 +929,16 @@ static func _dispatch_transit(
 static func _evaluate_best_trade_route(_state: Dictionary, _carrier_id: String, _carrier: Dictionary) -> Dictionary:
 	var _actors: Dictionary = _state["actors"]
 	var _min_margin: int = int(_carrier.get("min_margin", 10))
+	var _served: Array = C.CARRIER_SERVED_NODES.get(_carrier_id, C.ALL_NODES)
+	var _home_city: String = str(C.CARRIER_HOME_CITY.get(_carrier_id, C.LOC_KRISTALA))
 	var _best: Dictionary = {}
 	var _best_score: int = -999999
 
-	# 候选货源主体（只从有真实余货的主体进货，保证产区留出自身最低周转底量）
 	for _src: Dictionary in C.ROUTE_SOURCES:
-		var _src_actor_id: String = str(_src["actor"])
 		var _src_loc: String = str(_src["loc"])
+		if not (_src_loc in _served):
+			continue
+		var _src_actor_id: String = str(_src["actor"])
 		var _seller: Dictionary = _actors[_src_actor_id]
 		var _keep: int = int(_src["keep"])
 		for _uid: String in _src["goods"]:
@@ -954,26 +946,21 @@ static func _evaluate_best_trade_route(_state: Dictionary, _carrier_id: String, 
 			if _avail <= 0:
 				continue
 			var _buy_price: int = get_node_unit_price(_state, _src_loc, _uid)
-			for _dest_loc: String in C.PILOT_LOCATIONS:
-				if _dest_loc == _src_loc:
+			for _dest_loc in _served:
+				var _dloc: String = str(_dest_loc)
+				if _dloc == _src_loc:
 					continue
-				if not _has_willing_buyer_at(_state, _dest_loc, _uid):
+				if not _has_willing_buyer_at(_state, _dloc, _uid):
 					continue
-				var _days: int = _get_route_days(_src_loc, _dest_loc)
-				var _sell_price: int = get_node_unit_price(_state, _dest_loc, _uid)
+				var _days: int = _get_route_days(_src_loc, _dloc)
+				var _sell_price: int = get_node_unit_price(_state, _dloc, _uid)
 				var _porter: int = _get_porter_unit_fee(_days)
-				# 德拉商队偏好跨城或大差价，蓝旗偏好克里斯塔拉周边短线
 				var _wear_est: int = 8 if _days <= 2 else 12
 				var _margin: int = _sell_price - _buy_price - _porter - _wear_est
 				if _margin < _min_margin:
 					continue
-				var _urgency_bonus: int = mini(int(_state["nodes"][_dest_loc]["deferred_need"].get(_uid, 0)) * 8, 40)
-				var _home_bonus: int = 0
-				if _carrier_id == C.ACTOR_BLUE_BANNER and _dest_loc == C.LOC_KRISTALA:
-					_home_bonus = 6
-				elif _carrier_id == C.ACTOR_DELA_CARRIER and _dest_loc == C.LOC_DELA:
-					_home_bonus = 6
-				# 按本金回报率（ROI）叠加缺货紧迫度评分，避免单价高的布永远压死低单价刚需（蜡/木/粮）
+				var _urgency_bonus: int = mini(int(_state["nodes"][_dloc]["deferred_need"].get(_uid, 0)) * 8, 40)
+				var _home_bonus: int = 6 if _dloc == _home_city else 0
 				var _roi: int = int(_margin * 100 / maxi(_buy_price, 1))
 				var _score: int = _roi * mini(_avail, 4) + _urgency_bonus + _home_bonus
 				if _score > _best_score:
@@ -981,7 +968,7 @@ static func _evaluate_best_trade_route(_state: Dictionary, _carrier_id: String, 
 					_best = {
 						"from_actor": _src_actor_id,
 						"from_loc": _src_loc,
-						"to_loc": _dest_loc,
+						"to_loc": _dloc,
 						"goods_uid": _uid,
 						"buy_price": _buy_price,
 						"sell_price": _sell_price,
@@ -992,136 +979,631 @@ static func _evaluate_best_trade_route(_state: Dictionary, _carrier_id: String, 
 	return _best
 
 
-# ------------------------------------------------------------------ Step 6: 自然机会与可读传闻
+# ------------------------------------------------------------------ Step 6: 自然机会（全大陆）与传闻
 
 static func _step6_update_offers_and_rumors(_state: Dictionary, _day: int) -> void:
 	var _actors: Dictionary = _state["actors"]
 	var _nodes: Dictionary = _state["nodes"]
+
+	# 机会 A：克里斯塔拉大车场缺布缺蜡停修 + 蓝旗吃紧 → 具名“阿岚修篷分单”（2 亚麻布 + 1 蜡块）
 	var _depot: Dictionary = _actors[C.ACTOR_KRISTALA_DEPOT]
 	var _blue: Dictionary = _actors[C.ACTOR_BLUE_BANNER]
-	var _lv: Dictionary = _actors[C.ACTOR_LIGHT_VILLAGE]
-
-	# 自然衍生机会 1：大车场缺布缺蜡停修 + 蓝旗现金偏紧/停修 → 生成真实分单（对应 v3.1 阿岚场景）
-	var _depot_short_linen: bool = int(_depot.get("backlog", 0)) >= 2 and _get_stock(_depot, C.GOODS_LINEN) < 2
+	var _depot_short: bool = int(_depot.get("backlog", 0)) >= 2 and _get_stock(_depot, C.GOODS_LINEN) < 2
 	var _blue_stressed: bool = str(_blue.get("status", "")) in ["tight_cash", "repairing", "paused", "liquidating"]
-	if _depot_short_linen and _blue_stressed and not _has_offer_kind(_state, "kristala_canopy_split"):
-		var _seq: int = int(_state.get("next_seq", 1))
-		_state["next_seq"] = _seq + 1
-		var _linen_p: int = get_node_unit_price(_state, C.LOC_KRISTALA, C.GOODS_LINEN)
-		var _wax_p: int = get_node_unit_price(_state, C.LOC_KRISTALA, C.GOODS_WAX)
+	if _depot_short and _blue_stressed and not _has_offer_kind_at(_state, "kristala_canopy_split", C.LOC_KRISTALA):
+		var _lp: int = get_node_unit_price(_state, C.LOC_KRISTALA, C.GOODS_LINEN)
+		var _wp: int = get_node_unit_price(_state, C.LOC_KRISTALA, C.GOODS_WAX)
 		_append_offer(_state, {
-			"id": "off_%d" % _seq,
+			"id": _next_id(_state, "off"),
 			"kind": "kristala_canopy_split",
+			"type": "split_deal",
+			"title": "大车场急收修篷料（阿岚分单）",
 			"loc": C.LOC_KRISTALA,
 			"buyer_actor": C.ACTOR_KRISTALA_DEPOT,
 			"partner_actor": C.ACTOR_BLUE_BANNER,
 			"need": {C.GOODS_LINEN: 2, C.GOODS_WAX: 1},
-			"unit_offer": {C.GOODS_LINEN: _linen_p + 12, C.GOODS_WAX: _wax_p + 8},
+			"total_payout": _lp * 2 + _wp + 24,
 			"created_day": _day,
 			"expire_day": _day + C.OFFER_TTL_DAYS,
 		})
 		_push_rumor(_state, _day, "depot_shortage", C.LOC_KRISTALA,
 			"克里斯塔拉城外大车场缺亚麻布和蜡块修篷，蓝旗商号眼下周转偏紧。")
 
-	# 自然衍生机会 2：光村压库降价清仓 → 面向长途行商的低价窗口
-	var _lv_linen_bp: int = int(_nodes[C.LOC_LIGHT_VILLAGE]["price_bp"].get(C.GOODS_LINEN, C.BP_ONE))
-	if _get_stock(_lv, C.GOODS_LINEN) >= 10 and _lv_linen_bp <= 8800 and not _has_offer_kind(_state, "light_village_clearance"):
-		var _seq2: int = int(_state.get("next_seq", 1))
-		_state["next_seq"] = _seq2 + 1
+	# 机会 B：任意商号周转卡壳/清仓/停运 → 生成 v3.1 三选一替代出路卡（折价接盘 / 转介邻城 / 垫资周转）
+	for _cid: String in C.CARRIER_ACTORS:
+		var _c: Dictionary = _actors[_cid]
+		var _st: String = str(_c.get("status", ""))
+		if not (_st in ["tight_cash", "liquidating", "paused", "repairing"]):
+			continue
+		var _cloc: String = str(_c.get("loc", C.LOC_KRISTALA))
+		if _has_offer_kind_at(_state, "carrier_crunch_%s" % _cid, _cloc):
+			continue
+		var _stuck_uid: String = _pick_largest_stock_uid(_c)
+		var _stuck_qty: int = mini(_get_stock(_c, _stuck_uid), 2) if _stuck_uid != "" else 0
+		var _buyout_price: int = 0
+		if _stuck_qty > 0:
+			var _ref_p: int = int(C.REF_PRICE.get(_stuck_uid, 100))
+			_buyout_price = maxi(int(_ref_p * _stuck_qty * C.BUYOUT_DISCOUNT_PCT / 100), 1)
 		_append_offer(_state, {
-			"id": "off_%d" % _seq2,
+			"id": _next_id(_state, "off"),
+			"kind": "carrier_crunch_%s" % _cid,
+			"type": "carrier_crunch",
+			"title": "%s在%s周转吃紧" % [_get_carrier_name(_cid), _get_loc_name(_cloc)],
+			"loc": _cloc,
+			"carrier_actor": _cid,
+			"stuck_uid": _stuck_uid,
+			"stuck_qty": _stuck_qty,
+			"buyout_cost": _buyout_price,
+			"advance_cost": C.PLAYER_ADVANCE_AMOUNT,
+			"created_day": _day,
+			"expire_day": _day + C.OFFER_TTL_DAYS,
+		})
+
+	# 机会 C：光村 / 任意产区大城压库 → 真实清仓甩卖窗口（有真库存可买）
+	var _lv: Dictionary = _actors[C.ACTOR_LIGHT_VILLAGE]
+	var _lv_bp: int = int(_nodes[C.LOC_LIGHT_VILLAGE]["price_bp"][C.GOODS_LINEN])
+	if _get_stock(_lv, C.GOODS_LINEN) >= 9 and _lv_bp <= 9000 \
+			and not _has_offer_kind_at(_state, "light_village_clearance", C.LOC_LIGHT_VILLAGE):
+		var _cqty: int = mini(_get_stock(_lv, C.GOODS_LINEN) - 4, 3)
+		var _up: int = maxi(int(get_node_unit_price(_state, C.LOC_LIGHT_VILLAGE, C.GOODS_LINEN) * 90 / 100), 1)
+		_append_offer(_state, {
+			"id": _next_id(_state, "off"),
 			"kind": "light_village_clearance",
+			"type": "clearance",
+			"title": "光村织户压库甩卖",
 			"loc": C.LOC_LIGHT_VILLAGE,
 			"seller_actor": C.ACTOR_LIGHT_VILLAGE,
 			"goods_uid": C.GOODS_LINEN,
-			"qty": mini(_get_stock(_lv, C.GOODS_LINEN) - 4, 4),
-			"unit_price": get_node_unit_price(_state, C.LOC_LIGHT_VILLAGE, C.GOODS_LINEN),
+			"qty": _cqty,
+			"total_cost": _up * _cqty,
 			"created_day": _day,
 			"expire_day": _day + C.OFFER_TTL_DAYS,
 		})
 		_push_rumor(_state, _day, "lv_glut", C.LOC_KRISTALA,
 			"光村织布积了不少货，这两天出厂价压得比往常低。")
 
-	# 常规行情传闻（每 3 天按克里斯塔拉/德拉最显眼的涨跌发 1 句，去重不刷屏）
-	if _day % 3 == 0:
-		for _city: String in C.BRIDGE_CITY_LOCATIONS:
-			var _hot: Dictionary = _find_strongest_price_signal(_state, _city)
-			if _hot.is_empty():
+	# 机会 D：全大陆 8 座大城自然涌现本地急缺收购 / 盈余甩卖（按日轮检，保证城城有活路）
+	var _city_check: String = C.CITY_LOCATIONS[_day % C.CITY_LOCATIONS.size()]
+	var _chh_id: String = C.NODE_PRIMARY_ACTOR[_city_check]
+	var _chh: Dictionary = _actors[_chh_id]
+	var _cnode: Dictionary = _nodes[_city_check]
+	var _hot: Dictionary = _find_strongest_price_signal(_state, _city_check)
+	if not _hot.is_empty():
+		var _huid: String = str(_hot["uid"])
+		var _hbp: int = int(_hot["bp"])
+		var _cname: String = _get_loc_name(_city_check)
+		var _gname: String = str(C.GOODS_LABEL.get(_huid, _huid))
+		if _hbp >= 11100 and int(_chh["cash"]) >= 360 and not _has_offer_kind_at(_state, "city_short_%s_%s" % [_city_check, _huid], _city_check):
+			var _need_qty: int = 2
+			var _unit_bid: int = get_node_unit_price(_state, _city_check, _huid) + 10
+			_append_offer(_state, {
+				"id": _next_id(_state, "off"),
+				"kind": "city_short_%s_%s" % [_city_check, _huid],
+				"type": "split_deal",
+				"title": "%s急收%s" % [_cname, _gname],
+				"loc": _city_check,
+				"buyer_actor": _chh_id,
+				"need": {_huid: _need_qty},
+				"total_payout": _unit_bid * _need_qty,
+				"created_day": _day,
+				"expire_day": _day + C.OFFER_TTL_DAYS,
+			})
+			_push_rumor(_state, _day, "high_%s_%s" % [_city_check, _huid], _city_check,
+				"%s这几天%s吃紧，市面卖价比平时俏不少。" % [_cname, _gname])
+		elif _hbp <= 9100 and _get_stock(_chh, _huid) >= 7 and not _has_offer_kind_at(_state, "city_clear_%s_%s" % [_city_check, _huid], _city_check):
+			var _sell_qty: int = mini(_get_stock(_chh, _huid) - 4, 3)
+			var _unit_ask: int = maxi(int(get_node_unit_price(_state, _city_check, _huid) * 90 / 100), 1)
+			_append_offer(_state, {
+				"id": _next_id(_state, "off"),
+				"kind": "city_clear_%s_%s" % [_city_check, _huid],
+				"type": "clearance",
+				"title": "%s%s积压甩卖" % [_cname, _gname],
+				"loc": _city_check,
+				"seller_actor": _chh_id,
+				"goods_uid": _huid,
+				"qty": _sell_qty,
+				"total_cost": _unit_ask * _sell_qty,
+				"created_day": _day,
+				"expire_day": _day + C.OFFER_TTL_DAYS,
+			})
+			_push_rumor(_state, _day, "low_%s_%s" % [_city_check, _huid], _city_check,
+				"%s的%s货头宽裕，铺子里价钱松动了不少。" % [_cname, _gname])
+
+
+# ------------------------------------------------------------------ Phase 2: 玩家市集查询与原子交易（含三选一替代收益）
+
+static func is_market_board_location(_location_code: String) -> bool:
+	return resolve_node_code(_location_code) != ""
+
+
+# 返回该地「本地市集」面板展示所需全部白话数据
+static func get_city_market_snapshot(_location_code: String) -> Dictionary:
+	var _node_code: String = resolve_node_code(_location_code)
+	if _node_code == "":
+		return {}
+	var _state: Dictionary = get_state()
+	var _node: Dictionary = _state["nodes"][_node_code]
+	var _actors: Dictionary = _state["actors"]
+	var _bp_map: Dictionary = _node["price_bp"]
+
+	var _top_high_uid: String = ""
+	var _top_high_bp: int = C.BP_ONE
+	var _top_low_uid: String = ""
+	var _top_low_bp: int = C.BP_ONE
+	for _uid: String in C.CORE_GOODS:
+		var _bp: int = int(_bp_map.get(_uid, C.BP_ONE))
+		if _bp > _top_high_bp:
+			_top_high_bp = _bp
+			_top_high_uid = _uid
+		if _bp < _top_low_bp:
+			_top_low_bp = _bp
+			_top_low_uid = _uid
+
+	var _shortage_text: String = "暂无紧缺"
+	if _top_high_uid != "" and _top_high_bp >= 10500:
+		_shortage_text = "%s偏紧（涨 %d%%）" % [str(C.GOODS_LABEL[_top_high_uid]), int(round(float(_top_high_bp - C.BP_ONE) / 100.0))]
+	var _surplus_text: String = "供需平稳"
+	if _top_low_uid != "" and _top_low_bp <= 9500:
+		_surplus_text = "%s宽裕（跌 %d%%）" % [str(C.GOODS_LABEL[_top_low_uid]), int(round(float(C.BP_ONE - _top_low_bp) / 100.0))]
+
+	var _cash: int = _get_location_consumer_cash(_state, _node_code)
+	var _power_text: String = "市民手头宽裕" if _cash >= 1300 else ("市民手头偏紧" if _cash < 550 else "市民花销平稳")
+
+	return {
+		"node_code": _node_code,
+		"node_name": _get_loc_name(_node_code),
+		"shortage_text": _shortage_text,
+		"surplus_text": _surplus_text,
+		"buying_power_text": _power_text,
+		"offers": get_offers_for_location(_location_code),
+		"rumor": get_top_rumor_for_location(_location_code),
+	}
+
+
+static func get_offers_for_location(_location_code: String) -> Array:
+	var _node_code: String = resolve_node_code(_location_code)
+	if _node_code == "":
+		return []
+	var _state: Dictionary = get_state()
+	var _today: int = int(WSData.get_system_counter())
+	var _res: Array = []
+	for _o in _state.get("offers", []):
+		if not (_o is Dictionary):
+			continue
+		if bool(_o.get("done", false)) or int(_o.get("expire_day", 0)) <= _today:
+			continue
+		if str(_o.get("loc", "")) == _node_code:
+			_res.append(_o.duplicate(true))
+	return _res
+
+
+# 原子成交入口：
+#   - split_deal: choice_key = "deliver"（玩家交货，真从买方钱包扣钱付给玩家）
+#   - clearance:  choice_key = "buy"（玩家掏钱扫货，钱进卖家钱包，货进玩家背包）
+#   - carrier_crunch:
+#       choice_key = "buyout"   （替代收益 1：出钱 78 折接盘商号积压真货）
+#       choice_key = "redirect" （替代收益 2：转介邻城高价急单，需跑路交货）
+#       choice_key = "advance"  （替代收益 3：垫资 120 德里助商号修车复工，3 天后原额奉还 + 好感 +2 声望 +1）
+static func execute_offer(_offer_id: String, _choice_key: String = "") -> Dictionary:
+	var _state: Dictionary = get_state()
+	var _today: int = int(WSData.get_system_counter())
+	var _offer: Dictionary = {}
+	for _o in _state.get("offers", []):
+		if _o is Dictionary and str(_o.get("id", "")) == _offer_id:
+			_offer = _o
+			break
+	if _offer.is_empty():
+		return {"ok": false, "reason": "not_found", "summary": "这笔商情已经过期或被别人接走了。"}
+	if bool(_offer.get("done", false)) or int(_offer.get("expire_day", 0)) <= _today:
+		return {"ok": false, "reason": "expired", "summary": "这笔商情已经到期。"}
+
+	var _otype: String = str(_offer.get("type", ""))
+	if _otype == "split_deal":
+		return _exec_split_deal(_state, _offer)
+	if _otype == "clearance":
+		return _exec_clearance(_state, _offer)
+	if _otype == "carrier_crunch":
+		return _exec_carrier_crunch(_state, _offer, _choice_key, _today)
+	return {"ok": false, "reason": "unknown_type", "summary": "无法处理的商情类型。"}
+
+
+static func _exec_split_deal(_state: Dictionary, _offer: Dictionary) -> Dictionary:
+	var _actors: Dictionary = _state["actors"]
+	var _buyer_id: String = str(_offer.get("buyer_actor", ""))
+	if not _actors.has(_buyer_id):
+		return {"ok": false, "reason": "no_buyer", "summary": "买家已经离开。"}
+	var _buyer: Dictionary = _actors[_buyer_id]
+	var _need: Dictionary = _offer.get("need", {})
+	var _payout: int = maxi(int(_offer.get("total_payout", 0)), 1)
+
+	# 1) 原子前检：买方现金够不够？玩家背包货够不够？
+	if int(_buyer.get("cash", 0)) < _payout:
+		return {"ok": false, "reason": "buyer_cash", "summary": "对方眼下现金不够，暂时吃不下这批货。"}
+	for _uid: String in _need.keys():
+		var _req: int = int(_need[_uid])
+		if _req > 0 and _count_bag_goods(_uid) < _req:
+			return {"ok": false, "reason": "no_goods", "summary": "背包里的%s数量不够。" % str(C.GOODS_LABEL.get(_uid, _uid))}
+
+	# 2) 原子提交：扣背包 → 扣买方真钱 → 付玩家真钱 → 货入买方真实库存
+	for _uid: String in _need.keys():
+		var _req: int = int(_need[_uid])
+		if _req > 0:
+			if not _remove_goods_from_bag(_uid, _req):
+				return {"ok": false, "reason": "bag_fail", "summary": "扣减背包货物失败。"}
+	for _uid: String in _need.keys():
+		var _req: int = int(_need[_uid])
+		if _req > 0:
+			_add_stock(_buyer, _uid, _req)
+			var _ps: Dictionary = _state["stats"]["player_net_sold"]
+			_ps[_uid] = int(_ps.get(_uid, 0)) + _req
+			_reduce_need_after_buy(_buyer, _state["nodes"][str(_offer["loc"])], _uid, _req)
+
+	_buyer["cash"] = int(_buyer["cash"]) - _payout
+	_state["player_net_cash_out"] = int(_state.get("player_net_cash_out", 0)) - _payout
+	WSData.update_money(_payout, true)
+	EconomyUtils.record_income(_payout, EconomyConstants.CATEGORY_OTHER_INCOME)
+	LocationUtils.plus_player_relation_value(str(_offer["loc"]), 1.0)
+	_offer["done"] = true
+	_state["stats"]["player_deals"] = int(_state["stats"].get("player_deals", 0)) + 1
+	return {"ok": true, "payout": _payout, "summary": "交货成功，实收 %d 德里，%s关系 +1。" % [_payout, _get_loc_name(str(_offer["loc"]))]}
+
+
+static func _exec_clearance(_state: Dictionary, _offer: Dictionary) -> Dictionary:
+	var _actors: Dictionary = _state["actors"]
+	var _seller_id: String = str(_offer.get("seller_actor", ""))
+	if not _actors.has(_seller_id):
+		return {"ok": false, "reason": "no_seller", "summary": "卖家已收摊。"}
+	var _seller: Dictionary = _actors[_seller_id]
+	var _uid: String = str(_offer.get("goods_uid", ""))
+	var _qty: int = maxi(int(_offer.get("qty", 0)), 0)
+	var _cost: int = maxi(int(_offer.get("total_cost", 0)), 1)
+
+	if _qty <= 0 or _get_stock(_seller, _uid) < _qty:
+		return {"ok": false, "reason": "no_stock", "summary": "卖家这批清仓货已经被抢空了。"}
+	if WSData.get_player_money() < _cost:
+		return {"ok": false, "reason": "no_money", "summary": "现金不足，需要 %d 德里。" % _cost}
+	if not WSData.update_money(-_cost, true):
+		return {"ok": false, "reason": "money_fail", "summary": "扣款失败。"}
+
+	EconomyUtils.record_spend(_cost, EconomyConstants.CATEGORY_OTHER_SPEND)
+	_seller["cash"] = int(_seller["cash"]) + _cost
+	_state["player_net_cash_out"] = int(_state.get("player_net_cash_out", 0)) + _cost
+	_move_stock_out_only(_seller, _uid, _qty)
+	var _ps: Dictionary = _state["stats"]["player_net_sold"]
+	_ps[_uid] = int(_ps.get(_uid, 0)) - _qty
+	_add_goods_to_bag(_uid, _qty)
+	_offer["done"] = true
+	_state["stats"]["player_deals"] = int(_state["stats"].get("player_deals", 0)) + 1
+	return {"ok": true, "cost": _cost, "summary": "花 %d 德里扫下 %d 件%s入包，可去高价城脱手。" % [_cost, _qty, str(C.GOODS_LABEL.get(_uid, _uid))]}
+
+
+static func _exec_carrier_crunch(_state: Dictionary, _offer: Dictionary, _choice: String, _today: int) -> Dictionary:
+	var _actors: Dictionary = _state["actors"]
+	var _cid: String = str(_offer.get("carrier_actor", ""))
+	if not _actors.has(_cid):
+		return {"ok": false, "reason": "no_carrier", "summary": "商号已离开。"}
+	var _carrier: Dictionary = _actors[_cid]
+	var _loc: String = str(_offer.get("loc", C.LOC_KRISTALA))
+
+	if _choice == "buyout":
+		var _uid: String = str(_offer.get("stuck_uid", ""))
+		var _qty: int = int(_offer.get("stuck_qty", 0))
+		var _cost: int = maxi(int(_offer.get("buyout_cost", 0)), 1)
+		if _uid == "" or _qty <= 0 or _get_stock(_carrier, _uid) < _qty:
+			return {"ok": false, "reason": "no_stuck_stock", "summary": "对方车上已无压舱余货可接盘。"}
+		if WSData.get_player_money() < _cost:
+			return {"ok": false, "reason": "no_money", "summary": "折价接盘需要 %d 德里。" % _cost}
+		if not WSData.update_money(-_cost, true):
+			return {"ok": false, "reason": "money_fail", "summary": "扣款失败。"}
+		EconomyUtils.record_spend(_cost, EconomyConstants.CATEGORY_OTHER_SPEND)
+		_carrier["cash"] = int(_carrier["cash"]) + _cost
+		_state["player_net_cash_out"] = int(_state.get("player_net_cash_out", 0)) + _cost
+		_move_stock_out_only(_carrier, _uid, _qty)
+		var _ps: Dictionary = _state["stats"]["player_net_sold"]
+		_ps[_uid] = int(_ps.get(_uid, 0)) - _qty
+		_add_goods_to_bag(_uid, _qty)
+		_offer["done"] = true
+		_state["stats"]["player_deals"] = int(_state["stats"].get("player_deals", 0)) + 1
+		return {"ok": true, "summary": "花 %d 德里 78 折接下 %d 件%s，顺手救活了%s现金流。" % [_cost, _qty, str(C.GOODS_LABEL.get(_uid, _uid)), _get_carrier_name(_cid)]}
+
+	if _choice == "redirect":
+		# 替代收益 2：转介邻城真实买家（不印钱，改签为邻城高价交货单，玩家需亲自跑路交货）
+		var _neighbors: Array = C.CITY_NEIGHBORS.get(_loc, [])
+		var _best_city: String = ""
+		var _best_uid: String = C.GOODS_LINEN
+		var _best_bp: int = 0
+		for _n in _neighbors:
+			var _nc: String = str(_n)
+			if not (_nc in C.CITY_LOCATIONS):
 				continue
-			var _uid: String = str(_hot["uid"])
-			var _bp: int = int(_hot["bp"])
-			var _cname: String = _get_loc_name(_city)
-			var _gname: String = str(C.GOODS_LABEL.get(_uid, _uid))
-			if _bp >= 11000:
-				_push_rumor(_state, _day, "high_%s_%s" % [_city, _uid], _city,
-					"%s这几天%s吃紧，市面卖价比平时俏不少。" % [_cname, _gname])
-			elif _bp <= 9100:
-				_push_rumor(_state, _day, "low_%s_%s" % [_city, _uid], _city,
-					"%s的%s货头宽裕，铺子里价钱松动了不少。" % [_cname, _gname])
+			for _uid: String in C.CORE_GOODS:
+				var _bp: int = int(_state["nodes"][_nc]["price_bp"].get(_uid, C.BP_ONE))
+				if _bp > _best_bp and int(_actors[C.NODE_PRIMARY_ACTOR[_nc]]["cash"]) >= 340:
+					_best_bp = _bp
+					_best_city = _nc
+					_best_uid = _uid
+		if _best_city == "":
+			return {"ok": false, "reason": "no_neighbor_buyer", "summary": "附近邻城暂时没有合适的急单买家。"}
+		var _unit_bid: int = get_node_unit_price(_state, _best_city, _best_uid) + 14
+		var _new_offer: Dictionary = {
+			"id": _next_id(_state, "off"),
+			"kind": "redirect_%s_%s" % [_best_city, _best_uid],
+			"type": "split_deal",
+			"title": "转介急单：%s收%s" % [_get_loc_name(_best_city), str(C.GOODS_LABEL.get(_best_uid, _best_uid))],
+			"loc": _best_city,
+			"buyer_actor": C.NODE_PRIMARY_ACTOR[_best_city],
+			"need": {_best_uid: 2},
+			"total_payout": _unit_bid * 2,
+			"created_day": _today,
+			"expire_day": _today + C.OFFER_TTL_DAYS + 2,
+		}
+		_append_offer(_state, _new_offer)
+		_offer["done"] = true
+		_state["stats"]["player_deals"] = int(_state["stats"].get("player_deals", 0)) + 1
+		return {
+			"ok": true,
+			"redirect_offer_id": str(_new_offer["id"]),
+			"redirect_city": _best_city,
+			"summary": "已转介给%s急收 2 件%s（总价 %d 德里），带货过去即可结算。" % [
+				_get_loc_name(_best_city), str(C.GOODS_LABEL.get(_best_uid, _best_uid)), int(_new_offer["total_payout"])
+			],
+		}
+
+	if _choice == "advance":
+		# 替代收益 3：垫资 120 德里助商号修车周转（真实扣钱进商号钱包，3 天后原额奉还 + 好感 +2 声望 +1）
+		var _amt: int = maxi(int(_offer.get("advance_cost", C.PLAYER_ADVANCE_AMOUNT)), 1)
+		if WSData.get_player_money() < _amt:
+			return {"ok": false, "reason": "no_money", "summary": "垫资周转需要 %d 德里现金。" % _amt}
+		if not WSData.update_money(-_amt, true):
+			return {"ok": false, "reason": "money_fail", "summary": "扣款失败。"}
+		EconomyUtils.record_spend(_amt, EconomyConstants.CATEGORY_OTHER_SPEND)
+		_carrier["cash"] = int(_carrier["cash"]) + _amt
+		_carrier["cart_wear"] = maxi(int(_carrier.get("cart_wear", 0)) - 25, 0)
+		_carrier["status"] = "active"
+		_state["player_net_cash_out"] = int(_state.get("player_net_cash_out", 0)) + _amt
+		if not (_state.get("player_loans") is Array):
+			_state["player_loans"] = []
+		_state["player_loans"].append({
+			"carrier": _cid,
+			"loc": _loc,
+			"amount": _amt,
+			"due_day": _today + C.PLAYER_ADVANCE_REPAY_DAYS,
+		})
+		LocationUtils.plus_player_relation_value(_loc, 2.0)
+		WSData.plus_player_reputation_value(1.0)
+		_offer["done"] = true
+		_state["stats"]["player_deals"] = int(_state["stats"].get("player_deals", 0)) + 1
+		return {"ok": true, "summary": "垫出 %d 德里帮%s周转，%s关系 +2、声望 +1，3 天后原额奉还。" % [_amt, _get_carrier_name(_cid), _get_loc_name(_loc)]}
+
+	return {"ok": false, "reason": "bad_choice", "summary": "请选择具体处理方式。"}
 
 
-# ------------------------------------------------------------------ Phase 1 只读桥接与查询 API
+# ------------------------------------------------------------------ Phase 3: 杂货铺 / 货架 / 商队 / 货铺 / M11 双向桥接
 
-# 返回试点城市某商品的后台价格压力倍率（用于 EconomyPriceUtils 只读桥接）。
-# 未激活、非试点城或非 4 种核心商品时严格返回 1.0，零副作用。
+# 1) 玩家在任意城市杂货铺买卖核心商品后，同步回流后台真实库存与价格压力（严守货物守恒）
+static func on_player_grocery_trade(_location_code: String, _sold_map: Dictionary, _bought_map: Dictionary) -> void:
+	if not has_active_state():
+		return
+	var _node_code: String = resolve_node_code(_location_code)
+	if _node_code == "":
+		return
+	var _state: Dictionary = WSData.economy_data[C.DATA_KEY]
+	var _primary_id: String = str(C.NODE_PRIMARY_ACTOR.get(_node_code, ""))
+	if _primary_id == "" or not _state["actors"].has(_primary_id):
+		return
+	var _actor: Dictionary = _state["actors"][_primary_id]
+	var _node: Dictionary = _state["nodes"][_node_code]
+	var _ps: Dictionary = _state["stats"]["player_net_sold"]
+
+	for _uid: String in C.CORE_GOODS:
+		var _sold: int = maxi(int(_sold_map.get(_uid, 0)), 0)
+		if _sold > 0:
+			_add_stock(_actor, _uid, _sold)
+			_ps[_uid] = int(_ps.get(_uid, 0)) + _sold
+			_node["price_bp"][_uid] = clampi(int(_node["price_bp"][_uid]) - mini(_sold * 120, 600), C.PRICE_BP_MIN, C.PRICE_BP_MAX)
+		var _bought: int = maxi(int(_bought_map.get(_uid, 0)), 0)
+		if _bought > 0:
+			var _take: int = mini(_bought, _get_stock(_actor, _uid))
+			if _take > 0:
+				_move_stock_out_only(_actor, _uid, _take)
+				_ps[_uid] = int(_ps.get(_uid, 0)) - _take
+			_node["price_bp"][_uid] = clampi(int(_node["price_bp"][_uid]) + mini(_bought * 140, 700), C.PRICE_BP_MIN, C.PRICE_BP_MAX)
+
+
+# 2) 原版货架 10 天均值回归防套利调节：后台真实缺货时压低期望补货数，后台过剩时提高货架量
+static func adjust_expected_grocery_shelf(_location_code: String, _expect_goods_list: Array) -> void:
+	if not has_active_state():
+		return
+	var _node_code: String = resolve_node_code(_location_code)
+	if _node_code == "":
+		return
+	var _state: Dictionary = WSData.economy_data[C.DATA_KEY]
+	var _bp_map: Dictionary = _state["nodes"][_node_code]["price_bp"]
+	var _base_ratio: float = 1.0
+	for _entry in _expect_goods_list:
+		if not (_entry is Dictionary):
+			continue
+		var _item = _entry.get("item")
+		if not (_item is Dictionary):
+			continue
+		var _uid: String = str(_item.get("uid", ""))
+		if not (_uid in C.CORE_GOODS):
+			continue
+		var _bp: int = int(_bp_map.get(_uid, C.BP_ONE))
+		var _struct: int = _get_structural_base_bp(_node_code, _uid)
+		# 后台价越贵（缺货）→ 货架期望数量越少；后台价越低（过剩）→ 货架数量越多
+		_base_ratio = clampf(float(_struct) / float(maxi(_bp, 1)), C.SHELF_MULT_MIN, C.SHELF_MULT_MAX)
+		var _orig_cnt: int = maxi(int(_entry.get("count", 0)), 0)
+		if _orig_cnt > 0:
+			_entry["count"] = maxi(1, int(round(float(_orig_cnt) * _base_ratio)))
+
+
+# 3) 大地图真实商队/村民抵达城市：加速该城在途货物入库并记录真实到货
+static func on_world_convoy_arrival(_location_code: String, _team_json: Dictionary = {}) -> void:
+	if not has_active_state():
+		return
+	var _node_code: String = resolve_node_code(_location_code)
+	if _node_code == "":
+		return
+	var _state: Dictionary = WSData.economy_data[C.DATA_KEY]
+	_state["stats"]["world_convoy_arrivals"] = int(_state["stats"].get("world_convoy_arrivals", 0)) + 1
+	# 如有正在驶向本城的后台在途货队，提前 1 天抵达，把物理车流与后台物流对齐
+	for _tr in _state.get("in_transit", []):
+		if _tr is Dictionary and str(_tr.get("to", "")) == _node_code:
+			_tr["arrive_day"] = maxi(int(_tr.get("arrive_day", 1)) - 1, int(_state.get("last_sim_day", 0)))
+			break
+
+
+# 4) 大地图商队遇袭/被劫：真实延误在途货源并推高目的城缺口压力
+static func on_world_convoy_raided(_dest_location_code: String) -> void:
+	if not has_active_state():
+		return
+	var _node_code: String = resolve_node_code(_dest_location_code)
+	if _node_code == "":
+		return
+	var _state: Dictionary = WSData.economy_data[C.DATA_KEY]
+	_state["stats"]["world_convoy_raids"] = int(_state["stats"].get("world_convoy_raids", 0)) + 1
+	var _node: Dictionary = _state["nodes"][_node_code]
+	for _tr in _state.get("in_transit", []):
+		if _tr is Dictionary and str(_tr.get("to", "")) == _node_code:
+			_tr["arrive_day"] = int(_tr.get("arrive_day", 0)) + 2
+			var _uid: String = str(_tr.get("goods_uid", C.GOODS_LINEN))
+			_add_deferred_need(_node, _uid, 2)
+			_node["price_bp"][_uid] = clampi(int(_node["price_bp"][_uid]) + 350, C.PRICE_BP_MIN, C.PRICE_BP_MAX)
+			break
+	var _today: int = int(WSData.get_system_counter())
+	_push_rumor(_state, _day_safe(_state, _today), "raid_%s" % _node_code, _node_code,
+		"发往%s的商队在官道上遇了响马，城里货源一时紧张起来。" % _get_loc_name(_node_code))
+
+
+# 5) 玩家货铺（M5）真实行情驱动：优先把本城后台真实紧俏品标为涨(1.5)、真实过剩品标为跌(0.6)
+static func get_shop_market_override(_location_code: String, _candidate_uids: Array, _max_goods: int = 2) -> Dictionary:
+	if not has_active_state() or _candidate_uids.is_empty():
+		return {}
+	var _node_code: String = resolve_node_code(_location_code)
+	if _node_code == "":
+		return {}
+	var _state: Dictionary = WSData.economy_data[C.DATA_KEY]
+	var _bp_map: Dictionary = _state["nodes"][_node_code]["price_bp"]
+	var _best_up_uid: String = ""
+	var _best_up_dev: int = 400
+	var _best_down_uid: String = ""
+	var _best_down_dev: int = 400
+	for _u in _candidate_uids:
+		var _uid: String = str(_u)
+		if not (_uid in C.CORE_GOODS):
+			continue
+		var _bp: int = int(_bp_map.get(_uid, C.BP_ONE))
+		var _base: int = _get_structural_base_bp(_node_code, _uid)
+		var _diff: int = _bp - _base
+		if _diff > _best_up_dev:
+			_best_up_dev = _diff
+			_best_up_uid = _uid
+		elif -_diff > _best_down_dev:
+			_best_down_dev = -_diff
+			_best_down_uid = _uid
+	var _res: Dictionary = {}
+	if _best_up_uid != "":
+		_res[_best_up_uid] = EconomyShopMarketUtils.MARKET_UP
+	if _best_down_uid != "" and _res.size() < _max_goods:
+		_res[_best_down_uid] = EconomyShopMarketUtils.MARKET_DOWN
+	return _res
+
+
+# 6) M11 领地溢产真实买家优先接盘：仅在本地真实买方愿出高于保底价且账上有真钱时成交
+static func try_buy_fief_overflow(_location_code: String, _uid: String, _count: int, _fallback_unit_price: int) -> Dictionary:
+	if not has_active_state() or _count <= 0 or not (_uid in C.CORE_GOODS):
+		return {"sold": 0, "gross": 0}
+	var _node_code: String = resolve_node_code(_location_code)
+	if _node_code == "":
+		return {"sold": 0, "gross": 0}
+	var _state: Dictionary = WSData.economy_data[C.DATA_KEY]
+	var _unit_price: int = get_node_unit_price(_state, _node_code, _uid)
+	if _unit_price < _fallback_unit_price:
+		return {"sold": 0, "gross": 0}
+	var _buyers: Array = _get_local_buyers_for(_node_code, _uid)
+	var _sold_total: int = 0
+	var _gross_total: int = 0
+	var _left: int = _count
+	for _bid in _buyers:
+		if _left <= 0:
+			break
+		var _bid_s: String = str(_bid)
+		var _buyer: Dictionary = _state["actors"][_bid_s]
+		var _take: int = _compute_buyer_willing_qty(_state, _bid_s, _buyer, _node_code, _uid, _unit_price, _left)
+		if _take <= 0:
+			continue
+		var _cost: int = _take * _unit_price
+		if int(_buyer["cash"]) < _cost:
+			continue
+		_buyer["cash"] = int(_buyer["cash"]) - _cost
+		_state["player_net_cash_out"] = int(_state.get("player_net_cash_out", 0)) - _cost
+		_add_stock(_buyer, _uid, _take)
+		var _ps: Dictionary = _state["stats"]["player_net_sold"]
+		_ps[_uid] = int(_ps.get(_uid, 0)) + _take
+		_reduce_need_after_buy(_buyer, _state["nodes"][_node_code], _uid, _take)
+		_sold_total += _take
+		_gross_total += _cost
+		_left -= _take
+	return {"sold": _sold_total, "gross": _gross_total}
+
+
+# ------------------------------------------------------------------ 只读桥接与查询
+
 static func get_price_bridge_ratio(_location_code: String, _goods_uid: String) -> float:
 	if not has_active_state():
 		return 1.0
 	if not (_location_code in C.BRIDGE_CITY_LOCATIONS):
 		return 1.0
-	if not (_goods_uid in C.PILOT_GOODS):
+	if not (_goods_uid in C.CORE_GOODS):
 		return 1.0
 	var _state: Dictionary = WSData.economy_data[C.DATA_KEY]
 	var _nodes = _state.get("nodes")
 	if not (_nodes is Dictionary) or not _nodes.has(_location_code):
 		return 1.0
-	var _node: Dictionary = _nodes[_location_code]
-	var _price_bp_map = _node.get("price_bp")
+	var _price_bp_map = _nodes[_location_code].get("price_bp")
 	if not (_price_bp_map is Dictionary):
 		return 1.0
 	var _bp: int = int(_price_bp_map.get(_goods_uid, C.BP_ONE))
 	var _base_bp: int = _get_structural_base_bp(_location_code, _goods_uid)
 	if _base_bp <= 0:
 		return 1.0
-	# 用相对结构基准的偏离度作为平滑倍率，避免与原版特产折扣重复叠加
-	var _ratio: float = float(_bp) / float(_base_bp)
-	return clampf(_ratio, C.BRIDGE_RATIO_MIN, C.BRIDGE_RATIO_MAX)
+	return clampf(float(_bp) / float(_base_bp), C.BRIDGE_RATIO_MIN, C.BRIDGE_RATIO_MAX)
 
 
-# 供告示牌传闻区（EconomyBountyUtils.get_notice_lines）读取 0~1 条最相关的实时市场传闻
 static func get_top_rumor_for_location(_location_code: String) -> String:
 	if not has_active_state():
 		return ""
-	if not (_location_code in C.PILOT_LOCATIONS):
+	var _node_code: String = resolve_node_code(_location_code)
+	if _node_code == "":
 		return ""
 	var _state: Dictionary = WSData.economy_data[C.DATA_KEY]
 	var _ring = _state.get("rumor_ring")
 	if not (_ring is Array) or _ring.is_empty():
 		return ""
-	# 优先找直接提到本城/本村的最新一条
 	for _i in range(_ring.size() - 1, -1, -1):
 		var _r = _ring[_i]
-		if _r is Dictionary and str(_r.get("loc", "")) == _location_code:
+		if _r is Dictionary and str(_r.get("loc", "")) == _node_code:
 			var _txt: String = str(_r.get("text", ""))
 			if _txt != "":
 				return _txt
-	# 次选返回区域内最新一条
-	var _last = _ring[_ring.size() - 1]
-	if _last is Dictionary:
-		return str(_last.get("text", ""))
+	# 次选返回邻城最新一条
+	var _neighbors: Array = C.CITY_NEIGHBORS.get(_node_code, [])
+	for _j in range(_ring.size() - 1, -1, -1):
+		var _r2 = _ring[_j]
+		if _r2 is Dictionary and (str(_r2.get("loc", "")) in _neighbors):
+			return str(_r2.get("text", ""))
 	return ""
 
 
-# 查询某节点某商品当前后台批发单价（整数德里）
 static func get_node_unit_price(_state: Dictionary, _loc: String, _uid: String) -> int:
 	var _ref: int = int(C.REF_PRICE.get(_uid, 100))
 	var _bp: int = int(_state["nodes"][_loc]["price_bp"].get(_uid, C.BP_ONE))
 	return maxi(int(round(float(_ref) * float(_bp) / float(C.BP_ONE))), 1)
 
 
-# ------------------------------------------------------------------ 守恒校验器（Invariant Checks）
+# ------------------------------------------------------------------ 守恒校验器
 
-# 当前后台闭环内总现金 = 全部主体现金之和 + 在途托管现金
 static func get_total_cash(_state: Dictionary) -> int:
 	var _sum: int = int(_state.get("escrow_cash", 0))
 	var _actors: Dictionary = _state.get("actors", {})
@@ -1132,7 +1614,6 @@ static func get_total_cash(_state: Dictionary) -> int:
 	return _sum
 
 
-# 当前后台闭环内全量商品库存 = 主体库存 + 在途货物
 static func get_total_goods(_state: Dictionary) -> Dictionary:
 	var _sum: Dictionary = _make_zero_stock()
 	var _actors: Dictionary = _state.get("actors", {})
@@ -1140,7 +1621,7 @@ static func get_total_goods(_state: Dictionary) -> Dictionary:
 		var _a = _actors[_id]
 		if _a is Dictionary:
 			var _st: Dictionary = _a.get("stock", {})
-			for _uid: String in C.PILOT_GOODS:
+			for _uid: String in C.CORE_GOODS:
 				_sum[_uid] = int(_sum[_uid]) + int(_st.get(_uid, 0))
 	for _tr in _state.get("in_transit", []):
 		if _tr is Dictionary:
@@ -1150,7 +1631,6 @@ static func get_total_goods(_state: Dictionary) -> Dictionary:
 	return _sum
 
 
-# 严格校验资金守恒 + 货物守恒 + 非负约束。返回 {"ok": bool, "cash_diff": int, "goods_diff": Dictionary, "negatives": Array}
 static func verify_invariants(_state: Dictionary) -> Dictionary:
 	var _initial_cash: int = int(_state.get("invariant_initial_cash", 0))
 	var _player_net_out: int = int(_state.get("player_net_cash_out", 0))
@@ -1166,7 +1646,7 @@ static func verify_invariants(_state: Dictionary) -> Dictionary:
 
 	var _goods_diff: Dictionary = {}
 	var _goods_ok: bool = true
-	for _uid: String in C.PILOT_GOODS:
+	for _uid: String in C.CORE_GOODS:
 		var _expected: int = int(_init_goods.get(_uid, 0)) + int(_produced.get(_uid, 0)) \
 			- int(_consumed.get(_uid, 0)) + int(_player_sold.get(_uid, 0))
 		var _diff: int = int(_now_goods.get(_uid, 0)) - _expected
@@ -1182,7 +1662,7 @@ static func verify_invariants(_state: Dictionary) -> Dictionary:
 		if int(_a.get("cash", 0)) < 0:
 			_negatives.append("%s.cash" % _id)
 		var _st: Dictionary = _a.get("stock", {})
-		for _uid: String in C.PILOT_GOODS:
+		for _uid: String in C.CORE_GOODS:
 			if int(_st.get(_uid, 0)) < 0:
 				_negatives.append("%s.stock.%s" % [_id, _uid])
 
@@ -1194,7 +1674,73 @@ static func verify_invariants(_state: Dictionary) -> Dictionary:
 	}
 
 
+# ------------------------------------------------------------------ 玩家背包原子读写
+
+static func _count_bag_goods(_uid: String) -> int:
+	var _raw = WSData.player_data.get("goods", [])
+	if not (_raw is Array):
+		return 0
+	var _total: int = 0
+	for _entry in _raw:
+		if not (_entry is Dictionary):
+			continue
+		var _item = _entry.get("item")
+		if _item is Dictionary and str(_item.get("uid", "")) == _uid:
+			_total += maxi(int(_entry.get("count", 0)), 0)
+	return _total
+
+
+static func _add_goods_to_bag(_uid: String, _count: int) -> void:
+	if _uid == "" or _count <= 0:
+		return
+	var _raw = WSData.player_data.get("goods", [])
+	var _copy: Array = _raw.duplicate(true) if (_raw is Array) else []
+	_copy.append({"item": {"uid": _uid}, "count": _count})
+	WSData.save_my_goods(GoodsUtils.organize_goods(_copy))
+
+
+static func _remove_goods_from_bag(_uid: String, _need: int) -> bool:
+	if _need <= 0:
+		return true
+	if _count_bag_goods(_uid) < _need:
+		return false
+	var _raw = WSData.player_data.get("goods", [])
+	var _copy: Array = _raw.duplicate(true)
+	var _left: int = _need
+	for _i in range(_copy.size() - 1, -1, -1):
+		if _left <= 0:
+			break
+		var _entry = _copy[_i]
+		if not (_entry is Dictionary):
+			continue
+		var _item = _entry.get("item")
+		if not (_item is Dictionary) or str(_item.get("uid", "")) != _uid:
+			continue
+		var _have: int = maxi(int(_entry.get("count", 0)), 0)
+		var _take: int = mini(_have, _left)
+		_have -= _take
+		_left -= _take
+		if _have <= 0:
+			_copy.remove_at(_i)
+		else:
+			_entry["count"] = _have
+	if _left > 0:
+		return false
+	WSData.save_my_goods(GoodsUtils.organize_goods(_copy))
+	return true
+
+
 # ------------------------------------------------------------------ 内部工具函数
+
+static func _next_id(_state: Dictionary, _prefix: String) -> String:
+	var _seq: int = int(_state.get("next_seq", 1))
+	_state["next_seq"] = _seq + 1
+	return "%s_%d" % [_prefix, _seq]
+
+
+static func _day_safe(_state: Dictionary, _today: int) -> int:
+	return maxi(_today, int(_state.get("last_sim_day", 0)))
+
 
 static func _transfer_cash(_from: Dictionary, _to: Dictionary, _amount: int) -> bool:
 	if _amount <= 0:
@@ -1215,7 +1761,7 @@ static func _get_stock(_actor: Dictionary, _uid: String) -> int:
 static func _get_total_actor_stock(_actor: Dictionary) -> int:
 	var _sum: int = 0
 	var _st: Dictionary = _actor.get("stock", {})
-	for _uid: String in C.PILOT_GOODS:
+	for _uid: String in C.CORE_GOODS:
 		_sum += int(_st.get(_uid, 0))
 	return _sum
 
@@ -1285,49 +1831,41 @@ static func _record_node_traded(_node: Dictionary, _uid: String, _qty: int) -> v
 	_tr[_uid] = int(_tr.get(_uid, 0)) + _qty
 
 
-static func _get_local_buyers_for(_loc: String, _uid: String) -> Array[String]:
+static func _get_city_hh_for_loc(_loc: String) -> String:
+	if _loc == C.LOC_LIGHT_VILLAGE or _loc == C.LOC_WING_VILLAGE:
+		return C.ACTOR_KRISTALA_HH
+	return str(C.NODE_PRIMARY_ACTOR.get(_loc, C.ACTOR_KRISTALA_HH))
+
+
+static func _get_local_buyers_for(_loc: String, _uid: String) -> Array:
 	if _loc == C.LOC_KRISTALA:
 		if _uid == C.GOODS_LINEN or _uid == C.GOODS_WAX or _uid == C.GOODS_TIMBER:
 			return C.LOCAL_BUYERS_KRISTALA_CRAFT
 		return C.LOCAL_BUYERS_KRISTALA_FOOD
-	if _loc == C.LOC_DELA:
-		return C.LOCAL_BUYERS_DELA
 	if _loc == C.LOC_LIGHT_VILLAGE:
 		return C.LOCAL_BUYERS_LIGHT
 	if _loc == C.LOC_WING_VILLAGE:
 		return C.LOCAL_BUYERS_WING
-	return []
+	return C.LOCAL_BUYERS_SINGLE.get(_loc, [])
 
 
 static func _has_willing_buyer_at(_state: Dictionary, _loc: String, _uid: String) -> bool:
 	var _actors: Dictionary = _state["actors"]
 	var _price: int = get_node_unit_price(_state, _loc, _uid)
-	for _buyer_id: String in _get_local_buyers_for(_loc, _uid):
-		if _compute_buyer_willing_qty(_state, _buyer_id, _actors[_buyer_id], _loc, _uid, _price, 1) > 0:
+	for _buyer_id in _get_local_buyers_for(_loc, _uid):
+		var _bid: String = str(_buyer_id)
+		if _compute_buyer_willing_qty(_state, _bid, _actors[_bid], _loc, _uid, _price, 1) > 0:
 			return true
 	return false
-
-
-static func _get_location_available_supply(_state: Dictionary, _loc: String, _uid: String) -> int:
-	var _sum: int = 0
-	var _actors: Dictionary = _state["actors"]
-	for _id: String in _actors.keys():
-		var _a: Dictionary = _actors[_id]
-		if str(_a.get("loc", "")) == _loc:
-			_sum += _get_stock(_a, _uid)
-	return _sum
 
 
 static func _get_location_consumer_cash(_state: Dictionary, _loc: String) -> int:
 	var _actors: Dictionary = _state["actors"]
 	if _loc == C.LOC_KRISTALA:
 		return int(_actors[C.ACTOR_KRISTALA_HH]["cash"]) + int(_actors[C.ACTOR_KRISTALA_DEPOT]["cash"]) / 2
-	if _loc == C.LOC_DELA:
-		return int(_actors[C.ACTOR_DELA_HH]["cash"])
-	if _loc == C.LOC_LIGHT_VILLAGE:
-		return int(_actors[C.ACTOR_LIGHT_VILLAGE]["cash"])
-	if _loc == C.LOC_WING_VILLAGE:
-		return int(_actors[C.ACTOR_WING_VILLAGE]["cash"])
+	var _pid: String = str(C.NODE_PRIMARY_ACTOR.get(_loc, ""))
+	if _pid != "" and _actors.has(_pid):
+		return int(_actors[_pid]["cash"])
 	return 1000
 
 
@@ -1341,7 +1879,7 @@ static func _has_in_transit(_state: Dictionary, _carrier_id: String) -> bool:
 static func _pick_largest_stock_uid(_actor: Dictionary) -> String:
 	var _best_uid: String = ""
 	var _best_qty: int = 0
-	for _uid: String in C.PILOT_GOODS:
+	for _uid: String in C.CORE_GOODS:
 		var _q: int = _get_stock(_actor, _uid)
 		if _q > _best_qty:
 			_best_qty = _q
@@ -1349,36 +1887,39 @@ static func _pick_largest_stock_uid(_actor: Dictionary) -> String:
 	return _best_uid
 
 
-static func _pick_best_sell_destination(_state: Dictionary, _from_loc: String, _uid: String) -> String:
+static func _pick_best_sell_destination(_state: Dictionary, _carrier_id: String, _from_loc: String, _uid: String) -> String:
+	var _served: Array = C.CARRIER_SERVED_NODES.get(_carrier_id, C.ALL_NODES)
 	var _best_loc: String = ""
 	var _best_net: int = -999999
-	for _loc: String in C.PILOT_LOCATIONS:
-		if _loc == _from_loc:
+	for _loc in _served:
+		var _ls: String = str(_loc)
+		if _ls == _from_loc:
 			continue
-		if not _has_willing_buyer_at(_state, _loc, _uid):
+		if not _has_willing_buyer_at(_state, _ls, _uid):
 			continue
-		var _days: int = _get_route_days(_from_loc, _loc)
-		var _net: int = get_node_unit_price(_state, _loc, _uid) - _get_porter_unit_fee(_days)
+		var _days: int = _get_route_days(_from_loc, _ls)
+		var _net: int = get_node_unit_price(_state, _ls, _uid) - _get_porter_unit_fee(_days)
 		if _net > _best_net:
 			_best_net = _net
-			_best_loc = _loc
+			_best_loc = _ls
 	return _best_loc
 
 
 static func _get_route_days(_from_loc: String, _to_loc: String) -> int:
 	var _row = C.ROUTE_DAYS.get(_from_loc)
 	if _row is Dictionary:
-		return int(_row.get(_to_loc, 2))
-	return 2
+		return int(_row.get(_to_loc, 3))
+	return 3
 
 
 static func _get_porter_unit_fee(_days: int) -> int:
 	return C.PORTER_WAGE_PER_UNIT_SHORT if _days <= 2 else C.PORTER_WAGE_PER_UNIT_LONG
 
 
-static func _has_offer_kind(_state: Dictionary, _kind: String) -> bool:
+static func _has_offer_kind_at(_state: Dictionary, _kind: String, _loc: String) -> bool:
 	for _o in _state.get("offers", []):
-		if _o is Dictionary and str(_o.get("kind", "")) == _kind:
+		if _o is Dictionary and not bool(_o.get("done", false)) \
+				and str(_o.get("kind", "")) == _kind and str(_o.get("loc", "")) == _loc:
 			return true
 	return false
 
@@ -1387,7 +1928,13 @@ static func _append_offer(_state: Dictionary, _offer: Dictionary) -> void:
 	var _offers: Array = _state["offers"]
 	_offers.append(_offer)
 	while _offers.size() > C.MAX_ACTIVE_OFFERS:
-		_offers.pop_front()
+		var _evict_idx: int = 0
+		for _i in range(_offers.size() - 1):
+			var _k: String = str((_offers[_i] as Dictionary).get("kind", ""))
+			if _k != "kristala_canopy_split" and not _k.begins_with("redirect_"):
+				_evict_idx = _i
+				break
+		_offers.remove_at(_evict_idx)
 
 
 static func _push_rumor(_state: Dictionary, _day: int, _tag: String, _loc: String, _text: String) -> void:
@@ -1411,7 +1958,7 @@ static func _find_strongest_price_signal(_state: Dictionary, _loc: String) -> Di
 	var _best_uid: String = ""
 	var _best_bp: int = C.BP_ONE
 	var _best_dev: int = 0
-	for _uid: String in C.PILOT_GOODS:
+	for _uid: String in C.CORE_GOODS:
 		var _bp: int = int(_node["price_bp"].get(_uid, C.BP_ONE))
 		var _dev: int = absi(_bp - C.BP_ONE)
 		if _dev > _best_dev:
@@ -1424,11 +1971,7 @@ static func _find_strongest_price_signal(_state: Dictionary, _loc: String) -> Di
 
 
 static func _get_carrier_name(_carrier_id: String) -> String:
-	if _carrier_id == C.ACTOR_BLUE_BANNER:
-		return "蓝旗商号"
-	if _carrier_id == C.ACTOR_DELA_CARRIER:
-		return "德拉商队"
-	return _carrier_id
+	return str(C.CARRIER_NAME.get(_carrier_id, _carrier_id))
 
 
 static func _get_loc_name(_loc: String) -> String:

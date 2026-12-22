@@ -201,6 +201,7 @@ func turn_off_light():
 
 
 func trade(_team_json: Dictionary) -> Dictionary:
+    EconomyMarketBgUtils.on_world_convoy_arrival(get_location_code(), _team_json)
     return economic_system_node.trade(_team_json)
 
 

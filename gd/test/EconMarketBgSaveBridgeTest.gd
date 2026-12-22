@@ -107,28 +107,30 @@ func _test_bounty_rumor_bridge() -> void:
 	WSData.system_counter = _cur_day
 	_check("跨周期后告示牌传闻仍正常轮换（不破坏既有悬赏测试）", _next_lines != _lines)
 
-	# 非试点城市传闻保持原样不受干扰
-	var _non_pilot_rumor: String = EconomyMarketBgUtils.get_top_rumor_for_location("MWCity0001")
-	_check("非试点城（阿尔塔利斯）不注入试点传闻", _non_pilot_rumor == "")
+	# 全部 8 座城市均覆盖实时区域传闻（含西部阿尔塔利斯与沙漠伊多拉）
+	var _all_city_nodes_ok: bool = EconomyMarketBgUtils.resolve_node_code("MWCity0001") == "MWCity0001" \
+		and EconomyMarketBgUtils.resolve_node_code("MWCity0008") == "MWCity0008" \
+		and EconomyMarketBgUtils.resolve_node_code("MWVillage0039") == "MWCity0007"
+	_check("全大陆 8 城与 39 村全部归属到真实区域市场节点", _all_city_nodes_ok)
 
 
 func _test_price_bridge_and_isolation() -> void:
-	# 人为推高一次试点压力，验证 EconomyPriceUtils 实时反映且严守底价和开关
+	# 人为推高一次克里斯塔拉亚麻布压力，验证 EconomyPriceUtils 实时反映且严守底价和开关
 	var _state: Dictionary = EconomyMarketBgUtils.get_state()
 	var _orig_bp: int = int(_state["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN])
-	_state["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 12720 # 约 1.20x 结构基准 (10600)
+	_state["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 12840 # 约 1.20x 结构基准 (10700)
 
 	var _base: float = EconomyPriceUtils.get_location_base_ratio(C.LOC_KRISTALA, C.GOODS_LINEN)
 	var _bg_ratio: float = EconomyMarketBgUtils.get_price_bridge_ratio(C.LOC_KRISTALA, C.GOODS_LINEN)
 	var _final_ratio: float = EconomyPriceUtils.get_location_price_ratio(C.LOC_KRISTALA, C.GOODS_LINEN)
-	_check("试点城核心商品通过 EconomyPriceUtils 单一出口生效",
+	_check("全大陆大城核心商品通过 EconomyPriceUtils 单一出口生效",
 		_bg_ratio > 1.05 and is_equal_approx(_final_ratio, maxf(_base * _bg_ratio, GoodsConfig.COMMODITY_MIN_DISCOUNT)),
 		"base=%.4f bg=%.4f final=%.4f" % [_base, _bg_ratio, _final_ratio])
 
-	# 非试点城与非核心商品严格保持 1.0
-	_check("非试点城（MWCity0001）价格桥接倍率严格等于 1.0",
-		is_equal_approx(EconomyMarketBgUtils.get_price_bridge_ratio("MWCity0001", C.GOODS_LINEN), 1.0))
-	_check("试点城非核心商品（铁矿石 commodity_0001）价格桥接倍率严格等于 1.0",
+	# 非核心商品（铁矿石 commodity_0001）与不存在地点严格保持 1.0
+	_check("不存在据点价格桥接倍率严格等于 1.0",
+		is_equal_approx(EconomyMarketBgUtils.get_price_bridge_ratio("MWCity9999", C.GOODS_LINEN), 1.0))
+	_check("非核心商品（铁矿石 commodity_0001）价格桥接倍率严格等于 1.0",
 		is_equal_approx(EconomyMarketBgUtils.get_price_bridge_ratio(C.LOC_KRISTALA, "commodity_0001"), 1.0))
 
 	# 关闭开关后立刻回退原版基准
@@ -144,7 +146,7 @@ func _test_price_bridge_and_isolation() -> void:
 func _test_save_roundtrip_and_size() -> void:
 	var _before_state: Dictionary = EconomyMarketBgUtils.get_state().duplicate(true)
 	var _json_bytes: int = JSON.stringify(_before_state).to_utf8_buffer().size()
-	_check("试点存档增量体积 < 8KB（手机端轻量）", _json_bytes < 8192, "bytes=%d" % _json_bytes)
+	_check("全大陆存档增量体积 < 25KB（手机端轻量）", _json_bytes < 25600, "bytes=%d" % _json_bytes)
 	print("    [diag save] market_bg_json_bytes=%d" % _json_bytes)
 
 	var _payload: Dictionary = {
@@ -166,9 +168,9 @@ func _test_save_roundtrip_and_size() -> void:
 		and EconomyMarketBgUtils.get_total_cash(_after_state) == EconomyMarketBgUtils.get_total_cash(_before_state) \
 		and bool(_inv_after["ok"]))
 
-	# 验证未污染 M1 ledger version 与 M4 trade2_version
+	# 验证独立 schema_version=2 且未污染 M1 ledger version 与 M4 trade2_version
 	var _t2: Dictionary = WSData.economy_data.get("trade2", {})
-	_check("独立 schema_version=1，绝不污染 M1 version 或 M4 trade2_version",
-		int(_after_state.get("schema_version", 0)) == 1 \
+	_check("独立 schema_version=2，绝不污染 M1 version 或 M4 trade2_version",
+		int(_after_state.get("schema_version", 0)) == C.SCHEMA_VERSION \
 		and int(WSData.economy_data.get("version", 0)) == EconomyConfig.LEDGER_VERSION \
 		and int(_t2.get("trade2_version", 0)) == 3)
