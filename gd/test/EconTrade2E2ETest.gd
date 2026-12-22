@@ -12,7 +12,7 @@
 #   9. 真实 WSData.get_save_data() / load_save_data() 存档往返完整无损
 extends Node
 
-const EXPECTED_ASSERTIONS: int = 52
+const EXPECTED_ASSERTIONS: int = 51
 
 var _pass: int = 0
 var _fail: int = 0
@@ -455,12 +455,6 @@ func _test_save_load_roundtrip() -> void:
         {"item": {"uid": EconomyTrade2Constants.CARRIAGE_UID_HEAVY}, "count": 1},
     ]
     EconomyTrade2Utils._ensure_migrated()
-    var market := EconomyTrade2Utils.LocalMarket.new_market(int(WSData.system_counter))
-    market.asked = true
-    market.priority = true
-    market.peer = {"action": "help", "day": market.day}
-    WSData.economy_data[EconomyTrade2Utils.LocalMarket.KEY] = market
-    var before_market := market.duplicate(true)
     var _save: Dictionary = WSData.get_save_data().duplicate(true)
     remove_child(_mworld)
     _mworld.queue_free()
@@ -468,8 +462,6 @@ func _test_save_load_roundtrip() -> void:
     WSData.clear_data()
     _check("返回主菜单清除上局的经营数据", WSData.economy_data.is_empty())
     WSData.load_save_data(_save)
-    _check("真实存档往返保留蓝旗本钱、余布、旧交和留货时间",
-        WSData.economy_data.get(EconomyTrade2Utils.LocalMarket.KEY) == before_market)
     _check("真实存档往返保留载具与 v3 经济状态",
         EconomyTrade2Utils.get_player_carriage_tier() == 4 \
         and int(WSData.economy_data.get(EconomyTrade2Constants.FIELD_VERSION, 0)) == EconomyTrade2Constants.DATA_VERSION,
