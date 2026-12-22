@@ -19,6 +19,9 @@ class_name EconomyBountyBoardInterface extends Control
 
 # 告示区：挂在 CardsRoot 下面，代码里建，不用改 tscn
 var notice_root_node: VBoxContainer = null
+const LocalMarket = preload("res://gd/util/EconomyLocalMarket.gd")
+var _market_open := false
+var _market_message := ""
 
 # 空榜时那块木牌，和原版公告牌（GameAnnouncement）用的是同一张图
 const SIGNBOARD_TEXTURE: Texture2D = preload("res://resource/illustration/wooden_signboard.png")
@@ -70,6 +73,10 @@ func _ready() -> void :
 
 func init(_location_code: String) -> void :
     location_code = _location_code
+    if location_code == LocalMarket.CITY:
+        LocalMarket.on_day_pass()
+    _market_open = false
+    _market_message = ""
     # 每次打开都从悬赏页开始（订单页只给城市开）
     current_tab = TAB_BOUNTY
     _pending_abandon_id = ""
@@ -158,7 +165,19 @@ func _refresh_notices() -> void:
     for _child in notice_root_node.get_children():
         notice_root_node.remove_child(_child)
         _child.queue_free()
+    # 城内有蓝旗时借用一行传闻。详情只替换传闻区，不加新页签或弹窗。
+    var quote := LocalMarket.preview(location_code)
+    if _market_open and not quote.is_empty():
+        _show_blue_counter(quote)
+        return
     var _lines: Array = EconomyBountyUtils.get_notice_lines(location_code)
+    if not quote.is_empty():
+        var button := EconomyUiKit.make_button("蓝旗柜台  ·  " + str(quote.line), Vector2(0, 42))
+        button.name = "BlueCounter"
+        button.pressed.connect(_open_blue_counter)
+        notice_root_node.add_child(button)
+        if not _lines.is_empty():
+            _lines.pop_back()
     if _lines.is_empty():
         return
     var _title: Label = _build_row(EconomyBountyTextConstants.NOTICE_TITLE)
@@ -168,6 +187,53 @@ func _refresh_notices() -> void:
         var _label: Label = _build_row(_line)
         _label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         notice_root_node.add_child(_label)
+
+
+func _open_blue_counter() -> void:
+    LocalMarket.ask(location_code)
+    _market_open = true
+    _market_message = ""
+    _refresh_notices()
+
+
+func _show_blue_counter(quote: Dictionary) -> void:
+    var title := "蓝旗柜台  ·  " + str(quote.line)
+    if not _market_message.is_empty():
+        title = _market_message + "  ·  " + str(quote.line)
+    var line := _build_row(title)
+    line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    notice_root_node.add_child(line)
+    if not str(quote.hint).is_empty():
+        var detail := _build_row(quote.hint)
+        detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        notice_root_node.add_child(detail)
+    var bar := HBoxContainer.new()
+    bar.name = "BlueOptions"
+    bar.alignment = BoxContainer.ALIGNMENT_CENTER
+    bar.add_theme_constant_override("separation", 12)
+    notice_root_node.add_child(bar)
+    for action in quote.choices:
+        var button := EconomyUiKit.make_button(str(quote.choices[action]), Vector2(176, 44))
+        button.name = str(action)
+        button.pressed.connect(_sell_at_counter.bind(quote, action))
+        bar.add_child(button)
+    var back := EconomyUiKit.make_button("返回", Vector2(108, 44))
+    back.pressed.connect(_close_blue_counter)
+    bar.add_child(back)
+
+
+func _sell_at_counter(quote: Dictionary, action: String) -> void:
+    if not _market_open or not is_visible_in_tree() or current_tab != TAB_BOUNTY:
+        return
+    var result := LocalMarket.trade(location_code, quote, action)
+    _market_message = str(result.message)
+    _refresh_notices()
+
+
+func _close_blue_counter() -> void:
+    _market_open = false
+    _market_message = ""
+    _refresh_notices()
 
 
 # 空榜时板面不空白：原版木牌（resource/illustration/wooden_signboard.png，和 GameAnnouncement 同一张）

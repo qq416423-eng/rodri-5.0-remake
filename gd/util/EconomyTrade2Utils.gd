@@ -10,6 +10,8 @@
 class_name EconomyTrade2Utils
 extends RefCounted
 
+const LocalMarket = preload("res://gd/util/EconomyLocalMarket.gd")
+
 static var _rng: RandomNumberGenerator = null
 static var _extra_events: Dictionary = {}
 
@@ -708,6 +710,9 @@ static func trigger_road_event(_event_id: String = "", _near_city_code: String =
         "expire_day": _today + EconomyEventUtils.DEFAULT_EXPIRE_DAYS,
         "choices": (_tpl.get("choices", []) as Array).duplicate(true),
     }
+    if _id == "stranded_merchant" and LocalMarket.can_meet_peer():
+        _ev["blue_flag"] = true
+        _ev["title"] = "蓝旗行商阿岚的车轴断了"
     var _queued: Dictionary = EconomyEventUtils.enqueue_event(_ev, false)
     _state["last_event_day"] = _today
     _state["trip_event_fired"] = true
@@ -999,6 +1004,14 @@ static func _resolve_road_event_internal(_pending: Dictionary, _choice_index: in
         _:
             _summary = "路遇已处理完毕。"
 
+    if _id == "stranded_merchant" and _pending.get("blue_flag", false):
+        var decision := "salt" if _choice_index == 1 else ("loan" if _money_delta == -60 else "help")
+        LocalMarket.remember(_city, decision)
+        _summary += "\n阿岚的柜台在克里斯塔拉，认准布告栏的蓝旗。"
+    elif _id == "echo_merchant_repay":
+        var news := LocalMarket.settle_loan(_choice_index != 0)
+        if not news.is_empty():
+            _summary += "\n" + news
     _state["flags"] = _flags
     if _money_delta != 0:
         WSData.update_money(_money_delta, true)
@@ -1231,6 +1244,8 @@ static func _grant_real_road_intel(_origin_city: String, _fee: int = 0) -> Dicti
 # 每日世界钩子（MWorldScene 每日链末尾调用，不新建 Timer）
 static func on_day_pass() -> bool:
     _ensure_migrated()
+    # 离屏买卖先办。开着路遇卡、没带货或人在城里都不拦日结。
+    LocalMarket.on_day_pass()
     var _today: int = int(WSData.get_system_counter())
     _decay_city_relations(_today)
     EconomyEventUtils.expire_stale_events(_today)
