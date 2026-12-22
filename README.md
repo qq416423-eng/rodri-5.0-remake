@@ -1,5 +1,9 @@
 # RODRI 5.0 重置版 · 经营支柱版
 
+**当前分支 · 主线工程**　｜　[全部版本与文档](docs/README.md)　｜　[安卓安装包](docs/README.md#下载与源码)　｜　[下载 M11 脚本与场景](https://github.com/qq416423-eng/rodri-5.0-remake/raw/refs/heads/download-m11/Rodri-M11-gd-tscn.zip)
+
+[查看 M11 修复源码](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes)　·　[经营方案 v3.1（未实装）](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营支柱-v3)　·　导航更新于 2026-12-23 01:13 北京时间
+
 《罗德里》5.0 重置版（Godot 4.3）加上「经营支柱」玩法的工程。接手先读 `docs/交给下一个AI-先读这里.md`。
 
 ## 来源
