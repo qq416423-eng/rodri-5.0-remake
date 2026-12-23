@@ -1,6 +1,6 @@
 # 罗德里仓库导航
 
-2026-12-23 01:13 北京时间 更新 · [返回当前分支首页](../README.md)
+2026-12-23 12:05 北京时间 更新 · [返回当前分支首页](../README.md)
 
 ## 下载与源码
 
@@ -18,7 +18,8 @@
 | 阅读目的 | 文档 |
 |---|---|
 | 核对已有机制 | [第十八轮与 6.1 现状](./经营支柱-当前版本设计-2026-12-17.md) · [6.1 内测说明](./说明-6.1内测重置版.md) |
-| 讨论下一步，尚未实装 | [v3 总纲](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营支柱-v3) → [两匹布的故事](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营支柱-v3/01-阿岚和最后两匹布-2026-12-23-0023-UTC8.md) → [收支试算](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营支柱-v3/02-市场运转与收支试算-2026-12-23-0023-UTC8.md) → [v3.1 后台生计与玩家利益取舍](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营支柱-v3/03-后台生计与玩家利益取舍-2026-12-23-0048-UTC8.md) |
+| 当前设计，尚未实装 | [v3.2 总纲](https://github.com/qq416423-eng/rodri-5.0-remake/blob/codex/m11-mobile-save-fixes/docs/经营支柱-v3/README.md) · [04 两个集日与接手验收](https://github.com/qq416423-eng/rodri-5.0-remake/blob/codex/m11-mobile-save-fixes/docs/经营支柱-v3/04-两个集日与接手验收-2026-12-23-1205-UTC8.md)。先对照同一笔买卖，再决定改哪些代码 |
+| 对照试验 | [市场试验快照 93fb0e5](https://github.com/qq416423-eng/rodri-5.0-remake/tree/93fb0e5746396f63208236a0ea695be850249ac1)，用于核查已有实现和差异 |
 | 追溯早期思路 | [同行系统](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营思路-01-同行系统-2026-12-19-2257-UTC8.md) · [v2 草案与 132 款游戏参考](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营支柱-v2) |
 
 ## 开发交接与历史分支
@@ -27,4 +28,4 @@
 - [M11 战斗与压测](https://github.com/qq416423-eng/rodri-5.0-remake/blob/codex/m11-mobile-save-fixes/AI_HANDOFF.md) · [移动端](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/M11-mobile.md) · [热修](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/M11-hotfix.md) · [平衡](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/M11-balance.md)
 - 其他版本与专项资料　[6.1](https://github.com/qq416423-eng/rodri-5.0-remake/tree/rodri-6.1) · [主线存档修复](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/main-save-fixes) · [骑兵节点](https://github.com/qq416423-eng/rodri-5.0-remake/tree/downloads/cavalry-nodes-1)
 - 经营开发记录　[交易](https://github.com/qq416423-eng/rodri-5.0-remake/tree/feat/econ-m4-trade2) · [经济修复](https://github.com/qq416423-eng/rodri-5.0-remake/tree/fix/m11-economy) · [后续修复](https://github.com/qq416423-eng/rodri-5.0-remake/tree/fix/m11-followup) · [平衡调整](https://github.com/qq416423-eng/rodri-5.0-remake/tree/balance/m11-economy)
-- [市场后台试点](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-market-background) 已撤回。继续讨论请从上方 v3.1 进入。
+- [市场后台试点](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-market-background) 已撤回。继续讨论请从上方 v3.2 进入。
