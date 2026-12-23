@@ -1,6 +1,6 @@
 # 罗德里仓库导航
 
-2026-12-23 22:43 北京时间（UTC+8）更新 · [返回当前分支首页](../README.md)
+2026-12-24 00:08 北京时间（UTC+8）更新 · [返回当前分支首页](../README.md)
 
 ## 下载与源码
 
@@ -18,7 +18,8 @@
 | 阅读目的 | 文档 |
 |---|---|
 | 核对已有机制 | [第十八轮与 6.1 现状](./经营支柱-当前版本设计-2026-12-17.md) · [6.1 内测说明](./说明-6.1内测重置版.md) |
-| 当前设计，尚未实装 | [v3.2 总纲](https://github.com/qq416423-eng/rodri-5.0-remake/blob/codex/m11-mobile-save-fixes/docs/经营支柱-v3/README.md) · [04 当面交易与接手验收](https://github.com/qq416423-eng/rodri-5.0-remake/blob/codex/m11-mobile-save-fixes/docs/经营支柱-v3/04-两个集日与接手验收-2026-12-23-1205-UTC8.md)。先对照同一笔买卖，再决定改哪些代码 |
+| 接手已经在做的市场 | [06 按现有进度改造](./经营支柱-v3/06-AI接手与现有市场改造-2026-12-24-0008-UTC8.md) · [07 八段剧情与判定](./经营支柱-v3/07-水晶之河剧情与后台判定-2026-12-24-0008-UTC8.md)。先查市场分支，复现光村的两种结果 |
+| 新增玩法设计，待验证 | [v3.2 总纲](https://github.com/qq416423-eng/rodri-5.0-remake/blob/codex/m11-mobile-save-fixes/docs/经营支柱-v3/README.md) · [04 当面交易与接手验收](https://github.com/qq416423-eng/rodri-5.0-remake/blob/codex/m11-mobile-save-fixes/docs/经营支柱-v3/04-两个集日与接手验收-2026-12-23-1205-UTC8.md)。先对照同一笔买卖，再决定改哪些代码 |
 | 地方特色与长期项目 | [05 水晶之河与七项工程](./经营支柱-v3/05-水晶之河与七项工程-2026-12-23-2243-UTC8.md) · [v1.1 原始草案](./《经营支柱》设计文档（草案%20v1.1）.txt)。当面买卖通过后先试一次牵线，其余内容按条件选取 |
 | 对照试验 | [市场试验快照 93fb0e5](https://github.com/qq416423-eng/rodri-5.0-remake/tree/93fb0e5746396f63208236a0ea695be850249ac1)，用于核查已有实现和差异 |
 | 追溯早期思路 | [同行系统](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营思路-01-同行系统-2026-12-19-2257-UTC8.md) · [v2 草案与 132 款游戏参考](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营支柱-v2) |

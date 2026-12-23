@@ -2,7 +2,7 @@
 
 **当前分支 · M11 手机修复工程**　｜　[全部版本与文档](docs/README.md)　｜　[安卓安装包](docs/README.md#下载与源码)　｜　[下载 M11 脚本与场景](https://github.com/qq416423-eng/rodri-5.0-remake/raw/refs/heads/download-m11/Rodri-M11-gd-tscn.zip)
 
-[查看 M11 修复源码](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes)　·　[经营方案 v3.2](https://github.com/qq416423-eng/rodri-5.0-remake/blob/codex/m11-mobile-save-fixes/docs/经营支柱-v3/README.md)　·　[交给 AI 的第一轮验收](https://github.com/qq416423-eng/rodri-5.0-remake/blob/codex/m11-mobile-save-fixes/docs/经营支柱-v3/04-两个集日与接手验收-2026-12-23-1205-UTC8.md)　·　导航更新于 2026-12-23 12:05 北京时间
+[查看 M11 修复源码](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes)　·　[经营方案 v3.2](https://github.com/qq416423-eng/rodri-5.0-remake/blob/codex/m11-mobile-save-fixes/docs/经营支柱-v3/README.md)　·　[AI 接手已有市场](docs/经营支柱-v3/06-AI接手与现有市场改造-2026-12-24-0008-UTC8.md)　·　[八段经营剧情](docs/经营支柱-v3/07-水晶之河剧情与后台判定-2026-12-24-0008-UTC8.md)　·　[当面买卖验收](https://github.com/qq416423-eng/rodri-5.0-remake/blob/codex/m11-mobile-save-fixes/docs/经营支柱-v3/04-两个集日与接手验收-2026-12-23-1205-UTC8.md)　·　导航更新于 2026-12-24 00:08 北京时间（UTC+8）
 
 《罗德里》5.0 重置版（Godot 4.3）加上「经营支柱」玩法的工程。战斗与手机压测先读 [AI 交接文档](AI_HANDOFF.md)。经营系统从 [原交接入口](docs/交给下一个AI-先读这里.md) 开始。
 
