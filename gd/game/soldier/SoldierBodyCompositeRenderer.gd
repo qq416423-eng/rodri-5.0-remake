@@ -32,6 +32,7 @@ class Entry:
     var main_weapon: Sprite2D
     var comp: Sprite2D
     var material: ShaderMaterial
+    var probe: RefCounted
     var layers: Array[Sprite2D] = []
     var textures: Array[Texture2D] = []
     var grids: Array[Vector2i] = []
@@ -167,9 +168,11 @@ var _scan_counter: = 0
 var _refresh_phase: = 0
 
 var _needs_prune := false
+var _probe_enabled := false
 
 func setup(_battle_scene)-> void:
     _battle = _battle_scene
+    _probe_enabled = ProjectSettings.get_setting("rodri/rust_layers", true) and ClassDB.class_exists(&"RodriLayerProbe") and ClassDB.can_instantiate(&"RodriLayerProbe")
     _crop_per_frame = OS.get_environment("LIGHT_OFF") != "1"
     if not _enabled:
         return
@@ -359,6 +362,14 @@ func _register_soldier(_soldier: Node2D)-> void:
     _entry.layers.append(_shadow)
     _entry.layers.append(_vice_weapon)
     _entry.layers.append(_main_weapon)
+    # 每个条目的合成层只在登记时绑定一次。帧号、偏移量和显隐仍由原逻辑同步。
+    if _probe_enabled:
+        _entry.probe = ClassDB.instantiate(&"RodriLayerProbe")
+        if _entry.probe != null:
+            for i in 8:
+                if is_instance_valid(_entry.layers[i]):
+                    _entry.probe.watch(i, _entry.layers[i])
+                    _entry.layers[i].texture_changed.connect(_entry.probe.invalidate.bind(i))
     _comp.tree_exited.connect(_on_composite_exited)
     _entry_ids[_entry.id] = _entry
     _entry_list.append(_entry)
@@ -612,28 +623,32 @@ func _refresh_entry(_entry: Entry)-> void:
     var grids := _entry.grids
     var colors := _entry.colors
     var frames := _entry.frames
-    for i in 8:
-        var layer: Sprite2D = layers[i]
-        if not is_instance_valid(layer):
-            if textures[i] != null:
-                textures[i] = null
-                material.set_shader_parameter(TEX[i], _get_empty_texture())
+    var changed: int = _entry.probe.changed() if _entry.probe != null else 255
+    if changed:
+        for i in 8:
+            if not (changed & (1 << i)):
+                continue
+            var layer: Sprite2D = layers[i]
+            if not is_instance_valid(layer):
+                if textures[i] != null:
+                    textures[i] = null
+                    material.set_shader_parameter(TEX[i], _get_empty_texture())
+                    _entry.layout_dirty = true
+                continue
+            var texture := layer.texture
+            var grid := Vector2i(layer.hframes, layer.vframes)
+            if textures[i] != texture or grids[i] != grid:
+                textures[i] = texture
+                if grids[i] != grid:
+                    grids[i] = grid
+                    if i == 0 or i >= 5:
+                        frames[0 if i == 0 else i - 4] = -1
+                material.set_shader_parameter(TEX[i], _safe_texture(texture))
                 _entry.layout_dirty = true
-            continue
-        var texture := layer.texture
-        var grid := Vector2i(layer.hframes, layer.vframes)
-        if textures[i] != texture or grids[i] != grid:
-            textures[i] = texture
-            if grids[i] != grid:
-                grids[i] = grid
-                if i == 0 or i >= 5:
-                    frames[0 if i == 0 else i - 4] = -1
-            material.set_shader_parameter(TEX[i], _safe_texture(texture))
-            _entry.layout_dirty = true
-        var tint := layer.modulate * layer.self_modulate
-        if colors[i] != tint:
-            colors[i] = tint
-            material.set_shader_parameter(TINT[i], tint)
+            var tint := layer.modulate * layer.self_modulate
+            if colors[i] != tint:
+                colors[i] = tint
+                material.set_shader_parameter(TINT[i], tint)
 
     var recrop := _entry.layout_dirty or _entry.crop_enabled != _crop_enabled
     if recrop:
