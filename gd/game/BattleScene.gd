@@ -1034,7 +1034,6 @@ and WSData.get_player_terrain_type() == MWorldConstants.TERRAIN_TYPE_ENUM.DESERT
         control_soldier_node_list.append(_bs_soldier_player_instance)
         living_player_soldier_node_list.append(_bs_soldier_player_instance)
         _ally_grid.refresh_frame = -1
-        _ally_grid.roster_size = -1
         _handle_group_soldier_node_dic(_bs_soldier_player_instance)
 
     player_center_point = Vector2(
@@ -1089,7 +1088,6 @@ and WSData.get_player_terrain_type() == MWorldConstants.TERRAIN_TYPE_ENUM.DESERT
 
             living_teammate_soldier_node_list.append(_bs_soldier_teammate_instance)
             _ally_grid.refresh_frame = -1
-            _ally_grid.roster_size = -1
             if SoldierUtils.is_hero_or_leader2(_bs_soldier_teammate_instance):
                 teammate_hero_total += 1
 
@@ -1139,7 +1137,6 @@ and WSData.get_player_terrain_type() == MWorldConstants.TERRAIN_TYPE_ENUM.DESERT
 
         living_enemy_soldier_node_list.append(_bs_soldier_enemy_instance)
         _enemy_grid.refresh_frame = -1
-        _enemy_grid.roster_size = -1
         if SoldierUtils.is_hero_or_leader2(_bs_soldier_enemy_instance):
             enemy_hero_total += 1
 
@@ -1626,8 +1623,6 @@ class MeleeGrid:
     var bounds := Rect2()
     var center := Vector2.ZERO
     var refresh_frame := -1
-    var charge_roster: RefCounted
-    var roster_size := -1
 
     func add_army(army: Array) -> void:
         for soldier: BSSoldier in army:
@@ -1643,31 +1638,6 @@ class MeleeGrid:
 
 var _enemy_grid := MeleeGrid.new()
 var _ally_grid := MeleeGrid.new()
-
-# 两边只缓存名单及原顺序。位置、存活和围攻人数在每次查询中实时读取。
-const STRESS_COMPARE := preload("res://gd/game/StressTestButtons.gd")
-var _native_charge: bool = not STRESS_COMPARE.use_baseline and ProjectSettings.get_setting("rodri/rust_targeting", true) and ClassDB.class_exists(&"ChargeRoster") and ClassDB.can_instantiate(&"ChargeRoster")
-
-func charge_target_index(units: Array, origin: Vector2, reach_sq: int, line: Vector2) -> int:
-    if not _native_charge or units.size() < 12:
-        return -2
-    var grid: MeleeGrid
-    if is_same(units, living_enemy_soldier_node_list):
-        grid = _enemy_grid
-    elif is_same(units, living_player_soldier_node_list):
-        grid = _ally_grid
-    else:
-        return -2
-    if grid.roster_size != units.size():
-        if grid.charge_roster == null:
-            grid.charge_roster = ClassDB.instantiate(&"ChargeRoster")
-        for unit in units:
-            if not is_instance_valid(unit) or not (unit is BSSoldier):
-                return -2
-        if grid.charge_roster == null or not grid.charge_roster.rebuild(units):
-            return -2
-        grid.roster_size = units.size()
-    return grid.charge_roster.choose(origin, float(reach_sq), line, BSSoldierConstants.LIVING_STATUS_ENUM.ACTIVE)
 
 func get_melee_grid(search_enemy: bool) -> MeleeGrid:
     var grid := _enemy_grid if search_enemy else _ally_grid
@@ -1927,7 +1897,6 @@ func _soldier_die(
                 living_player_soldier_node_list.erase(_soldier_node)
             else:
                 living_player_soldier_node_list = SoldierUtils.list_living_soldier_node(living_player_soldier_node_list)
-            _ally_grid.roster_size = -1
         BSSoldierConstants.BS_GROUP_ENUM.ENEMY_GROUP:
             enemy_soldier_count -= 1
             bs_solider_count_bar_node.update_enemy_count(enemy_soldier_count)
@@ -1938,7 +1907,6 @@ func _soldier_die(
                 living_enemy_soldier_node_list.erase(_soldier_node)
             else:
                 living_enemy_soldier_node_list = SoldierUtils.list_living_soldier_node(living_enemy_soldier_node_list)
-            _enemy_grid.roster_size = -1
         BSSoldierConstants.BS_GROUP_ENUM.TEAMMATE_GROUP:
             teammate_soldier_count -= 1
             bs_solider_count_bar_node.update_teammate_count(teammate_soldier_count)
@@ -1949,7 +1917,6 @@ func _soldier_die(
                 living_teammate_soldier_node_list.erase(_soldier_node)
             else:
                 living_teammate_soldier_node_list = SoldierUtils.list_living_soldier_node(living_teammate_soldier_node_list)
-            _ally_grid.roster_size = -1
 
 
     _update_morale(_bs_group, _plus_morale, false, SoldierUtils.is_hero_or_leader(_soldier_json))

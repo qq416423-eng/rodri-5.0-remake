@@ -1,7 +1,5 @@
 extends Node
 
-const STRESS_COMPARE := preload("res://gd/game/StressTestButtons.gd")
-
 # RND-B: 搬运 6.0x 轻量状态机 —— 13 个状态脚本 preload（脱离 tscn 子节点，改为纯脚本对象）
 const _LIGHT_STATE_IDLE = preload("res://gd/game/soldier/BSSoldierStatusMachineIdle.gd")
 const _LIGHT_STATE_MOVE = preload("res://gd/game/soldier/BSSoldierStatusMachineMove.gd")
@@ -33,7 +31,6 @@ const _LIGHT_STATE_SET_PIKE = preload("res://gd/game/soldier/BSSoldierStatusMach
 
 var soldier_node: BSSoldier = owner
 var current_status_machine_node = null
-var current_action = null
 var status_machine_node_dic = {}
 
 # RND-B: 轻量状态机开关（LIGHT_OFF=1 时退回 5.0 的 tscn 子节点方案）
@@ -105,19 +102,16 @@ func _exit_tree():
     _light_state_object_list.clear()
     status_machine_node_dic.clear()
     current_status_machine_node = null
-    current_action = null
 
 func _physics_process(_delta):
     current_status_machine_node.action()
 
 func get_action_status():
-    if STRESS_COMPARE.use_baseline and current_status_machine_node != null:
-        return current_status_machine_node.get_action_status()
-    return current_action
+    return current_status_machine_node.get_action_status()
 
 func change_status(_action_status):
     if current_status_machine_node != null:
-        if get_action_status() == _action_status:
+        if current_status_machine_node.get_action_status() == _action_status:
             current_status_machine_node.enter_necessary()
             return
 
@@ -126,6 +120,4 @@ func change_status(_action_status):
             return
 
     current_status_machine_node = status_machine_node_dic.get(_action_status)
-    # enter_status 可能立刻触发收枪或换武器，必须在回调之前写入。
-    current_action = _action_status
-    current_status_machine_node.enter_status()
+    current_status_machine_node.enter_status();

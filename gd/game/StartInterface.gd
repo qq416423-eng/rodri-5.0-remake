@@ -51,13 +51,12 @@ const STRESS_COMPARE := preload("res://gd/game/StressTestButtons.gd")
 var _launching_stress := false
 
 
-func _start_cavalry_stress(use_baseline: bool) -> void:
+func _start_cavalry_stress() -> void:
     if _launching_stress:
         return
     _launching_stress = true
     _menu_button_disable(true)
-    STRESS_COMPARE.use_baseline = use_baseline
-    STRESS_COMPARE.group_label = "A 上一版" if use_baseline else "B 实验版"
+    STRESS_COMPARE.group_label = "A 版"
     STRESS_COMPARE.stress_kind = "cavalry"
     STRESS_COMPARE.auto_start_battle = true
     var result := get_tree().change_scene_to_file("res://tscn/test/TestBattleScene.tscn")
@@ -69,8 +68,7 @@ func _start_cavalry_stress(use_baseline: bool) -> void:
 
 
 func _ready() -> void :
-    $CanvasLayer/LeftRoot/ButtonRoot/StressA.pressed.connect(_start_cavalry_stress.bind(true))
-    $CanvasLayer/LeftRoot/ButtonRoot/StressB.pressed.connect(_start_cavalry_stress.bind(false))
+    $CanvasLayer/LeftRoot/ButtonRoot/StressA.pressed.connect(_start_cavalry_stress)
     create_battle_scene()
 
     wall_pic_list = wall_extend_node.get_children()
