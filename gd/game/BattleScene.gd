@@ -1645,7 +1645,8 @@ var _enemy_grid := MeleeGrid.new()
 var _ally_grid := MeleeGrid.new()
 
 # 两边只缓存名单及原顺序。位置、存活和围攻人数在每次查询中实时读取。
-var _native_charge: bool = ProjectSettings.get_setting("rodri/rust_targeting", true) and ClassDB.class_exists(&"ChargeRoster") and ClassDB.can_instantiate(&"ChargeRoster")
+const STRESS_COMPARE := preload("res://gd/game/StressTestButtons.gd")
+var _native_charge: bool = not STRESS_COMPARE.use_baseline and ProjectSettings.get_setting("rodri/rust_targeting", true) and ClassDB.class_exists(&"ChargeRoster") and ClassDB.can_instantiate(&"ChargeRoster")
 
 func charge_target_index(units: Array, origin: Vector2, reach_sq: int, line: Vector2) -> int:
     if not _native_charge or units.size() < 12:

@@ -1,5 +1,7 @@
 extends StatusMachineBase
 
+const STRESS_COMPARE := preload("res://gd/game/StressTestButtons.gd")
+
 var soldier_node: BSSoldier = null
 
 func _ready():
@@ -22,7 +24,7 @@ func action():
     if (
 
             soldier_node.check_enemy_die()
-            or soldier_node.counter % BSSoldierConfig.SEARCH_ENEMY_INTERVAL == 0
+            or _is_search_tick()
         ):
 
 
@@ -43,7 +45,13 @@ func action():
 
     var target: Vector2 = soldier_node.attack_target.global_position
     var side := (target - soldier_node.global_position).normalized().rotated(-1.57) * 10
-    var is_reach = soldier_node.move2(target + side, soldier_node.get_attack_range_small_square())
+    var is_reach
+    if STRESS_COMPARE.use_baseline:
+        is_reach = soldier_node.move2(
+            soldier_node.attack_target.global_position + (soldier_node.attack_target.global_position - soldier_node.global_position).normalized().rotated(-1.57) * 10,
+            soldier_node.get_attack_range_small_square())
+    else:
+        is_reach = soldier_node.move2(target + side, soldier_node.get_attack_range_small_square())
 
     if is_reach:
 
@@ -76,3 +84,8 @@ func exit_status(_next_status) -> bool:
 
 func get_action_status():
     return BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.LANCE_MOVE
+
+func _is_search_tick() -> bool:
+    if STRESS_COMPARE.use_baseline:
+        return CommonUtils.counter_is_true(soldier_node.counter, BSSoldierConfig.SEARCH_ENEMY_INTERVAL)
+    return soldier_node.counter % BSSoldierConfig.SEARCH_ENEMY_INTERVAL == 0

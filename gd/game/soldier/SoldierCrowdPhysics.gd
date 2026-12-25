@@ -1,5 +1,7 @@
 class_name SoldierCrowdPhysics extends Node
 
+const STRESS_COMPARE := preload("res://gd/game/StressTestButtons.gd")
+
 
 
 
@@ -63,6 +65,7 @@ var _velocities := PackedVector2Array()
 
 var _scan_counter: int = 0
 
+var _obstacle_grid: Dictionary = {}
 var _obstacle_neighbors: Dictionary = {}
 
 func setup(_battle_scene)-> void:
@@ -106,7 +109,11 @@ func move_soldier(_soldier: CharacterBody2D)-> void:
         return
 
     var _position: Vector2 = _soldier.global_position
-    if not _obstacle_neighbors.is_empty() and _soldier.collision_mask != 0:
+    if STRESS_COMPARE.use_baseline:
+        if _soldier.collision_mask != 0 and _baseline_is_near_obstacle(_position, sqrt(_step_length_squared) + SOLDIER_RADIUS + OBSTACLE_EXTRA_MARGIN):
+            _soldier.move_and_slide()
+            return
+    elif not _obstacle_neighbors.is_empty() and _soldier.collision_mask != 0:
         if _is_near_obstacle(_position, _step_length_squared):
             _soldier.move_and_slide()
             return
@@ -273,6 +280,7 @@ func refresh_obstacle_grid()-> void:
     _rebuild_obstacle_grid()
 
 func _rebuild_obstacle_grid()-> void:
+    _obstacle_grid.clear()
     _obstacle_neighbors.clear()
     if _battle == null or not is_instance_valid(_battle):
         return
@@ -286,6 +294,9 @@ func _rebuild_obstacle_grid()-> void:
             continue
         for _child in _node.get_children():
             _stack.append(_child)
+
+    if STRESS_COMPARE.use_baseline:
+        _baseline_finalize_obstacles()
 
 func _collect_body_rects(_body)-> void:
     for _child in _body.get_children():
@@ -313,6 +324,9 @@ func _polygon_world_rect(_polygon: CollisionPolygon2D)-> Rect2:
     return _world
 
 func _add_obstacle_rect(_rect: Rect2)-> void:
+    if STRESS_COMPARE.use_baseline:
+        _baseline_add_obstacle_rect(_rect)
+        return
     if _rect.size.x <= 0.0 or _rect.size.y <= 0.0:
         return
     var _start_x: int = int(floor(_rect.position.x / OBSTACLE_CELL_SIZE))
@@ -329,3 +343,50 @@ func _add_obstacle_rect(_rect: Rect2)-> void:
                 _obstacle_neighbors[key] = [_rect]
             else:
                 rects.append(_rect)
+
+func _baseline_is_near_obstacle(_position: Vector2, _radius: float)-> bool:
+    if _obstacle_neighbors.is_empty():
+        return false
+    var _cell := Vector2i(floori(_position.x / OBSTACLE_CELL_SIZE), floori(_position.y / OBSTACLE_CELL_SIZE))
+    var _lists = _obstacle_neighbors.get(_cell)
+    if _lists == null:
+        return false
+    var _radius_squared: float = _radius * _radius
+    for _list: Array in _lists:
+        for _rect: Rect2 in _list:
+            var _closest := Vector2(
+                clampf(_position.x, _rect.position.x, _rect.end.x),
+                clampf(_position.y, _rect.position.y, _rect.end.y))
+            if _position.distance_squared_to(_closest) <= _radius_squared:
+                return true
+    return false
+
+func _baseline_finalize_obstacles() -> void:
+    # 固定障碍只在建图时查九宫格。按原 dx、dy 顺序登记来源格的列表引用。
+    var _cells: Array = _obstacle_grid.keys()
+    for _dx in range(-1, 2):
+        for _dy in range(-1, 2):
+            var _offset := Vector2i(_dx, _dy)
+            for _cell: Vector2i in _cells:
+                var _query_cell := _cell - _offset
+                var _lists = _obstacle_neighbors.get(_query_cell)
+                if _lists == null:
+                    _obstacle_neighbors[_query_cell] = [_obstacle_grid[_cell]]
+                else:
+                    _lists.append(_obstacle_grid[_cell])
+
+func _baseline_add_obstacle_rect(_rect: Rect2)-> void:
+    if _rect.size.x <= 0.0 or _rect.size.y <= 0.0:
+        return
+    var _start_x: int = int(floor(_rect.position.x / OBSTACLE_CELL_SIZE))
+    var _start_y: int = int(floor(_rect.position.y / OBSTACLE_CELL_SIZE))
+    var _end_x: int = int(floor(_rect.end.x / OBSTACLE_CELL_SIZE))
+    var _end_y: int = int(floor(_rect.end.y / OBSTACLE_CELL_SIZE))
+    for _cell_x in range(_start_x, _end_x + 1):
+        for _cell_y in range(_start_y, _end_y + 1):
+            var _key: Vector2i = Vector2i(_cell_x, _cell_y)
+            var _list = _obstacle_grid.get(_key)
+            if _list == null:
+                _obstacle_grid[_key] = [_rect]
+            else:
+                _list.append(_rect)

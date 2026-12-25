@@ -11,12 +11,14 @@ const B_MAP_FOREST_0001 = preload("res://tscn/game/map/bMap/BMapForest0001.tscn"
 const STRESS_TEST_BUTTONS := preload("res://gd/game/StressTestButtons.gd")
 
 
+const CAVALRY := {"uid":"regular_soldier_0053", "horse":{"uid":"horse_0001"}, "weapon1":{"uid":"oh_lance_0016"}}
 var _stats: Label
 var _last_sample_msec: int
 var _last_sample_frame: int
 
 
 func _ready() -> void :
+    var previous_weather := WSData.get_player_weather()
     WSData.save_player_weather(MWorldConstants.WEATHER_TYPE_ENUM.CLEAR)
     GlobalNode.battle_scene = battle_scene_node
 
@@ -27,7 +29,12 @@ func _ready() -> void :
         battle_scene_node.init_army_distance = STRESS_TEST_BUTTONS.CAVALRY_ARMY_DISTANCE
 
     battle_scene_node.init_map(B_MAP_PLAIN_0001)
-    battle_scene_node.init(TestTeamData.get_player_team_json(), TestTeamData.get_enemy_team_json())
+    if _is_stress and not STRESS_TEST_BUTTONS.group_label.is_empty():
+        seed(20261206)
+        battle_scene_node.init(_build_cavalry_team(), _build_cavalry_team())
+        WSData.save_player_weather(previous_weather)
+    else:
+        battle_scene_node.init(TestTeamData.get_player_team_json(), TestTeamData.get_enemy_team_json())
     if _is_stress:
         STRESS_TEST_BUTTONS.auto_start_battle = false
         GlobalLoadPage.load_close()
@@ -40,12 +47,21 @@ func _ready() -> void :
             _auto_start_battle()
 
 
+func _build_cavalry_team() -> Array:
+    var team: Array = []
+    for index in STRESS_TEST_BUTTONS.COUNT:
+        team.append(CAVALRY.duplicate(true))
+    TeamUtils.repair_simple_json(team)
+    return team
+
+
 func _return_to_menu() -> void:
     # 本帧的动画事件可能仍在消息队列中，等音效等回调执行完再移出战场。
     await get_tree().process_frame
     if not is_inside_tree():
         return
     GlobalTimeControl.time_normal()
+    STRESS_TEST_BUTTONS.reset()
     get_tree().change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 
 
@@ -82,7 +98,8 @@ func _process(_delta: float) -> void:
 
 
 func _refresh_stress_stats(fps: String) -> void:
-    _stats.text = "%s FPS\n存活 %d vs %d" % [
+    var group: String = STRESS_TEST_BUTTONS.group_label
+    _stats.text = ("%s\n" % group if not group.is_empty() else "") + "%s FPS\n存活 %d vs %d" % [
         fps, battle_scene_node.living_player_soldier_node_list.size(),
         battle_scene_node.living_enemy_soldier_node_list.size()]
 

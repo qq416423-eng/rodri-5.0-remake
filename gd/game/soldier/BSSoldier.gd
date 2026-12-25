@@ -1,5 +1,7 @@
 class_name BSSoldier extends CharacterBody2D
 
+const STRESS_COMPARE := preload("res://gd/game/StressTestButtons.gd")
+
 @onready var status_machine_node = $StatusMachine
 @onready var action_animation_node = $Animation / ActionAnimation
 @onready var collision_shape_2d_node = $CollisionShape2D
@@ -596,6 +598,8 @@ func move2(_target_position: Vector2, _check_arrive_length_squared):
     var _distance_squared := target_origin_vector.length_squared()
     var _current_target_vector := target_origin_vector
     var _cavalry := bs_soldier_prop.ic_type == BSSoldierConstants.IC_TYPE.CAVALRY
+    if STRESS_COMPARE.use_baseline:
+        _cavalry = is_cavalry()
     var _current_velocity := velocity
     if _cavalry:
         if _current_velocity == Vector2.ZERO:
@@ -2915,6 +2919,8 @@ func get_attack_range_small_square() -> int:
     return bs_soldier_prop.attack_range_small_square
 
 func get_action_status():
+    if STRESS_COMPARE.use_baseline:
+        return status_machine_node.get_action_status()
     return status_machine_node.current_action
 
 
