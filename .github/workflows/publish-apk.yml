@@ -1,0 +1,22 @@
+name: Publish verified cavalry A/B test APK
+on:
+  push:
+    branches: [downloads/rust-step-ab-apk]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and publish the existing signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat rodri-rust-step-ab-arm64.apk.part-0 rodri-rust-step-ab-arm64.apk.part-1 > rodri-rust-step-ab-arm64.apk
+          echo "2f9f5095c0ccd2b868e7876d269be524f4c2b33de674b29758f4f7caadd3f13f  rodri-rust-step-ab-arm64.apk" | sha256sum -c -
+          gh release upload v6.1-rust-step-ab rodri-rust-step-ab-arm64.apk
+          gh release edit v6.1-rust-step-ab --draft=false --prerelease
