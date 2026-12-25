@@ -351,6 +351,8 @@ y_sort_enabled = true
 y_sort_enabled = true
 
 [node name="EffectRoot" type="Node2D" parent="ObjectRoot"]
+process_thread_group = 1
+process_thread_group_order = 1
 y_sort_enabled = true
 
 [node name="LShieldRoot" type="Node2D" parent="ObjectRoot"]

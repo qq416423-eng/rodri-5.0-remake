@@ -1,5 +1,6 @@
-[gd_scene load_steps=85 format=3 uid="uid://daebs3sx84t54"]
+[gd_scene load_steps=86 format=3 uid="uid://daebs3sx84t54"]
 
+[ext_resource type="Script" path="res://gd/game/soldier/BattlePopup.gd" id="popup"]
 [ext_resource type="Script" path="res://gd/game/soldier/BSSoldier.gd" id="1"]
 [ext_resource type="Texture2D" uid="uid://0ios16k6ijgr" path="res://resource/bs/soldierPart/weapon/th_bow/th_bow_0001.png" id="2"]
 [ext_resource type="Texture2D" uid="uid://cya15d5cusjpp" path="res://resource/bs/soldierPart/shadow/soldier_shadow.png" id="3"]
@@ -4404,6 +4405,9 @@ position = Vector2(0, -56)
 position = Vector2(-16, -32)
 
 [node name="DamageRoot" type="Node2D" parent="."]
+script = ExtResource("popup")
+process_thread_group = 1
+process_thread_group_order = 1
 material = ExtResource("4")
 position = Vector2(0, -36)
 
@@ -4458,6 +4462,8 @@ script = ExtResource("36")
 
 
 [node name="SoundRoot" type="Node2D" parent="."]
+process_thread_group = 1
+process_thread_group_order = 1
 
 [node name="MainSFX" type="AudioStreamPlayer2D" parent="SoundRoot"]
 max_distance = 1500.0

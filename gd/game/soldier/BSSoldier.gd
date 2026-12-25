@@ -18,7 +18,6 @@ class_name BSSoldier extends CharacterBody2D
 @onready var flyer_node = preload("res://tscn/game/soldier/Flyer.tscn")
 
 @onready var hurt_box_node = $HurtBox
-@onready var damage_label_node = preload("res://tscn/game/soldier/DamageLabel.tscn")
 @onready var damage_root_node = $DamageRoot
 @onready var flyer_adhering_node = preload("res://tscn/game/soldier/FlyerAdhering.tscn")
 @onready var flyer_root_node = $Shape / FlyerRoot
@@ -4186,31 +4185,16 @@ func _show_damage_label(_damage, _is_crit, addition_damage_text = null):
     if _damage <= 0:
         return
 
-    # 性能优化: 伤害数字从对象池复用(每次命中不再instantiate/queue_free);
-    # 池中数字可能还挂在上一名士兵名下(尸体整场保留), 换挂到当前士兵
-    # 缺陷修复: 经CommonUtils中转取用(DamageLabel无class_name, 不能直接点名)
-    var damage_label_instance = CommonUtils.node_pool_get("damage_label", damage_label_node)
-    CommonUtils.reparent_if_needed(damage_label_instance, damage_root_node)
-    damage_label_instance.init_and_start(
-        - _damage, _is_crit, null if addition_damage_text == null else - addition_damage_text)
+    damage_root_node.damage(_damage, _is_crit, addition_damage_text)
 
 
 func _show_damage_label_miss():
-    # 性能优化: 同上, MISS数字走对象池
-    var damage_label_instance = CommonUtils.node_pool_get("damage_label", damage_label_node)
-    CommonUtils.reparent_if_needed(damage_label_instance, damage_root_node)
-    damage_label_instance.play_miss()
+    damage_root_node.popup("MISS", CommonConstants.COLOR_ENUM.GRAY)
 
 
-# MOD: 回血飘字 — 绿色+N 提示不笑吸血/嗜血回复量 (复用伤害数字对象池)
 func _show_heal_label(_heal):
-    if _heal <= 0:
-        return
-    if not GlobalPlayerConfig.is_show_damage_text:
-        return
-    var damage_label_instance = CommonUtils.node_pool_get("damage_label", damage_label_node)
-    CommonUtils.reparent_if_needed(damage_label_instance, damage_root_node)
-    damage_label_instance.play_heal("+" + str(_heal))
+    if _heal > 0 and GlobalPlayerConfig.is_show_damage_text:
+        damage_root_node.popup("+" + str(_heal), CommonConstants.COLOR_ENUM.GREEN)
 
 
 func _update_injured_effect():
