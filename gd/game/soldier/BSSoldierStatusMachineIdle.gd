@@ -44,14 +44,7 @@ and soldier_node.move_mode == BSSoldierConstants.MOVE_MODE_ENUM.DIRECT_MOVE:
 func action():
 
     if soldier_node.counter % BSSoldierConfig.SEARCH_ENEMY_INTERVAL == 0:
-
-
-
-
         soldier_node.handle_search_enemy()
-
-
-    if CommonUtils.counter_is_true(soldier_node.counter, BSSoldierConfig.SEARCH_ENEMY_INTERVAL):
         soldier_node.maybe_change_weapon_remote()
 
 func exit_status(_next_status) -> bool:

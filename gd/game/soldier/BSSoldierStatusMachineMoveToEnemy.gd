@@ -8,18 +8,17 @@ func _ready():
 
 func may_lance_move_interrupt() -> bool:
 
-    if soldier_node.get_main_weapon_json().btype == WeaponTypeConstants.WEAPON_BTYPE_ENUM.OH_LANCE:
-        if CommonUtils.not_in_scope(soldier_node, soldier_node.attack_target, BSSoldierConfig.LANCE_MOVE_MAX_DISTANCE):
-            return false
-        if CommonUtils.not_in_scope(soldier_node, soldier_node.attack_target, BSSoldierConfig.LANCE_MOVE_MIN_DISTANCE):
-            soldier_node.change_status(BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.LANCE_MOVE)
-            return true
-        else:
-
-            soldier_node.change_weapon_to_close_in()
-            return true
-
-    return false
+    if soldier_node.bs_soldier_prop.main_weapon_json.btype != WeaponTypeConstants.WEAPON_BTYPE_ENUM.OH_LANCE:
+        return false
+    # 和原 in_scope 一样，两处边界仍按严格小于处理。
+    var d2 := soldier_node.global_position.distance_squared_to(soldier_node.attack_target.global_position)
+    if d2 >= BSSoldierConfig.LANCE_MOVE_MAX_DISTANCE * BSSoldierConfig.LANCE_MOVE_MAX_DISTANCE:
+        return false
+    if d2 >= BSSoldierConfig.LANCE_MOVE_MIN_DISTANCE * BSSoldierConfig.LANCE_MOVE_MIN_DISTANCE:
+        soldier_node.change_status(BSSoldierConstants.BS_SOLDIER_ACTION_ENUM.LANCE_MOVE)
+    else:
+        soldier_node.change_weapon_to_close_in()
+    return true
 
 func enter_status():
 

@@ -595,7 +595,7 @@ func move2(_target_position: Vector2, _check_arrive_length_squared):
     target_origin_vector = _target_position - _prev_pos
     var _distance_squared := target_origin_vector.length_squared()
     var _current_target_vector := target_origin_vector
-    var _cavalry := is_cavalry()
+    var _cavalry := bs_soldier_prop.ic_type == BSSoldierConstants.IC_TYPE.CAVALRY
     var _current_velocity := velocity
     if _cavalry:
         if _current_velocity == Vector2.ZERO:
@@ -2915,7 +2915,7 @@ func get_attack_range_small_square() -> int:
     return bs_soldier_prop.attack_range_small_square
 
 func get_action_status():
-    return status_machine_node.get_action_status()
+    return status_machine_node.current_action
 
 
 
@@ -4585,6 +4585,12 @@ func _physics_shape_search(_search_range):
         var grid: BattleScene.MeleeGrid = GlobalNode.battle_scene.get_melee_grid(select_collision_mask == 32)
         toward_line = (grid.center - _origin).normalized()
     var reach_sq := _range * _range
+    if is_charge:
+        var chosen: int = GlobalNode.battle_scene.charge_target_index(candidates, _origin, reach_sq, toward_line)
+        if chosen == -1:
+            return null
+        if chosen >= 0 and chosen < candidates.size():
+            return candidates[chosen]
     var best = null
     var best_score := INF
     for entry in candidates:

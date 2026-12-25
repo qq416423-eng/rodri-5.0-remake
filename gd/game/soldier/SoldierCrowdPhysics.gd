@@ -63,7 +63,6 @@ var _velocities := PackedVector2Array()
 
 var _scan_counter: int = 0
 
-var _obstacle_grid: Dictionary = {}
 var _obstacle_neighbors: Dictionary = {}
 
 func setup(_battle_scene)-> void:
@@ -107,10 +106,10 @@ func move_soldier(_soldier: CharacterBody2D)-> void:
         return
 
     var _position: Vector2 = _soldier.global_position
-    if _soldier.collision_mask != 0 \
-    and _is_near_obstacle(_position, sqrt(_step_length_squared) + SOLDIER_RADIUS + OBSTACLE_EXTRA_MARGIN):
-        _soldier.move_and_slide()
-        return
+    if not _obstacle_neighbors.is_empty() and _soldier.collision_mask != 0:
+        if _is_near_obstacle(_position, _step_length_squared):
+            _soldier.move_and_slide()
+            return
 
     _soldier.global_position = _position + _step
 
@@ -252,21 +251,17 @@ func _resolve_overlap(_a: CharacterBody2D, _b: CharacterBody2D, _a_position: Vec
     _a.global_position = _a_position - _normal *(_overlap * _a_weight / _total)
     _b.global_position = _b_position + _normal *(_overlap * _b_weight / _total)
 
-func _is_near_obstacle(_position: Vector2, _radius: float)-> bool:
-    if _obstacle_neighbors.is_empty():
+func _is_near_obstacle(_position: Vector2, _step_length_squared: float)-> bool:
+    var cell := Vector2i(floori(_position.x / OBSTACLE_CELL_SIZE), floori(_position.y / OBSTACLE_CELL_SIZE))
+    var rects = _obstacle_neighbors.get(cell)
+    if rects == null:
         return false
-    var _cell := Vector2i(floori(_position.x / OBSTACLE_CELL_SIZE), floori(_position.y / OBSTACLE_CELL_SIZE))
-    var _lists = _obstacle_neighbors.get(_cell)
-    if _lists == null:
-        return false
-    var _radius_squared: float = _radius * _radius
-    for _list: Array in _lists:
-        for _rect: Rect2 in _list:
-            var _closest := Vector2(
-                clampf(_position.x, _rect.position.x, _rect.end.x),
-                clampf(_position.y, _rect.position.y, _rect.end.y))
-            if _position.distance_squared_to(_closest) <= _radius_squared:
-                return true
+    var radius := sqrt(_step_length_squared) + SOLDIER_RADIUS + OBSTACLE_EXTRA_MARGIN
+    var radius_sq := radius * radius
+    for rect: Rect2 in rects:
+        var closest := _position.clamp(rect.position, rect.end)
+        if _position.distance_squared_to(closest) <= radius_sq:
+            return true
     return false
 
 # BUGFIX-障碍网格过期: 公开刷新入口 —— 村庄驻卫战每回合重建木墙/尖刺后,
@@ -278,7 +273,6 @@ func refresh_obstacle_grid()-> void:
     _rebuild_obstacle_grid()
 
 func _rebuild_obstacle_grid()-> void:
-    _obstacle_grid.clear()
     _obstacle_neighbors.clear()
     if _battle == null or not is_instance_valid(_battle):
         return
@@ -292,19 +286,6 @@ func _rebuild_obstacle_grid()-> void:
             continue
         for _child in _node.get_children():
             _stack.append(_child)
-
-    # 固定障碍只在建图时查九宫格。按原 dx、dy 顺序登记来源格的列表引用。
-    var _cells: Array = _obstacle_grid.keys()
-    for _dx in range(-1, 2):
-        for _dy in range(-1, 2):
-            var _offset := Vector2i(_dx, _dy)
-            for _cell: Vector2i in _cells:
-                var _query_cell := _cell - _offset
-                var _lists = _obstacle_neighbors.get(_query_cell)
-                if _lists == null:
-                    _obstacle_neighbors[_query_cell] = [_obstacle_grid[_cell]]
-                else:
-                    _lists.append(_obstacle_grid[_cell])
 
 func _collect_body_rects(_body)-> void:
     for _child in _body.get_children():
@@ -338,11 +319,13 @@ func _add_obstacle_rect(_rect: Rect2)-> void:
     var _start_y: int = int(floor(_rect.position.y / OBSTACLE_CELL_SIZE))
     var _end_x: int = int(floor(_rect.end.x / OBSTACLE_CELL_SIZE))
     var _end_y: int = int(floor(_rect.end.y / OBSTACLE_CELL_SIZE))
-    for _cell_x in range(_start_x, _end_x + 1):
-        for _cell_y in range(_start_y, _end_y + 1):
-            var _key: Vector2i = Vector2i(_cell_x, _cell_y)
-            var _list = _obstacle_grid.get(_key)
-            if _list == null:
-                _obstacle_grid[_key] = [_rect]
+    # 原来的九宫格等价于把矩形占用的格子向四周扩一格。
+    # 跨多格的同一障碍在每个查询格只登记一次。
+    for x in range(_start_x - 1, _end_x + 2):
+        for y in range(_start_y - 1, _end_y + 2):
+            var key := Vector2i(x, y)
+            var rects = _obstacle_neighbors.get(key)
+            if rects == null:
+                _obstacle_neighbors[key] = [_rect]
             else:
-                _list.append(_rect)
+                rects.append(_rect)

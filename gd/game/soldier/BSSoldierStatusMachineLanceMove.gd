@@ -22,7 +22,7 @@ func action():
     if (
 
             soldier_node.check_enemy_die()
-            or CommonUtils.counter_is_true(soldier_node.counter, BSSoldierConfig.SEARCH_ENEMY_INTERVAL)
+            or soldier_node.counter % BSSoldierConfig.SEARCH_ENEMY_INTERVAL == 0
         ):
 
 
@@ -41,14 +41,9 @@ func action():
 
 
 
-    var is_reach = soldier_node.move2(
-        soldier_node.attack_target.global_position\
-+ (soldier_node.attack_target.global_position - soldier_node.global_position).normalized().rotated(-1.57) * 10, 
-        soldier_node.get_attack_range_small_square()
-    )
-
-
-
+    var target: Vector2 = soldier_node.attack_target.global_position
+    var side := (target - soldier_node.global_position).normalized().rotated(-1.57) * 10
+    var is_reach = soldier_node.move2(target + side, soldier_node.get_attack_range_small_square())
 
     if is_reach:
 
