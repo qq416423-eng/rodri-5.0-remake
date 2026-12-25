@@ -55,6 +55,12 @@ var _roster: Array = []
 var _next_in_cell := PackedInt32Array()
 var _tail_by_head := PackedInt32Array()
 
+# Optional Godot 4.3 extension. Without explicit opt-in the stock path stays active.
+var _native_solver: RefCounted
+var _live_units: Array[CharacterBody2D] = []
+var _positions := PackedVector2Array()
+var _velocities := PackedVector2Array()
+
 var _scan_counter: int = 0
 
 var _obstacle_grid: Dictionary = {}
@@ -65,6 +71,11 @@ func setup(_battle_scene)-> void:
     if not _enabled:
         return
     _instance = self
+    if "--rust-crowd" in OS.get_cmdline_user_args() or ProjectSettings.get_setting("rodri/rust_crowd", false):
+        if ClassDB.class_exists(&"RodriCrowd") and ClassDB.can_instantiate(&"RodriCrowd"):
+            _native_solver = ClassDB.instantiate(&"RodriCrowd")
+        else:
+            push_warning("Rust crowd extension missing, using GDScript.")
     _scan_soldiers()
     _rebuild_obstacle_grid()
     set_process(false)
@@ -148,6 +159,9 @@ func _separation_pass(_delta: float)-> void:
         _roster_dirty = false
         _next_in_cell.resize(_roster.size())
         _tail_by_head.resize(_roster.size())
+    if _native_solver != null and _battle.soldier_root_node.global_transform == Transform2D.IDENTITY:
+        if _separate_native():
+            return
     _next_in_cell.fill(-1)
     var _units := _roster
     for _i in _units.size():
@@ -175,6 +189,36 @@ func _separation_pass(_delta: float)-> void:
             var _other: int = _grid.get(_cell + _offset, -1)
             if _other != -1:
                 _resolve_cells(_head, _other)
+
+# Keep the live filter and all scene access here. The native solver only sees
+# two ordered arrays and returns final positions. Do not reuse last frame's grid.
+func _separate_native() -> bool:
+    var _n := _roster.size()
+    _live_units.resize(_n)
+    _positions.resize(_n)
+    _velocities.resize(_n)
+    var _count := 0
+    for _unit in _roster:
+        if not is_instance_valid(_unit) or not SoldierUtils.is_living_by_soldier_node(_unit):
+            continue
+        var _body: CharacterBody2D = _unit
+        _live_units[_count] = _body
+        _positions[_count] = _body.global_position
+        _velocities[_count] = _body.velocity
+        _count += 1
+    if _count < 2:
+        return true
+    _positions.resize(_count)
+    _velocities.resize(_count)
+    var _out: PackedVector2Array = _native_solver.separate(_positions, _velocities)
+    if _out.size() != _count:
+        _native_solver = null
+        push_warning("Invalid crowd result, using GDScript.")
+        return false
+    for _i in _count:
+        if _positions[_i] != _out[_i]:
+            _live_units[_i].global_position = _out[_i]
+    return true
 
 func _resolve_cells(_head: int, _other: int)-> void:
     var _i := _head
