@@ -1,0 +1,22 @@
+name: Publish verified cavalry A rollback APK
+on:
+  push:
+    branches: [downloads/cavalry-a-apk]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and publish the existing signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat rodri-cavalry-a-arm64.apk.part-0 rodri-cavalry-a-arm64.apk.part-1 > rodri-cavalry-a-arm64.apk
+          echo "3cc597906d2f20966b3fa2d095d7f2f8b270a2f7d98764fe0d2b192848c95b9f  rodri-cavalry-a-arm64.apk" | sha256sum -c -
+          gh release upload v6.1-cavalry-a rodri-cavalry-a-arm64.apk
+          gh release edit v6.1-cavalry-a --draft=false --prerelease
