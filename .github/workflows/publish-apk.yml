@@ -1,0 +1,22 @@
+name: Publish verified cavalry comparison APK
+on:
+  push:
+    branches: [downloads/cavalry-rust-fx-apk]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and publish the existing signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat rodri-fx-ab-arm64.apk.part-0 rodri-fx-ab-arm64.apk.part-1 > rodri-fx-ab-arm64.apk
+          echo "f9137204837ef7a63a978cc7a9c25fc61bd20c95080f45e5721906b53c5a2df5  rodri-fx-ab-arm64.apk" | sha256sum -c -
+          gh release upload v6.1-cavalry-rust-fx-ab rodri-fx-ab-arm64.apk
+          gh release edit v6.1-cavalry-rust-fx-ab --draft=false --prerelease
