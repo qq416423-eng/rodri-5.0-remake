@@ -1334,6 +1334,10 @@ func is_out_of_patrol_range() -> bool:
     var _city_positions: Array = _behavior_data.get("patrol_city_positions", [])
     if not _city_positions.is_empty():
         var _radius_sq: float = pow(_behavior_data.get("patrol_radius", 0), 2)
+        if GlobalLocationData.world_math != null and _city_positions.size() >= 4:
+            var points := PackedVector2Array(_city_positions)
+            var idx: int = GlobalLocationData.world_math.world_nearest(points, global_position, INF)
+            return idx < 0 or global_position.distance_squared_to(points[idx]) > _radius_sq
         for _city_pos in _city_positions:
             if global_position.distance_squared_to(_city_pos) <= _radius_sq:
                 return false

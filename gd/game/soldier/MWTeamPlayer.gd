@@ -306,7 +306,7 @@ func get_join_battle_team_info(_meet_team_node: MWTeam) -> Dictionary:
 func _add_supporting_lords_to_battle(_result: Dictionary, _meet_team_node: MWTeam) -> void :
     var _support_join_distance_sq: float = 88.0 * 88.0
     
-    var _all_team_nodes: Array = WSData.team_node_info.values()
+    var _all_team_nodes: Array = GlobalLocationData.nearby_teams(global_position, _support_join_distance_sq)
     for _node in _all_team_nodes:
         if _node == self:
             continue
@@ -340,7 +340,7 @@ func _add_supporting_lords_to_battle(_result: Dictionary, _meet_team_node: MWTea
 func _add_nearby_appointed_teams_to_battle(_result: Dictionary, _meet_team_node: MWTeam) -> void :
     var _appointed_join_distance_sq := SQUAD_SCAN_DISTANCE_SQ
     
-    var _all_team_nodes: Array = WSData.team_node_info.values()
+    var _all_team_nodes: Array = GlobalLocationData.nearby_teams(global_position, _appointed_join_distance_sq)
     for _node in _all_team_nodes:
         if _node == self:
             continue

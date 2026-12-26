@@ -24,6 +24,50 @@ struct RodriCrowd {
 
 #[godot_api]
 impl RodriCrowd {
+    // Keep the first candidate on ties, like GDScript. -1 means no match.
+    #[func]
+    fn world_nearest(&self, points: PackedVector2Array, origin: Vector2, limit: f64) -> i64 {
+        let mut best = limit;
+        let mut idx = -1;
+        for (i, p) in points.as_slice().iter().enumerate() {
+            let d = (*p - origin).length_squared() as f64;
+            if d < best {
+                best = d;
+                idx = i as i64;
+            }
+        }
+        idx
+    }
+
+    // Input order controls tie breaking in the script's diplomacy checks.
+    #[func]
+    fn world_candidates(&self, points: PackedVector2Array, origin: Vector2, radius_sq: f64) -> PackedInt32Array {
+        let mut result = PackedInt32Array::new();
+        for (index, point) in points.as_slice().iter().enumerate() {
+            if ((*point - origin).length_squared() as f64) <= radius_sq {
+                result.push(index as i32);
+            }
+        }
+        result
+    }
+
+    // One record per market and product. Return only prices, never mutate save data.
+    #[func]
+    fn world_prices(&self, rows: PackedInt64Array, low: i64, high: i64, step: i64) -> PackedInt64Array {
+        let mut out = PackedInt64Array::new();
+        if rows.len() % 6 != 0 || low > high || step < 0 {
+            return out;
+        }
+        for row in rows.as_slice().chunks_exact(6) {
+            let [base, target, supply, deferred, cash, current] = *<&[i64; 6]>::try_from(row).unwrap();
+            let glut = if supply >= 10 { -550 } else { 0 };
+            let goal = (base + ((target - supply) * 420).clamp(-2000, 2200)
+                + (deferred * 360).min(1800) + cash + glut).clamp(low, high);
+            out.push((current + (goal - current).clamp(-step, step)).clamp(low, high));
+        }
+        out
+    }
+
     #[func]
     fn separate(
         &mut self,

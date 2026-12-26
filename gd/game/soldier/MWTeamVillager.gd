@@ -234,17 +234,7 @@ func _mod_is_captured_village(_location_code: String) -> bool:
 
 # MOD: 从地点列表中找离分队最近的
 func _mod_nearest_in_list(_loc_list: Array) -> String:
-    if _loc_list.is_empty():
-        return ""
-    var _best_code: String = ""
-    var _best_dist: float = 1e18
-    for _code in _loc_list:
-        var _pos: Vector2 = GlobalLocationData.get_location_point(_code)
-        var _dist: float = global_position.distance_squared_to(_pos)
-        if _dist < _best_dist:
-            _best_dist = _dist
-            _best_code = _code
-    return _best_code
+    return GlobalLocationData.get_nearest_location_code_by_location_code_list(global_position, _loc_list, 1e18)
 
 
 # MOD: 根据地点生成当地士兵uid

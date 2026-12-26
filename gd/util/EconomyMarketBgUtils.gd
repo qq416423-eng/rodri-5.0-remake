@@ -655,6 +655,8 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 		for _uid: String in C.CORE_GOODS:
 			_bucket[_uid] = int(_bucket[_uid]) + int(_ast.get(_uid, 0))
 
+	if GlobalLocationData.world_math != null and _price_batch(_state, _supply_map):
+		return
 	for _loc: String in C.ALL_NODES:
 		var _node: Dictionary = _nodes[_loc]
 		var _target_map: Dictionary = _get_node_target_map(_loc)
@@ -687,6 +689,46 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 			var _cur_bp: int = int(_node_bp[_uid])
 			var _step_delta: int = clampi(_target_bp - _cur_bp, -C.PRICE_BP_MAX_DAILY_STEP, C.PRICE_BP_MAX_DAILY_STEP)
 			_node_bp[_uid] = clampi(_cur_bp + _step_delta, C.PRICE_BP_MIN, C.PRICE_BP_MAX)
+
+
+# Immutable base prices and target stocks depend only on game constants.
+static var _price_template := PackedInt64Array()
+
+static func _price_batch(state: Dictionary, supply: Dictionary) -> bool:
+	if _price_template.is_empty():
+		for loc in C.ALL_NODES:
+			var targets := _get_node_target_map(loc)
+			for uid in C.CORE_GOODS:
+				_price_template.append_array(PackedInt64Array([_get_structural_base_bp(loc, uid), targets[uid], 0, 0, 0, 0]))
+	var rows := _price_template.duplicate()
+	var nodes: Dictionary = state.nodes
+	var i := 0
+	for loc in C.ALL_NODES:
+		var market: Dictionary = nodes[loc]
+		var stock: Dictionary = supply[loc]
+		var needs: Dictionary = market.deferred_need
+		var bp: Dictionary = market.price_bp
+		var cash := _get_location_consumer_cash(state, loc)
+		var adjustment := -650 if cash < 500 else (300 if cash > 1650 else 0)
+		for uid in C.CORE_GOODS:
+			rows[i + 2] = int(stock[uid])
+			rows[i + 3] = int(needs[uid])
+			rows[i + 4] = adjustment
+			rows[i + 5] = int(bp[uid])
+			i += 6
+	var prices: PackedInt64Array = GlobalLocationData.world_math.world_prices(rows, C.PRICE_BP_MIN, C.PRICE_BP_MAX, C.PRICE_BP_MAX_DAILY_STEP)
+	if prices.size() * 6 != rows.size():
+		return false
+	i = 0
+	for loc in C.ALL_NODES:
+		var market: Dictionary = nodes[loc]
+		var last: Dictionary = market.last_supply
+		var bp: Dictionary = market.price_bp
+		for uid in C.CORE_GOODS:
+			last[uid] = rows[i * 6 + 2]
+			bp[uid] = prices[i]
+			i += 1
+	return true
 
 
 static func _get_node_target_map(_loc: String) -> Dictionary:

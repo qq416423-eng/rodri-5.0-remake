@@ -1,5 +1,37 @@
 extends Node
 
+# Older export templates can still use the original script paths.
+var world_math: RefCounted = _load_world_math()
+
+func _load_world_math() -> RefCounted:
+    if ClassDB.can_instantiate("RodriCrowd"):
+        var native = ClassDB.instantiate("RodriCrowd")
+        if native.has_method("world_prices") and native.has_method("world_candidates") and native.has_method("world_nearest"):
+            return native
+    return null
+
+func nearby_teams(origin: Vector2, radius_sq: float) -> Array:
+    var teams: Array = WSData.team_node_info.values()
+    if world_math != null and teams.size() >= 16:
+        var points := PackedVector2Array()
+        points.resize(teams.size())
+        for i in teams.size():
+            var unit: Node2D = teams[i] as Node2D
+            points[i] = unit.global_position if unit else Vector2.INF
+        var result := []
+        for idx in world_math.world_candidates(points, origin, radius_sq):
+            result.append(teams[idx])
+        return result
+    return teams
+
+# Fixed map locations. Invalidate on every scene registration or removal.
+var _route_codes := []
+var _route_points := PackedVector2Array()
+
+func _reset_route() -> void:
+    _route_codes = []
+    _route_points = PackedVector2Array()
+
 var city_node_dic = {
 
 }
@@ -23,7 +55,10 @@ func get_location_node(_location_code: String) -> MWLocationBase:
     return null
 
 func set_location_node(_location_code: String, _node: MWLocationBase):
+    _reset_route()
     city_node_dic[_location_code] = _node
+    if is_instance_valid(_node) and not _node.tree_exiting.is_connected(_reset_route):
+        _node.tree_exiting.connect(_reset_route, CONNECT_ONE_SHOT)
 
 
 func get_location_point(_location_code: String) -> Vector2:
@@ -34,10 +69,18 @@ func get_location_point(_location_code: String) -> Vector2:
 
 
 func get_nearest_location_code_by_location_code_list(
-    _rel_position: Vector2, _location_code_list: Array
+    _rel_position: Vector2, _location_code_list: Array, limit: float = CommonConstants.INT_MAX
 ) -> String:
+    if world_math != null and _location_code_list.size() >= 4:
+        if _route_codes != _location_code_list:
+            _route_codes = _location_code_list.duplicate()
+            _route_points.resize(_route_codes.size())
+            for i in _route_codes.size():
+                _route_points[i] = get_location_point(_route_codes[i])
+        var index: int = world_math.world_nearest(_route_points, _rel_position, limit)
+        return _location_code_list[index] if index >= 0 else ""
     var _result_code: String = ""
-    var _temp_distance_square: = CommonConstants.INT_MAX
+    var _temp_distance_square := limit
     for _location_code: String in _location_code_list:
         var _distance_square: = get_location_point(_location_code).distance_squared_to(_rel_position)
         if _distance_square < _temp_distance_square:

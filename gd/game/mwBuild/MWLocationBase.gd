@@ -146,6 +146,10 @@ func init(_city_json: Dictionary):
 
 func get_near_entrance_position(_refer_point: Vector2) -> Vector2:
     var _entrance_point_list: Array[Vector2] = _list_entrance_position()
+    if GlobalLocationData.world_math != null and _entrance_point_list.size() >= 4:
+        var idx: int = GlobalLocationData.world_math.world_nearest(PackedVector2Array(_entrance_point_list), _refer_point, float(CommonConstants.INT_MAX))
+        if idx >= 0:
+            return _entrance_point_list[idx]
     return CommonUtils.get_nearest_point(_entrance_point_list, _refer_point)
 
 func get_random_entrance_position() -> Vector2:

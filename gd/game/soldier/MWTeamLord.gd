@@ -222,7 +222,7 @@ func _find_nearest_hostile_team() -> MWTeam:
     var _nearest_distance_sq: float = INF
     var _search_radius: float = 500.0
     
-    var _all_team_nodes: Array = WSData.team_node_info.values()
+    var _all_team_nodes: Array = GlobalLocationData.nearby_teams(global_position, _search_radius * _search_radius)
     for _node in _all_team_nodes:
         if _node == self:
             continue

@@ -42,7 +42,7 @@ func _find_nearest_hostile_team() -> MWTeam:
     var _search_radius: float = 500.0  # 搜索半径500像素
     
     # 通过WSData获取所有活跃的队伍节点
-    var _all_team_nodes: Array = WSData.team_node_info.values()
+    var _all_team_nodes: Array = GlobalLocationData.nearby_teams(mw_team_node.global_position, _search_radius * _search_radius)
     for _node in _all_team_nodes:
         if _node == mw_team_node:
             continue
