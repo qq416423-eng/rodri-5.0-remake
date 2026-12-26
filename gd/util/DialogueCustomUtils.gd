@@ -3969,51 +3969,77 @@ static func _has_defender_teams_for_village(_location_code: String) -> bool:
     return false
 
 
-static func spawn_garrison_teams_for_country(_country_code: String) -> void :
-    if not _should_spawn_garrison_for_country(_country_code):
+# 每轮补驻军只扫描一次现有队伍。存档中尚未挂到场景的驻卫者也占位。
+static func _occupied_garrisons() -> Dictionary:
+    var occupied := {}
+    for node in WSData.team_node_info.values():
+        if not is_instance_valid(node):
+            continue
+        var leader: String = node.json.get("leader_uid", "")
+        if leader == "village_guard" or leader == "village_defender":
+            occupied[node.json.get("garrison_location_code", "")] = true
+    for team in WSData.other_team_data.values():
+        if team is Dictionary and team.get("leader_uid", "") == "village_guard":
+            occupied[team.get("garrison_location_code", "")] = true
+    return occupied
+
+
+static func spawn_garrison_teams_for_country(_country_code: String) -> void:
+    _schedule_garrisons([_country_code], false)
+
+
+static func _schedule_garrisons(countries: Array, stagger: bool) -> void:
+    var occupied := _occupied_garrisons()
+    var player: MWTeam = WSData.get_player_team_node()
+    var pending := []
+    for code: String in LocationUtils.get_location_code_list_by_type(LocationConstants.LOCATION_TYPE_ENUM.VILLAGE):
+        if occupied.has(code) or LocationUtils.get_location_data(code).get("mod_garrison_defeated", false):
+            continue
+        var country: String = WSLocationData.get_belong_country(code)
+        if not countries.has(country) or not GARRISON_SOLDIER_MAP.has(country) or not _should_spawn_garrison_for_country(country):
+            continue
+        var village = GlobalLocationData.get_location_node(code)
+        if not is_instance_valid(village):
+            continue
+        # 附近的两扇门同时布防。远处每帧处理一个村，存档前由 TeamUtils 排空队列。
+        if stagger and is_instance_valid(player):
+            var distance_sq := player.global_position.distance_squared_to(GlobalLocationData.get_location_point(code))
+            if distance_sq > 400 * 400:
+                pending.append({"distance_sq": distance_sq, "country": country, "code": code})
+                continue
+        _spawn_garrison_pair(country, code)
+    pending.sort_custom(func(a, b): return a.distance_sq < b.distance_sq)
+    for entry in pending:
+        TeamUtils.queue_team_factory(_spawn_pending_garrison.bind(
+            GlobalNode.mworld_scene.get_instance_id(), entry.country, entry.code))
+
+
+static func _spawn_pending_garrison(world_id: int, country: String, code: String) -> void:
+    if not is_instance_valid(GlobalNode.mworld_scene) or GlobalNode.mworld_scene.get_instance_id() != world_id:
         return
-    # MOD: 改为按村庄检查，而非按国家检查（避免一个村庄有驻卫者就跳过整个国家其他村庄）
-    var _soldier_map: Dictionary = GARRISON_SOLDIER_MAP.get(_country_code, {})
-    if _soldier_map.is_empty():
+    if WSLocationData.get_belong_country(code) != country or not _should_spawn_garrison_for_country(country):
         return
+    if LocationUtils.get_location_data(code).get("mod_garrison_defeated", false) or _occupied_garrisons().has(code):
+        return
+    _spawn_garrison_pair(country, code)
+
+
+static func _spawn_garrison_pair(_country_code: String, _location_code: String) -> void:
+    var _soldier_map: Dictionary = GARRISON_SOLDIER_MAP[_country_code]
     var _country_name: String = CountryUtils.get_country_name_by_country_code(_country_code)
-    for _location_code in LocationUtils.get_location_code_list_by_type(LocationConstants.LOCATION_TYPE_ENUM.VILLAGE):
-        if WSLocationData.get_belong_country(_location_code) != _country_code:
-            continue
-        # 村庄已有驻卫者 → 跳过
-        if _has_garrison_teams_for_village(_location_code):
-            continue
-        # MOD: 额外防线——检查存档数据（other_team_data）是否已有该村庄的驻卫者
-        # 解决存档加载后节点检查可能失效的问题
-        var _has_in_save: bool = false
-        for _team_json in WSData.other_team_data.values():
-            if _team_json is Dictionary\
-            and _team_json.get("leader_uid", "") == "village_guard"\
-            and _team_json.get("garrison_location_code", "") == _location_code:
-                _has_in_save = true
-                break
-        if _has_in_save:
-            continue
-        # 村庄已有守军 → 跳过
-        if _has_defender_teams_for_village(_location_code):
-            continue
-        # MOD: 驻卫者曾被击败（持久化标记）→ 不再刷新驻卫者，交给守军逻辑处理
-        var _loc_data: Dictionary = LocationUtils.get_location_data(_location_code)
-        if _loc_data.get("mod_garrison_defeated", false):
-            continue
-        # 从未刷新过且未被击败 → 刷新驻卫者
-        var _village_pos: Vector2 = GlobalLocationData.get_location_point(_location_code)
-        var _location_node = GlobalLocationData.get_location_node(_location_code)
-        if not _location_node:
-            continue
-        # 获取村庄前后门两个入口位置
-        var _entrance1: Vector2 = _location_node.get_near_entrance_position(_village_pos + Vector2(0, -500))
-        var _entrance2: Vector2 = _location_node.get_near_entrance_position(_village_pos + Vector2(0, 500))
-        if _entrance1.distance_squared_to(_entrance2) < 100:
-            _entrance1 = _location_node.get_near_entrance_position(_village_pos + Vector2(-500, 0))
-            _entrance2 = _location_node.get_near_entrance_position(_village_pos + Vector2(500, 0))
-        _spawn_single_garrison_team(_country_code, _country_name, _soldier_map, _entrance1, _location_code)
-        _spawn_single_garrison_team(_country_code, _country_name, _soldier_map, _entrance2, _location_code)
+    var _village_pos: Vector2 = GlobalLocationData.get_location_point(_location_code)
+    var _location_node = GlobalLocationData.get_location_node(_location_code)
+    if not _location_node:
+        return
+    # 获取村庄前后门两个入口位置
+    var _entrance1: Vector2 = _location_node.get_near_entrance_position(_village_pos + Vector2(0, -500))
+    var _entrance2: Vector2 = _location_node.get_near_entrance_position(_village_pos + Vector2(0, 500))
+    if _entrance1.distance_squared_to(_entrance2) < 100:
+        _entrance1 = _location_node.get_near_entrance_position(_village_pos + Vector2(-500, 0))
+        _entrance2 = _location_node.get_near_entrance_position(_village_pos + Vector2(500, 0))
+    _spawn_single_garrison_team(_country_code, _country_name, _soldier_map, _entrance1, _location_code)
+    _spawn_single_garrison_team(_country_code, _country_name, _soldier_map, _entrance2, _location_code)
+
 
 
 static func _spawn_single_garrison_team(
@@ -4247,15 +4273,11 @@ static func _country_village_count_le_5(_country_code: String) -> bool:
 
 
 static func check_and_spawn_village_garrison_teams() -> void :
-    # MOD: 每次调用都遍历所有国家, 为没有驻军的村庄补充驻卫者
-    # spawn_garrison_teams_for_country 内部有 _has_garrison_teams_for_village + other_team_data 双重检查, 不会重复生成
-    # 这样玩家攻占后又被NPC夺回的村庄也能重新生成驻卫者
     var _countries: Array = [
         WSCountryData.COUNTRY_NAME_ENUM.LUCIANA, WSCountryData.COUNTRY_NAME_ENUM.EDRAS,
         WSCountryData.COUNTRY_NAME_ENUM.DORDAR, WSCountryData.COUNTRY_NAME_ENUM.HASKAL,
     ]
-    for _country_code in _countries:
-        spawn_garrison_teams_for_country(_country_code)
+    _schedule_garrisons(_countries, true)
     # MOD: 检查是否有村庄的驻卫者已全灭但守军未刷新
     _check_and_spawn_defenders_for_all_villages()
 

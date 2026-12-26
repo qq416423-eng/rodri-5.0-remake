@@ -177,7 +177,6 @@ func refresh_with_intel(_intel_list: Array) -> void:
 
 # 手里的货：背包里每种货一行（没在背包里的货一行都不列）
 func _fill_carried_list(_intel_list: Array, _today: int) -> void:
-    CommonUtils.clear_node(carried_list_node)
     var counts := EconomyPriceUtils.get_carried_commodity_count_dic()
     var _carried_uid_list: Array = counts.keys()
     _carried_uid_list.sort()
@@ -185,30 +184,44 @@ func _fill_carried_list(_intel_list: Array, _today: int) -> void:
         _add_empty_label(carried_list_node, EconomyTextConstants.INTEL_EMPTY_CARRIED)
         return
 
-    for _goods_uid: String in _carried_uid_list:
-        var _entry: Dictionary = pick_best_sell_entry(get_sell_entry_list(_intel_list, _goods_uid), _today)
+    var by_goods: Dictionary = {}
+    for entry in _intel_list:
+        if not entry is Dictionary or str(entry.get(INTEL_FIELD_KIND, "")) != EconomyIntelUtils.KIND_SELL:
+            continue
+        var uid := str(entry.get(INTEL_FIELD_GOODS, ""))
+        if not counts.has(uid):
+            continue
+        if not by_goods.has(uid):
+            by_goods[uid] = []
+        by_goods[uid].append(entry)
+    var costs := EconomyIntelUtils.get_carried_costs(counts)
+    _prepare_rows(carried_list_node, counts.size())
+    for index in _carried_uid_list.size():
+        var _goods_uid: String = _carried_uid_list[index]
+        var _entry: Dictionary = pick_best_sell_entry(get_sell_entry_list(by_goods.get(_goods_uid, []), _goods_uid), _today)
         var _day: int = -1
         var _freshness: int = FRESH_NORMAL
         if not _entry.is_empty():
             _day = int(_entry.get(INTEL_FIELD_DAY, 0))
             _freshness = get_freshness(_day, _today)
         _add_row(
-            carried_list_node, _goods_uid, build_carried_line(_goods_uid, _entry, _today), _day, _freshness, counts[_goods_uid]
+            carried_list_node, index, _goods_uid, build_carried_line(_goods_uid, _entry, _today), _day, _freshness, counts[_goods_uid], costs[_goods_uid]
         )
 
 
 # 去哪进货：便宜的城 + 村民说的方向
 func _fill_buy_list(_intel_list: Array, _today: int) -> void:
-    CommonUtils.clear_node(buy_list_node)
     var _entry_list: Array = get_buy_entry_list(_intel_list)
     if _entry_list.is_empty():
         _add_empty_label(buy_list_node, EconomyTextConstants.INTEL_EMPTY_WHERE)
         return
 
-    for _entry: Dictionary in _entry_list:
+    _prepare_rows(buy_list_node, _entry_list.size())
+    for index in _entry_list.size():
+        var _entry: Dictionary = _entry_list[index]
         var _day: int = int(_entry.get(INTEL_FIELD_DAY, 0))
         _add_row(
-            buy_list_node,
+            buy_list_node, index,
             str(_entry.get(INTEL_FIELD_GOODS, "")),
             build_buy_line(_entry, _today),
             _day,
@@ -216,25 +229,44 @@ func _fill_buy_list(_intel_list: Array, _today: int) -> void:
         )
 
 
+# 两个列表各自复用行，离开列表的控件立即摘下，避免残留旧标题或空行。
+func _prepare_rows(list: VBoxContainer, size: int) -> void:
+    for index in range(list.get_child_count() - 1, -1, -1):
+        var child := list.get_child(index)
+        if index >= size or not child is EconomyMarketRow:
+            list.remove_child(child)
+            child.queue_free()
+
+
 func _add_row(
-    _list_node: VBoxContainer, _goods_uid: String, _text: String, _day: int, _freshness: int, count: int = 0
+    _list_node: VBoxContainer, index: int, _goods_uid: String, _text: String, _day: int,
+    _freshness: int, count: int = 0, cost: int = 0
 ) -> void:
-    var _row: EconomyMarketRow = ROW_SCENE.instantiate()
-    _list_node.add_child(_row)
+    var _row: EconomyMarketRow
+    if index < _list_node.get_child_count():
+        _row = _list_node.get_child(index)
+    else:
+        _row = ROW_SCENE.instantiate()
+        _list_node.add_child(_row)
     _row.init_row(_goods_uid, _text, _day, _freshness)
     if count > 0:
         var goods := "%s × %d" % [EconomyPriceUtils.get_goods_name(_goods_uid), count]
-        var cost := EconomyIntelUtils.get_carried_avg_cost(_goods_uid)
         if cost > 0:
             goods += "   买入均价 %d 德里" % cost
-        var caption := EconomyPixelUiHelper.make_label(goods, 16, EconomyUiKit.COLOR_TEXT, false)
-        caption.custom_minimum_size.x = 312
-        caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-        _row.add_child(caption)
-        _row.move_child(caption, 1)
+        var caption := _row.get_node_or_null("GoodsCaption") as Label
+        if caption == null:
+            caption = EconomyPixelUiHelper.make_label(goods, 16, EconomyUiKit.COLOR_TEXT, false)
+            caption.name = "GoodsCaption"
+            caption.custom_minimum_size.x = 312
+            caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+            _row.add_child(caption)
+            _row.move_child(caption, 1)
+        else:
+            caption.text = goods
 
 
 func _add_empty_label(_list_node: VBoxContainer, _text: String) -> void:
+    _prepare_rows(_list_node, 0)
     var _empty_label: Label = Label.new()
     CommonUtils.set_text(_empty_label, _text)
     _empty_label.modulate = EconomyConfig.PRICE_COLOR_FLAT

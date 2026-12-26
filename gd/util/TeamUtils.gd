@@ -1088,7 +1088,7 @@ static func get_team_info(_simple_json_list: Array) -> Dictionary:
             if SoldierUtils.hero_is_busy_by_simple_json(_simple_json):
                 continue
 
-            var _unit_json = SoldierUtils.get_json2(_simple_json)
+            var _unit_json = SoldierUtils.get_unit_for_stats(_simple_json)
             _arms_small_type_enum = SoldierUtils.get_arms_small_type_enum_by_json(_unit_json)
 
             match _simple_json.living_status:
@@ -2475,6 +2475,10 @@ static func _connect_team_queue_pump() -> void:
         return
     _tree.process_frame.connect(_pump_queued_team)
     _queued_team_pump_ready = true
+
+static func has_pending_team_factories() -> bool:
+    return not _queued_team_factory_list.is_empty()
+
 
 static func _pump_queued_team() -> void:
     if _queued_team_factory_list.is_empty() and _queued_team_json_list.is_empty():

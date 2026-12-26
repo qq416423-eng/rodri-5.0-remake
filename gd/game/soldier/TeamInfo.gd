@@ -197,8 +197,12 @@ func _init(_json, _is_player: = false):
 
 
 
-    var _active_hero_prop_list: Array = TeamUtils.list_active_hero_prop(_json.team)
+    # 同一次统计复用英雄属性，管理和运营仍然计入伤员。
+    var _active_hero_prop_list: Array = []
     var _active_include_injury_hero_prop_list2: Array = TeamUtils.list_active_hero_prop(_json.team, false)
+    for hero: BSSoldierProp in _active_include_injury_hero_prop_list2:
+        if SoldierUtils.is_living_by_json(hero.simple_json):
+            _active_hero_prop_list.append(hero)
     # MOD: 英雄分配系统 — 分队有assigned_heroes时使用自定义权重[1.0, 0.7, 0.6]
     var _mod_weights: Array = []
     if _json.has("assigned_heroes") and _json.assigned_heroes.size() > 0:

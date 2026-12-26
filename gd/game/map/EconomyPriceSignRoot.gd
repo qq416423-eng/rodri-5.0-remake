@@ -8,22 +8,32 @@
 # 会亏钱的不挂（卖价 ≤ 买入均价）。每座城最多一块牌，只写最赚的那一种货（利润 = 卖价 − 均价 最大）。
 # 卖价一律用 EconomyPriceUtils.get_sell_unit_price()，和杂货铺里显示的价是同一个算法。
 #
-# 刷新方式：每帧比对一次「背包里有什么货 + 买入均价 + 今天第几天 + 知道了哪些城的行情 +
-# 有没有临时涨跌」，变了才重摆。不新建 Timer，天数只用 WSData.system_counter。
+# 每帧只看已知市场与随身货物。变化后才读取各地货架和价格。
 class_name EconomyPriceSignRoot extends Node2D
 
 const SIGN_SCENE = preload("res://tscn/game/map/EconomyPriceSign.tscn")
 
-var _signature: String = ""
 var _sign_by_code: Dictionary = {}
+var _markets: Array = []
+var _modifiers: Array = []
+var _counts: Dictionary = {}
+var _costs: Dictionary = {}
+var _day := -1
+var _trade_bonus := -1.0
 
 
-func _process(_delta: float) -> void :
-    var _signature_now: String = _make_signature()
-    if _signature_now == _signature:
+func _process(_delta: float) -> void:
+    var markets := EconomyIntelUtils.get_known_markets()
+    if markets.is_empty() and _markets.is_empty() and _sign_by_code.is_empty():
         return
-    _signature = _signature_now
-    refresh()
+    var counts := get_carried_commodity_count_dic()
+    var costs := EconomyIntelUtils.get_carried_costs(counts)
+    var modifiers := EconomyPriceUtils.get_price_modifiers()
+    var day := int(WSData.get_system_counter())
+    var bonus := EconomyPriceUtils.get_trade_skill_ratio()
+    if day == _day and bonus == _trade_bonus and markets == _markets and counts == _counts and costs == _costs and modifiers == _modifiers:
+        return
+    _update_signs(markets, counts, costs, modifiers, day, bonus)
 
 
 # 背包里每种商品多少件：{商品 uid: 件数}
@@ -31,21 +41,9 @@ static func get_carried_commodity_count_dic() -> Dictionary:
     return EconomyPriceUtils.get_carried_commodity_count_dic()
 
 
-func _make_signature() -> String:
-    var _parts: Array = [str(int(WSData.get_system_counter())), str(EconomyPriceUtils.get_price_modifiers().size())]
-    var _carried: Dictionary = get_carried_commodity_count_dic()
-    for _uid: String in _carried.keys():
-        _parts.append(_uid + ":" + str(_carried[_uid]) + ":" + str(EconomyIntelUtils.get_carried_avg_cost(_uid)))
-    # 知道了哪些城的行情会直接决定挂不挂牌，所以也算进签名里
-    for _location_code: String in EconomyPriceUtils.get_grocery_location_code_list():
-        if EconomyIntelUtils.is_market_known(_location_code):
-            _parts.append("known:" + _location_code)
-    return "|".join(_parts)
-
-
 # 这座城头上该写哪种货（三条条件里的 ①②，再加 ③ 和「只写最赚的一种」）。
 # 一条都不满足时返回空字典，就不挂这块牌。
-static func get_sign_info(_location_code: String, _carried: Dictionary) -> Dictionary:
+static func get_sign_info(_location_code: String, _carried: Dictionary, costs: Dictionary = {}) -> Dictionary:
     # ① 这座城的行情玩家知道吗（不知道就不知道这里卖得贵，挂了等于白送全图价格）
     if not EconomyIntelUtils.is_market_known(_location_code):
         return {}
@@ -68,7 +66,7 @@ static func get_sign_info(_location_code: String, _carried: Dictionary) -> Dicti
 
     var _avg_cost_dic: Dictionary = {}
     for _uid: String in _carried_on_shelf.keys():
-        _avg_cost_dic[_uid] = EconomyIntelUtils.get_carried_avg_cost(_uid)
+        _avg_cost_dic[_uid] = costs[_uid] if costs.has(_uid) else EconomyIntelUtils.get_carried_avg_cost(_uid)
     return pick_sign_goods(_location_code, _carried_on_shelf, _avg_cost_dic)
 
 
@@ -103,11 +101,25 @@ static func pick_sign_goods(_location_code: String, _carried: Dictionary, _avg_c
 
 
 func refresh() -> void :
-    var _carried: Dictionary = get_carried_commodity_count_dic()
+    var counts := get_carried_commodity_count_dic()
+    _update_signs(EconomyIntelUtils.get_known_markets(), counts, EconomyIntelUtils.get_carried_costs(counts),
+        EconomyPriceUtils.get_price_modifiers(), int(WSData.get_system_counter()), EconomyPriceUtils.get_trade_skill_ratio())
+
+
+func _update_signs(markets: Array, counts: Dictionary, costs: Dictionary, modifiers: Array, day: int, bonus: float) -> void:
+    _day = day
+    _trade_bonus = bonus
+    _counts = counts
+    _costs = costs
+    # 情报和临时调价会原地修改，保留独立快照才能检测同长度替换。
+    _markets = markets.duplicate()
+    _modifiers = modifiers.duplicate(true)
     var _alive: Dictionary = {}
-    if not _carried.is_empty():
-        for _location_code: String in EconomyPriceUtils.get_grocery_location_code_list():
-            var _info: Dictionary = get_sign_info(_location_code, _carried)
+    if not counts.is_empty():
+        for _location_code in markets:
+            if not _location_code is String or not EconomyPriceUtils.has_grocery(_location_code):
+                continue
+            var _info: Dictionary = get_sign_info(_location_code, counts, costs)
             if _info.is_empty():
                 continue
             _alive[_location_code] = true

@@ -31,6 +31,8 @@ var industry_interface_node: EconomyIndustryInterface = null
 # 信息按钮（布告栏 / 匀粮 / 行情 / 建造 / 城市信息面板）的淡入淡出 tween。
 # 只留一条：收起和恢复必须成对，两条 tween 同时改同一个 alpha 会互相打架（关货铺后按钮可能又变透明）
 var _info_tween: Tween = null
+# 只保留上一次的场景资源，每次进城仍重新创建控件并读取最新的据点数据。
+var _last_planform: PackedScene
 
 func _ready() -> void:
     _mod_setup_right_build_button()
@@ -295,9 +297,10 @@ func init(_location_node: MWLocationBase):
 
 
     var _planform_path = LocationUtils.get_planform_node_path(_location_node.scene_file_path)
-    var _node = CommonUtils.load(_planform_path)
-    if _node != null:
-        var _node_instance = _node.instantiate()
+    if _last_planform == null or _last_planform.resource_path != _planform_path:
+        _last_planform = CommonUtils.load(_planform_path) as PackedScene
+    if _last_planform != null:
+        var _node_instance = _last_planform.instantiate()
         platform_root_node.add_child(_node_instance)
         _node_instance.connect("enter_city_location", _on_mw_location_planform_base_enter_city_location)
         current_node = _node_instance

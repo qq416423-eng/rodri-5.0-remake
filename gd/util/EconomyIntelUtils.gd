@@ -80,14 +80,14 @@ static func add_intel(_entry: Dictionary) -> void:
 static func is_market_known(_location_code: String) -> bool:
     if StringUtils.is_empty(_location_code):
         return false
-    return _get_known_markets().has(_location_code)
+    return get_known_markets().has(_location_code)
 
 
 static func mark_market_known(_location_code: String) -> void:
     if StringUtils.is_empty(_location_code):
         return
 
-    var _list: Array = _get_known_markets()
+    var _list: Array = get_known_markets()
     if not _list.has(_location_code):
         _list.append(_location_code)
 
@@ -110,6 +110,16 @@ static func get_carried_avg_cost(_commodity_uid: String) -> int:
     if qty.has(_commodity_uid) and int(qty[_commodity_uid]) <= 0:
         return 0
     return get_avg_cost(_commodity_uid)
+
+
+# 调用方已从背包汇总出正库存，批量查价时不再按每种商品重扫背包。
+static func get_carried_costs(counts: Dictionary) -> Dictionary:
+    var result := {}
+    var qty := _get_cost_qty()
+    var basis := _get_cost_basis()
+    for uid in counts:
+        result[uid] = 0 if int(qty.get(uid, 1)) <= 0 else int(round(float(basis.get(uid, 0.0))))
+    return result
 
 
 # 买进一批之后调一次（货已经进背包了）：按件数加权，算出新的买入均价。
@@ -166,7 +176,8 @@ static func on_player_enter_location(_location_code: String) -> void:
 # ------------------------------------------------------------------ 内部：数据读写
 
 # 玩家已经知道行情的城（据点代码数组）
-static func _get_known_markets() -> Array:
+## 只读借用。新增已知市场请调用 mark_market_known。
+static func get_known_markets() -> Array:
     var _data: Dictionary = EconomyUtils.get_economy_data()
     if not (_data.get(DATA_KEY_KNOWN_MARKETS) is Array):
         _data[DATA_KEY_KNOWN_MARKETS] = []

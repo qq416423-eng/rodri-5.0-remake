@@ -1227,11 +1227,22 @@ static func get_crit_prob_plus_ratio_by_base_agile(_base_agile: int) -> float:
     return 1.0 + _base_agile * BSSoldierConfig.BASE_AGILE_CRIT_PROB_FACTOR
 
 
+# 仅供统计和随机装备读取。只复制顶层，嵌套装备不得改写或返回给外部。
+static func get_unit_for_stats(simple: Dictionary) -> Dictionary:
+    if _get_h_type(simple) == BSSoldierConstants.H_TYPE_ENUM.SOLDIER and not str(simple.uid).begins_with("mod_player_guard"):
+        var template = GlobalSoldierInfo.soldier_dic.get(simple.uid)
+        if template is Dictionary:
+            var unit: Dictionary = template.duplicate()
+            unit.merge(simple, true)
+            return unit
+    return get_json2(simple)
+
+
 static func soldier_json_handle_random_part(_simple_json: Dictionary) -> void :
     if is_hero2(_simple_json):
         return
 
-    var _soldier_json: Dictionary = get_json2(_simple_json)
+    var _soldier_json: Dictionary = get_unit_for_stats(_simple_json)
     var _keyword = "random_part_"
 
     for _key: String in _soldier_json.keys():

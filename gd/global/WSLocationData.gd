@@ -2382,14 +2382,14 @@ func init_data():
     for _key in CITY_SYSTEM_DATA.keys():
         if city_data.has(_key):
 
-            city_data[_key] = CommonUtils.cover_json(_temp_city_system_data.get(_key).duplicate(true), city_data[_key])
+            city_data[_key] = CommonUtils.cover_json(_temp_city_system_data[_key], city_data[_key])
         else:
             var _init_city_data_copy = {}
             if INIT_CITY_DATA.has(_key):
                 _init_city_data_copy = INIT_CITY_DATA.get(_key).duplicate(true)
 
 
-            city_data[_key] = CommonUtils.cover_json(_temp_city_system_data.get(_key).duplicate(true), _init_city_data_copy)
+            city_data[_key] = CommonUtils.cover_json(_temp_city_system_data[_key], _init_city_data_copy)
 
         city_data[_key].location_code = _key
         _handle_location_default_value(city_data[_key])

@@ -2279,6 +2279,15 @@ func _econ_track_setup() -> void:
 
 # MOD: 存档迁移后的强制存档回调, 确保清零结果与迁移标志被持久化到存档文件
 func _mod_do_force_save() -> void:
+    # 旧档首轮补驻军可能和迁移存档碰在一起。让已排队的队伍先分帧生成，
+    # 最多等 60 个渲染帧。手动保存仍然同步排空队列。
+    var slot: String = GlobalSave.current_save_code
+    for frame in 60:
+        if not TeamUtils.has_pending_team_factories():
+            break
+        await get_tree().process_frame
+        if not is_inside_tree() or GlobalNode.mworld_scene != self or GlobalSave.current_save_code != slot:
+            return
     if GlobalSave.save(false, false):
         print("[ModMigration] 迁移数据已强制存档完成")
 
