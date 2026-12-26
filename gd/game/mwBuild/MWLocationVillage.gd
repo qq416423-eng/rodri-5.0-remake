@@ -13,6 +13,11 @@ func _custom_init():
 
 
 func _on_economic_system_one_turn_sign():
+    # 经营支柱 第一阶段 1A：光村（MWVillage0013）走真实委托决策与装车出村；其余村庄保持原流程
+    if get_location_code() == EconomyMarketBgConstants.LOC_LIGHT_VILLAGE and EconomyMarketBgUtils.has_active_state():
+        if EconomyMarketPilot1AUtils.is_enabled_global():
+            EconomyMarketPilot1AUtils.try_dispatch_from_village(self)
+        return
 
     if city_data.excess_goods > 200:
         var _prob = CommonUtils.get_section_value(

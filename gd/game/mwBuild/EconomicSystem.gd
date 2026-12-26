@@ -90,6 +90,12 @@ func increase(
 func trade(_team_json: Dictionary):
     var _resource_json: Dictionary = _team_json.resource_json
     var _team_role: int = _team_json.team_role
+    # 经营支柱 第一阶段 1A：试点村民委托走真实交割，跳过旧抽象余货交换避免重复记账
+    if EconomyMarketPilot1AUtils.is_pilot_team_json(_team_json):
+        _update_debuf_info()
+        _team_json.is_trade_finish = true
+        return _resource_json
+
     var _trade_count = _resource_json.excess_goods
 
 
