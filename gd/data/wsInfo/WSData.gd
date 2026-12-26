@@ -606,6 +606,8 @@ func save_other_team(_team_json: Dictionary) -> void :
 func get_save_data() -> Dictionary:
     update_player_save_data()
     update_team_save_data()
+    if EconomyMarketBgUtils.has_active_state():
+        EconomyMarketBgUtils.compact_state_for_save(economy_data[EconomyMarketBgConstants.DATA_KEY])
 
     return {
         "system_counter": system_counter, 

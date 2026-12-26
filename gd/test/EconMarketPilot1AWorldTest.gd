@@ -179,8 +179,10 @@ func _test_real_world_roundtrip_and_saveload() -> void:
 		if _saw_dest_settled and not _p_now["delegations"].has(_del_id) and not _p_now["last_trip"].is_empty():
 			if str(_p_now["last_trip"].get("delegation_id", "")) == _del_id:
 				_saw_return_settled = true
-				await get_tree().process_frame
-				await get_tree().process_frame
+				for _w in range(6):
+					if not WSData.other_team_data.has(_team_uid):
+						break
+					await get_tree().physics_frame
 				break
 	get_tree().paused = true
 

@@ -681,7 +681,7 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 			var _supply: int = int(_loc_supply[_uid])
 			_node_last[_uid] = _supply
 			var _target: int = int(_target_map[_uid])
-			var _deferred: int = int(_node_def[_uid])
+			var _deferred: int = int(_node_def.get(_uid, 0))
 			var _base_bp: int = _get_structural_base_bp(_loc, _uid)
 			var _supply_bp: int = clampi((_target - _supply) * 420, -2000, 2200)
 			var _demand_bp: int = mini(_deferred * 360, 1800)
@@ -717,10 +717,10 @@ static func _price_batch(state: Dictionary, supply: Dictionary) -> bool:
 		var cash := _get_location_consumer_cash(state, loc)
 		var adjustment := -650 if cash < 500 else (300 if cash > 1650 else 0)
 		for uid in C.CORE_GOODS:
-			rows[i + 2] = int(stock[uid])
-			rows[i + 3] = int(needs[uid])
+			rows[i + 2] = int(stock.get(uid, 0))
+			rows[i + 3] = int(needs.get(uid, 0))
 			rows[i + 4] = adjustment
-			rows[i + 5] = int(bp[uid])
+			rows[i + 5] = int(bp.get(uid, 10000))
 			i += 6
 	var prices: PackedInt64Array = GlobalLocationData.world_math.world_prices(rows, C.PRICE_BP_MIN, C.PRICE_BP_MAX, C.PRICE_BP_MAX_DAILY_STEP)
 	if prices.size() * 6 != rows.size():
@@ -2083,7 +2083,44 @@ static func compact_state_for_save(_state: Dictionary, _today: int = -1) -> void
 		return
 	var _day: int = _today if _today >= 0 else int(_state.get("last_sim_day", 0))
 	var _rumors: Array = _state.get("rumor_ring", [])
-	while _rumors.size() > 4:
+	while _rumors.size() > 2:
 		_rumors.pop_front()
+	var _ofs: Array = _state.get("offers", [])
+	for _oi in range(_ofs.size() - 1, -1, -1):
+		var _of = _ofs[_oi]
+		if _of is Dictionary and int(_of.get("expire_day", 999999)) <= _day:
+			_ofs.remove_at(_oi)
+	while _ofs.size() > 6:
+		_ofs.pop_front()
+	# 无损压实零值稀疏表（所有读取均默认 0，不丢任何在途/未付/待查/非零状态）
+	for _nk in _state.get("nodes", {}).keys():
+		var _nd = _state["nodes"][_nk]
+		if _nd is Dictionary:
+			_prune_zero_ints(_nd.get("daily_traded", {}))
+			_prune_zero_ints(_nd.get("deferred_need", {}))
+	for _ak in _state.get("actors", {}).keys():
+		var _ac = _state["actors"][_ak]
+		if _ac is Dictionary and _ac.has("need_acc"):
+			_prune_zero_ints(_ac["need_acc"])
 	EconomyMarketPilot1AUtils.compact_1a_state(_state)
 	EconomyMarketPilot1BUtils.compact_1b_state(_state, _day)
+	var _p1a_c = _state.get("pilot_1a")
+	if _p1a_c is Dictionary:
+		_prune_zero_ints(_p1a_c.get("stats_lost", {}))
+		if _p1a_c.get("driver_hh") is Dictionary:
+			_prune_zero_ints(_p1a_c["driver_hh"].get("stock", {}))
+	var _p1b_c = _state.get("pilot_1b")
+	if _p1b_c is Dictionary:
+		_prune_zero_ints(_p1b_c.get("stats_lost", {}))
+		for _svk in _p1b_c.get("subvillages", {}).keys():
+			var _sv = _p1b_c["subvillages"][_svk]
+			if _sv is Dictionary and _sv.get("driver_hh") is Dictionary:
+				_prune_zero_ints(_sv["driver_hh"].get("stock", {}))
+
+
+static func _prune_zero_ints(_d) -> void:
+	if not (_d is Dictionary):
+		return
+	for _k in (_d as Dictionary).keys().duplicate():
+		if int(_d[_k]) == 0:
+			_d.erase(_k)

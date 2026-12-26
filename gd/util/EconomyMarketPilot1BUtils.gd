@@ -44,7 +44,7 @@ const LORD_DAILY_WAGE_PER_SOLDIER: int = 1
 const LORD_INITIAL_TREASURY_CARVE: int = 400
 const LORD_INITIAL_GRANARY_BREAD_CARVE: int = 2
 
-const MAX_HISTORY_1B: int = 6
+const MAX_HISTORY_1B: int = 3
 const TRIP_TYPE_SELF_OPERATED: String = "self_operated"
 const TRIP_TYPE_FREIGHT_CONSIGNMENT: String = "freight_consignment"
 
@@ -112,7 +112,7 @@ static func ensure_1b_state(_state: Dictionary, _carve_accounts: bool = true) ->
 	# 拆分多村镇赶车人 & 铁锚村独立户（全部从原主体实扣，总钱货误差恒为 0！）
 	var _subvillages: Dictionary = {}
 	for _vcode: String in SUBVILLAGE_CONFIG.keys():
-		var _cfg: Dictionary = SUBVILLAGE_CONFIG[_vcode]
+		var _cfg: Dictionary = resolve_subvillage_config(_vcode)
 		var _src_id: String = str(_cfg["source_actor"])
 		var _drv_cash: int = 0
 		var _own_cash: int = 0
@@ -337,12 +337,16 @@ static func compact_1b_state(_state: Dictionary, _today: int = -1) -> void:
 	var _cl_map: Dictionary = _p1b.get("carrier_ledgers", {})
 	for _cid in _cl_map.keys():
 		var _rl: Dictionary = _cl_map[_cid].get("route_ledger", {})
-		if _rl is Dictionary and _rl.size() > 6:
+		if _rl is Dictionary and _rl.size() > 3:
 			for _rk in _rl.keys().duplicate():
-				if _rl.size() <= 6:
+				if _rl.size() <= 3:
 					break
 				if int(_rl[_rk].get("cooldown_until_day", -1)) <= _day and int(_rl[_rk].get("consecutive_losses", 0)) == 0:
 					_rl.erase(_rk)
+	for _cid_p in _cl_map.keys().duplicate():
+		var _cle = _cl_map[_cid_p]
+		if _cle is Dictionary and int(_cle.get("profit_trips", 0)) == 0 and int(_cle.get("loss_trips", 0)) == 0 and (_cle.get("route_ledger", {}) as Dictionary).is_empty():
+			_cl_map.erase(_cid_p)
 	var _svs: Dictionary = _p1b.get("subvillages", {})
 	for _vc in _svs.keys():
 		var _sh: Array = _svs[_vc].get("history", [])
@@ -355,6 +359,36 @@ static func compact_1b_state(_state: Dictionary, _today: int = -1) -> void:
 			var _rc: Array = _ls["receipts"]
 			while _rc.size() > 6:
 				_rc.pop_front()
+		_ls.erase("last_decision")
+		if _ls.has("last_receipt") and (_ls["last_receipt"] is Dictionary) and (_ls["last_receipt"] as Dictionary).is_empty():
+			_ls.erase("last_receipt")
+	for _lk_p in _ls_map.keys().duplicate():
+		if str(_lk_p) == PILOT_LORD_UID:
+			continue
+		var _lep = _ls_map[_lk_p]
+		if _lep is Dictionary and int(_lep.get("total_recruited", 0)) == 0 and int(_lep.get("revive_count", 0)) == 0 and int(_lep.get("granary_bread_units", 0)) == 0 and int(_lep.get("field_cash_escrow", 0)) == 0 and int(_lep.get("reserved_recruit_cash", 0)) == 0:
+			var _hc: String = str(_lep.get("home_city", ""))
+			var _hh_back: String = str(C.NODE_PRIMARY_ACTOR.get(_hc, ""))
+			var _tc_back: int = maxi(int(_lep.get("treasury_cash", 0)), 0)
+			if _tc_back > 0 and _hh_back != "" and _state.get("actors", {}).has(_hh_back):
+				_state["actors"][_hh_back]["cash"] = int(_state["actors"][_hh_back]["cash"]) + _tc_back
+				_ls_map.erase(_lk_p)
+			elif _tc_back == 0:
+				_ls_map.erase(_lk_p)
+	for _vk_g in _svs.keys().duplicate():
+		var _svg = _svs[_vk_g]
+		if _svg is Dictionary:
+			if _svg.has("last_trip") and (_svg["last_trip"] is Dictionary) and (_svg["last_trip"] as Dictionary).is_empty():
+				_svg.erase("last_trip")
+			if bool(_svg.get("generic_1d", false)):
+				if (_svg.get("active_delegations", {}) as Dictionary).is_empty() and int(_svg.get("driver_hh", {}).get("cash", 0)) == 0:
+					_svs.erase(_vk_g)
+	var _ctrips: Dictionary = _p1b.get("caravan_trips", {})
+	for _tk in _ctrips.keys():
+		var _tr = _ctrips[_tk]
+		if _tr is Dictionary and str(_tr.get("status", "")) != "pending_audit":
+			_tr.erase("audit_goods")
+			_tr.erase("audit_reason")
 
 static func is_1b_transit_item(_item: Dictionary) -> bool:
 	return str(_item.get("mode", "")) == TRANSIT_MODE_1B
@@ -790,6 +824,10 @@ static func try_dispatch_caravan_from_city(_city_node: MWLocationCity, _opts: Di
 		return {"ok": false, "reason": "market_bg_inactive"}
 
 	var _state: Dictionary = WSData.economy_data[C.DATA_KEY]
+	if _opts.is_empty():
+		var _p1b_chk: Dictionary = get_1b_readonly(_state)
+		if (_p1b_chk.get("caravan_trips", {}) as Dictionary).size() >= 2:
+			return {"ok": false, "reason": "global_caravan_concurrency_cap"}
 	var _today: int = int(WSData.get_system_counter())
 	var _carrier_id: String = str(HUB_CITY_TO_CARRIER[_city_code])
 	var _call_opts: Dictionary = _opts.duplicate(true)
@@ -1147,15 +1185,73 @@ static func on_caravan_raided(_team_json: Dictionary, _raider_info: Dictionary =
 # 支柱 B：分批扩展多村镇（翼村 MWVillage0012 / 铁锚村 MWVillage0014）
 # ==================================================================
 
+static func resolve_subvillage_config(_village_code: String) -> Dictionary:
+	if SUBVILLAGE_CONFIG.has(_village_code):
+		return SUBVILLAGE_CONFIG[_village_code]
+	if _village_code == C.LOC_LIGHT_VILLAGE or not _village_code.begins_with("MWVillage"):
+		return {}
+	if not C.LOCATION_TO_NODE.has(_village_code):
+		return {}
+	var _parent_city: String = str(C.LOCATION_TO_NODE[_village_code])
+	var _source_actor: String = str(C.NODE_PRIMARY_ACTOR.get(_parent_city, C.ACTOR_DELA_HH))
+	var _out_goods: String = C.GOODS_LINEN
+	match _parent_city:
+		C.LOC_VERINDOR, C.LOC_RANDAL:
+			_out_goods = C.GOODS_TIMBER
+		C.LOC_KRISTALA:
+			_out_goods = C.GOODS_WAX
+		C.LOC_GIRSHA, C.LOC_IDORA:
+			_out_goods = C.GOODS_SALT
+		_:
+			_out_goods = C.GOODS_LINEN
+	return {
+		"name": _village_code,
+		"source_actor": _source_actor,
+		"separate_owner": false,
+		"dest_loc": _parent_city,
+		"outbound_goods": _out_goods,
+		"alt_outbound_goods": C.GOODS_BREAD,
+		"return_goods": C.GOODS_BREAD,
+		"return_target": 3,
+		"return_cap": 2,
+		"home_buffer": 2,
+		"driver_wage": 24,
+		"generic_1d": true,
+	}
+
+
+static func ensure_subvillage_entry(_state: Dictionary, _vcode: String) -> Dictionary:
+	var _p1b: Dictionary = ensure_1b_state(_state)
+	if _p1b["subvillages"].has(_vcode):
+		return _p1b["subvillages"][_vcode]
+	var _cfg: Dictionary = resolve_subvillage_config(_vcode)
+	if _cfg.is_empty():
+		return {}
+	var _entry: Dictionary = {
+		"village_code": _vcode,
+		"dest_loc": str(_cfg["dest_loc"]),
+		"outbound_goods": str(_cfg["outbound_goods"]),
+		"separate_owner": false,
+		"generic_1d": true,
+		"driver_hh": {"cash": 0, "total_wages_received": 0, "stock": _zero_stock()},
+		"active_delegations": {},
+		"intel": {"intel_day": 0},
+		"last_trip": {},
+	}
+	_p1b["subvillages"][_vcode] = _entry
+	return _entry
+
+
 static func is_1b_pilot_village(_village_code: String) -> bool:
-	return SUBVILLAGE_CONFIG.has(_village_code)
+	return not resolve_subvillage_config(_village_code).is_empty()
 
 
 static func try_dispatch_subvillage(_village_node: MWLocationVillage, _opts: Dictionary = {}) -> Dictionary:
 	if _village_node == null or not is_instance_valid(_village_node):
 		return {"ok": false, "reason": "no_village_node"}
 	var _vcode: String = _village_node.get_location_code()
-	if not SUBVILLAGE_CONFIG.has(_vcode):
+	var _cfg_d: Dictionary = resolve_subvillage_config(_vcode)
+	if _cfg_d.is_empty():
 		return {"ok": false, "reason": "not_1b_village"}
 	if not EconomyMarketBgUtils.has_active_state():
 		return {"ok": false, "reason": "market_bg_inactive"}
@@ -1178,7 +1274,7 @@ static func try_dispatch_subvillage(_village_node: MWLocationVillage, _opts: Dic
 	var _team_json: Dictionary = TeamUtils.generate_villager_team_json(
 		_resource_json, _spawn_pos, _vcode, _dest_code,
 		str(_village_node.city_data.get("ethnicity", WSCountryData.ETHNICITY_ENUM.SAINA)),
-		str(_village_node.city_data.get("name", str(SUBVILLAGE_CONFIG[_vcode]["name"])))
+		str(_village_node.city_data.get("name", str(_cfg_d.get("name", _vcode))))
 	)
 	_team_json["uid"] = str(_res["team_uid"])
 	_team_json["money"] = 0
@@ -1196,11 +1292,18 @@ static func create_subvillage_delegation(_state: Dictionary, _vcode: String, _to
 	var _p1b: Dictionary = ensure_1b_state(_state)
 	if not is_enabled(_state) or not bool(_p1b.get("subvillages_enabled", true)):
 		return {"ok": false, "reason": "subvillages_1b_disabled"}
-	if not SUBVILLAGE_CONFIG.has(_vcode) or not _p1b["subvillages"].has(_vcode):
+	var _cfg: Dictionary = resolve_subvillage_config(_vcode)
+	if _cfg.is_empty():
 		return {"ok": false, "reason": "unknown_subvillage"}
-
-	var _cfg: Dictionary = SUBVILLAGE_CONFIG[_vcode]
-	var _sv: Dictionary = _p1b["subvillages"][_vcode]
+	if bool(_cfg.get("generic_1d", false)) and not bool(_opts.get("allow_concurrent", false)):
+		var _active_gen: int = 0
+		for _gk in _p1b["subvillages"].keys():
+			var _gsv = _p1b["subvillages"][_gk]
+			if _gsv is Dictionary and bool(_gsv.get("generic_1d", false)) and not (_gsv.get("active_delegations", {}) as Dictionary).is_empty():
+				_active_gen += 1
+		if _active_gen >= 1:
+			return {"ok": false, "reason": "generic_subvillage_concurrency_cap"}
+	var _sv: Dictionary = ensure_subvillage_entry(_state, _vcode)
 	if not _sv["active_delegations"].is_empty() and not bool(_opts.get("allow_concurrent", false)):
 		return {"ok": false, "reason": "active_subvillage_delegation"}
 
@@ -1378,7 +1481,7 @@ static func on_subvillage_arrive_dest(_location_code: String, _team_json: Dictio
 				"subvillage_del_id": _del_id,
 				"village_code": _vcode,
 				"team_uid": str(_del["team_uid"]),
-				"actor": str(SUBVILLAGE_CONFIG[_vcode]["source_actor"]),
+				"actor": str(resolve_subvillage_config(_vcode).get("source_actor", C.ACTOR_DELA_HH)),
 				"from": _dest,
 				"to": _vcode,
 				"goods_uid": _ruid,
@@ -1407,7 +1510,7 @@ static func on_subvillage_return_home(_location_code: String, _team_node_or_json
 	if not _p1b["subvillages"].has(_vcode) or not _p1b["subvillages"][_vcode]["active_delegations"].has(_del_id):
 		return {"ok": false, "reason": "subvillage_del_not_found"}
 
-	var _cfg: Dictionary = SUBVILLAGE_CONFIG[_vcode]
+	var _cfg: Dictionary = resolve_subvillage_config(_vcode)
 	var _sv: Dictionary = _p1b["subvillages"][_vcode]
 	var _del: Dictionary = _sv["active_delegations"][_del_id]
 	if _location_code != _vcode or bool(_del["home_settled"]):
@@ -1477,6 +1580,12 @@ static func on_subvillage_return_home(_location_code: String, _team_node_or_json
 		"wage_paid": _wage,
 	}
 	_sv["active_delegations"].erase(_del_id)
+	if bool(_sv.get("generic_1d", false)) and _sv["active_delegations"].is_empty():
+		var _dcash: int = int(_sv.get("driver_hh", {}).get("cash", 0))
+		if _dcash > 0:
+			_owner["cash"] = int(_owner["cash"]) + _dcash
+			_sv["driver_hh"]["cash"] = 0
+		_p1b["subvillages"].erase(_vcode)
 	return {"ok": true, "delegation": _del, "cash_back": _cash_back, "returned_nop": _surv}
 
 
@@ -1768,7 +1877,6 @@ static func ensure_lord_supply_entry(_state: Dictionary, _lord_uid: String, _hom
 		_seed_cash = mini(260, maxi(int(_hh.get("cash", 0)) / 5, 0))
 		_hh["cash"] = int(_hh["cash"]) - _seed_cash
 	var _entry: Dictionary = {
-		"lord_uid": _lord_uid,
 		"home_city": _home_city,
 		"treasury_cash": _seed_cash,
 		"field_cash_escrow": 0,
@@ -1776,17 +1884,9 @@ static func ensure_lord_supply_entry(_state: Dictionary, _lord_uid: String, _hom
 		"granary_bread_units": 0,
 		"granary_food_points": 0.0,
 		"in_field_food_units": 0,
-		"patrol_days": LORD_PATROL_DAYS_DEFAULT,
-		"reserve_days": LORD_RESERVE_DAYS_DEFAULT,
-		"recruit_cost": LORD_RECRUIT_COST_PER_SOLDIER,
-		"daily_wage": LORD_DAILY_WAGE_PER_SOLDIER,
-		"enable_food_consume": false,
 		"total_recruited": 0,
 		"deferred_recruits": 0,
 		"revive_count": 0,
-		"last_revive_team_uid": "",
-		"last_decision": {},
-		"last_receipt": {},
 	}
 	_p1b["lord_supply"][_lord_uid] = _entry
 	return _entry
@@ -2225,4 +2325,42 @@ static func _zero_stock() -> Dictionary:
 		C.GOODS_WAX: 0,
 		C.GOODS_TIMBER: 0,
 		C.GOODS_SALT: 0,
+	}
+
+
+# 1D-2：全量注册表覆盖审计（8城 / 39村 / 8堡 / 4特殊地点 / 16标准领主 + 2mod领主）
+static func get_stage1_registry_coverage_report() -> Dictionary:
+	var _cities: Array = []
+	for _i in range(1, 9):
+		_cities.append("MWCity%04d" % _i)
+	var _villages: Array = []
+	var _v_1a: int = 0
+	var _v_1b_pilot: int = 0
+	var _v_1d_generic: int = 0
+	for _i in range(1, 40):
+		var _vc: String = "MWVillage%04d" % _i
+		_villages.append(_vc)
+		if _vc == C.LOC_LIGHT_VILLAGE:
+			_v_1a += 1
+		elif SUBVILLAGE_CONFIG.has(_vc):
+			_v_1b_pilot += 1
+		elif not resolve_subvillage_config(_vc).is_empty():
+			_v_1d_generic += 1
+	var _castles_mapped: int = 0
+	for _i in range(1, 9):
+		if C.LOCATION_TO_NODE.has("MWCastle%04d" % _i):
+			_castles_mapped += 1
+	var _lords_covered: int = 0
+	for _i in range(1, 17):
+		if is_eligible_1c_lord("lord_hero_%04d" % _i):
+			_lords_covered += 1
+	return {
+		"cities": {"covered": _cities.size(), "eligible": 8, "total": 8, "hub_caravan_cities": HUB_CITY_TO_CARRIER.size()},
+		"villages": {
+			"covered": _v_1a + _v_1b_pilot + _v_1d_generic, "eligible": 39, "total": 39,
+			"pilot_1a": _v_1a, "pilot_1b": _v_1b_pilot, "generic_1d": _v_1d_generic,
+		},
+		"castles": {"market_mapped": _castles_mapped, "civilian_dispatch_eligible": 0, "total": 8, "non_applicable_reason": "军事要塞无民用商队发车，仅映射至母城节点供领主/分队军需采购"},
+		"special_locations": {"covered": 0, "eligible": 0, "total": 4, "non_applicable_reason": "MWSpecialLocation0001~0004 为剧情/竞技场/营地特殊点位，无民用集市库存"},
+		"lords": {"covered": _lords_covered, "eligible": 16, "total": 18, "non_applicable_reason": "mod_lord_hero_0001~0002 为剧情Mod领主，第一阶段豁免"},
 	}

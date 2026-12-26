@@ -142,8 +142,10 @@ func _test_real_world_caravan_roundtrip() -> void:
 				])
 		if _saw_dest and not _p1b["caravan_trips"].has(_trip_id):
 			_saw_home = true
-			await get_tree().process_frame
-			await get_tree().process_frame
+			for _w in range(6):
+				if not WSData.other_team_data.has(_team_uid):
+					break
+				await get_tree().physics_frame
 			break
 	get_tree().paused = true
 

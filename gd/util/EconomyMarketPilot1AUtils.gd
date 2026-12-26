@@ -39,7 +39,7 @@ const FOOD_PER_PERSON_PER_DAY: float = 0.15
 const ROUND_TRIP_DAYS_DEFAULT: int = 4
 const EXTRA_FOOD_RESERVE_DAYS: int = 1
 const STALE_INTEL_DAYS: int = 7
-const MAX_HISTORY_RECORDS: int = 5
+const MAX_HISTORY_RECORDS: int = 3
 const MAX_CUSTODY_LOG: int = 16
 
 

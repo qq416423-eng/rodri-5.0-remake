@@ -494,11 +494,13 @@ func get_replenish_soldier_speed() -> int:
 func reach_location() -> void :
     # 经营支柱 第一阶段 1C：领主真实抵达城市/村庄补给时，用领地军费从当地市场实购面包（无粮绝不强提）
     var _luid_r: String = str(json.get("leader_uid", ""))
-    if EconomyMarketPilot1BUtils.is_eligible_1c_lord(_luid_r) and EconomyMarketBgUtils.has_active_state():
+    if get_decision_ai_data() == HeroConstants.LORD_DECISION_AI_TYPE_ENUM.REPLENISH_TROOPS and EconomyMarketPilot1BUtils.is_eligible_1c_lord(_luid_r) and EconomyMarketBgUtils.has_active_state():
         var _st_r: Dictionary = WSData.economy_data[EconomyMarketBgConstants.DATA_KEY]
-        var _ls_r: Dictionary = EconomyMarketPilot1BUtils.ensure_lord_supply_entry(_st_r, _luid_r)
-        if not _ls_r.is_empty() and int(_ls_r.get("granary_bread_units", 0)) < 2:
-            EconomyMarketPilot1BUtils.lord_buy_grain_from_market(_st_r, _luid_r, current_target_location_code, 2)
+        var _p1b_r: Dictionary = EconomyMarketPilot1BUtils.get_1b_readonly(_st_r)
+        if _luid_r == EconomyMarketPilot1BUtils.PILOT_LORD_UID or _p1b_r.get("lord_supply", {}).has(_luid_r):
+            var _ls_r: Dictionary = EconomyMarketPilot1BUtils.ensure_lord_supply_entry(_st_r, _luid_r)
+            if not _ls_r.is_empty() and int(_ls_r.get("granary_bread_units", 0)) < 2:
+                EconomyMarketPilot1BUtils.lord_buy_grain_from_market(_st_r, _luid_r, current_target_location_code, 2)
 
     if get_decision_ai_data() == HeroConstants.LORD_DECISION_AI_TYPE_ENUM.REPLENISH_TROOPS\
 and WSLocationData.get_location_type(current_target_location_code) == LocationConstants.LOCATION_TYPE_ENUM.VILLAGE:
