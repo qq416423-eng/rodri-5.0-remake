@@ -44,7 +44,9 @@ const LORD_DAILY_WAGE_PER_SOLDIER: int = 1
 const LORD_INITIAL_TREASURY_CARVE: int = 400
 const LORD_INITIAL_GRANARY_BREAD_CARVE: int = 2
 
-const MAX_HISTORY_1B: int = 10
+const MAX_HISTORY_1B: int = 6
+const TRIP_TYPE_SELF_OPERATED: String = "self_operated"
+const TRIP_TYPE_FREIGHT_CONSIGNMENT: String = "freight_consignment"
 
 # 分批扩展的多村镇档案（光村已由 1A 管理；1B 扩展翼村与铁锚村）
 const SUBVILLAGE_CONFIG: Dictionary = {
@@ -289,6 +291,71 @@ static func set_enabled(_state: Dictionary, _enabled: bool) -> void:
 	_p1b["enabled"] = _enabled
 
 
+
+# 1B 缺口 1：封堵后台 _step5 与 physical_1b 实车重叠派车（含空车带现金返程期间）
+static func should_block_bg_carrier_dispatch(_state: Dictionary, _carrier_id: String, _day: int) -> bool:
+	var _p1b: Dictionary = get_1b_readonly(_state)
+	if _p1b.is_empty() or not bool(_p1b.get("enabled", true)):
+		return false
+	if _has_active_caravan_trip(_p1b, _carrier_id):
+		return true
+	return false
+
+
+static func is_carrier_route_in_cooldown(_state: Dictionary, _carrier_id: String, _from_loc: String, _to_loc: String, _day: int) -> bool:
+	var _p1b: Dictionary = get_1b_readonly(_state)
+	if _p1b.is_empty() or not bool(_p1b.get("enabled", true)):
+		return false
+	if is_route_disrupted(_state, _from_loc, _to_loc, _day):
+		return true
+	var _cl_map: Dictionary = _p1b.get("carrier_ledgers", {})
+	if not _cl_map.has(_carrier_id):
+		return false
+	var _rl: Dictionary = _cl_map[_carrier_id].get("route_ledger", {})
+	for _rk: String in _rl.keys():
+		if _rk.begins_with("%s->%s:" % [_from_loc, _to_loc]) or _rk == "%s->%s" % [_from_loc, _to_loc]:
+			if int(_rl[_rk].get("cooldown_until_day", -1)) > _day:
+				return true
+	return false
+
+
+# 1D-1 容量治理：压缩已结历史、清理已到期断路标记与过期路线账本（绝不删在途、欠款或待查）
+static func compact_1b_state(_state: Dictionary, _today: int = -1) -> void:
+	var _p1b: Dictionary = get_1b_readonly(_state)
+	if _p1b.is_empty():
+		return
+	var _day: int = _today if _today >= 0 else int(_state.get("last_sim_day", 0))
+	var _hist: Array = _p1b.get("caravan_history", [])
+	while _hist.size() > MAX_HISTORY_1B:
+		_hist.pop_front()
+	var _dis: Dictionary = _p1b.get("route_disruptions", {})
+	for _dk in _dis.keys().duplicate():
+		var _entry = _dis[_dk]
+		var _until: int = int(_entry.get("until_day", 0)) if _entry is Dictionary else int(_entry)
+		if _until > 0 and _until <= _day:
+			_dis.erase(_dk)
+	var _cl_map: Dictionary = _p1b.get("carrier_ledgers", {})
+	for _cid in _cl_map.keys():
+		var _rl: Dictionary = _cl_map[_cid].get("route_ledger", {})
+		if _rl is Dictionary and _rl.size() > 6:
+			for _rk in _rl.keys().duplicate():
+				if _rl.size() <= 6:
+					break
+				if int(_rl[_rk].get("cooldown_until_day", -1)) <= _day and int(_rl[_rk].get("consecutive_losses", 0)) == 0:
+					_rl.erase(_rk)
+	var _svs: Dictionary = _p1b.get("subvillages", {})
+	for _vc in _svs.keys():
+		var _sh: Array = _svs[_vc].get("history", [])
+		while _sh.size() > 4:
+			_sh.pop_front()
+	var _ls_map: Dictionary = _p1b.get("lord_supply", {})
+	for _luid in _ls_map.keys():
+		var _ls: Dictionary = _ls_map[_luid]
+		if _ls.has("receipts") and _ls["receipts"] is Array:
+			var _rc: Array = _ls["receipts"]
+			while _rc.size() > 6:
+				_rc.pop_front()
+
 static func is_1b_transit_item(_item: Dictionary) -> bool:
 	return str(_item.get("mode", "")) == TRANSIT_MODE_1B
 
@@ -369,7 +436,7 @@ static func evaluate_caravan_trip(_state: Dictionary, _carrier_id: String, _toda
 	if _spendable_cash < _crew_wage:
 		return {"should_depart": false, "action": "pause", "reason": "insufficient_wage_cash", "spendable": _spendable_cash}
 
-	var _candidates_dest: Array = _opts.get("candidate_dests", C.CARRIER_SERVED_NODES.get(_carrier_id, C.CITY_LOCATIONS))
+	var _candidates_dest: Array = _opts.get("candidate_dests", [str(_opts["dest_loc"])] if _opts.has("dest_loc") else C.CARRIER_SERVED_NODES.get(_carrier_id, C.CITY_LOCATIONS))
 	var _origin_seller_id: String = str(C.NODE_PRIMARY_ACTOR.get(_origin_loc, ""))
 	var _origin_seller: Dictionary = _actors.get(_origin_seller_id, {})
 
@@ -388,7 +455,8 @@ static func evaluate_caravan_trip(_state: Dictionary, _carrier_id: String, _toda
 		var _req_food: float = float(_nop) * P1A.FOOD_PER_PERSON_PER_DAY * float(_route_days * 2 + 1)
 
 		for _uid: String in C.CORE_GOODS:
-			if _opts.has("only_goods_uid") and str(_opts["only_goods_uid"]) != _uid:
+			var _only_g: String = str(_opts.get("only_goods_uid", _opts.get("goods_uid", "")))
+			if _only_g != "" and _only_g != _uid:
 				continue
 			var _rkey: String = "%s->%s:%s" % [_origin_loc, _dest, _uid]
 			var _rl: Dictionary = _route_ledger.get(_rkey, {})
@@ -405,7 +473,7 @@ static func evaluate_caravan_trip(_state: Dictionary, _carrier_id: String, _toda
 				var _keep_buf: int = int(_opts.get("origin_keep_buffer", 2 if _uid == C.GOODS_BREAD else 1))
 				_seller_avail = maxi(int(_origin_seller.get("stock", {}).get(_uid, 0)) - _keep_buf, 0)
 
-			var _max_qty: int = int(_opts.get("max_qty", CARAVAN_MAX_QTY_DEFAULT))
+			var _max_qty: int = int(_opts.get("max_qty", int(_opts.get("qty", CARAVAN_MAX_QTY_DEFAULT))))
 			var _cash_for_goods: int = maxi(_spendable_cash - _crew_wage, 0)
 			var _can_buy: int = mini(_seller_avail, _cash_for_goods / maxi(_buy_price, 1))
 			var _qty: int = mini(_own_have + _can_buy, _max_qty)
@@ -417,7 +485,10 @@ static func evaluate_caravan_trip(_state: Dictionary, _carrier_id: String, _toda
 			var _dest_demand: int = _estimate_dest_demand(_state, _dest, _uid, _sell_price)
 			if _dest_demand <= 0 and not bool(_opts.get("allow_speculative", false)):
 				continue
-			_qty = mini(_qty, maxi(_dest_demand, 1))
+			if _opts.has("qty") and bool(_opts.get("allow_speculative", false)):
+				_qty = mini(_qty, maxi(int(_opts["qty"]), 1))
+			else:
+				_qty = mini(_qty, maxi(_dest_demand, 1))
 			var _use_own: int = mini(_own_have, _qty)
 			var _buy_now: int = maxi(_qty - _use_own, 0)
 
@@ -486,7 +557,7 @@ static func create_caravan_trip_and_load(_state: Dictionary, _carrier_id: String
 		_carrier["reserved_cash"] = P1A.get_actor_reserved_cash(_carrier) + _crew_wage
 
 	# 2) 筹备行粮（与商品分离）
-	var _pre_food: float = float(_opts.get("pre_provisioned_food_points", -1.0))
+	var _pre_food: float = 0.0 if bool(_opts.get("skip_travel_food", false)) else float(_opts.get("pre_provisioned_food_points", -1.0))
 	var _food_units_taken: int = 0
 	var _food_cost: int = 0
 	var _food_points_loaded: float = 0.0
@@ -562,11 +633,15 @@ static func create_caravan_trip_and_load(_state: Dictionary, _carrier_id: String
 		"id": _trip_id,
 		"team_uid": _team_uid,
 		"carrier_id": _carrier_id,
+		"trip_type": TRIP_TYPE_SELF_OPERATED,
+		"consignor_actor_id": "",
+		"freight_fee_agreed": 0,
 		"origin_loc": _origin_loc,
 		"dest_loc": _dest_loc,
 		"route_key": _rkey,
 		"goods_uid": _uid,
 		"outbound_qty": _qty,
+		"buy_unit_price": _buy_price,
 		"goods_cost": _goods_cost + _use_own * _buy_price,
 		"cash_paid_for_goods": _goods_cost,
 		"food_cost": _food_cost,
@@ -610,6 +685,100 @@ static func create_caravan_trip_and_load(_state: Dictionary, _carrier_id: String
 		"nop": _nop,
 	}
 
+
+
+# 1B 缺口 3：显式区分自营差价与代运纯运费（freight_consignment）
+# 代运模式下货主出货并保有货权与售货回款，商号仅收约定运费并支付车夫工钱，货值绝不入商号营业收入或亏损
+static func create_freight_consignment_trip(
+	_state: Dictionary, _carrier_id: String, _consignor_actor_id: String,
+	_origin_loc: String, _dest_loc: String, _uid: String, _qty: int,
+	_freight_fee: int, _crew_wage: int, _today: int
+) -> Dictionary:
+	var _p1b: Dictionary = ensure_1b_state(_state)
+	var _actors: Dictionary = _state["actors"]
+	if not _actors.has(_carrier_id) or not _actors.has(_consignor_actor_id) or _qty <= 0:
+		return {"ok": false, "reason": "invalid_args"}
+	if _has_active_caravan_trip(_p1b, _carrier_id):
+		return {"ok": false, "reason": "carrier_busy"}
+	var _carrier: Dictionary = _actors[_carrier_id]
+	var _consignor: Dictionary = _actors[_consignor_actor_id]
+	if int(_consignor["stock"].get(_uid, 0)) < _qty:
+		return {"ok": false, "reason": "insufficient_consignor_stock"}
+	var _fee: int = maxi(_freight_fee, 0)
+	if P1A.get_actor_spendable_cash(_consignor, 0) < _fee:
+		return {"ok": false, "reason": "insufficient_consignor_cash"}
+	var _wage: int = maxi(_crew_wage, 0)
+	if P1A.get_actor_spendable_cash(_carrier, 0) < _wage:
+		return {"ok": false, "reason": "insufficient_carrier_wage_reserve"}
+
+	_consignor["stock"][_uid] = int(_consignor["stock"].get(_uid, 0)) - _qty
+	_consignor["cash"] = int(_consignor["cash"]) - _fee
+	_carrier["cash"] = int(_carrier["cash"]) + _fee
+	_carrier["reserved_cash"] = P1A.get_actor_reserved_cash(_carrier) + _wage
+
+	var _trip_id: String = _next_id(_state, "c1b_frt")
+	var _days: int = maxi(EconomyMarketBgUtils._get_route_days(_origin_loc, _dest_loc), 2)
+	var _rkey: String = "%s->%s:%s" % [_origin_loc, _dest_loc, _uid]
+	var _trip: Dictionary = {
+		"id": _trip_id,
+		"team_uid": "",
+		"carrier_id": _carrier_id,
+		"trip_type": TRIP_TYPE_FREIGHT_CONSIGNMENT,
+		"consignor_actor_id": _consignor_actor_id,
+		"freight_fee_agreed": _fee,
+		"origin_loc": _origin_loc,
+		"dest_loc": _dest_loc,
+		"route_key": _rkey,
+		"goods_uid": _uid,
+		"outbound_qty": _qty,
+		"buy_unit_price": 0,
+		"goods_cost": 0,
+		"food_cost": 0,
+		"crew_wage_agreed": _wage,
+		"crew_wage_reserved": _wage,
+		"crew_wage_paid": false,
+		"travel_food_units": 0,
+		"travel_food_points_start": 0.0,
+		"travel_food_points_end": 0.0,
+		"travel_food_pre": true,
+		"depart_nop": CARAVAN_NOP_DEFAULT,
+		"returned_nop": 0,
+		"depart_day": _today,
+		"expected_dest_day": _today + _days,
+		"expected_return_day": _today + _days * 2,
+		"sold_qty": 0,
+		"unsold_qty": _qty,
+		"sell_unit_price": 0,
+		"gross_proceeds": 0,
+		"escrow_proceeds": 0,
+		"return_buy_uid": "",
+		"return_buy_qty": 0,
+		"return_buy_cost": 0,
+		"status": "outbound",
+		"dest_settled": false,
+		"home_settled": false,
+		"realized_profit": 0,
+		"return_day": -1,
+		"audit_reason": "",
+		"audit_goods": _zero_stock(),
+	}
+	_p1b["caravan_trips"][_trip_id] = _trip
+	_state["in_transit"].append({
+		"id": _next_id(_state, "tr1b"),
+		"mode": TRANSIT_MODE_1B,
+		"trip_id": _trip_id,
+		"carrier": _carrier_id,
+		"owner": _consignor_actor_id,
+		"from": _origin_loc,
+		"to": _dest_loc,
+		"goods_uid": _uid,
+		"qty": _qty,
+		"unit_cost": 0,
+		"depart_day": _today,
+		"arrive_day": _today + _days,
+	})
+	_carrier["status"] = "in_transit"
+	return {"ok": true, "trip": _trip}
 
 static func try_dispatch_caravan_from_city(_city_node: MWLocationCity, _opts: Dictionary = {}) -> Dictionary:
 	if _city_node == null or not is_instance_valid(_city_node):
@@ -720,7 +889,7 @@ static func on_caravan_arrive_dest(_location_code: String, _team_json: Dictionar
 	var _origin: String = str(_trip["origin_loc"])
 	var _dest_hh_id: String = str(C.NODE_PRIMARY_ACTOR.get(_dest, ""))
 	var _esc: int = int(_trip.get("escrow_proceeds", 0))
-	if _esc > 0 and _actors.has(_dest_hh_id) and not bool(_opts.get("skip_return_buy", false)):
+	if _esc > 0 and str(_trip.get("trip_type", TRIP_TYPE_SELF_OPERATED)) != TRIP_TYPE_FREIGHT_CONSIGNMENT and _actors.has(_dest_hh_id) and not bool(_opts.get("skip_return_buy", false)):
 		var _dest_hh: Dictionary = _actors[_dest_hh_id]
 		var _best_ret_uid: String = ""
 		var _best_ret_margin: int = 15
@@ -796,10 +965,13 @@ static func on_caravan_return_home(_location_code: String, _team_node_or_json, _
 	var _origin_hh_id: String = str(C.NODE_PRIMARY_ACTOR.get(_origin, C.ACTOR_DELA_HH))
 	var _origin_hh: Dictionary = _actors[_origin_hh_id]
 
-	# 1) 归还代管回款与所有返程/未售货物
+	# 1) 归还代管回款与所有返程/未售货物（代运模式归还货主，货值绝不入商号账户）
+	var _is_freight: bool = str(_trip.get("trip_type", TRIP_TYPE_SELF_OPERATED)) == TRIP_TYPE_FREIGHT_CONSIGNMENT
+	var _consignor_id: String = str(_trip.get("consignor_actor_id", ""))
+	var _goods_receiver: Dictionary = _actors[_consignor_id] if (_is_freight and _actors.has(_consignor_id)) else _carrier
 	var _cash_back: int = maxi(int(_trip.get("escrow_proceeds", 0)), 0)
 	if _cash_back > 0:
-		_carrier["cash"] = int(_carrier["cash"]) + _cash_back
+		_goods_receiver["cash"] = int(_goods_receiver["cash"]) + _cash_back
 		_trip["escrow_proceeds"] = 0
 
 	var _transit: Array = _state["in_transit"]
@@ -809,7 +981,7 @@ static func on_caravan_return_home(_location_code: String, _team_node_or_json, _
 			var _ruid: String = str(_tr.get("goods_uid", ""))
 			var _rq: int = maxi(int(_tr.get("qty", 0)), 0)
 			if _rq > 0:
-				_carrier["stock"][_ruid] = int(_carrier["stock"].get(_ruid, 0)) + _rq
+				_goods_receiver["stock"][_ruid] = int(_goods_receiver["stock"].get(_ruid, 0)) + _rq
 			_transit.remove_at(_i)
 
 	# 2) 结清行粮（整份还回，消耗记入 consumed 守恒账）
@@ -850,10 +1022,14 @@ static func on_caravan_return_home(_location_code: String, _team_node_or_json, _
 	_p1b["pop_stats"]["caravan_out"] = maxi(int(_p1b["pop_stats"].get("caravan_out", 0)) - _dep_nop, 0)
 	_p1b["pop_stats"]["caravan_casualties"] = int(_p1b["pop_stats"].get("caravan_casualties", 0)) + maxi(_dep_nop - _surv_nop, 0)
 
-	# 5) 计算独立盈亏并写入 route_ledger（驱动下一次改线/停班/缩量！）
+	# 5) 计算独立盈亏并写入 route_ledger（自营按已售部分结转成本，未售货保留库存成本；代运只算运费减工钱）
 	var _gross: int = int(_trip.get("gross_proceeds", 0))
-	var _cost_total: int = int(_trip.get("goods_cost", 0)) + int(_trip.get("food_cost", 0)) + _wage_paid_amt
-	var _realized_profit: int = _gross - _cost_total
+	var _sold_cnt_p: int = int(_trip.get("sold_qty", 0))
+	var _buy_unit_p: int = int(_trip.get("buy_unit_price", 0))
+	var _sold_goods_cost: int = _sold_cnt_p * _buy_unit_p if _buy_unit_p > 0 else int(_trip.get("goods_cost", 0))
+	var _unsold_inventory_cost: int = maxi(int(_trip.get("unsold_qty", 0)) * _buy_unit_p, 0)
+	var _realized_profit: int = (int(_trip.get("freight_fee_agreed", 0)) - _wage_paid_amt) if _is_freight else (_gross - _sold_goods_cost - int(_trip.get("food_cost", 0)) - _wage_paid_amt)
+	_trip["unsold_inventory_cost"] = _unsold_inventory_cost
 	_trip["realized_profit"] = _realized_profit
 	_carrier["loc"] = _origin
 	_carrier["trips_done"] = int(_carrier.get("trips_done", 0)) + 1
@@ -909,7 +1085,7 @@ static func on_caravan_raided(_team_json: Dictionary, _raider_info: Dictionary =
 	var _carrier_id: String = str(_trip["carrier_id"])
 	var _carrier: Dictionary = _state["actors"][_carrier_id]
 	var _rec_id: String = str(_raider_info.get("recipient_actor", ""))
-	var _confirmed_destroyed: bool = bool(_raider_info.get("confirmed_destroyed", false))
+	var _confirmed_destroyed: bool = bool(_raider_info.get("confirmed_destroyed", false)) or str(_raider_info.get("outcome", "")) == "destroyed"
 
 	# 遇袭路线记冷却并产生风险，逼商队改道或暂缓
 	var _rkey: String = str(_trip["route_key"])
@@ -936,6 +1112,19 @@ static func on_caravan_raided(_team_json: Dictionary, _raider_info: Dictionary =
 		if _esc2 > 0:
 			_p1b["stats_lost_cash"] = int(_p1b["stats_lost_cash"]) + _esc2
 			_trip["escrow_proceeds"] = 0
+		var _pay_wage_loss: bool = bool(_raider_info.get("pay_crew_wage", false))
+		if _pay_wage_loss and not bool(_trip.get("crew_wage_paid", false)):
+			var _w_ag: int = maxi(int(_trip.get("crew_wage_agreed", 0)), 0)
+			var _w_res: int = maxi(int(_trip.get("crew_wage_reserved", 0)), 0)
+			if _w_res > 0:
+				P1A._release_wage_reservation(_carrier, _w_res)
+				_trip["crew_wage_reserved"] = 0
+			var _oh_id: String = str(C.NODE_PRIMARY_ACTOR.get(str(_trip["origin_loc"]), C.ACTOR_DELA_HH))
+			var _wp: int = mini(_w_ag, int(_carrier["cash"]))
+			if _wp > 0 and _state["actors"].has(_oh_id):
+				_carrier["cash"] = int(_carrier["cash"]) - _wp
+				_state["actors"][_oh_id]["cash"] = int(_state["actors"][_oh_id]["cash"]) + _wp
+			_trip["crew_wage_paid"] = true
 		_close_caravan_loss(_p1b, _carrier, _trip, _today, "raided")
 		return {"ok": true, "mode": "destroyed"}
 

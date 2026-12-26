@@ -324,6 +324,7 @@ static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
 	_step4_local_clearing_and_pricing(_state, _day)
 	_step5_autonomous_merchants(_state, _day)
 	_step6_update_offers_and_rumors(_state, _day)
+	compact_state_for_save(_state, _day)
 	EconomyMarketPilot1AUtils.on_daily_tick(_state, _day)
 
 
@@ -835,6 +836,8 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 		var _carrier: Dictionary = _actors[_carrier_id]
 		if _has_in_transit(_state, _carrier_id):
 			continue
+		if EconomyMarketPilot1BUtils.should_block_bg_carrier_dispatch(_state, _carrier_id, _day):
+			continue
 
 		var _wear: int = int(_carrier.get("cart_wear", 0))
 		if _wear >= C.CART_REPAIR_TRIGGER_WEAR:
@@ -997,6 +1000,8 @@ static func _evaluate_best_trade_route(_state: Dictionary, _carrier_id: String, 
 			for _dest_loc in _served:
 				var _dloc: String = str(_dest_loc)
 				if _dloc == _src_loc:
+					continue
+				if EconomyMarketPilot1BUtils.is_carrier_route_in_cooldown(_state, _carrier_id, _src_loc, _dloc, int(_state.get("last_sim_day", 0))):
 					continue
 				if not _has_willing_buyer_at(_state, _dloc, _uid):
 					continue
@@ -2070,3 +2075,15 @@ static func _get_carrier_name(_carrier_id: String) -> String:
 
 static func _get_loc_name(_loc: String) -> String:
 	return str(C.LOCATION_LABEL.get(_loc, _loc))
+
+
+# 1D-1 容量治理：压缩可重建展示冗余与已结历史，绝不删在途货批、未结欠款或待查项
+static func compact_state_for_save(_state: Dictionary, _today: int = -1) -> void:
+	if _state.is_empty():
+		return
+	var _day: int = _today if _today >= 0 else int(_state.get("last_sim_day", 0))
+	var _rumors: Array = _state.get("rumor_ring", [])
+	while _rumors.size() > 4:
+		_rumors.pop_front()
+	EconomyMarketPilot1AUtils.compact_1a_state(_state)
+	EconomyMarketPilot1BUtils.compact_1b_state(_state, _day)

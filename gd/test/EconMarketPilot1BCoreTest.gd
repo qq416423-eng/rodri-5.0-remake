@@ -20,6 +20,10 @@ func _ready() -> void:
 	_test_heavy_player_buyout_and_disruption_recovery()
 	_test_pilot_lord_dual_constraint_and_revive()
 	_test_hero_detachment_isolation_and_supply()
+	_test_1b_section7_fixed_accounting()
+	_test_1b_self_vs_freight_separation()
+	_test_1b_step5_no_overlap_and_cooldown()
+	_test_1b_same_start_six_cases()
 	print("ECON_PILOT_1B_CORE_TEST pass=%d fail=%d" % [_pass, _fail])
 	get_tree().quit(0 if _fail == 0 else 1)
 
@@ -356,3 +360,216 @@ func _test_hero_detachment_isolation_and_supply() -> void:
 	_check("旧档无配给记录的英雄分队保留原规则且绝不散队",
 		str(_legacy_ooc["action"]) == "keep_legacy_rules" and not bool(_legacy_ooc["disband"]) \
 		and not bool(_legacy_ooc["touched_player_bag"]))
+
+
+
+# ------------------------------------------------------------------ 7. 新 00 第 7 节固定账例（500→560/510/460 + 确认毁损）
+
+func _test_1b_section7_fixed_accounting() -> void:
+	print("--- [7] Section 7 Fixed Accounting (500 -> 560 / 510 / 460 + Confirmed Loss) ---")
+	var _base_linen: int = maxi(int(C.REF_PRICE.get(C.GOODS_LINEN, 135)), 1)
+	var _bp_100: int = int(round(100.0 * 10000.0 / float(_base_linen)))
+	var _bp_150: int = int(round(150.0 * 10000.0 / float(_base_linen)))
+
+	for _case_idx in range(3):
+		var _state: Dictionary = _fresh_1b_state(10)
+		var _carrier_id: String = C.ACTOR_DELA_CARRIER
+		var _carrier: Dictionary = _state["actors"][_carrier_id]
+		var _seller: Dictionary = _state["actors"][C.ACTOR_DELA_HH]
+		var _buyer: Dictionary = _state["actors"][C.ACTOR_KRISTALA_HH]
+		var _depot: Dictionary = _state["actors"][C.ACTOR_KRISTALA_DEPOT]
+		_carrier["cash"] = 500
+		_carrier["safety_cash"] = 0
+		_carrier["stock"][C.GOODS_LINEN] = 0
+		_seller["cash"] = 1000
+		_seller["stock"][C.GOODS_LINEN] = 10
+		_buyer["cash"] = 2000
+		_depot["cash"] = 0
+		_depot["stock"][C.GOODS_LINEN] = 99
+		_state["nodes"][C.LOC_DELA]["price_bp"][C.GOODS_LINEN] = _bp_100
+		_state["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = _bp_150
+		var _buy_u: int = EconomyMarketBgUtils.get_node_unit_price(_state, C.LOC_DELA, C.GOODS_LINEN)
+		var _sell_u: int = EconomyMarketBgUtils.get_node_unit_price(_state, C.LOC_KRISTALA, C.GOODS_LINEN)
+
+		# _target_hold=3, deferred=2 -> cap=5; 通过设置现有库存精确控制买方缺口为 2 / 1 / 0 件，且愿意价 >= 150
+		var _want_sold: int = 2 - _case_idx
+		_state["nodes"][C.LOC_KRISTALA]["deferred_need"][C.GOODS_LINEN] = 2
+		_buyer["stock"][C.GOODS_LINEN] = 5 - _want_sold
+
+		var _init_cash_total: int = EconomyMarketBgUtils.get_total_cash(_state)
+		var _init_linen_total: int = int(EconomyMarketBgUtils.get_total_goods(_state).get(C.GOODS_LINEN, 0))
+		var _seller_cash0: int = int(_seller["cash"])
+		var _buyer_cash0: int = int(_buyer["cash"])
+
+		var _disp: Dictionary = P1B.create_caravan_trip_and_load(_state, _carrier_id, 10, {
+			"dest_loc": C.LOC_KRISTALA,
+			"goods_uid": C.GOODS_LINEN,
+			"qty": 2,
+			"crew_wage": 40,
+			"skip_travel_food": true,
+			"allow_speculative": true,
+		})
+		var _trip: Dictionary = _disp["trip"]
+		var _tj: Dictionary = {"uid": "fixed_t_%d" % _case_idx, "team_role": MWTeamConstants.TEAM_ROLE_ENUM.MERCHANT_CONVOY, P1B.TEAM_CARAVAN_TRIP_KEY: _trip["id"], P1B.TEAM_CARAVAN_CARRIER_KEY: _carrier_id}
+		_trip["team_uid"] = _tj["uid"]
+		P1B.on_caravan_arrive_dest(C.LOC_KRISTALA, _tj, _state, {"day": 13, "skip_return_buy": true})
+		P1B.on_caravan_return_home(C.LOC_DELA, _tj, _state, {"day": 16})
+
+		var _cash_after: int = int(_carrier["cash"])
+		var _unsold: int = int(_trip["unsold_qty"])
+		var _inv_cost: int = _unsold * _buy_u
+		var _net_worth: int = _cash_after + _inv_cost
+		var _exp_cash: int = 500 - 2 * _buy_u - 40 + _want_sold * _sell_u
+		var _exp_worth: int = _exp_cash + (2 - _want_sold) * _buy_u
+		_check("固定账例 case%d（卖%d件）：买价=%d 卖价=%d 现金=%d 库存成本=%d 合计=%d 且四方总账守恒" % [_case_idx, _want_sold, _buy_u, _sell_u, _cash_after, _inv_cost, _net_worth],
+			_buy_u == 100 and _sell_u == 150 and _cash_after == _exp_cash and _net_worth == _exp_worth 			and int(_seller["cash"]) == _seller_cash0 + 200 + 40 			and int(_buyer["cash"]) == _buyer_cash0 - _want_sold * 150 			and EconomyMarketBgUtils.get_total_cash(_state) == _init_cash_total 			and int(EconomyMarketBgUtils.get_total_goods(_state).get(C.GOODS_LINEN, 0)) == _init_linen_total,
+			"buy=%d sell=%d sold=%d cash=%d exp=%d worth=%d exp_w=%d" % [_buy_u, _sell_u, int(_trip["sold_qty"]), _cash_after, _exp_cash, _net_worth, _exp_worth])
+
+	# 确认毁损用例：本金 500 购 2 件各 100 付运 40，途中确认毁损 2 件 -> 仅扣库存成本 200（不再重复扣采购款），现金仍 260
+	var _st_loss: Dictionary = _fresh_1b_state(10)
+	var _c_l: Dictionary = _st_loss["actors"][C.ACTOR_DELA_CARRIER]
+	_c_l["cash"] = 500
+	_c_l["safety_cash"] = 0
+	_c_l["stock"][C.GOODS_LINEN] = 0
+	_st_loss["actors"][C.ACTOR_DELA_HH]["stock"][C.GOODS_LINEN] = 10
+	_st_loss["nodes"][C.LOC_DELA]["price_bp"][C.GOODS_LINEN] = _bp_100
+	_st_loss["invariant_initial_cash"] = EconomyMarketBgUtils.get_total_cash(_st_loss)
+	_st_loss["stats"]["initial_goods"] = EconomyMarketBgUtils.get_total_goods(_st_loss)
+	var _d_loss: Dictionary = P1B.create_caravan_trip_and_load(_st_loss, C.ACTOR_DELA_CARRIER, 10, {
+		"dest_loc": C.LOC_KRISTALA, "goods_uid": C.GOODS_LINEN, "qty": 2, "crew_wage": 40, "skip_travel_food": true, "allow_speculative": true,
+	})
+	var _tl: Dictionary = _d_loss["trip"]
+	var _tjl: Dictionary = {"uid": "fixed_loss_t", "team_role": MWTeamConstants.TEAM_ROLE_ENUM.MERCHANT_CONVOY, P1B.TEAM_CARAVAN_TRIP_KEY: _tl["id"], P1B.TEAM_CARAVAN_CARRIER_KEY: C.ACTOR_DELA_CARRIER}
+	_tl["team_uid"] = _tjl["uid"]
+	P1B.on_caravan_raided(_tjl, {"outcome": "destroyed", "confirmed_destroyed": true, "pay_crew_wage": true, "day": 12}, _st_loss)
+	_check("确认毁损仅扣对应库存成本（不重复扣采购款），现金留 260 且账目守恒",
+		int(_c_l["cash"]) == 260 and int(_c_l["stock"].get(C.GOODS_LINEN, 0)) == 0 		and bool(EconomyMarketBgUtils.verify_invariants(_st_loss)["ok"]),
+		"cash=%d stock=%d" % [int(_c_l["cash"]), int(_c_l["stock"].get(C.GOODS_LINEN, 0))])
+
+
+# ------------------------------------------------------------------ 8. 自营差价 vs 代运纯运费口径分离
+
+func _test_1b_self_vs_freight_separation() -> void:
+	print("--- [8] Self-Operated vs Freight Consignment Separation ---")
+	var _state: Dictionary = _fresh_1b_state(10)
+	var _carrier: Dictionary = _state["actors"][C.ACTOR_DELA_CARRIER]
+	var _consignor: Dictionary = _state["actors"][C.ACTOR_LIGHT_VILLAGE]
+	var _buyer: Dictionary = _state["actors"][C.ACTOR_KRISTALA_HH]
+	_carrier["cash"] = 600
+	_consignor["cash"] = 400
+	_consignor["stock"][C.GOODS_LINEN] = 5
+	_buyer["cash"] = 2000
+	_buyer["stock"][C.GOODS_LINEN] = 0
+	_state["nodes"][C.LOC_KRISTALA]["deferred_need"][C.GOODS_LINEN] = 2
+	_state["invariant_initial_cash"] = EconomyMarketBgUtils.get_total_cash(_state)
+	_state["stats"]["initial_goods"] = EconomyMarketBgUtils.get_total_goods(_state)
+
+	var _c_cash0: int = int(_carrier["cash"])
+	var _o_cash0: int = int(_consignor["cash"])
+	var _fr: Dictionary = P1B.create_freight_consignment_trip(
+		_state, C.ACTOR_DELA_CARRIER, C.ACTOR_LIGHT_VILLAGE,
+		C.LOC_DELA, C.LOC_KRISTALA, C.GOODS_LINEN, 2, 80, 40, 10
+	)
+	var _trip: Dictionary = _fr["trip"]
+	var _tj: Dictionary = {"uid": "frt_t1", "team_role": MWTeamConstants.TEAM_ROLE_ENUM.MERCHANT_CONVOY, P1B.TEAM_CARAVAN_TRIP_KEY: _trip["id"], P1B.TEAM_CARAVAN_CARRIER_KEY: C.ACTOR_DELA_CARRIER}
+	_trip["team_uid"] = _tj["uid"]
+	P1B.on_caravan_arrive_dest(C.LOC_KRISTALA, _tj, _state, {"day": 13})
+	P1B.on_caravan_return_home(C.LOC_DELA, _tj, _state, {"day": 16})
+	var _gross: int = int(_trip["gross_proceeds"])
+	_check("代运模式：商号仅赚纯运费差额（80-40=+40），售货回款全归货主且货值不入商号营收",
+		bool(_fr["ok"]) and str(_trip["trip_type"]) == P1B.TRIP_TYPE_FREIGHT_CONSIGNMENT 		and int(_trip["realized_profit"]) == 40 and int(_carrier["cash"]) == _c_cash0 + 40 		and int(_consignor["cash"]) == _o_cash0 - 80 + _gross and _gross > 0 		and bool(EconomyMarketBgUtils.verify_invariants(_state)["ok"]),
+		"profit=%d c_delta=%d gross=%d" % [int(_trip["realized_profit"]), int(_carrier["cash"]) - _c_cash0, _gross])
+
+
+# ------------------------------------------------------------------ 9. _step5 封堵空车返程重叠派车与冷却尊重
+
+func _test_1b_step5_no_overlap_and_cooldown() -> void:
+	print("--- [9] _step5 Guard Against Active 1B Physical Return & Cooldown ---")
+	var _state: Dictionary = _fresh_1b_state(10)
+	var _carrier_id: String = C.ACTOR_DELA_CARRIER
+	_state["actors"][C.ACTOR_DELA_HH]["stock"][C.GOODS_LINEN] = 12
+	_state["actors"][C.ACTOR_KRISTALA_HH]["cash"] = 3000
+	_state["actors"][C.ACTOR_KRISTALA_HH]["stock"][C.GOODS_LINEN] = 0
+	_state["nodes"][C.LOC_KRISTALA]["deferred_need"][C.GOODS_LINEN] = 2
+	var _disp: Dictionary = P1B.create_caravan_trip_and_load(_state, _carrier_id, 10, {
+		"dest_loc": C.LOC_KRISTALA, "goods_uid": C.GOODS_LINEN, "qty": 2, "crew_wage": 40, "skip_travel_food": true,
+	})
+	var _trip: Dictionary = _disp["trip"]
+	var _tj: Dictionary = {"uid": "ov_t1", "team_role": MWTeamConstants.TEAM_ROLE_ENUM.MERCHANT_CONVOY, P1B.TEAM_CARAVAN_TRIP_KEY: _trip["id"], P1B.TEAM_CARAVAN_CARRIER_KEY: _carrier_id}
+	_trip["team_uid"] = _tj["uid"]
+	# 在克里斯塔拉全部卖光（无回程买货），此时 in_transit 中已无去程货批，商队正空车带现金返程！
+	P1B.on_caravan_arrive_dest(C.LOC_KRISTALA, _tj, _state, {"day": 13, "skip_return_buy": true})
+	var _tr_before: int = (_state["in_transit"] as Array).size()
+	EconomyMarketBgUtils._step5_autonomous_merchants(_state, 14)
+	var _tr_after: int = (_state["in_transit"] as Array).size()
+	var _bg_dup: bool = false
+	for _it in _state["in_transit"]:
+		if _it is Dictionary and str(_it.get("carrier", "")) == _carrier_id and not P1B.is_1b_transit_item(_it):
+			_bg_dup = true
+	_check("1B 实车卖光空车带现金返程期间，_step5 绝不重复派后台货批",
+		P1B.should_block_bg_carrier_dispatch(_state, _carrier_id, 14) and not _bg_dup,
+		"tr_before=%d tr_after=%d dup=%s" % [_tr_before, _tr_after, str(_bg_dup)])
+
+
+# ------------------------------------------------------------------ 10. 同开局 6 组完整对照（含路通无客、冷却到期仅重评、停运不白给本金）
+
+func _test_1b_same_start_six_cases() -> void:
+	print("--- [10] Same-Start 6-Case Caravan Comparison ---")
+	# 1) 买家充足 -> 正常发车获利
+	var _s1: Dictionary = _fresh_1b_state(10)
+	_s1["actors"][C.ACTOR_DELA_HH]["stock"][C.GOODS_LINEN] = 10
+	_s1["actors"][C.ACTOR_KRISTALA_HH]["cash"] = 3000
+	_s1["actors"][C.ACTOR_KRISTALA_HH]["stock"][C.GOODS_LINEN] = 0
+	_s1["nodes"][C.LOC_KRISTALA]["deferred_need"][C.GOODS_LINEN] = 2
+	_s1["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 12200
+	var _e1: Dictionary = P1B.evaluate_caravan_trip(_s1, C.ACTOR_DELA_CARRIER, 10)
+	# 2) 同行抢先（克里斯塔拉布库存已被塞满）-> 不再往克里斯塔拉发车
+	var _s2: Dictionary = _fresh_1b_state(10)
+	_s2["actors"][C.ACTOR_DELA_HH]["stock"][C.GOODS_LINEN] = 10
+	_s2["actors"][C.ACTOR_KRISTALA_HH]["stock"][C.GOODS_LINEN] = 20
+	_s2["actors"][C.ACTOR_KRISTALA_DEPOT]["stock"][C.GOODS_LINEN] = 20
+	_s2["nodes"][C.LOC_KRISTALA]["deferred_need"][C.GOODS_LINEN] = 0
+	var _e2: Dictionary = P1B.evaluate_caravan_trip(_s2, C.ACTOR_DELA_CARRIER, 10)
+	# 3) 玩家扫货（德拉布库存被买空）-> 不能再发布车
+	var _s3: Dictionary = _fresh_1b_state(10)
+	_s3["actors"][C.ACTOR_DELA_HH]["stock"][C.GOODS_LINEN] = 0
+	_s3["actors"][C.ACTOR_DELA_CARRIER]["stock"][C.GOODS_LINEN] = 0
+	var _e3: Dictionary = P1B.evaluate_caravan_trip(_s3, C.ACTOR_DELA_CARRIER, 10)
+	# 4) 路断 -> 避开德拉→克里斯塔拉
+	var _s4: Dictionary = _fresh_1b_state(10)
+	_s4["actors"][C.ACTOR_DELA_HH]["stock"][C.GOODS_LINEN] = 10
+	_s4["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 12200
+	P1B.set_route_disruption(_s4, C.LOC_DELA, C.LOC_KRISTALA, 20, "bandit_blockade")
+	var _e4: Dictionary = P1B.evaluate_caravan_trip(_s4, C.ACTOR_DELA_CARRIER, 12)
+	# 5) 道路恢复且冷却到期，但全图各城已无缺口（没有客人）-> 冷却到期仅重评，绝不无条件复跑或判盈！
+	var _s5: Dictionary = _fresh_1b_state(10)
+	for _aid in _s5["actors"].keys():
+		if _s5["actors"][_aid].has("stock"):
+			for _g in _s5["actors"][_aid]["stock"].keys():
+				_s5["actors"][_aid]["stock"][_g] = 20
+	for _nl in _s5["nodes"].keys():
+		if _s5["nodes"][_nl].has("deferred_need"):
+			for _g2 in _s5["nodes"][_nl]["deferred_need"].keys():
+				_s5["nodes"][_nl]["deferred_need"][_g2] = 0
+	P1B.set_route_disruption(_s5, C.LOC_DELA, C.LOC_KRISTALA, 15, "bandit_blockade")
+	var _e5: Dictionary = P1B.evaluate_caravan_trip(_s5, C.ACTOR_DELA_CARRIER, 16)
+	# 6) 另一条路真有订单（泰伦高价缺布）-> 改线发往泰伦；同时验证本金不足停运后绝不刷新本金
+	var _s6: Dictionary = _fresh_1b_state(10)
+	_s6["actors"][C.ACTOR_DELA_HH]["stock"][C.GOODS_LINEN] = 10
+	P1B.set_route_disruption(_s6, C.LOC_DELA, C.LOC_KRISTALA, 25, "bandit_blockade")
+	_s6["actors"][C.ACTOR_TELEN_HH]["cash"] = 3000
+	_s6["actors"][C.ACTOR_TELEN_HH]["stock"][C.GOODS_LINEN] = 0
+	_s6["nodes"][C.LOC_TELEN]["deferred_need"][C.GOODS_LINEN] = 2
+	_s6["nodes"][C.LOC_TELEN]["price_bp"][C.GOODS_LINEN] = 12400
+	var _e6: Dictionary = P1B.evaluate_caravan_trip(_s6, C.ACTOR_DELA_CARRIER, 12)
+	# 本金不足停运不刷新本金
+	_s6["actors"][C.ACTOR_DELA_CARRIER]["cash"] = 20
+	var _e_halt: Dictionary = P1B.evaluate_caravan_trip(_s6, C.ACTOR_DELA_CARRIER, 13)
+	EconomyMarketBgUtils._simulate_single_day(_s6, 14)
+	_check("同开局 6 组对照：充足发车 / 抢先避让 / 扫货停发布 / 断路绕行 / 路通无客不复跑 / 另路有单改线且停运不白给本金",
+		bool(_e1["should_depart"]) 		and str(_e2.get("dest_loc", "")) != C.LOC_KRISTALA 		and str(_e3.get("goods_uid", "")) != C.GOODS_LINEN 		and str(_e4.get("dest_loc", "")) != C.LOC_KRISTALA 		and not bool(_e5["should_depart"]) 		and bool(_e6["should_depart"]) and str(_e6.get("dest_loc", "")) != C.LOC_KRISTALA 		and not bool(_e_halt["should_depart"]) and int(_s6["actors"][C.ACTOR_DELA_CARRIER]["cash"]) == 20,
+		"e1=%s e2=%s e3=%s e4=%s e5=%s e6=%s halt=%s cash=%d" % [
+			str(_e1.get("dest_loc", "")), str(_e2.get("dest_loc", "")), str(_e3.get("goods_uid", "")),
+			str(_e4.get("dest_loc", "")), str(_e5.get("should_depart", "")), str(_e6.get("dest_loc", "")),
+			str(_e_halt.get("reason", "")), int(_s6["actors"][C.ACTOR_DELA_CARRIER]["cash"])
+		])

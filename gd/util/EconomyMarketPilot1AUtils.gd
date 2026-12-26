@@ -39,7 +39,7 @@ const FOOD_PER_PERSON_PER_DAY: float = 0.15
 const ROUND_TRIP_DAYS_DEFAULT: int = 4
 const EXTRA_FOOD_RESERVE_DAYS: int = 1
 const STALE_INTEL_DAYS: int = 7
-const MAX_HISTORY_RECORDS: int = 8
+const MAX_HISTORY_RECORDS: int = 5
 const MAX_CUSTODY_LOG: int = 16
 
 
@@ -1850,3 +1850,12 @@ static func _all_zero_dict(_d: Dictionary) -> bool:
 		if int(_d[_k]) != 0:
 			return false
 	return true
+
+
+static func compact_1a_state(_state: Dictionary) -> void:
+	var _p1a: Dictionary = get_pilot_state_readonly(_state)
+	if _p1a.is_empty():
+		return
+	var _hist: Array = _p1a.get("history", [])
+	while _hist.size() > MAX_HISTORY_RECORDS:
+		_hist.pop_front()
