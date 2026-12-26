@@ -13,7 +13,7 @@ func _custom_init():
 
 
 func _on_economic_system_one_turn_sign():
-    # 经营支柱 第一阶段 1A：光村（MWVillage0013）走真实委托决策与装车出村；其余村庄保持原流程
+    # 经营支柱 第一阶段 1A：光村（MWVillage0013）走真实委托决策与装车出村
     if get_location_code() == EconomyMarketBgConstants.LOC_LIGHT_VILLAGE and EconomyMarketBgUtils.has_active_state():
         if EconomyMarketPilot1AUtils.is_enabled_global():
             EconomyMarketPilot1AUtils.try_dispatch_from_village(self)
@@ -26,6 +26,11 @@ func _on_economic_system_one_turn_sign():
         )
 
         if CommonUtils.prob_true(_prob):
+            # 经营支柱 第一阶段 1B：分批试点村（翼村 MWVillage0012、铁锚村 MWVillage0014）按原版节拍走实货委托
+            if EconomyMarketPilot1BUtils.is_1b_pilot_village(get_location_code()) and EconomyMarketBgUtils.has_active_state():
+                if EconomyMarketPilot1BUtils.is_enabled_global():
+                    EconomyMarketPilot1BUtils.try_dispatch_subvillage(self)
+                return
 
             var _resource_json = TradeUtils.get_resource_json(city_data)
 

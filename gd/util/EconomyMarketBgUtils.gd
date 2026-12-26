@@ -337,8 +337,8 @@ static func _step1_settle_arrivals_loans_and_expiries(_state: Dictionary, _day: 
 		if not (_item is Dictionary):
 			_transit.remove_at(_i)
 			continue
-		# 经营支柱 第一阶段 1A：绑定大地图实车的货批禁止按预计日期自动卸货，必须由实车物理到站交割
-		if EconomyMarketPilot1AUtils.is_pilot_transit_item(_item):
+		# 经营支柱 第一阶段 1A / 1B：绑定大地图实车的货批禁止按预计日期自动卸货，必须由实车物理到站交割
+		if EconomyMarketPilot1AUtils.is_pilot_transit_item(_item) or EconomyMarketPilot1BUtils.is_1b_transit_item(_item):
 			continue
 		if int(_item.get("arrive_day", 0)) > _day:
 			continue
@@ -1489,32 +1489,45 @@ static func adjust_expected_grocery_shelf(_location_code: String, _expect_goods_
 			_entry["count"] = maxi(1, int(round(float(_orig_cnt) * _base_ratio)))
 
 
-# 3) 大地图真实商队/村民抵达城市：试点村民队按唯一 delegation_id 真实交割，普通车队只匹配非试点后台货批
+# 3) 大地图真实商队/村民抵达城市：试点村民队/1B商队按唯一ID真实交割，普通车队只匹配非试点后台货批
 static func on_world_convoy_arrival(_location_code: String, _team_json: Dictionary = {}) -> void:
 	if not has_active_state():
 		return
 	# 先排除任命英雄分队，绝不把英雄分队当普通村民/商队结算
 	if str(_team_json.get("appointed_leader_uid", "")) != "":
 		return
-	# 经营支柱 第一阶段 1A：试点村民队只交割自己绑定的那一批委托，绝不提前改无关后台货批
+	# 经营支柱 第一阶段 1A：光村试点村民队
 	if EconomyMarketPilot1AUtils.is_pilot_team_json(_team_json):
 		var _state_p: Dictionary = WSData.economy_data[C.DATA_KEY]
 		_state_p["stats"]["world_convoy_arrivals"] = int(_state_p["stats"].get("world_convoy_arrivals", 0)) + 1
 		EconomyMarketPilot1AUtils.on_team_arrive_location(_location_code, _team_json)
+		return
+	# 经营支柱 第一阶段 1B：物理商队（独立盈亏改线）与分批试点村
+	if EconomyMarketPilot1BUtils.is_1b_caravan_team_json(_team_json):
+		var _state_c: Dictionary = WSData.economy_data[C.DATA_KEY]
+		_state_c["stats"]["world_convoy_arrivals"] = int(_state_c["stats"].get("world_convoy_arrivals", 0)) + 1
+		EconomyMarketPilot1BUtils.on_caravan_arrive_dest(_location_code, _team_json)
+		return
+	if EconomyMarketPilot1BUtils.is_1b_subvillage_team_json(_team_json):
+		var _state_v: Dictionary = WSData.economy_data[C.DATA_KEY]
+		_state_v["stats"]["world_convoy_arrivals"] = int(_state_v["stats"].get("world_convoy_arrivals", 0)) + 1
+		EconomyMarketPilot1BUtils.on_subvillage_arrive_dest(_location_code, _team_json)
 		return
 	var _node_code: String = resolve_node_code(_location_code)
 	if _node_code == "":
 		return
 	var _state: Dictionary = WSData.economy_data[C.DATA_KEY]
 	_state["stats"]["world_convoy_arrivals"] = int(_state["stats"].get("world_convoy_arrivals", 0)) + 1
-	# 普通非试点车队：如有正在驶向本城的纯后台在途货队（严格跳过 physical_1a 试点实车货批），提前 1 天抵达
+	# 普通非试点车队：如有正在驶向本城的纯后台在途货队（严格跳过 physical_1a / physical_1b），提前 1 天抵达
 	for _tr in _state.get("in_transit", []):
-		if _tr is Dictionary and not EconomyMarketPilot1AUtils.is_pilot_transit_item(_tr) and str(_tr.get("to", "")) == _node_code:
+		if _tr is Dictionary and not EconomyMarketPilot1AUtils.is_pilot_transit_item(_tr) \
+				and not EconomyMarketPilot1BUtils.is_1b_transit_item(_tr) \
+				and str(_tr.get("to", "")) == _node_code:
 			_tr["arrive_day"] = maxi(int(_tr.get("arrive_day", 1)) - 1, int(_state.get("last_sim_day", 0)))
 			break
 
 
-# 4) 大地图商队遇袭/被劫：试点车按唯一 delegation_id 处置，无关队伍绝不误伤试点货批
+# 4) 大地图商队遇袭/被劫：试点车按唯一ID处置，无关队伍绝不误伤试点货批
 static func on_world_convoy_raided(_dest_location_code: String, _team_json: Dictionary = {}, _raider_info: Dictionary = {}) -> void:
 	if not has_active_state():
 		return
@@ -1523,6 +1536,11 @@ static func on_world_convoy_raided(_dest_location_code: String, _team_json: Dict
 		_state_r["stats"]["world_convoy_raids"] = int(_state_r["stats"].get("world_convoy_raids", 0)) + 1
 		EconomyMarketPilot1AUtils.on_team_raided(_team_json, _raider_info)
 		return
+	if EconomyMarketPilot1BUtils.is_1b_caravan_team_json(_team_json):
+		var _state_cr: Dictionary = WSData.economy_data[C.DATA_KEY]
+		_state_cr["stats"]["world_convoy_raids"] = int(_state_cr["stats"].get("world_convoy_raids", 0)) + 1
+		EconomyMarketPilot1BUtils.on_caravan_raided(_team_json, _raider_info)
+		return
 	var _node_code: String = resolve_node_code(_dest_location_code)
 	if _node_code == "":
 		return
@@ -1530,7 +1548,9 @@ static func on_world_convoy_raided(_dest_location_code: String, _team_json: Dict
 	_state["stats"]["world_convoy_raids"] = int(_state["stats"].get("world_convoy_raids", 0)) + 1
 	var _node: Dictionary = _state["nodes"][_node_code]
 	for _tr in _state.get("in_transit", []):
-		if _tr is Dictionary and not EconomyMarketPilot1AUtils.is_pilot_transit_item(_tr) and str(_tr.get("to", "")) == _node_code:
+		if _tr is Dictionary and not EconomyMarketPilot1AUtils.is_pilot_transit_item(_tr) \
+				and not EconomyMarketPilot1BUtils.is_1b_transit_item(_tr) \
+				and str(_tr.get("to", "")) == _node_code:
 			_tr["arrive_day"] = int(_tr.get("arrive_day", 0)) + 2
 			var _uid: String = str(_tr.get("goods_uid", C.GOODS_LINEN))
 			_add_deferred_need(_node, _uid, 2)
@@ -1677,6 +1697,7 @@ static func get_total_cash(_state: Dictionary) -> int:
 		if _a is Dictionary:
 			_sum += int(_a.get("cash", 0))
 	_sum += EconomyMarketPilot1AUtils.get_pilot_extra_cash(_state)
+	_sum += EconomyMarketPilot1BUtils.get_1b_extra_cash(_state)
 	return _sum
 
 
@@ -1695,8 +1716,9 @@ static func get_total_goods(_state: Dictionary) -> Dictionary:
 			if _sum.has(_uid):
 				_sum[_uid] = int(_sum[_uid]) + int(_tr.get("qty", 0))
 	var _pilot_extra: Dictionary = EconomyMarketPilot1AUtils.get_pilot_extra_goods(_state)
+	var _p1b_extra: Dictionary = EconomyMarketPilot1BUtils.get_1b_extra_goods(_state)
 	for _uid2: String in C.CORE_GOODS:
-		_sum[_uid2] = int(_sum[_uid2]) + int(_pilot_extra.get(_uid2, 0))
+		_sum[_uid2] = int(_sum[_uid2]) + int(_pilot_extra.get(_uid2, 0)) + int(_p1b_extra.get(_uid2, 0))
 	return _sum
 
 
@@ -1735,6 +1757,7 @@ static func verify_invariants(_state: Dictionary) -> Dictionary:
 			if int(_st.get(_uid, 0)) < 0:
 				_negatives.append("%s.stock.%s" % [_id, _uid])
 	_negatives.append_array(EconomyMarketPilot1AUtils.check_pilot_negatives(_state))
+	_negatives.append_array(EconomyMarketPilot1BUtils.check_1b_negatives(_state))
 
 	return {
 		"ok": _cash_diff == 0 and _goods_ok and _negatives.is_empty(),

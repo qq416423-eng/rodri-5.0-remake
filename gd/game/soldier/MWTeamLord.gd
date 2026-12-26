@@ -454,6 +454,16 @@ func custom_npc_replenish_soldier(_replenish_nop: int) -> void :
         _replenish_nop = clampi(_replenish_nop, 0, _max_add)
         if _replenish_nop <= 0:
             return
+    # 经营支柱 第一阶段 1B：试点领主（德拉领主）补兵前核验真实粮仓口粮与领地军费（粮不足缩招、钱不足先保旧兵）
+    if str(json.get("leader_uid", "")) == EconomyMarketPilot1BUtils.PILOT_LORD_UID and EconomyMarketBgUtils.has_active_state():
+        var _auth: Dictionary = EconomyMarketPilot1BUtils.authorize_and_settle_lord_replenish(
+            WSData.economy_data[EconomyMarketBgConstants.DATA_KEY],
+            str(json.leader_uid), json, _replenish_nop, {"current_nop": team_info.count}
+        )
+        if not bool(_auth.get("bypassed", true)):
+            _replenish_nop = int(_auth.get("approved_add", 0))
+            if _replenish_nop <= 0:
+                return
     var _simple_json_list: Array = TeamUtils.generate_team_json_list_by_team_config(
         _lord_config.team_config, _replenish_nop, true, false
     )

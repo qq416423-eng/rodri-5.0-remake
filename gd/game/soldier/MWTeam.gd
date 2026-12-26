@@ -467,9 +467,14 @@ func trade() -> void :
 
 func trade_recycle():
 
-    # 经营支柱 第一阶段 1A：回村先交还实货/售款/余粮/实归人口并付工钱，再退场
-    if not is_player and not is_appointed_squad() and EconomyMarketPilot1AUtils.is_pilot_team_json(json):
-        EconomyMarketPilot1AUtils.on_team_return_home(in_location_code, self)
+    # 经营支柱 第一阶段 1A / 1B：回村/回城先交还实货/售款/余粮/实归人口并付工钱，再退场
+    if not is_player and not is_appointed_squad():
+        if EconomyMarketPilot1AUtils.is_pilot_team_json(json):
+            EconomyMarketPilot1AUtils.on_team_return_home(in_location_code, self)
+        elif EconomyMarketPilot1BUtils.is_1b_caravan_team_json(json):
+            EconomyMarketPilot1BUtils.on_caravan_return_home(in_location_code, self)
+        elif EconomyMarketPilot1BUtils.is_1b_subvillage_team_json(json):
+            EconomyMarketPilot1BUtils.on_subvillage_return_home(in_location_code, self)
 
 
     var _population_total = team_info.total * LocationConfig.POPULATION_TOTAL_REAL_NOP_RATIO
@@ -734,9 +739,12 @@ func handle_battle_end(
         if json.has("appointed_leader_uid") and json.appointed_leader_uid != "":
             _handle_appointed_team_defeated()
             return
-        # 经营支柱 第一阶段 1A：试点村民队战败，留存战斗交割/待查记录后再退场
-        if not is_player and EconomyMarketPilot1AUtils.is_pilot_team_json(json):
-            EconomyMarketPilot1AUtils.on_team_raided(json, {"reason": "battle_defeat", "battle_result": _battle_result_enum})
+        # 经营支柱 第一阶段 1A / 1B：试点村民队或商队战败，留存战斗交割/待查记录后再退场
+        if not is_player:
+            if EconomyMarketPilot1AUtils.is_pilot_team_json(json):
+                EconomyMarketPilot1AUtils.on_team_raided(json, {"reason": "battle_defeat", "battle_result": _battle_result_enum})
+            elif EconomyMarketPilot1BUtils.is_1b_caravan_team_json(json):
+                EconomyMarketPilot1BUtils.on_caravan_raided(json, {"reason": "battle_defeat", "battle_result": _battle_result_enum})
         change_status(MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.DELETE)
         return
 
@@ -749,8 +757,11 @@ func handle_battle_end(
         if json.has("appointed_leader_uid") and json.appointed_leader_uid != "":
             _handle_appointed_team_defeated()
             return
-        if not is_player and EconomyMarketPilot1AUtils.is_pilot_team_json(json):
-            EconomyMarketPilot1AUtils.on_team_raided(json, {"reason": "battle_mutual_wipeout", "battle_result": _battle_result_enum})
+        if not is_player:
+            if EconomyMarketPilot1AUtils.is_pilot_team_json(json):
+                EconomyMarketPilot1AUtils.on_team_raided(json, {"reason": "battle_mutual_wipeout", "battle_result": _battle_result_enum})
+            elif EconomyMarketPilot1BUtils.is_1b_caravan_team_json(json):
+                EconomyMarketPilot1BUtils.on_caravan_raided(json, {"reason": "battle_mutual_wipeout", "battle_result": _battle_result_enum})
         change_status(MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.DELETE)
         return
 

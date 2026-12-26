@@ -105,7 +105,6 @@ func _on_economic_system_one_turn_sign():
     if ArrayUtils.is_empty(trade_city_code_list):
         return
 
-
     if city_data.excess_goods > 500:
         var _prob = CommonUtils.get_section_value(
             [0.01 * LocationConfig.LOCATION_END_TRADE_TEAM_FACTOR, 0.1 * LocationConfig.LOCATION_END_TRADE_TEAM_FACTOR], 
@@ -113,6 +112,11 @@ func _on_economic_system_one_turn_sign():
         )
 
         if CommonUtils.prob_true(_prob):
+            # 经营支柱 第一阶段 1B：4 座商号总部城按原版节拍走独立盈亏与动态择路实车发车；其余城保持原流程
+            if EconomyMarketPilot1BUtils.HUB_CITY_TO_CARRIER.has(get_location_code()) and EconomyMarketBgUtils.has_active_state():
+                if EconomyMarketPilot1BUtils.is_enabled_global():
+                    EconomyMarketPilot1BUtils.try_dispatch_caravan_from_city(self)
+                return
 
             var _resource_json = TradeUtils.get_resource_json(city_data)
 
