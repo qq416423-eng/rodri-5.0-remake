@@ -1590,17 +1590,31 @@ static func authorize_and_settle_lord_replenish(
 # 领主从本地市场用真实军费采购面包补粮仓（商路送粮进城后领主才买得到！）
 static func lord_buy_grain_from_home_market(_state: Dictionary, _lord_uid: String, _units: int = 1) -> Dictionary:
 	var _p1b: Dictionary = ensure_1b_state(_state)
+	if not _p1b["lord_supply"].has(_lord_uid):
+		return {"ok": false, "bought": 0, "reason": "invalid_lord"}
+	var _city: String = str(_p1b["lord_supply"][_lord_uid].get("home_city", ""))
+	if _city == "":
+		return {"ok": false, "bought": 0, "reason": "lost_home_fief"}
+	return lord_buy_grain_from_market(_state, _lord_uid, _city, _units)
+
+
+static func lord_buy_grain_from_market(_state: Dictionary, _lord_uid: String, _loc_code: String, _units: int = 1) -> Dictionary:
+	var _p1b: Dictionary = ensure_1b_state(_state)
 	if not _p1b["lord_supply"].has(_lord_uid) or _units <= 0:
 		return {"ok": false, "bought": 0, "reason": "invalid_lord"}
 	var _ls: Dictionary = _p1b["lord_supply"][_lord_uid]
-	var _city: String = str(_ls["home_city"])
-	var _hh_id: String = str(C.NODE_PRIMARY_ACTOR.get(_city, C.ACTOR_DELA_HH))
+	var _market_city: String = resolve_market_node_for_location(_loc_code)
+	if _market_city == "" or not C.NODE_PRIMARY_ACTOR.has(_market_city):
+		return {"ok": false, "bought": 0, "reason": "no_market_node"}
+	var _hh_id: String = str(C.NODE_PRIMARY_ACTOR[_market_city])
+	if not _state["actors"].has(_hh_id):
+		return {"ok": false, "bought": 0, "reason": "missing_seller_actor"}
 	var _hh: Dictionary = _state["actors"][_hh_id]
 	var _avail: int = maxi(int(_hh["stock"].get(C.GOODS_BREAD, 0)) - 2, 0)
 	if _avail <= 0:
 		return {"ok": false, "bought": 0, "reason": "no_market_bread"}
-	var _price: int = EconomyMarketBgUtils.get_node_unit_price(_state, _city, C.GOODS_BREAD)
-	var _can_afford: int = int(_ls["treasury_cash"]) / maxi(_price, 1)
+	var _price: int = EconomyMarketBgUtils.get_node_unit_price(_state, _market_city, C.GOODS_BREAD)
+	var _can_afford: int = int(_ls.get("treasury_cash", 0)) / maxi(_price, 1)
 	var _buy: int = mini(mini(_units, _avail), _can_afford)
 	if _buy <= 0:
 		return {"ok": false, "bought": 0, "reason": "insufficient_treasury"}
@@ -1609,7 +1623,16 @@ static func lord_buy_grain_from_home_market(_state: Dictionary, _lord_uid: Strin
 	_hh["cash"] = int(_hh["cash"]) + _cost
 	_hh["stock"][C.GOODS_BREAD] = int(_hh["stock"][C.GOODS_BREAD]) - _buy
 	_ls["granary_bread_units"] = int(_ls["granary_bread_units"]) + _buy
-	return {"ok": true, "bought": _buy, "cost": _cost}
+	var _receipt: Dictionary = {
+		"day": int(_state.get("last_sim_day", 0)),
+		"loc": _market_city,
+		"seller": _hh_id,
+		"qty": _buy,
+		"unit_price": _price,
+		"cost": _cost,
+	}
+	_ls["last_receipt"] = _receipt
+	return {"ok": true, "bought": _buy, "cost": _cost, "receipt": _receipt}
 
 
 # 试点领主复出：从真实领地金库与粮仓拨款，绝不凭空再发 8000~12000 开局随机钱！
@@ -1618,10 +1641,20 @@ static func apply_pilot_lord_revive_budget(_state: Dictionary, _lord_uid: String
 	if not is_enabled(_state) or not bool(_p1b.get("lord_supply_enabled", true)):
 		return {"applied": false}
 	if not _p1b["lord_supply"].has(_lord_uid):
-		return {"applied": false}
+		var _ensured: Dictionary = ensure_lord_supply_entry(_state, _lord_uid)
+		if _ensured.is_empty():
+			return {"applied": false}
+	if bool(_team_json.get("p1c_revive_budget_applied", false)):
+		return {"applied": true, "idempotent_noop": true, "money": int(_team_json.get("money", 0)), "food": float(_team_json.get("food_stock_value", 0.0))}
 	var _ls: Dictionary = _p1b["lord_supply"][_lord_uid]
-	var _draw_cash: int = mini(int(_ls.get("treasury_cash", 0)), 150)
-	# 留在领地金库按需支出，队伍随身不再凭空生成随机开局资金
+	var _tuid: String = str(_team_json.get("uid", ""))
+	if _tuid != "" and str(_ls.get("last_revive_team_uid", "")) == _tuid:
+		_team_json["p1c_revive_budget_applied"] = true
+		return {"applied": true, "idempotent_noop": true, "money": int(_team_json.get("money", 0)), "food": float(_team_json.get("food_stock_value", 0.0))}
+	var _draw_cash: int = mini(maxi(int(_ls.get("treasury_cash", 0)), 0), 150)
+	# 真实从领地金库划拨到出征随身托管（严守总现金守恒，绝不凭空再发 8000~12000 随机钱）
+	_ls["treasury_cash"] = maxi(int(_ls.get("treasury_cash", 0)) - _draw_cash, 0)
+	_ls["field_cash_escrow"] = int(_ls.get("field_cash_escrow", 0)) + _draw_cash
 	_team_json["money"] = _draw_cash
 	_team_json["ignore_food_consume"] = not bool(_ls.get("enable_food_consume", false))
 	var _food_start: float = minf(float(_ls.get("granary_food_points", 0.0)), 20.0)
@@ -1632,8 +1665,10 @@ static func apply_pilot_lord_revive_budget(_state: Dictionary, _lord_uid: String
 		_food_start = minf(float(_ls["granary_food_points"]), 20.0)
 	_ls["granary_food_points"] = maxf(float(_ls.get("granary_food_points", 0.0)) - _food_start, 0.0)
 	_team_json["food_stock_value"] = _food_start
+	_team_json["p1c_revive_budget_applied"] = true
+	_ls["last_revive_team_uid"] = _tuid
 	_ls["revive_count"] = int(_ls.get("revive_count", 0)) + 1
-	return {"applied": true, "money": _draw_cash, "food": _food_start}
+	return {"applied": true, "money": _draw_cash, "food": _food_start, "treasury_after": int(_ls["treasury_cash"])}
 
 
 # ==================================================================
@@ -1679,6 +1714,297 @@ static func evaluate_hero_squad_out_of_contact(_state: Dictionary, _team_uid: St
 	return {"action": "return_to_player", "touched_player_bag": false, "disband": false}
 
 
+# ------------------------------------------------------------------ 1C 真实游戏入口（领主通用化 + 预留/实招补兵 + 英雄分队真扣/就地采购/召回退回 + 全角色豁免表）
+
+static func resolve_market_node_for_location(_loc_code: String) -> String:
+	if _loc_code == "":
+		return ""
+	if C.NODE_PRIMARY_ACTOR.has(_loc_code):
+		return _loc_code
+	if C.LOCATION_TO_NODE.has(_loc_code):
+		return str(C.LOCATION_TO_NODE[_loc_code])
+	return ""
+
+
+static func is_eligible_1c_lord(_lord_uid: String) -> bool:
+	return _lord_uid.begins_with("lord_hero_")
+
+
+static func _resolve_lord_home_city(_lord_uid: String, _override_city: String = "") -> String:
+	if _override_city != "" and C.NODE_PRIMARY_ACTOR.has(_override_city):
+		return _override_city
+	if _lord_uid == PILOT_LORD_UID:
+		return PILOT_LORD_HOME_CITY
+	# 尝试从实时领地归属解析该领主所属城市（城堡/村庄自动映射到母城节点）
+	if WSLocationData.city_data is Dictionary:
+		for _cc: String in WSLocationData.city_data.keys():
+			var _cd = WSLocationData.city_data[_cc]
+			if _cd is Dictionary and str(_cd.get("owner_uid", "")) == _lord_uid:
+				var _mc: String = resolve_market_node_for_location(_cc)
+				if _mc != "":
+					return _mc
+	# 兜底按领主编号稳定映射到 8 大主城之一（保证 16 名标准领主全部可接入且无重复硬编码）
+	if _lord_uid.begins_with("lord_hero_"):
+		var _num: int = int(_lord_uid.trim_prefix("lord_hero_"))
+		if _num >= 1:
+			return str(C.CITY_LOCATIONS[(_num - 1) % C.CITY_LOCATIONS.size()])
+	return ""
+
+
+static func ensure_lord_supply_entry(_state: Dictionary, _lord_uid: String, _home_city_override: String = "") -> Dictionary:
+	var _p1b: Dictionary = ensure_1b_state(_state)
+	if not is_eligible_1c_lord(_lord_uid):
+		return {}
+	if _p1b["lord_supply"].has(_lord_uid):
+		return _p1b["lord_supply"][_lord_uid]
+	var _home_city: String = _resolve_lord_home_city(_lord_uid, _home_city_override)
+	if _home_city == "" or not C.NODE_PRIMARY_ACTOR.has(_home_city):
+		return {}
+	# 严禁凭空印钱：首次懒初始化从归属主城真实划拨启动军费（零净增发！）
+	var _hh_id: String = str(C.NODE_PRIMARY_ACTOR[_home_city])
+	var _seed_cash: int = 0
+	if _state.get("actors", {}).has(_hh_id):
+		var _hh: Dictionary = _state["actors"][_hh_id]
+		_seed_cash = mini(260, maxi(int(_hh.get("cash", 0)) / 5, 0))
+		_hh["cash"] = int(_hh["cash"]) - _seed_cash
+	var _entry: Dictionary = {
+		"lord_uid": _lord_uid,
+		"home_city": _home_city,
+		"treasury_cash": _seed_cash,
+		"field_cash_escrow": 0,
+		"reserved_recruit_cash": 0,
+		"granary_bread_units": 0,
+		"granary_food_points": 0.0,
+		"in_field_food_units": 0,
+		"patrol_days": LORD_PATROL_DAYS_DEFAULT,
+		"reserve_days": LORD_RESERVE_DAYS_DEFAULT,
+		"recruit_cost": LORD_RECRUIT_COST_PER_SOLDIER,
+		"daily_wage": LORD_DAILY_WAGE_PER_SOLDIER,
+		"enable_food_consume": false,
+		"total_recruited": 0,
+		"deferred_recruits": 0,
+		"revive_count": 0,
+		"last_revive_team_uid": "",
+		"last_decision": {},
+		"last_receipt": {},
+	}
+	_p1b["lord_supply"][_lord_uid] = _entry
+	return _entry
+
+
+static func set_lord_home_city(_state: Dictionary, _lord_uid: String, _new_city: String) -> Dictionary:
+	var _ls: Dictionary = ensure_lord_supply_entry(_state, _lord_uid)
+	if _ls.is_empty():
+		return {"ok": false}
+	_ls["home_city"] = _new_city
+	return {"ok": true, "home_city": _new_city}
+
+
+# 1C-2：补兵拆分为「预留 → 按实际招到人数扣款/扣粮 → 退还多预留余额」
+static func reserve_lord_replenish_budget(
+	_state: Dictionary, _lord_uid: String, _team_json: Dictionary, _want_add: int, _opts: Dictionary = {}
+) -> Dictionary:
+	ensure_lord_supply_entry(_state, _lord_uid)
+	var _cur_nop: int = P1A._count_living_nop_from_json(_team_json)
+	if _cur_nop < 0:
+		_cur_nop = int(_opts.get("current_nop", 0))
+	var _cur_food: float = float(_team_json.get("food_stock_value", 0.0))
+	var _eval: Dictionary = evaluate_lord_recruitment_and_supply(_state, _lord_uid, _cur_nop, _cur_food, _want_add, _opts)
+	if bool(_eval.get("bypassed", false)):
+		return _eval
+	var _p1b: Dictionary = ensure_1b_state(_state)
+	var _ls: Dictionary = _p1b["lord_supply"][_lord_uid]
+	var _approved: int = int(_eval["approved_add"])
+	if _approved <= 0:
+		_ls["deferred_recruits"] = int(_ls.get("deferred_recruits", 0)) + maxi(_want_add, 0)
+		_eval["reserved_cash"] = 0
+		_eval["reserved_food"] = 0.0
+		return _eval
+	var _cost: int = mini(int(_eval["recruit_cash_cost"]), maxi(int(_ls.get("treasury_cash", 0)), 0))
+	_ls["treasury_cash"] = int(_ls["treasury_cash"]) - _cost
+	_ls["reserved_recruit_cash"] = int(_ls.get("reserved_recruit_cash", 0)) + _cost
+	_eval["reserved_cash"] = _cost
+	_eval["reserved_food"] = float(_eval["food_draw_from_granary"])
+	_eval["current_nop_before"] = _cur_nop
+	_eval["current_food_before"] = _cur_food
+	return _eval
+
+
+static func finalize_lord_replenish_actual(
+	_state: Dictionary, _lord_uid: String, _team_json: Dictionary, _resv: Dictionary, _actual_added: int
+) -> Dictionary:
+	if bool(_resv.get("bypassed", false)):
+		return {"ok": true, "bypassed": true}
+	var _p1b: Dictionary = ensure_1b_state(_state)
+	if not _p1b["lord_supply"].has(_lord_uid):
+		return {"ok": false}
+	var _ls: Dictionary = _p1b["lord_supply"][_lord_uid]
+	var _approved: int = maxi(int(_resv.get("approved_add", 0)), 0)
+	var _actual: int = clampi(_actual_added, 0, _approved)
+	var _res_cash: int = maxi(int(_resv.get("reserved_cash", 0)), 0)
+	var _unit_cost: int = maxi(int(_ls.get("recruit_cost", LORD_RECRUIT_COST_PER_SOLDIER)), 1)
+	var _actual_cost: int = mini(_actual * _unit_cost, _res_cash)
+	var _refund_cash: int = maxi(_res_cash - _actual_cost, 0)
+	_ls["reserved_recruit_cash"] = maxi(int(_ls.get("reserved_recruit_cash", 0)) - _res_cash, 0)
+	if _refund_cash > 0:
+		_ls["treasury_cash"] = int(_ls["treasury_cash"]) + _refund_cash
+	var _pay_loc: String = str(_ls.get("home_city", ""))
+	if _pay_loc == "":
+		_pay_loc = resolve_market_node_for_location(str(_team_json.get("in_location_code", "")))
+	var _hh_id: String = str(C.NODE_PRIMARY_ACTOR.get(_pay_loc, C.ACTOR_DELA_HH))
+	if _actual_cost > 0 and _state["actors"].has(_hh_id):
+		_state["actors"][_hh_id]["cash"] = int(_state["actors"][_hh_id]["cash"]) + _actual_cost
+	elif _actual_cost > 0:
+		_ls["treasury_cash"] = int(_ls["treasury_cash"]) + _actual_cost
+	# 按实际招兵数从粮仓真实拨粮（不再多扣未招到人数的口粮）
+	var _cur_nop: int = int(_resv.get("current_nop_before", 0))
+	var _cur_food: float = float(_resv.get("current_food_before", float(_team_json.get("food_stock_value", 0.0))))
+	var _total_days: int = maxi(int(_ls.get("patrol_days", LORD_PATROL_DAYS_DEFAULT)), 1) + maxi(int(_ls.get("reserve_days", LORD_RESERVE_DAYS_DEFAULT)), 1)
+	var _need_food_actual: float = maxf(float(_cur_nop + _actual) * P1A.FOOD_PER_PERSON_PER_DAY * float(_total_days) - _cur_food, 0.0)
+	if _actual > 0 and _need_food_actual > 0.001:
+		var _gpts: float = float(_ls.get("granary_food_points", 0.0))
+		if _gpts < _need_food_actual and int(_ls.get("granary_bread_units", 0)) > 0:
+			var _need_u: int = int(ceil((_need_food_actual - _gpts) / P1A.FOOD_POINTS_PER_BREAD))
+			var _take_u: int = mini(_need_u, int(_ls["granary_bread_units"]))
+			_ls["granary_bread_units"] = int(_ls["granary_bread_units"]) - _take_u
+			_ls["in_field_food_units"] = int(_ls.get("in_field_food_units", 0)) + _take_u
+			_gpts += float(_take_u) * P1A.FOOD_POINTS_PER_BREAD
+		var _actual_draw: float = minf(_gpts, _need_food_actual)
+		_ls["granary_food_points"] = maxf(_gpts - _actual_draw, 0.0)
+		_team_json["food_stock_value"] = _cur_food + _actual_draw
+	_ls["total_recruited"] = int(_ls.get("total_recruited", 0)) + _actual
+	return {
+		"ok": true, "actual_added": _actual, "actual_cost": _actual_cost, "refund_cash": _refund_cash,
+		"treasury_after": int(_ls["treasury_cash"]), "food_after": float(_team_json.get("food_stock_value", 0.0)),
+	}
+
+
+# 1C-1：英雄分队真实委派拨款拨粮（从玩家真钱包/真粮食扣除，不再凭空生成 money=100 / food=100）
+static func provision_hero_squad_from_player(
+	_state: Dictionary, _team_json: Dictionary, _player_json: Dictionary,
+	_budget_cap: int = 150, _food_transfer: float = 30.0, _out_of_contact_mode: String = "local_buy"
+) -> Dictionary:
+	var _p1b: Dictionary = ensure_1b_state(_state)
+	var _tuid: String = str(_team_json.get("uid", ""))
+	if _tuid == "":
+		return {"ok": false, "reason": "missing_team_uid"}
+	var _p_money: int = maxi(int(_player_json.get("money", 0)), 0)
+	var _actual_budget: int = mini(maxi(_budget_cap, 0), _p_money)
+	if _actual_budget > 0:
+		_player_json["money"] = _p_money - _actual_budget
+	var _p_food: float = maxf(float(_player_json.get("food_stock_value", 0.0)), 0.0)
+	var _actual_food: float = minf(maxf(_food_transfer, 0.0), _p_food)
+	if _actual_food > 0.0:
+		_player_json["food_stock_value"] = maxf(_p_food - _actual_food, 0.0)
+	_team_json["money"] = 0
+	_team_json["food_stock_value"] = _actual_food
+	_team_json["ignore_food_consume"] = false
+	_team_json["p1c_real_supply"] = true
+	var _hs: Dictionary = assign_hero_squad_supply(_state, _tuid, _actual_food, _actual_budget, _out_of_contact_mode)
+	_hs["bought_keys"] = {}
+	_hs["local_purchases"] = 0
+	_hs["refunded"] = false
+	return {"ok": true, "budget_allocated": _actual_budget, "food_allocated": _actual_food, "entry": _hs}
+
+
+# 1C-1：只读预判分队失联动作（绝不改任何余额、粮仓或卖家库存）
+static func preview_hero_squad_out_of_contact(_state: Dictionary, _team_uid: String, _loc_code: String = "") -> Dictionary:
+	var _p1b: Dictionary = get_1b_readonly(_state)
+	if _p1b.is_empty() or not _p1b.get("hero_squads", {}).has(_team_uid):
+		return {"action": "keep_legacy_rules", "disband": false, "touched_player_bag": false}
+	var _hs: Dictionary = _p1b["hero_squads"][_team_uid]
+	var _mode: String = str(_hs.get("out_of_contact_mode", "return"))
+	if _mode == "hold":
+		return {"action": "hold_for_orders", "disband": false, "touched_player_bag": false}
+	if _mode == "local_buy":
+		var _mnode: String = resolve_market_node_for_location(_loc_code)
+		if _mnode != "" and C.NODE_PRIMARY_ACTOR.has(_mnode):
+			var _seller: Dictionary = _state.get("actors", {}).get(str(C.NODE_PRIMARY_ACTOR[_mnode]), {})
+			var _price: int = EconomyMarketBgUtils.get_node_unit_price(_state, _mnode, C.GOODS_BREAD)
+			if int(_seller.get("stock", {}).get(C.GOODS_BREAD, 0)) >= 1 and int(_hs.get("budget_remaining", 0)) >= _price:
+				return {"action": "can_buy_local_food", "unit_price": _price, "market_node": _mnode, "disband": false, "touched_player_bag": false}
+		return {"action": "wait_or_return_no_budget_or_food", "disband": false, "touched_player_bag": false}
+	return {"action": "return_to_player", "disband": false, "touched_player_bag": false}
+
+
+# 1C-1：正式就地采购面包（仅在真实抵达有面包库存的城市/村庄时执行，带幂等键，真付卖家且全图守恒）
+static func settle_hero_squad_local_food_purchase(
+	_state: Dictionary, _team_uid: String, _loc_code: String, _team_json: Dictionary, _purchase_key: String = ""
+) -> Dictionary:
+	var _p1b: Dictionary = ensure_1b_state(_state)
+	if not _p1b["hero_squads"].has(_team_uid):
+		return {"ok": false, "action": "keep_legacy_rules", "touched_player_bag": false, "disband": false}
+	var _hs: Dictionary = _p1b["hero_squads"][_team_uid]
+	if str(_hs.get("out_of_contact_mode", "return")) != "local_buy":
+		return {"ok": false, "action": "mode_not_local_buy", "touched_player_bag": false, "disband": false}
+	var _bkeys: Dictionary = _hs.get("bought_keys", {})
+	if _purchase_key != "" and _bkeys.has(_purchase_key):
+		return {"ok": true, "idempotent_noop": true, "action": "already_bought", "budget_remaining": int(_hs["budget_remaining"]), "touched_player_bag": false}
+	var _mnode: String = resolve_market_node_for_location(_loc_code)
+	if _mnode == "" or not C.NODE_PRIMARY_ACTOR.has(_mnode):
+		return {"ok": false, "action": "no_market_at_location", "touched_player_bag": false, "disband": false}
+	var _seller_id: String = str(C.NODE_PRIMARY_ACTOR[_mnode])
+	if not _state["actors"].has(_seller_id):
+		return {"ok": false, "action": "missing_seller", "touched_player_bag": false, "disband": false}
+	var _seller: Dictionary = _state["actors"][_seller_id]
+	if int(_seller["stock"].get(C.GOODS_BREAD, 0)) < 1:
+		return {"ok": false, "action": "wait_or_return_no_budget_or_food", "reason": "no_bread_stock", "touched_player_bag": false, "disband": false}
+	var _price: int = EconomyMarketBgUtils.get_node_unit_price(_state, _mnode, C.GOODS_BREAD)
+	var _rem: int = int(_hs.get("budget_remaining", 0))
+	if _rem < _price:
+		return {"ok": false, "action": "wait_or_return_no_budget_or_food", "reason": "insufficient_budget", "budget_remaining": _rem, "touched_player_bag": false, "disband": false}
+	# 真实交割：扣分队预算 -> 付给真实卖家 -> 扣卖家面包 -1 -> 记入玩家侧净流入与消耗以保持 verify_invariants 100% 守恒
+	_hs["budget_remaining"] = _rem - _price
+	_seller["cash"] = int(_seller["cash"]) + _price
+	_seller["stock"][C.GOODS_BREAD] = int(_seller["stock"][C.GOODS_BREAD]) - 1
+	_state["player_net_cash_out"] = int(_state.get("player_net_cash_out", 0)) + _price
+	_state["stats"]["consumed"][C.GOODS_BREAD] = int(_state["stats"]["consumed"].get(C.GOODS_BREAD, 0)) + 1
+	_hs["food_points"] = float(_hs.get("food_points", 0.0)) + P1A.FOOD_POINTS_PER_BREAD
+	_team_json["food_stock_value"] = float(_team_json.get("food_stock_value", 0.0)) + P1A.FOOD_POINTS_PER_BREAD
+	_hs["local_purchases"] = int(_hs.get("local_purchases", 0)) + 1
+	if _purchase_key != "":
+		_bkeys[_purchase_key] = true
+		while _bkeys.size() > 4:
+			_bkeys.erase(_bkeys.keys()[0])
+		_hs["bought_keys"] = _bkeys
+	return {
+		"ok": true, "action": "bought_local_food", "seller": _seller_id, "spent": _price,
+		"budget_remaining": int(_hs["budget_remaining"]), "food_after": float(_team_json["food_stock_value"]),
+		"touched_player_bag": false, "disband": false,
+	}
+
+
+# 1C-1：召回/解散/战败时退回未用预算并清理记录（幂等；旧档无记录返回 legacy 不散队）
+static func settle_hero_squad_recall_or_disband(
+	_state: Dictionary, _team_uid: String, _player_json: Dictionary, _reason: String = "recall"
+) -> Dictionary:
+	var _p1b: Dictionary = ensure_1b_state(_state)
+	if not _p1b["hero_squads"].has(_team_uid):
+		return {"ok": true, "legacy": true, "refunded": 0}
+	var _hs: Dictionary = _p1b["hero_squads"][_team_uid]
+	var _refund: int = maxi(int(_hs.get("budget_remaining", 0)), 0)
+	if _refund > 0 and not _player_json.is_empty():
+		_player_json["money"] = int(_player_json.get("money", 0)) + _refund
+	_hs["budget_remaining"] = 0
+	_hs["refunded"] = true
+	_p1b["hero_squads"].erase(_team_uid)
+	return {"ok": true, "legacy": false, "refunded": _refund, "reason": _reason}
+
+
+# 1C-3：全游戏消费型 NPC 角色供养与豁免清单（覆盖全部 MWTeamConstants.TEAM_ROLE_ENUM + 修女 + 英雄分队）
+static func get_npc_role_supply_policy() -> Array:
+	return [
+		{"role": "VILLAGER", "sub_type": "trade_villager", "mode": "1A/1B_real_supply", "source": "村主钱包与村仓面包（本人自运 driver_wage=0，雇车夫按约付工钱）"},
+		{"role": "VILLAGER", "sub_type": "appointed_hero_squad", "mode": "1C_real_supply", "source": "委派时从玩家真钱包/真粮划拨；失联按配置就地真买或返主队，绝不隔空扣主队背包"},
+		{"role": "VILLAGER", "sub_type": "minor_hero_0012_nun", "mode": "exempt_stage1", "source": "剧情巡游修女（不进城不交易不征兵，阶段1豁免）"},
+		{"role": "MERCHANT_CONVOY", "sub_type": "caravan", "mode": "1B_real_supply", "source": "商号独立本金/车夫工钱/城仓行粮三约束，支持自营与代运分离"},
+		{"role": "LORD", "sub_type": "lord_hero_0001_0016", "mode": "1C_real_supply", "source": "领主领地军费/粮仓双约束，实城买粮、预留-实招补兵、复出真扣金库"},
+		{"role": "ROBBER", "sub_type": "bandit_raider", "mode": "exempt_stage1", "source": "野外流寇靠劫掠与刷野机制维生，不进入城镇和平市场采购（阶段1豁免）"},
+		{"role": "RONIN", "sub_type": "wandering_ronin", "mode": "exempt_stage1", "source": "浪人游兵无固定领地与城镇市场账户（阶段1豁免，留待后续阶段）"},
+		{"role": "IMPERIAL_UNION", "sub_type": "imperial_force", "mode": "exempt_stage1", "source": "帝国联军剧情战役编制（不走常规城镇民用供养，阶段1豁免）"},
+	]
+
+
 # ==================================================================
 # 守恒汇总（与 EconomyMarketBgUtils.verify_invariants 无缝衔接）
 # ==================================================================
@@ -1700,7 +2026,8 @@ static func get_1b_extra_cash(_state: Dictionary) -> int:
 		for _did: String in _sv.get("active_delegations", {}).keys():
 			_sum += int(_sv["active_delegations"][_did].get("escrow_proceeds", 0))
 	for _luid: String in _p1b.get("lord_supply", {}).keys():
-		_sum += int(_p1b["lord_supply"][_luid].get("treasury_cash", 0))
+		var _ls_c: Dictionary = _p1b["lord_supply"][_luid]
+		_sum += int(_ls_c.get("treasury_cash", 0)) + int(_ls_c.get("field_cash_escrow", 0)) + int(_ls_c.get("reserved_recruit_cash", 0))
 	return _sum
 
 

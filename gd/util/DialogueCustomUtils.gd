@@ -2736,6 +2736,12 @@ static func _do_appoint_hero(_hero_uid: String) -> void :
     _team_json.team_name = SoldierUtils.get_nickname(_hero_json) + "的分队"
     _team_json.money = 100
     _team_json.appointed_leader_uid = _hero_uid
+    # 经营支柱 第一阶段 1C：真实扣玩家钱与粮，不再凭空生成 100金/100粮
+    if EconomyMarketBgUtils.has_active_state():
+        EconomyMarketPilot1BUtils.provision_hero_squad_from_player(
+            WSData.economy_data[EconomyMarketBgConstants.DATA_KEY],
+            _team_json, _player_node.json, 150, 30.0, "local_buy"
+        )
     # MOD: 初始化掠夺等级和战斗胜利计数
     _team_json.looting_level = 1
     _team_json.battle_win_count = 0
@@ -3229,6 +3235,12 @@ static func appoint_hero_only() -> void :
     _team_json.team_name = SoldierUtils.get_nickname(_hero_json) + "的分队"
     _team_json.money = 100
     _team_json.appointed_leader_uid = _hero_uid
+    # 经营支柱 第一阶段 1C：真实扣玩家钱与粮，不再凭空生成 100金/100粮
+    if EconomyMarketBgUtils.has_active_state():
+        EconomyMarketPilot1BUtils.provision_hero_squad_from_player(
+            WSData.economy_data[EconomyMarketBgConstants.DATA_KEY],
+            _team_json, _player_node.json, 150, 30.0, "local_buy"
+        )
 
     # 巡逻行为
     _team_json.behavior_data = {
@@ -3462,7 +3474,14 @@ const APPOINTED_SQUAD_INITIAL_MONEY: = 100
 const APPOINTED_SQUAD_INITIAL_FOOD: = 100
 
 static func _merge_squad_money_goods_to_player(_squad_json: Dictionary, _main_json: Dictionary) -> void :
-    var _squad_money: int = int(_squad_json.get("money", 0)) - APPOINTED_SQUAD_INITIAL_MONEY
+    var _is_1c_real: bool = bool(_squad_json.get("p1c_real_supply", false))
+    if _is_1c_real and EconomyMarketBgUtils.has_active_state():
+        EconomyMarketPilot1BUtils.settle_hero_squad_recall_or_disband(
+            WSData.economy_data[EconomyMarketBgConstants.DATA_KEY],
+            str(_squad_json.get("uid", "")), _main_json, "recall"
+        )
+    var _deduct: int = 0 if _is_1c_real else APPOINTED_SQUAD_INITIAL_MONEY
+    var _squad_money: int = int(_squad_json.get("money", 0)) - _deduct
     if _squad_money > 0:
         _main_json["money"] = int(_main_json.get("money", 0)) + _squad_money
         _squad_json["money"] = 0

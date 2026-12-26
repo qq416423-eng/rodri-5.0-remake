@@ -454,14 +454,16 @@ func custom_npc_replenish_soldier(_replenish_nop: int) -> void :
         _replenish_nop = clampi(_replenish_nop, 0, _max_add)
         if _replenish_nop <= 0:
             return
-    # 经营支柱 第一阶段 1B：试点领主（德拉领主）补兵前核验真实粮仓口粮与领地军费（粮不足缩招、钱不足先保旧兵）
-    if str(json.get("leader_uid", "")) == EconomyMarketPilot1BUtils.PILOT_LORD_UID and EconomyMarketBgUtils.has_active_state():
-        var _auth: Dictionary = EconomyMarketPilot1BUtils.authorize_and_settle_lord_replenish(
+    # 经营支柱 第一阶段 1C：领主补兵拆分「预留 → 按实际招到人数扣款/扣粮 → 退还多预留余额」（覆盖全部标准领主）
+    var _p1c_resv: Dictionary = {}
+    var _luid_1c: String = str(json.get("leader_uid", ""))
+    if EconomyMarketPilot1BUtils.is_eligible_1c_lord(_luid_1c) and EconomyMarketBgUtils.has_active_state():
+        _p1c_resv = EconomyMarketPilot1BUtils.reserve_lord_replenish_budget(
             WSData.economy_data[EconomyMarketBgConstants.DATA_KEY],
-            str(json.leader_uid), json, _replenish_nop, {"current_nop": team_info.count}
+            _luid_1c, json, _replenish_nop, {"current_nop": team_info.count}
         )
-        if not bool(_auth.get("bypassed", true)):
-            _replenish_nop = int(_auth.get("approved_add", 0))
+        if not bool(_p1c_resv.get("bypassed", true)):
+            _replenish_nop = int(_p1c_resv.get("approved_add", 0))
             if _replenish_nop <= 0:
                 return
     var _simple_json_list: Array = TeamUtils.generate_team_json_list_by_team_config(
@@ -469,6 +471,11 @@ func custom_npc_replenish_soldier(_replenish_nop: int) -> void :
     )
 
     add_soldier(_simple_json_list)
+    if not _p1c_resv.is_empty() and not bool(_p1c_resv.get("bypassed", true)) and EconomyMarketBgUtils.has_active_state():
+        EconomyMarketPilot1BUtils.finalize_lord_replenish_actual(
+            WSData.economy_data[EconomyMarketBgConstants.DATA_KEY],
+            _luid_1c, json, _p1c_resv, _simple_json_list.size()
+        )
 
 
     WSLocationData.plus_population_working_age_by_nop(
@@ -485,6 +492,13 @@ func get_replenish_soldier_speed() -> int:
     return int(3 * 2.5)
 
 func reach_location() -> void :
+    # 经营支柱 第一阶段 1C：领主真实抵达城市/村庄补给时，用领地军费从当地市场实购面包（无粮绝不强提）
+    var _luid_r: String = str(json.get("leader_uid", ""))
+    if EconomyMarketPilot1BUtils.is_eligible_1c_lord(_luid_r) and EconomyMarketBgUtils.has_active_state():
+        var _st_r: Dictionary = WSData.economy_data[EconomyMarketBgConstants.DATA_KEY]
+        var _ls_r: Dictionary = EconomyMarketPilot1BUtils.ensure_lord_supply_entry(_st_r, _luid_r)
+        if not _ls_r.is_empty() and int(_ls_r.get("granary_bread_units", 0)) < 2:
+            EconomyMarketPilot1BUtils.lord_buy_grain_from_market(_st_r, _luid_r, current_target_location_code, 2)
 
     if get_decision_ai_data() == HeroConstants.LORD_DECISION_AI_TYPE_ENUM.REPLENISH_TROOPS\
 and WSLocationData.get_location_type(current_target_location_code) == LocationConstants.LOCATION_TYPE_ENUM.VILLAGE:

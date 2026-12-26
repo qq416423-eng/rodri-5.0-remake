@@ -55,6 +55,23 @@ func status_thinking_action() -> void :
     # BUGFIX-分队卡死: 补搬 v60x 的 FOLLOWING 分支——重制版只搬了 start_follow 里「清 patrol_radius」
     # 前一半, 没搬这个分支: 清成0后巡逻分支判假→落到 super(MWTeamTrade)→TRADE 任务无 match 分支→
     # 每帧空转, 分队永久发呆(不跟随/不巡逻/不攻击)。
+    # 经营支柱 第一阶段 1C：英雄分队缺粮且失联时执行真实地图动作（返主队或原地待命），绝不隔空扣主队背包
+    if json.has("appointed_leader_uid") and json.appointed_leader_uid != "" and bool(json.get("p1c_real_supply", false)) and EconomyMarketBgUtils.has_active_state():
+        if float(json.get("food_stock_value", 0.0)) <= 1.0:
+            var _ooc_prev: Dictionary = EconomyMarketPilot1BUtils.preview_hero_squad_out_of_contact(
+                WSData.economy_data[EconomyMarketBgConstants.DATA_KEY], str(json.get("uid", "")), current_target_location_code
+            )
+            var _ooc_act: String = str(_ooc_prev.get("action", ""))
+            if _ooc_act == "hold_for_orders":
+                change_status_to_idle()
+                return
+            elif _ooc_act in ["return_to_player", "wait_or_return_no_budget_or_food"]:
+                var _pn = WSData.get_player_team_node()
+                if _pn != null and is_instance_valid(_pn):
+                    move_to_team(_pn)
+                    return
+                change_status_to_idle()
+                return
     if _behavior_data.get("appointed_state", "") == "FOLLOWING":
         var _player_node = WSData.get_player_team_node()
         if _player_node != null:
@@ -113,6 +130,13 @@ func reach_location() -> void :
         change_status_to_thinking()
         return
     if json.has("appointed_leader_uid") and json.appointed_leader_uid != "":
+        # 经营支柱 第一阶段 1C：真实抵达有面包库存的城市/村庄且缺粮时，正式就地扣预算采购（幂等）
+        if bool(json.get("p1c_real_supply", false)) and EconomyMarketBgUtils.has_active_state() and float(json.get("food_stock_value", 0.0)) < 15.0:
+            var _pkey: String = "%s@%d" % [current_target_location_code, int(WSData.get_system_counter())]
+            EconomyMarketPilot1BUtils.settle_hero_squad_local_food_purchase(
+                WSData.economy_data[EconomyMarketBgConstants.DATA_KEY],
+                str(json.get("uid", "")), current_target_location_code, json, _pkey
+            )
         if mod_replenish_state == "moving" and current_target_location_code == mod_replenish_target:
             # 到达补兵目标，切到 IDLE 停下，进入补兵状态
             mod_replenish_state = "replenishing"

@@ -332,7 +332,7 @@ static func generate_revive_lord_team_json(_hero_uid: String, _location_code: St
     _team_json.is_in_location = true
     _team_json.in_location_code = _location_code
     # 经营支柱 第一阶段 1B：试点领主复出从真实领地金库/粮仓拨款，不再凭空刷随机开局资金
-    if _hero_uid == EconomyMarketPilot1BUtils.PILOT_LORD_UID and EconomyMarketBgUtils.has_active_state():
+    if EconomyMarketPilot1BUtils.is_eligible_1c_lord(_hero_uid) and EconomyMarketBgUtils.has_active_state():
         EconomyMarketPilot1BUtils.apply_pilot_lord_revive_budget(
             WSData.economy_data[EconomyMarketBgConstants.DATA_KEY], _hero_uid, _team_json
         )
