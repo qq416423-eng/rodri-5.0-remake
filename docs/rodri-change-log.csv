@@ -1,0 +1,279 @@
+﻿文件,最终状态,新增行,删除行,历次主线提交,源码链接
+AI_HANDOFF.md,新增,159,0,a19c417 6f62e5a,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/AI_HANDOFF.md
+README.md,修改,6,2,a19c417 bd402fb,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/README.md
+docs/M11-balance.md,新增,52,0,fff74b2,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/M11-balance.md
+docs/M11-hotfix.md,新增,21,0,14759b2,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/M11-hotfix.md
+docs/M11-mobile.md,新增,51,0,46daffe,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/M11-mobile.md
+docs/README.md,新增,30,0,bd402fb,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/README.md
+docs/m11-mobile/market.png,新增,-,-,46daffe,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/m11-mobile/market.png
+docs/m11-mobile/plans.png,新增,-,-,46daffe,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/m11-mobile/plans.png
+docs/m11-mobile/town.png,新增,-,-,46daffe,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/m11-mobile/town.png
+docs/m11-mobile/village-industry.png,新增,-,-,46daffe,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/m11-mobile/village-industry.png
+docs/m11-mobile/village.png,新增,-,-,46daffe,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/m11-mobile/village.png
+docs/《经营支柱》设计文档（草案 v1.1）.txt,修改,2,0,0ac1c99,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E3%80%8A%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1%E3%80%8B%E8%AE%BE%E8%AE%A1%E6%96%87%E6%A1%A3%EF%BC%88%E8%8D%89%E6%A1%88%20v1.1%EF%BC%89.txt
+docs/交给下一个AI-先读这里.md,修改,8,1,0ac1c99 f496886,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E4%BA%A4%E7%BB%99%E4%B8%8B%E4%B8%80%E4%B8%AAAI-%E5%85%88%E8%AF%BB%E8%BF%99%E9%87%8C.md
+docs/经营思路-01-同行系统-2026-12-19-2257-UTC8.md,新增,98,0,ce8af29,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%80%9D%E8%B7%AF-01-%E5%90%8C%E8%A1%8C%E7%B3%BB%E7%BB%9F-2026-12-19-2257-UTC8.md
+docs/经营支柱-v2/01-新经营草案-2026-12-20-1431-UTC8.md,新增,168,0,02374c1,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-v2/01-%E6%96%B0%E7%BB%8F%E8%90%A5%E8%8D%89%E6%A1%88-2026-12-20-1431-UTC8.md
+docs/经营支柱-v2/02-制作方案与收支推演-2026-12-20-1441-UTC8.md,新增,188,0,1087e9d,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-v2/02-%E5%88%B6%E4%BD%9C%E6%96%B9%E6%A1%88%E4%B8%8E%E6%94%B6%E6%94%AF%E6%8E%A8%E6%BC%94-2026-12-20-1441-UTC8.md
+docs/经营支柱-v2/03-同类游戏机制与取舍-2026-12-20-1441-UTC8.md,新增,72,0,1087e9d,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-v2/03-%E5%90%8C%E7%B1%BB%E6%B8%B8%E6%88%8F%E6%9C%BA%E5%88%B6%E4%B8%8E%E5%8F%96%E8%88%8D-2026-12-20-1441-UTC8.md
+docs/经营支柱-v2/04-参考游戏索引132款-2026-12-20-1441-UTC8.md,新增,196,0,1087e9d,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-v2/04-%E5%8F%82%E8%80%83%E6%B8%B8%E6%88%8F%E7%B4%A2%E5%BC%95132%E6%AC%BE-2026-12-20-1441-UTC8.md
+docs/经营支柱-v3/01-阿岚和最后两匹布-2026-12-23-0023-UTC8.md,新增,98,0,f496886,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-v3/01-%E9%98%BF%E5%B2%9A%E5%92%8C%E6%9C%80%E5%90%8E%E4%B8%A4%E5%8C%B9%E5%B8%83-2026-12-23-0023-UTC8.md
+docs/经营支柱-v3/02-市场运转与收支试算-2026-12-23-0023-UTC8.md,新增,112,0,f496886,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-v3/02-%E5%B8%82%E5%9C%BA%E8%BF%90%E8%BD%AC%E4%B8%8E%E6%94%B6%E6%94%AF%E8%AF%95%E7%AE%97-2026-12-23-0023-UTC8.md
+docs/经营支柱-v3/03-后台生计与玩家利益取舍-2026-12-23-0048-UTC8.md,新增,75,0,e56806f,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-v3/03-%E5%90%8E%E5%8F%B0%E7%94%9F%E8%AE%A1%E4%B8%8E%E7%8E%A9%E5%AE%B6%E5%88%A9%E7%9B%8A%E5%8F%96%E8%88%8D-2026-12-23-0048-UTC8.md
+docs/经营支柱-v3/README.md,新增,104,0,f496886 e56806f,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-v3/README.md
+docs/经营支柱-交接与设计总文档-2026-12-17.md,新增,696,0,e2c4b62,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-%E4%BA%A4%E6%8E%A5%E4%B8%8E%E8%AE%BE%E8%AE%A1%E6%80%BB%E6%96%87%E6%A1%A3-2026-12-17.md
+docs/经营支柱-当前版本设计-2026-12-17.md,新增,523,0,0ac1c99,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-%E5%BD%93%E5%89%8D%E7%89%88%E6%9C%AC%E8%AE%BE%E8%AE%A1-2026-12-17.md
+docs/说明-6.1内测重置版.md,新增,60,0,0ac1c99,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E8%AF%B4%E6%98%8E-6.1%E5%86%85%E6%B5%8B%E9%87%8D%E7%BD%AE%E7%89%88.md
+gd/baseModule/button/DialogueOptionButton.gd,修改,3,0,43d8c6a,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/baseModule/button/DialogueOptionButton.gd
+gd/constant/EconomyIndustryConstants.gd,新增,249,0,ed0a95f 54a26c7 fff74b2 46daffe,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/constant/EconomyIndustryConstants.gd
+gd/constant/EconomyIntelConstants.gd,修改,3,3,43d8c6a,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/constant/EconomyIntelConstants.gd
+gd/constant/EconomyMarketBgConstants.gd,新增,348,0,0c115a5 93fb0e5,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/constant/EconomyMarketBgConstants.gd
+gd/constant/EconomyTextConstants.gd,修改,2,2,46daffe,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/constant/EconomyTextConstants.gd
+gd/constant/EconomyTrade2Constants.gd,新增,329,0,7817376 f0111c0 b426138 fff74b2,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/constant/EconomyTrade2Constants.gd
+gd/constant/GoodsConstants.gd,修改,14,0,b426138,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/constant/GoodsConstants.gd
+gd/constant/MessageConstants.gd,修改,20,0,f0111c0 b426138,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/constant/MessageConstants.gd
+gd/constant/SoldierBuffConstants.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/constant/SoldierBuffConstants.gd
+gd/data/bsPart/BSCarriageData.gd,修改,43,1,b426138,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/data/bsPart/BSCarriageData.gd
+gd/data/wsInfo/WSData.gd,修改,9,3,10e8748 fff74b2,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/data/wsInfo/WSData.gd
+gd/game/BattleScene.gd,修改,51,4,e635280 5796d72 9139e13 3f46057 ed6ad11 8ebecc9 abe2956,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/BattleScene.gd
+gd/game/MWorldScene.gd,修改,219,82,7817376 f0111c0 ed0a95f 54a26c7 10e8748 46daffe 3f46057 0fe9253 bf49445,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/MWorldScene.gd
+gd/game/StartInterface.gd,修改,21,0,ccf1dc9 6f62e5a 8ebecc9 abe2956,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/StartInterface.gd
+gd/game/StressTestButtons.gd,修改,9,72,ccf1dc9 6f62e5a 8ebecc9 abe2956,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/StressTestButtons.gd
+gd/game/bs/BattleChatBubble.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/bs/BattleChatBubble.gd
+gd/game/bs/soldierBuff/BuffBase.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/bs/soldierBuff/BuffBase.gd
+gd/game/bs/soldierBuff/SoldierBuffManager.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/bs/soldierBuff/SoldierBuffManager.gd
+gd/game/dialogue/MerchantConvoyDialogue.gd,修改,69,61,43d8c6a,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/dialogue/MerchantConvoyDialogue.gd
+gd/game/dialogue/TempDialogue.gd,修改,68,60,43d8c6a,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/dialogue/TempDialogue.gd
+gd/game/interface/DialogueOptionInterface.gd,修改,16,3,43d8c6a,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/DialogueOptionInterface.gd
+gd/game/interface/ImportExportSaveDataInterface.gd,修改,3,5,3f46057,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/ImportExportSaveDataInterface.gd
+gd/game/interface/LoadGameInterface.gd,修改,19,8,3f46057,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/LoadGameInterface.gd
+gd/game/interface/soldier/EquipmentDetailInterface.gd,修改,7,2,b426138,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/soldier/EquipmentDetailInterface.gd
+gd/game/interface/ws/EconomyBountyBoardInterface.gd,修改,182,7,b426138 10e8748 93fb0e5,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/ws/EconomyBountyBoardInterface.gd
+gd/game/interface/ws/EconomyCaravanInterface.gd,无净变化,0,0,7817376 f0111c0 b426138,
+gd/game/interface/ws/EconomyIndustryInterface.gd,新增,1215,0,ed0a95f 689fbae babe979 54a26c7 fff74b2 14759b2 46daffe,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/ws/EconomyIndustryInterface.gd
+gd/game/interface/ws/EconomyMarketInterface.gd,修改,149,16,46daffe 3f46057 bf49445,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/ws/EconomyMarketInterface.gd
+gd/game/interface/ws/EconomyRoadEventInterface.gd,新增,429,0,7817376 f0111c0 b426138 10e8748,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/ws/EconomyRoadEventInterface.gd
+gd/game/interface/ws/GoodsExchangeInterface.gd,修改,222,13,7817376 f0111c0 b426138 65d9a7a fff74b2 93fb0e5,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/ws/GoodsExchangeInterface.gd
+gd/game/interface/ws/IncomeDetailInterface.gd,修改,33,0,b426138,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/ws/IncomeDetailInterface.gd
+gd/game/interface/ws/LocationEnterInterface.gd,修改,197,85,7817376 f0111c0 b426138 ed0a95f 46daffe bf49445,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/ws/LocationEnterInterface.gd
+gd/game/map/EconomyCaravanBadge.gd,新增,56,0,7817376 b426138 10e8748,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/map/EconomyCaravanBadge.gd
+gd/game/map/EconomyPriceSignRoot.gd,修改,39,27,3f46057 bf49445,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/map/EconomyPriceSignRoot.gd
+gd/game/map/EconomyTrackMarkerRoot.gd,修改,16,0,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/map/EconomyTrackMarkerRoot.gd
+gd/game/mw/ai/DecisionAILordFollowPlayer.gd,修改,1,1,3bd3129,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/mw/ai/DecisionAILordFollowPlayer.gd
+gd/game/mwBuild/LocationInfoPanel.gd,修改,90,0,b426138 46daffe,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/mwBuild/LocationInfoPanel.gd
+gd/game/mwBuild/MWLocationBase.gd,修改,5,0,93fb0e5 3bd3129,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/mwBuild/MWLocationBase.gd
+gd/game/mwBuild/specialBuild/ModLumberMillInterface.gd,修改,749,568,babe979 54a26c7 10e8748 fff74b2 46daffe,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/mwBuild/specialBuild/ModLumberMillInterface.gd
+gd/game/mwBuild/specialBuild/ModMineInterface.gd,修改,808,573,babe979 54a26c7 10e8748 fff74b2 46daffe,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/mwBuild/specialBuild/ModMineInterface.gd
+gd/game/soldier/BSSoldier.gd,修改,272,217,e635280 5796d72 ccf1dc9 9139e13 a19c417 0b0edde ed6ad11 8ebecc9 abe2956,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldier.gd
+gd/game/soldier/BSSoldierAvatarTag.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierAvatarTag.gd
+gd/game/soldier/BSSoldierState.gd,无净变化,0,0,e635280 5796d72,
+gd/game/soldier/BSSoldierStatusMachine.gd,无净变化,0,0,e635280 5796d72 ed6ad11 8ebecc9 abe2956,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachine.gd
+gd/game/soldier/BSSoldierStatusMachineAttack.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineAttack.gd
+gd/game/soldier/BSSoldierStatusMachineDie.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineDie.gd
+gd/game/soldier/BSSoldierStatusMachineDieing.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineDieing.gd
+gd/game/soldier/BSSoldierStatusMachineFlee.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineFlee.gd
+gd/game/soldier/BSSoldierStatusMachineIdle.gd,无净变化,0,0,e635280 5796d72 ed6ad11 8ebecc9 abe2956,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineIdle.gd
+gd/game/soldier/BSSoldierStatusMachineLanceMove.gd,无净变化,0,0,e635280 5796d72 ed6ad11 8ebecc9 abe2956,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineLanceMove.gd
+gd/game/soldier/BSSoldierStatusMachineLancePackUp.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineLancePackUp.gd
+gd/game/soldier/BSSoldierStatusMachineMove.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineMove.gd
+gd/game/soldier/BSSoldierStatusMachineMoveAndSE.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineMoveAndSE.gd
+gd/game/soldier/BSSoldierStatusMachineMoveToEnemy.gd,修改,4,6,e635280 5796d72 9139e13 ed6ad11 8ebecc9 abe2956,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineMoveToEnemy.gd
+gd/game/soldier/BSSoldierStatusMachinePrepare.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachinePrepare.gd
+gd/game/soldier/BSSoldierStatusMachineSetPike.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineSetPike.gd
+gd/game/soldier/BSSoldierStatusMachineStun.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineStun.gd
+gd/game/soldier/BattlePopup.gd,新增,66,0,0b0edde,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BattlePopup.gd
+gd/game/soldier/ChangeWeaponTag.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/ChangeWeaponTag.gd
+gd/game/soldier/DamageLabel.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/DamageLabel.gd
+gd/game/soldier/MWTeam.gd,修改,74,7,10e8748 f380d31 3bd3129,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/MWTeam.gd
+gd/game/soldier/MWTeamLord.gd,修改,8,7,10e8748 3bd3129,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/MWTeamLord.gd
+gd/game/soldier/MWTeamPlayer.gd,修改,11,9,10e8748 f380d31 3bd3129,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/MWTeamPlayer.gd
+gd/game/soldier/MWTeamStatusMachinePursue.gd,修改,14,1,f380d31,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/MWTeamStatusMachinePursue.gd
+gd/game/soldier/MWTeamVillager.gd,修改,18,49,f380d31 3bd3129,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/MWTeamVillager.gd
+gd/game/soldier/SoldierAnimationOptimizer.gd,修改,70,92,e635280 5796d72 ccf1dc9,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/SoldierAnimationOptimizer.gd
+gd/game/soldier/SoldierBodyCompositeRenderer.gd,修改,316,473,ccf1dc9 a19c417,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/SoldierBodyCompositeRenderer.gd
+gd/game/soldier/SoldierBodyEffect.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/SoldierBodyEffect.gd
+gd/game/soldier/SoldierCrowdPhysics.gd,修改,134,59,a19c417 3b73090 ed6ad11 8ebecc9 abe2956,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/SoldierCrowdPhysics.gd
+gd/game/soldier/SoldierFeedback.gd,无净变化,0,0,e635280 5796d72,
+gd/game/soldier/TargetLine.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/TargetLine.gd
+gd/game/soldier/TeamInfo.gd,修改,5,3,7817376 b426138 bf49445,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/TeamInfo.gd
+gd/global/AchievementManager.gd,修改,5,0,46daffe,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/global/AchievementManager.gd
+gd/global/GlobalCountryData.gd,修改,4,0,b426138,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/global/GlobalCountryData.gd
+gd/global/GlobalLocationData.gd,修改,45,2,3bd3129,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/global/GlobalLocationData.gd
+gd/global/GlobalMessageInterface.gd,修改,15,0,46daffe,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/global/GlobalMessageInterface.gd
+gd/global/GlobalNode.gd,修改,1,1,10e8748,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/global/GlobalNode.gd
+gd/global/GlobalNpcTeamData.gd,修改,4,1,fff74b2,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/global/GlobalNpcTeamData.gd
+gd/global/GlobalSave.gd,修改,217,271,3f46057,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/global/GlobalSave.gd
+gd/global/WSLocationData.gd,修改,2,2,bf49445,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/global/WSLocationData.gd
+gd/test/EconBalanceTest.gd,新增,239,0,fff74b2 14759b2,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconBalanceTest.gd
+gd/test/EconBountyTest.gd,修改,3,1,46daffe,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconBountyTest.gd
+gd/test/EconFacilityAutoTest.gd,新增,366,0,54a26c7 10e8748 fff74b2,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconFacilityAutoTest.gd
+gd/test/EconIndustryShots.gd,新增,145,0,ed0a95f babe979 54a26c7,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconIndustryShots.gd
+gd/test/EconIndustryTest.gd,新增,389,0,ed0a95f 689fbae babe979 54a26c7 10e8748 fff74b2 3f46057,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconIndustryTest.gd
+gd/test/EconIntelDialogueShots.gd,修改,16,0,43d8c6a,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconIntelDialogueShots.gd
+gd/test/EconIntelSourceTest.gd,修改,83,4,43d8c6a,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconIntelSourceTest.gd
+gd/test/EconIntelTest.gd,修改,12,0,3f46057,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconIntelTest.gd
+gd/test/EconLongRunTest.gd,修改,7,1,10e8748,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconLongRunTest.gd
+gd/test/EconMarketBgCoreTest.gd,新增,263,0,0c115a5 93fb0e5,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconMarketBgCoreTest.gd
+gd/test/EconMarketBgPlayerAndWorldTest.gd,新增,309,0,93fb0e5,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconMarketBgPlayerAndWorldTest.gd
+gd/test/EconMarketBgSaveBridgeTest.gd,新增,176,0,0fe9253 93fb0e5,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconMarketBgSaveBridgeTest.gd
+gd/test/EconPanelFitTest.gd,修改,4,1,fff74b2,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconPanelFitTest.gd
+gd/test/EconShopWorldClockTest.gd,修改,3,1,fff74b2,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconShopWorldClockTest.gd
+gd/test/EconTextFitTest.gd,修改,4,1,fff74b2,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconTextFitTest.gd
+gd/test/EconTrade2E2ETest.gd,新增,501,0,f0111c0 b426138 10e8748 fff74b2,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconTrade2E2ETest.gd
+gd/test/EconTrade2Shots.gd,新增,164,0,7817376 f0111c0 b426138,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconTrade2Shots.gd
+gd/test/EconTrade2Test.gd,新增,636,0,7817376 f0111c0 b426138 10e8748 fff74b2,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconTrade2Test.gd
+gd/test/ImperialUnionTestConfig.gd,修改,1,1,10e8748,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/ImperialUnionTestConfig.gd
+gd/test/SaveIoTest.gd,新增,109,0,3f46057,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/SaveIoTest.gd
+gd/test/SquadContactTest.gd,新增,118,0,f380d31,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/SquadContactTest.gd
+gd/test/TestBattleScene.gd,修改,81,2,ccf1dc9 8ebecc9,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/TestBattleScene.gd
+gd/test/WorldRustTest.gd,新增,58,0,3bd3129,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/WorldRustTest.gd
+gd/util/BattleChatUtils.gd,修改,6,0,3f46057,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/BattleChatUtils.gd
+gd/util/DialogueCustomUtils.gd,修改,188,87,f0111c0 b426138 43d8c6a bf49445,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/DialogueCustomUtils.gd
+gd/util/EconomyBountyUtils.gd,修改,7,1,0fe9253,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyBountyUtils.gd
+gd/util/EconomyConsignUtils.gd,修改,20,3,b426138,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyConsignUtils.gd
+gd/util/EconomyEventUtils.gd,新增,318,0,f0111c0 10e8748,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyEventUtils.gd
+gd/util/EconomyFacilityAutoUtils.gd,新增,793,0,54a26c7 10e8748 fff74b2,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyFacilityAutoUtils.gd
+gd/util/EconomyIndustryUtils.gd,新增,1438,0,ed0a95f 54a26c7 10e8748 fff74b2 14759b2 46daffe 3f46057 93fb0e5,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyIndustryUtils.gd
+gd/util/EconomyIntelUtils.gd,修改,26,3,f0111c0 3f46057 bf49445,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyIntelUtils.gd
+gd/util/EconomyMarketBgUtils.gd,新增,2020,0,0c115a5 93fb0e5 3bd3129,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyMarketBgUtils.gd
+gd/util/EconomyOrderUtils.gd,修改,17,5,f0111c0 b426138,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyOrderUtils.gd
+gd/util/EconomyPixelUiHelper.gd,新增,234,0,babe979 10e8748 46daffe,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyPixelUiHelper.gd
+gd/util/EconomyPriceUtils.gd,修改,2,1,0fe9253,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyPriceUtils.gd
+gd/util/EconomyShopMarketUtils.gd,修改,7,0,93fb0e5,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyShopMarketUtils.gd
+gd/util/EconomyShopUtils.gd,修改,7,4,b426138,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyShopUtils.gd
+gd/util/EconomyTrade2Utils.gd,新增,1299,0,7817376 f0111c0 b426138 10e8748 fff74b2,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyTrade2Utils.gd
+gd/util/EconomyTripUtils.gd,修改,4,0,f0111c0,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyTripUtils.gd
+gd/util/EconomyUtils.gd,修改,2,2,f0111c0,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyUtils.gd
+gd/util/LocationUtils.gd,修改,3,0,93fb0e5,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/LocationUtils.gd
+gd/util/MarketDialogueMenu.gd,新增,96,0,43d8c6a,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/MarketDialogueMenu.gd
+gd/util/SoldierBuffUtils.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/SoldierBuffUtils.gd
+gd/util/SoldierUtils.gd,修改,13,2,10e8748 bf49445,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/SoldierUtils.gd
+gd/util/SortUtils.gd,修改,2,2,fff74b2,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/SortUtils.gd
+gd/util/TeamUtils.gd,修改,33,11,ccf1dc9 10e8748 fff74b2 f380d31 bf49445,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/TeamUtils.gd
+native/crowd/.gitignore,新增,1,0,3b73090,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/.gitignore
+native/crowd/Cargo.lock,新增,381,0,3b73090,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/Cargo.lock
+native/crowd/Cargo.toml,新增,14,0,3b73090,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/Cargo.toml
+native/crowd/README.md,新增,8,0,3b73090 ed6ad11 abe2956,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/README.md
+native/crowd/bin/android/librodri_crowd.so,新增,-,-,3b73090 ed6ad11 abe2956 3bd3129,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/bin/android/librodri_crowd.so
+native/crowd/bin/linux/librodri_crowd.so,新增,-,-,3b73090 ed6ad11 abe2956 3bd3129,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/bin/linux/librodri_crowd.so
+native/crowd/build.sh,新增,19,0,3b73090,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/build.sh
+native/crowd/crowd.gdextension,新增,8,0,3b73090,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/crowd.gdextension
+native/crowd/crowd.gdextension.in,新增,8,0,3b73090,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/crowd.gdextension.in
+native/crowd/src/lib.rs,新增,150,0,3b73090 ed6ad11 abe2956 3bd3129,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/src/lib.rs
+native/crowd/src/targeting.rs,无净变化,0,0,ed6ad11 abe2956,
+native/crowd/tests/.gdignore,无净变化,0,0,ed6ad11 abe2956,
+native/crowd/tests/charge.gd,无净变化,0,0,ed6ad11 abe2956,
+native/crowd/tests/run.sh,无净变化,0,0,ed6ad11 abe2956,
+project.godot,修改,4,0,3b73090,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/project.godot
+reports/cavalry-600.md,新增,61,0,ccf1dc9,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/reports/cavalry-600.md
+reports/nodes-600.md,新增,106,0,a19c417,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/reports/nodes-600.md
+reports/rust-battle-step.md,无净变化,0,0,ed6ad11 abe2956,
+reports/soldier-budget-38.md,无净变化,0,0,e635280 5796d72,
+reports/targeting-600.md,新增,57,0,9139e13,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/reports/targeting-600.md
+resource/bs/soldierPart/carriage/carriage_0002.png,新增,-,-,b426138,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/bs/soldierPart/carriage/carriage_0002.png
+resource/bs/soldierPart/carriage/carriage_0002.png.import,新增,34,0,b426138,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/bs/soldierPart/carriage/carriage_0002.png.import
+resource/bs/soldierPart/carriage/carriage_0003.png,新增,-,-,b426138,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/bs/soldierPart/carriage/carriage_0003.png
+resource/bs/soldierPart/carriage/carriage_0003.png.import,新增,34,0,b426138,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/bs/soldierPart/carriage/carriage_0003.png.import
+resource/bs/soldierPart/carriage/carriage_0004.png,新增,-,-,b426138,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/bs/soldierPart/carriage/carriage_0004.png
+resource/bs/soldierPart/carriage/carriage_0004.png.import,新增,34,0,b426138,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/bs/soldierPart/carriage/carriage_0004.png.import
+resource/icon/economy/trade2/caravan_lv0_pack.png,新增,-,-,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv0_pack.png
+resource/icon/economy/trade2/caravan_lv0_pack.png.import,新增,34,0,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv0_pack.png.import
+resource/icon/economy/trade2/caravan_lv1_donkey.png,新增,-,-,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv1_donkey.png
+resource/icon/economy/trade2/caravan_lv1_donkey.png.import,新增,34,0,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv1_donkey.png.import
+resource/icon/economy/trade2/caravan_lv2_cart.png,新增,-,-,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv2_cart.png
+resource/icon/economy/trade2/caravan_lv2_cart.png.import,新增,34,0,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv2_cart.png.import
+resource/icon/economy/trade2/caravan_lv3_double_cart.png,新增,-,-,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv3_double_cart.png
+resource/icon/economy/trade2/caravan_lv3_double_cart.png.import,新增,34,0,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv3_double_cart.png.import
+resource/icon/economy/trade2/caravan_lv4_escort.png,新增,-,-,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv4_escort.png
+resource/icon/economy/trade2/caravan_lv4_escort.png.import,新增,34,0,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv4_escort.png.import
+resource/icon/economy/trade2/icon_boom.png,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/icon_boom.png.import,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/icon_check.png,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/icon_check.png.import,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/icon_risk.png,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/icon_risk.png.import,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/icon_streak.png,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/icon_streak.png.import,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/mod_abacus_box.png,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/mod_abacus_box.png.import,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/mod_crossbow_rack.png,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/mod_crossbow_rack.png.import,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/mod_guild_sign.png,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/mod_guild_sign.png.import,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/mod_hidden_box.png,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/mod_hidden_box.png.import,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/mod_iron_wheels.png,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/mod_iron_wheels.png.import,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/mod_rain_tarp.png,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/mod_rain_tarp.png.import,无净变化,0,0,f0111c0 b426138,
+resource/icon/economy/trade2/rep_regular.png,新增,-,-,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/rep_regular.png
+resource/icon/economy/trade2/rep_regular.png.import,新增,34,0,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/rep_regular.png.import
+resource/icon/economy/trade2/rep_stranger.png,新增,-,-,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/rep_stranger.png
+resource/icon/economy/trade2/rep_stranger.png.import,新增,34,0,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/rep_stranger.png.import
+resource/icon/economy/trade2/rep_vip.png,新增,-,-,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/rep_vip.png
+resource/icon/economy/trade2/rep_vip.png.import,新增,34,0,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/rep_vip.png.import
+resource/icon/economy/trade2/road_event_banner.png,新增,-,-,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/road_event_banner.png
+resource/icon/economy/trade2/road_event_banner.png.import,新增,34,0,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/road_event_banner.png.import
+resource/icon/economy/trade2/road_event_banner_gate.png,新增,-,-,f0111c0,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/road_event_banner_gate.png
+resource/icon/economy/trade2/road_event_banner_gate.png.import,新增,34,0,f0111c0,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/road_event_banner_gate.png.import
+resource/icon/economy/trade2/trait_contraband.png,新增,-,-,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/trait_contraband.png
+resource/icon/economy/trade2/trait_contraband.png.import,新增,34,0,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/trait_contraband.png.import
+resource/icon/economy/trade2/trait_heavy.png,新增,-,-,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/trait_heavy.png
+resource/icon/economy/trade2/trait_heavy.png.import,新增,34,0,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/trait_heavy.png.import
+resource/icon/economy/trade2/trait_light.png,新增,-,-,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/trait_light.png
+resource/icon/economy/trade2/trait_light.png.import,新增,34,0,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/trait_light.png.import
+resource/icon/economy/trade2/trait_perishable.png,新增,-,-,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/trait_perishable.png
+resource/icon/economy/trade2/trait_perishable.png.import,新增,34,0,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/trait_perishable.png.import
+resource/icon/economy/来源清单.md,修改,30,0,f0111c0 b426138,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/%E6%9D%A5%E6%BA%90%E6%B8%85%E5%8D%95.md
+tools/ProbeAnimEquivalence.tscn,新增,6,0,ccf1dc9,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/ProbeAnimEquivalence.tscn
+tools/ProbeBudget.tscn,无净变化,0,0,e635280 5796d72,
+tools/ProbeChargeEquivalence.tscn,新增,6,0,ccf1dc9,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/ProbeChargeEquivalence.tscn
+tools/ProbeManagement.gd,新增,246,0,46daffe,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/ProbeManagement.gd
+tools/ProbeManagement.tscn,新增,6,0,46daffe,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/ProbeManagement.tscn
+tools/ProbeMenuTeam.tscn,新增,6,0,ccf1dc9,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/ProbeMenuTeam.tscn
+tools/battle_apk.py,新增,73,0,a19c417,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/battle_apk.py
+tools/probe_anim_equivalence.gd,新增,141,0,ccf1dc9,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/probe_anim_equivalence.gd
+tools/probe_budget.gd,无净变化,0,0,e635280 5796d72,
+tools/probe_charge_equivalence.gd,新增,222,0,ccf1dc9 9139e13,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/probe_charge_equivalence.gd
+tools/probe_menu_team.gd,新增,18,0,ccf1dc9,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/probe_menu_team.gd
+tools/probe_zero_cost.gd,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/probe_zero_cost.gd
+tools/test_stress_button.gd,修改,47,41,ccf1dc9 6f62e5a,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/test_stress_button.gd
+tscn/game/BattleScene.tscn,修改,2,0,0b0edde,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/BattleScene.tscn
+tscn/game/GameRoot2.gd,修改,13,2,3f46057,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/GameRoot2.gd
+tscn/game/StartInterface.tscn,修改,8,0,8ebecc9 abe2956,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/StartInterface.tscn
+tscn/game/bs/BattleChatBubble.tscn,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/bs/BattleChatBubble.tscn
+tscn/game/bs/ChatLeft.tres,无净变化,0,0,e635280 5796d72,
+tscn/game/bs/ChatRight.tres,无净变化,0,0,e635280 5796d72,
+tscn/game/bs/soldierBuff/ArmorOpenBuff.tres,无净变化,0,0,e635280 5796d72,
+tscn/game/bs/soldierBuff/ArmorOpenBuff.tscn,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/bs/soldierBuff/ArmorOpenBuff.tscn
+tscn/game/bs/soldierBuff/BuffBase.tscn,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/bs/soldierBuff/BuffBase.tscn
+tscn/game/bs/soldierBuff/MeleePerfectHitBuff.tres,无净变化,0,0,e635280 5796d72,
+tscn/game/bs/soldierBuff/MeleePerfectHitBuff.tscn,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/bs/soldierBuff/MeleePerfectHitBuff.tscn
+tscn/game/bs/soldierBuff/PanicBuff.tres,无净变化,0,0,e635280 5796d72,
+tscn/game/bs/soldierBuff/PanicBuff.tscn,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/bs/soldierBuff/PanicBuff.tscn
+tscn/game/bs/soldierBuff/PlusAtkBuff.tres,无净变化,0,0,e635280 5796d72,
+tscn/game/bs/soldierBuff/PlusAtkBuff.tscn,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/bs/soldierBuff/PlusAtkBuff.tscn
+tscn/game/soldier/BSSoldier.tscn,修改,7,1,e635280 5796d72 0b0edde,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/BSSoldier.tscn
+tscn/game/soldier/BSSoldierAvatarTag.tscn,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/BSSoldierAvatarTag.tscn
+tscn/game/soldier/BSSoldierEnemy.tscn,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/BSSoldierEnemy.tscn
+tscn/game/soldier/BSSoldierEnemyHeroOrLeader.tscn,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/BSSoldierEnemyHeroOrLeader.tscn
+tscn/game/soldier/BSSoldierPlayer.tscn,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/BSSoldierPlayer.tscn
+tscn/game/soldier/BSSoldierPlayerHeroOrLeader.tscn,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/BSSoldierPlayerHeroOrLeader.tscn
+tscn/game/soldier/BSSoldierTeammate.tscn,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/BSSoldierTeammate.tscn
+tscn/game/soldier/BSSoldierTeammateHeroOrLeader.tscn,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/BSSoldierTeammateHeroOrLeader.tscn
+tscn/game/soldier/ChangeWeaponTag.tscn,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/ChangeWeaponTag.tscn
+tscn/game/soldier/DamageLabel.tscn,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/DamageLabel.tscn
+tscn/game/soldier/TargetLine.tscn,无净变化,0,0,e635280 5796d72,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/TargetLine.tscn
+tscn/test/EconBalanceTest.tscn,新增,6,0,fff74b2,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconBalanceTest.tscn
+tscn/test/EconFacilityAutoTest.tscn,新增,6,0,54a26c7,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconFacilityAutoTest.tscn
+tscn/test/EconIndustryShots.tscn,新增,12,0,ed0a95f,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconIndustryShots.tscn
+tscn/test/EconIndustryTest.tscn,新增,6,0,ed0a95f,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconIndustryTest.tscn
+tscn/test/EconMarketBgCoreTest.tscn,新增,6,0,0c115a5,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconMarketBgCoreTest.tscn
+tscn/test/EconMarketBgPlayerAndWorldTest.tscn,新增,6,0,93fb0e5,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconMarketBgPlayerAndWorldTest.tscn
+tscn/test/EconMarketBgSaveBridgeTest.tscn,新增,6,0,0fe9253,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconMarketBgSaveBridgeTest.tscn
+tscn/test/EconTrade2E2ETest.tscn,新增,6,0,f0111c0,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconTrade2E2ETest.tscn
+tscn/test/EconTrade2Shots.tscn,新增,12,0,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconTrade2Shots.tscn
+tscn/test/EconTrade2Test.tscn,新增,6,0,7817376,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconTrade2Test.tscn
+tscn/test/SaveIoTest.tscn,新增,6,0,3f46057,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/SaveIoTest.tscn
+tscn/test/SquadContactTest.tscn,新增,6,0,f380d31,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/SquadContactTest.tscn
+tscn/test/WorldRustTest.tscn,新增,6,0,3bd3129,https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/WorldRustTest.tscn

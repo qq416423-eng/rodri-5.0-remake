@@ -1,0 +1,2006 @@
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>罗德里 · 累计改动与排错清单</title><style>body{font:16px/1.8 system-ui;background:#faf8f2;color:#262922;max-width:900px;margin:auto;padding:0 5% 80px;overflow-wrap:anywhere}h1{font-size:1.65em}h2{color:#743814;font-size:1.3em;border-top:1px solid #d3c8af;padding-top:.7em}ul{padding-left:1.25em}li{margin:.75em 0}a{color:#075d65}header{position:sticky;top:0;background:#faf8f2;padding:10px 0}input{width:100%;padding:12px;border:1px solid #a69c82;border-radius:8px;font-size:16px;box-sizing:border-box}</style><header><input type=search aria-label=搜索 placeholder="搜索症状、文件名或提交号，如 驻军、MWTeam、3bd3129"></header><h1 id="罗德里累计改动与排错清单">罗德里｜累计改动与排错清单</h1>
+<p>从首次修改前的 cc58440 到 Rust 大地图测试版 3bd3129。适用 Godot
+4.3，仓库 qq416423-eng/rodri-5.0-remake，分支
+optimize/rust-world。以这份源码为准，别在 main 或 APK
+分片分支里找最新版。本文不改变游戏、存档或发布版本。</p>
+<h2 id="先认版本">先认版本</h2>
+<ul>
+<li><p>发现异常先记录 APK
+版本、存档来源、地图位置、游戏日、队伍规模、触发操作、能否重复。留一份触发前的原档，分别复制后测试，避免新版迁移写回旧档。</p></li>
+<li><p>3bd3129 是 v6.1-rust-world，上一版 bf49445 是
+v6.1-world-perf。再前一版 abe2956 是
+v6.1-cavalry-a。先对照相邻版本。三版沿用
+com.amfig.rodri2.ruststep，覆盖安装不能同时保留三版。不要为了降级卸载唯一存档。</p></li>
+<li><p>从 93fb0e5 到最新版已经涉及原生库。只换 GD 无法保证生效。检查
+project.godot、native/crowd/crowd.gdextension、src/lib.rs、bin/android
+与 bin/linux 下的 librodri_crowd.so 是否配套。编译入口为
+native/crowd/build.sh android。电脑测试用 Linux 库，手机用 ARM64
+库。</p></li>
+<li><p>仓库旧 AI_HANDOFF.md
+写着已移除两个压测按钮，适用于当时版本。现在主菜单保留五星骑枪 300 对
+300 的 A
+版入口。玩家能经营已有村庄，不要把攻占城市当作已开放玩法。</p></li>
+</ul>
+<h2 id="01-战场节点动画与索敌">01　战场节点、动画与索敌</h2>
+<ul>
+<li><p>e635280 → 5796d72。尝试将士兵和英雄压到 38
+节点。实机反馈冲锋后静止、动画僵硬。已整次撤回，两端 cc58440 和 5796d72
+文件内容相同。不要用旧 38
+节点包覆盖。删除物理和贴图仅用于隔离测试。</p></li>
+<li><p>ccf1dc9。优化身体分层合成、动画更新、冲锋目标搜索，加入骑兵压测。隐身、换装残影、马动人不动时，先看
+BSSoldier、SoldierAnimationOptimizer、SoldierBodyCompositeRenderer。测试步兵和英雄上马、转向、冲锋、受击、死亡及镜头移出再移回。</p></li>
+<li><p>9139e13。战场共用近邻索引，优先附近接敌，减少低频更新下的长距离追击。追死人、原地不动、两团兵互不理会时，对照
+BattleScene、BSSoldierStatusMachineMoveToEnemy、BSSoldier。分别测目标阵亡、脱离、换目标和低帧对冲。</p></li>
+<li><p>a19c417。调整士兵相互分离、转向与分批合成。检验密集挤压、反向掉头、贴边和接战。历史方法见
+reports/cavalry-600.md、targeting-600.md、nodes-600.md。6f62e5a
+当时移除了骑兵、弓兵两个菜单入口。</p></li>
+</ul>
+<h2 id="02-经营平衡与手机界面">02　经营、平衡与手机界面</h2>
+<ul>
+<li><p>6f62e5a → 54a26c7。M4 行商、马车、路遇、M11
+农林矿、劳力调度及独立矿场和伐木场的经营扩展，主要由 Antigravity
+提交。原有悬赏、村庄等机制不能一概记成新增。以下为后续审核与修改。</p></li>
+<li><p>10e8748。修复设施防停产、仓满时的生产惩罚、赶工失败反馈、重复日结、路遇救助扣款及车队徽章刷新等问题。核对
+EconomyFacilityAutoUtils、EconomyIndustryUtils、EconomyTrade2Utils、EconomyEventUtils
+和 MWorldScene。重点试矿深三层、积水 72%、当天涨 9
+点，资金充足与不足各跑一次，再试空手救助、同日重复进入与重读。</p></li>
+<li><p>fff74b2。调整大规模劳力的边际收益、托管售价与管理费、响马对护卫实力的判断。保护仓库原有物品，调整交易排序与设施面板。对照
+3 队和 12 队、手动和托管、带伤护卫和临时雇员。旧参数及条件见
+docs/M11-balance.md，后来版本以代码为准。</p></li>
+<li><p>14759b2。先交积压货再生产，仓满时避免空扣维护费。预览按可用资金、派工和风口推演，避免改写真实状态。测仓库每天只腾一格、多个村共用钱包、发薪前后与最后一天风口。详见
+docs/M11-hotfix.md。</p></li>
+<li><p>46daffe。调整行情、布告栏、匀粮、产业及建造入口位置，沿用木牌和既有图标。增加行情试算、比较派工和分类卖货，调整矿场、伐木场、提示文字和面板。看
+LocationEnterInterface、LocationInfoPanel、EconomyMarketInterface、EconomyIndustryInterface。检查小屏、长地名、无领地与自有村庄、预览后取消以及重复点击。图例见
+docs/M11-mobile.md。</p></li>
+</ul>
+<h2 id="03-中间合入的修复与经济底座">03　中间合入的修复与经济底座</h2>
+<ul>
+<li><p>3f46057。存读档失败、旧档兼容、行情显示、主菜单战斗节点释放。看
+GlobalSave、LoadGameInterface、ImportExportSaveDataInterface、BattleScene。用副本试损坏主档、备份恢复、退主菜单反复进战斗。不得让读取失败覆盖好档。</p></li>
+<li><p>f380d31。英雄分队隔空接战、失效目标及支援。看
+MWTeamStatusMachinePursue、MWTeamPlayer、MWTeamVillager 与
+TeamUtils。追击途中让敌人离开或消失，核对真正接触才入战。</p></li>
+<li><p>43d8c6a。商队与村民反复只报干豆，改为按货物打听、随机换货及付费核实。看
+MarketDialogueMenu、DialogueCustomUtils 和
+EconIntelSourceTest.gd。检查没钱、重复询问、已知与未知行情。</p></li>
+<li><p>0c115a5、0fe9253、93fb0e5。Antigravity
+加入后台市场模拟、每日推进、传闻、供需和本地交易联动。8 城 39
+村不代表每个村独立计算一套市场。后续 Rust
+只接管其中的调价公式。设计稿提交不等于功能已上线。</p></li>
+</ul>
+<h2 id="04-骑兵-rust-与两个不同的-b">04　骑兵 Rust 与两个不同的 B</h2>
+<ul>
+<li><p>0b0edde。战斗飘字改为直接绘制，分组调度音效、飘字与扬尘。四个文件为
+BSSoldier.gd、BattlePopup.gd、BattleScene.tscn、BSSoldier.tscn。若伤害数字不见，先区分血量是否已经下降，再追显示层。测多人同时命中和连续开战。</p></li>
+<li><p>3b73090。第一轮对照里的 B 为 Rust
+人群分离。现版保留，project.godot 的 rodri/rust_crowd 为 true。入口
+SoldierCrowdPhysics.gd，Rust 函数
+separate。核对拥挤时推挤、穿人、分离方向以及扩展缺失时脚本回退。</p></li>
+<li><p>ed6ad11、8ebecc9 → abe2956。第二轮 B
+改冲锋目标、骑枪判定及静态障碍，并加入双按钮。手机反馈最低 A 17.8 FPS、B
+15 FPS，随后撤回。3b73090 到 abe2956
+只剩菜单和测试入口四个文件的差异。切勿为恢复 A 误删第一轮
+Rust。</p></li>
+<li><p>173177e、33563d4、5d9f22f、57f7e83
+为早期独立对照线，部分成果后来另行接入。4a7d6ee 是 Rust
+合成图层实验，未并入当前版本。独立对照包的包名和权限调整不能直接套到正式测试包。</p></li>
+</ul>
+<h2 id="05-bf49445-大地图第一轮">05　bf49445 大地图第一轮</h2>
+<ul>
+<li><p>DialogueCustomUtils、TeamUtils、MWorldScene。补驻军时检查场景与存档已有队伍，400
+地图单位内优先生成，远处按距离分批，每个村两队。旧档迁移自动保存最多等
+60 帧，手动存档会排空队列。测试生成第 4
+帧存读档、换档、归属变化和已击败驻军。测试档 39
+村各两队，正常档以实际资格为准。</p></li>
+<li><p>EconomyPriceSignRoot、EconomyIntelUtils。减少无货和未知市场时的检查，批量计算持货成本，检测临时调价、交易技能、日期等变化。测卖空、当日换同数量调价记录、跨天和读档，城头牌与店内卖价应一致。</p></li>
+<li><p>EconomyMarketInterface、LocationEnterInterface。复用行情行控件及最近的
+PackedScene。测试换城、空列表重新进货、连续开关、数量与成本刷新，防止上一城的内容或按钮回调残留。</p></li>
+<li><p>TeamInfo、SoldierUtils、TeamUtils、WSLocationData。减少重复扫描和深拷贝。get_unit_for_stats
+的嵌套数据只供读取。若改一名士兵装备连带另一人变化，优先检查共享模板被写入。英雄和特殊护卫另测。</p></li>
+<li><p>两轮无画面测试中，补驻军的最慢帧平均从 1354 降至 274
+毫秒，但含补驻军的全程 P95 从 5.97 升至 29.46
+毫秒。一次长卡拆成多次短顿，不能只看平均帧率。百队存档复测正常跑图中位数从
+1.51 降至 1.09 毫秒。</p></li>
+</ul>
+<h2 id="06-3bd3129-大地图-rust">06　3bd3129 大地图 Rust</h2>
+<ul>
+<li><p>GlobalLocationData.nearby_teams → world_candidates。16
+支队伍起批量按坐标筛选。MWTeamLord、DecisionAILordFollowPlayer、MWTeamPlayer
+再判断敌我、支援和分队资格。低于阈值或扩展不可用时返回全体，调用方仍须检查距离。测
+15/16 支队伍、刚好在半径边缘、同距与目标销毁。</p></li>
+<li><p>GlobalLocationData、MWTeamVillager、MWTeam、MWLocationBase →
+world_nearest。补兵选点、巡逻范围和入口选择，候选达到 4
+个才切换。相同距离保留先出现的目标。最近一组固定据点位置会缓存，注册或退出时清空。若以后新增移动据点，须同时处理坐标变化。Godot
+仍负责绕障、实际移动和碰撞。</p></li>
+<li><p>EconomyMarketBgUtils._price_batch →
+world_prices。按基础价、目标库存、供给、欠缺需求、现金修正、当前价格的顺序传入六个整数，受价格上下限和每日步长约束。只计算新价格，交易、资金和存档仍在脚本侧。查价格异常先核对行顺序、临界库存
+9/10 和现金 499/500、1650/1651。</p></li>
+<li><p>逐日对照 120 天状态一致，后台市场三组测试合计 55 项通过。百队存档
+480 帧单轮对照平均 1.20 → 1.18 毫秒，P95 为 1.72 → 1.54，换天 8.45 →
+9.03。局部加速不保证手机整局更快。39
+个固定点重复选点还受缓存影响。</p></li>
+</ul>
+<h2 id="复查方式">复查方式</h2>
+<ul>
+<li><p>电脑先在 Godot 4.3 导入工程。运行 godot43 --headless --path .
+res://tscn/test/WorldRustTest.tscn，检查 RESULT world 120 days
+passed，不能只看退出码。该场景会临时清空和替换测试世界数据，应独立启动。</p></li>
+<li><p>其他回归场景在 tscn/test 下按名称查找。经济用
+EconMarketBgCoreTest、EconMarketBgPlayerAndWorldTest、EconMarketBgSaveBridgeTest、EconBalanceTest、EconTrade2E2ETest，存读档用
+SaveIoTest，分队用
+SquadContactTest。历史通过记录不等于本次全部重跑。</p></li>
+<li><p>对比命令示例为 git diff bf49445 3bd3129 --
+gd/global/GlobalLocationData.gd 和 git show 3bd3129 --
+native/crowd/src/lib.rs。定位到单个文件后，先查清共享状态、场景引用和调用方，再决定是否回退。</p></li>
+<li><p>下方索引按 Git
+父提交顺序生成。包含合入的他人提交、文档和已撤回记录，账号名不能证明实际执笔人。文件统计只比较基线与最终版本，已完全抵消的修改只能从历史表查。未提交的临时试验和下载分片不计入源码清单。</p></li>
+</ul>
+<h2 id="主线提交索引">主线提交索引</h2>
+<p>共 39 次提交。按文件路径比较，累计净差异涉及 201
+个文件。表中数字为当次涉及的路径数。</p>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+· 56 个文件 ·
+压缩战场士兵和英雄节点，分层绘制反馈并增加逐帧预算测试</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a>
+· 56 个文件 · Revert
+"压缩战场士兵和英雄节点，分层绘制反馈并增加逐帧预算测试"</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ccf1dc9d8a58667981c5044d85db4dad2e6c94ca">ccf1dc9</a>
+· 15 个文件 · 优化士兵合成、动画与冲锋索敌，接入五星骑兵手机压测</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/9139e13703939eb8f9501660525a5fecb3193531">9139e13</a>
+· 5 个文件 ·
+共享战场近邻索引，优先接敌并减少低频物理更新下的长程追击</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/a19c417c3220f352b0207f2d2e6f9cf341e2cfe0">a19c417</a>
+· 7 个文件 · 优化士兵分离、转向和分批合成，补充 600 骑兵实测与 AI
+接手指南</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/6f62e5a0f68c4e8cb0632c8f80699cfefe3e08a6">6f62e5a</a>
+· 4 个文件 · 移除主菜单的骑兵与弓兵压测入口</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0ac1c9973e276349b131087efb1a6b1dfee6b53a">0ac1c99</a>
+· 4 个文件 · docs: 同步经营支柱当前版本设计与6.1说明（来自 main
+e58c9bf）</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a>
+· 40 个文件 · feat(economy): 完成 M4 行商 2.0
+剩余（货物性格、城市商誉、5级车队可视化升级、路上8小事件与单兵成本）</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+· 41 个文件 · feat(economy): M4 行商 2.0 v2
+自查润色与重置（改装件/词条/风口/连赚/风声条/共享事件队列及11处修复）</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a>
+· 50 个文件 · feat(economy): M4 行商 2.0 v3
+回归《罗德里》开放世界本味重构（马市4档载具/原版城镇关系/战乱行情/零印钞路遇/M6养兵成本）</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e2c4b628e57c7f6872178e8062600354ebd13d29">e2c4b62</a>
+· 1 个文件 · docs: 新增经营支柱交接与设计合一总文档（合并 M4 v3
+交接与现行设计草案）</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/65d9a7a7a3be9ffcb295883b7b28dfed2b97e096">65d9a7a</a>
+· 1 个文件 · feat(ui): 重做背包/交易界面马车载重小
+UI（复用原版像素九宫格、载具贴图与 fusion-pixel 字体）</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed0a95f62c715731e1c2c040ff0805f9894e39a0">ed0a95f</a>
+· 9 个文件 · feat(economy): M11
+领地基础产业与劳动力调度（农/林/矿三链协同、自动入原版仓库、三档强度与像素
+UI）</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/689fbae8599606859cab9d85dfbc4bef55bea7ba">689fbae</a>
+· 2 个文件 · style(ui): M11 产业界面原生画风自润色（切换 EconomyUiKit
+原版皮框/石板/羊皮纸/米色按钮 + 飘字弹跳闪光音效全反馈）</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/babe9796de173672c3a3f8c1e1188e803ac2e2b4">babe979</a>
+· 6 个文件 · feat(ui): 全面重做主矿场与伐木场界面并精雕 M11
+立体像素进度条与点击手感</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/54a26c792f0e6e54439834deca1d1bf07c1f02e9">54a26c7</a>
+· 11 个文件 · feat(econ): M11 v3 + Mine/LumberMill 3-stage gameplay
+(windfalls, steward/foreman, full delegation)</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+· 24 个文件 · fix(economy): repair M11 settlement and trade event
+regressions</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a>
+· 23 个文件 · Balance M11 production and escort risk, protect warehouse
+deposits and fix settlement errors</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/14759b259d3ec7fd667df8fea96e49a53f6d3711">14759b2</a>
+· 4 个文件 · Prioritize pending deliveries and match industry forecasts
+to daily staffing and cash</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a>
+· 22 个文件 ·
+沿用据点木牌与建造匀粮图标，分开经营入口并加入行情试算、派工对比和分类卖货</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3f460579be344c1b5eb309539ac82d8a751d923a">3f46057</a>
+· 15 个文件 · 修复存读档失败处理、行情显示和主菜单战斗节点泄漏，兼容 M11
+旧档，补充 Godot 回归测试</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f380d31e4c188e52e78e7701c68113b9157d2294">f380d31</a>
+· 7 个文件 ·
+修复英雄分队隔空接战和无效目标锁定，增加分队追击及支援回归测试</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/43d8c6ae1e88f440ee556aa802becff1c141aeda">43d8c6a</a>
+· 9 个文件 ·
+修复商队与村民反复只报干豆，支持按货物打听、随机换货及付费核实</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ce8af295e0232710c8b55323c449fb5a8544d2ad">ce8af29</a>
+· 1 个文件 · [2026-12-19 22:57 北京时间] 经营思路 01 ·
+同行系统与两趟行商推演（设计备选）</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/02374c19de5724530c65769937b28e54dddec8fd">02374c1</a>
+· 1 个文件 · [2026-12-20 14:31 北京时间] 新经营草案 v2.0 ·
+同行、地方经营、财富与战争财政（未实装）</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/1087e9d6b96165f53784bddd0b0df767b261c094">1087e9d</a>
+· 3 个文件 · [2026-12-20 14:41 北京时间] 经营支柱 v2.0 ·
+制作方案、收支推演、同类机制研究及 132 款游戏索引（仅文档）</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f4968865a2dd610ca190e76198ae25b7e6369773">f496886</a>
+· 4 个文件 · [2026-12-23 00:23 北京时间] 经营支柱 v3.0 ·
+一片大陆，许多人生，重构经营草案、第一版开发与市场推演（仅文档）</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e56806f6b7de3d5f10b4b0437a339f01824c76bd">e56806f</a>
+· 2 个文件 · [2026-12-23 00:48 北京时间] 经营支柱 v3.1 ·
+后台生计与玩家利益取舍（仅方案文档）</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/bd402fb18bf564b2305131d302f3fdaf430418e1">bd402fb</a>
+· 2 个文件 · [2026-12-23 01:13 北京时间]
+整理首页与文档目录，区分下载、源码和经营方案</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0c115a55bb628d381f391adc124ff4193bde81d4">0c115a5</a>
+· 4 个文件 · [2026-12-23 01:57 北京时间] 经营支柱 v3.1 Phase
+0：后台市场经济循环核心引擎与 120 天零战争守恒测试</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0fe9253ee8ba25bfd01e316176ea8f7858f24b56">0fe9253</a>
+· 5 个文件 · [2026-12-23 01:57 北京时间] 经营支柱 v3.1 Phase
+1：挂接每日链、告示牌市场传闻与行情只读桥接</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/93fb0e5746396f63208236a0ea695be850249ac1">93fb0e5</a>
+· 12 个文件 · [2026-12-23 02:25 北京时间] 经营支柱 v3.1 Phase
+2~4：全大陆 8 城 39
+村后台经济、本地市集互动、三选一替代收益与双向世界联动</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0b0eddea0dbee7db43e2da30e2a856fde4145108">0b0edde</a>
+· 4 个文件 · 优化骑兵接战时的伤害飘字、音效和特效调度</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3b730902d4264122dfba5883661bfc4b0aed1c5f">3b73090</a>
+· 12 个文件 · 接入骑兵对照 B 组的 Rust
+人群分离，保留正常游戏入口并默认启用</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed6ad11f75f784af204e1e7ee7531735c6de88db">ed6ad11</a>
+· 16 个文件 · 实验：用 Rust
+筛选冲锋目标，简化骑枪判定和静态障碍检查</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/8ebecc9af5edfd4bf0948124d5889acd596f8606">8ebecc9</a>
+· 11 个文件 · 恢复完整游戏主菜单的骑兵 A/B 压力测试</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a>
+· 19 个文件 · 撤回 B 组战斗实验并保留 A 组骑兵测试</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/bf49445f51998fd8fcd7c724d59b1866835114a1">bf49445</a>
+· 10 个文件 · 分批生成村庄驻军，优化跑图价牌、队伍统计和行情界面</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4">3bd3129</a>
+· 13 个文件 · 用 Rust
+批量筛选地图队伍、选择行军目的地和计算每日市场价格，增加脚本对照测试</li>
+</ul>
+<h2 id="支线对照实验">支线对照实验</h2>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/173177e7879ebc1ac66ef90e48204d5e51c20813">173177e</a>
+· 试验用 Rust 批量处理骑兵人群分离，保留原路径并附 600 人对照测试</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/33563d434f9f5aea85ca84322de5747501441a6f">33563d4</a>
+· 扩展缺失时跳过类查询并验证原版回退</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5d9f22fd7e968d5de7d27ebaf699cb0c719ad591">5d9f22f</a>
+· 独立对照 APK 使用专有包名并移除外部存储和媒体权限</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/57f7e836c9883ef4f6867d65a72dfafb386afc9c">57f7e83</a>
+· 将战场飘字改为直接绘制，分组调度音效、飘字和扬尘</li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/4a7d6ee0d2ffe2fb3e2a1402a1268ba2a992c79f">4a7d6ee</a>
+· 实验：Rust 核对合成图层变化，单独保留对照结果与回归检查</li>
+</ul>
+<h2 id="逐文件索引">逐文件索引</h2>
+<p>每行依次列出文件、相对基线的增删行数和历次主线提交。二进制文件不统计行数。点击路径查看固定版本，点击短编号查看当次差异。</p>
+<h3 id="根目录">根目录</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/AI_HANDOFF.md">AI_HANDOFF.md</a>
+· 新增 +159 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/a19c417c3220f352b0207f2d2e6f9cf341e2cfe0">a19c417</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/6f62e5a0f68c4e8cb0632c8f80699cfefe3e08a6">6f62e5a</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/README.md">README.md</a>
+· 修改 +6 −2 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/a19c417c3220f352b0207f2d2e6f9cf341e2cfe0">a19c417</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/bd402fb18bf564b2305131d302f3fdaf430418e1">bd402fb</a></li>
+</ul>
+<h3 id="docs">docs</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/M11-balance.md">docs/M11-balance.md</a>
+· 新增 +52 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/M11-hotfix.md">docs/M11-hotfix.md</a>
+· 新增 +21 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/14759b259d3ec7fd667df8fea96e49a53f6d3711">14759b2</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/M11-mobile.md">docs/M11-mobile.md</a>
+· 新增 +51 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/README.md">docs/README.md</a>
+· 新增 +30 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/bd402fb18bf564b2305131d302f3fdaf430418e1">bd402fb</a></li>
+</ul>
+<h3 id="docsm11-mobile">docs/m11-mobile</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/m11-mobile/market.png">docs/m11-mobile/market.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/m11-mobile/plans.png">docs/m11-mobile/plans.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/m11-mobile/town.png">docs/m11-mobile/town.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/m11-mobile/village-industry.png">docs/m11-mobile/village-industry.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/m11-mobile/village.png">docs/m11-mobile/village.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a></li>
+</ul>
+<h3 id="docs-1">docs</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E3%80%8A%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1%E3%80%8B%E8%AE%BE%E8%AE%A1%E6%96%87%E6%A1%A3%EF%BC%88%E8%8D%89%E6%A1%88%20v1.1%EF%BC%89.txt">docs/《经营支柱》设计文档（草案
+v1.1）.txt</a> · 修改 +2 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0ac1c9973e276349b131087efb1a6b1dfee6b53a">0ac1c99</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E4%BA%A4%E7%BB%99%E4%B8%8B%E4%B8%80%E4%B8%AAAI-%E5%85%88%E8%AF%BB%E8%BF%99%E9%87%8C.md">docs/交给下一个AI-先读这里.md</a>
+· 修改 +8 −1 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0ac1c9973e276349b131087efb1a6b1dfee6b53a">0ac1c99</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f4968865a2dd610ca190e76198ae25b7e6369773">f496886</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%80%9D%E8%B7%AF-01-%E5%90%8C%E8%A1%8C%E7%B3%BB%E7%BB%9F-2026-12-19-2257-UTC8.md">docs/经营思路-01-同行系统-2026-12-19-2257-UTC8.md</a>
+· 新增 +98 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ce8af295e0232710c8b55323c449fb5a8544d2ad">ce8af29</a></li>
+</ul>
+<h3 id="docs经营支柱-v2">docs/经营支柱-v2</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-v2/01-%E6%96%B0%E7%BB%8F%E8%90%A5%E8%8D%89%E6%A1%88-2026-12-20-1431-UTC8.md">docs/经营支柱-v2/01-新经营草案-2026-12-20-1431-UTC8.md</a>
+· 新增 +168 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/02374c19de5724530c65769937b28e54dddec8fd">02374c1</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-v2/02-%E5%88%B6%E4%BD%9C%E6%96%B9%E6%A1%88%E4%B8%8E%E6%94%B6%E6%94%AF%E6%8E%A8%E6%BC%94-2026-12-20-1441-UTC8.md">docs/经营支柱-v2/02-制作方案与收支推演-2026-12-20-1441-UTC8.md</a>
+· 新增 +188 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/1087e9d6b96165f53784bddd0b0df767b261c094">1087e9d</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-v2/03-%E5%90%8C%E7%B1%BB%E6%B8%B8%E6%88%8F%E6%9C%BA%E5%88%B6%E4%B8%8E%E5%8F%96%E8%88%8D-2026-12-20-1441-UTC8.md">docs/经营支柱-v2/03-同类游戏机制与取舍-2026-12-20-1441-UTC8.md</a>
+· 新增 +72 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/1087e9d6b96165f53784bddd0b0df767b261c094">1087e9d</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-v2/04-%E5%8F%82%E8%80%83%E6%B8%B8%E6%88%8F%E7%B4%A2%E5%BC%95132%E6%AC%BE-2026-12-20-1441-UTC8.md">docs/经营支柱-v2/04-参考游戏索引132款-2026-12-20-1441-UTC8.md</a>
+· 新增 +196 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/1087e9d6b96165f53784bddd0b0df767b261c094">1087e9d</a></li>
+</ul>
+<h3 id="docs经营支柱-v3">docs/经营支柱-v3</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-v3/01-%E9%98%BF%E5%B2%9A%E5%92%8C%E6%9C%80%E5%90%8E%E4%B8%A4%E5%8C%B9%E5%B8%83-2026-12-23-0023-UTC8.md">docs/经营支柱-v3/01-阿岚和最后两匹布-2026-12-23-0023-UTC8.md</a>
+· 新增 +98 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f4968865a2dd610ca190e76198ae25b7e6369773">f496886</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-v3/02-%E5%B8%82%E5%9C%BA%E8%BF%90%E8%BD%AC%E4%B8%8E%E6%94%B6%E6%94%AF%E8%AF%95%E7%AE%97-2026-12-23-0023-UTC8.md">docs/经营支柱-v3/02-市场运转与收支试算-2026-12-23-0023-UTC8.md</a>
+· 新增 +112 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f4968865a2dd610ca190e76198ae25b7e6369773">f496886</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-v3/03-%E5%90%8E%E5%8F%B0%E7%94%9F%E8%AE%A1%E4%B8%8E%E7%8E%A9%E5%AE%B6%E5%88%A9%E7%9B%8A%E5%8F%96%E8%88%8D-2026-12-23-0048-UTC8.md">docs/经营支柱-v3/03-后台生计与玩家利益取舍-2026-12-23-0048-UTC8.md</a>
+· 新增 +75 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e56806f6b7de3d5f10b4b0437a339f01824c76bd">e56806f</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-v3/README.md">docs/经营支柱-v3/README.md</a>
+· 新增 +104 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f4968865a2dd610ca190e76198ae25b7e6369773">f496886</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e56806f6b7de3d5f10b4b0437a339f01824c76bd">e56806f</a></li>
+</ul>
+<h3 id="docs-2">docs</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-%E4%BA%A4%E6%8E%A5%E4%B8%8E%E8%AE%BE%E8%AE%A1%E6%80%BB%E6%96%87%E6%A1%A3-2026-12-17.md">docs/经营支柱-交接与设计总文档-2026-12-17.md</a>
+· 新增 +696 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e2c4b628e57c7f6872178e8062600354ebd13d29">e2c4b62</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E7%BB%8F%E8%90%A5%E6%94%AF%E6%9F%B1-%E5%BD%93%E5%89%8D%E7%89%88%E6%9C%AC%E8%AE%BE%E8%AE%A1-2026-12-17.md">docs/经营支柱-当前版本设计-2026-12-17.md</a>
+· 新增 +523 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0ac1c9973e276349b131087efb1a6b1dfee6b53a">0ac1c99</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/docs/%E8%AF%B4%E6%98%8E-6.1%E5%86%85%E6%B5%8B%E9%87%8D%E7%BD%AE%E7%89%88.md">docs/说明-6.1内测重置版.md</a>
+· 新增 +60 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0ac1c9973e276349b131087efb1a6b1dfee6b53a">0ac1c99</a></li>
+</ul>
+<h3 id="gdbasemodulebutton">gd/baseModule/button</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/baseModule/button/DialogueOptionButton.gd">gd/baseModule/button/DialogueOptionButton.gd</a>
+· 修改 +3 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/43d8c6ae1e88f440ee556aa802becff1c141aeda">43d8c6a</a></li>
+</ul>
+<h3 id="gdconstant">gd/constant</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/constant/EconomyIndustryConstants.gd">gd/constant/EconomyIndustryConstants.gd</a>
+· 新增 +249 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed0a95f62c715731e1c2c040ff0805f9894e39a0">ed0a95f</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/54a26c792f0e6e54439834deca1d1bf07c1f02e9">54a26c7</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/constant/EconomyIntelConstants.gd">gd/constant/EconomyIntelConstants.gd</a>
+· 修改 +3 −3 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/43d8c6ae1e88f440ee556aa802becff1c141aeda">43d8c6a</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/constant/EconomyMarketBgConstants.gd">gd/constant/EconomyMarketBgConstants.gd</a>
+· 新增 +348 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0c115a55bb628d381f391adc124ff4193bde81d4">0c115a5</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/93fb0e5746396f63208236a0ea695be850249ac1">93fb0e5</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/constant/EconomyTextConstants.gd">gd/constant/EconomyTextConstants.gd</a>
+· 修改 +2 −2 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/constant/EconomyTrade2Constants.gd">gd/constant/EconomyTrade2Constants.gd</a>
+· 新增 +329 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/constant/GoodsConstants.gd">gd/constant/GoodsConstants.gd</a>
+· 修改 +14 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/constant/MessageConstants.gd">gd/constant/MessageConstants.gd</a>
+· 修改 +20 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/constant/SoldierBuffConstants.gd">gd/constant/SoldierBuffConstants.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+</ul>
+<h3 id="gddatabspart">gd/data/bsPart</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/data/bsPart/BSCarriageData.gd">gd/data/bsPart/BSCarriageData.gd</a>
+· 修改 +43 −1 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+</ul>
+<h3 id="gddatawsinfo">gd/data/wsInfo</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/data/wsInfo/WSData.gd">gd/data/wsInfo/WSData.gd</a>
+· 修改 +9 −3 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a></li>
+</ul>
+<h3 id="gdgame">gd/game</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/BattleScene.gd">gd/game/BattleScene.gd</a>
+· 修改 +51 −4 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/9139e13703939eb8f9501660525a5fecb3193531">9139e13</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3f460579be344c1b5eb309539ac82d8a751d923a">3f46057</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed6ad11f75f784af204e1e7ee7531735c6de88db">ed6ad11</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/8ebecc9af5edfd4bf0948124d5889acd596f8606">8ebecc9</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/MWorldScene.gd">gd/game/MWorldScene.gd</a>
+· 修改 +219 −82 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed0a95f62c715731e1c2c040ff0805f9894e39a0">ed0a95f</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/54a26c792f0e6e54439834deca1d1bf07c1f02e9">54a26c7</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3f460579be344c1b5eb309539ac82d8a751d923a">3f46057</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0fe9253ee8ba25bfd01e316176ea8f7858f24b56">0fe9253</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/bf49445f51998fd8fcd7c724d59b1866835114a1">bf49445</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/StartInterface.gd">gd/game/StartInterface.gd</a>
+· 修改 +21 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ccf1dc9d8a58667981c5044d85db4dad2e6c94ca">ccf1dc9</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/6f62e5a0f68c4e8cb0632c8f80699cfefe3e08a6">6f62e5a</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/8ebecc9af5edfd4bf0948124d5889acd596f8606">8ebecc9</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/StressTestButtons.gd">gd/game/StressTestButtons.gd</a>
+· 修改 +9 −72 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ccf1dc9d8a58667981c5044d85db4dad2e6c94ca">ccf1dc9</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/6f62e5a0f68c4e8cb0632c8f80699cfefe3e08a6">6f62e5a</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/8ebecc9af5edfd4bf0948124d5889acd596f8606">8ebecc9</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a></li>
+</ul>
+<h3 id="gdgamebs">gd/game/bs</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/bs/BattleChatBubble.gd">gd/game/bs/BattleChatBubble.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+</ul>
+<h3 id="gdgamebssoldierbuff">gd/game/bs/soldierBuff</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/bs/soldierBuff/BuffBase.gd">gd/game/bs/soldierBuff/BuffBase.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/bs/soldierBuff/SoldierBuffManager.gd">gd/game/bs/soldierBuff/SoldierBuffManager.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+</ul>
+<h3 id="gdgamedialogue">gd/game/dialogue</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/dialogue/MerchantConvoyDialogue.gd">gd/game/dialogue/MerchantConvoyDialogue.gd</a>
+· 修改 +69 −61 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/43d8c6ae1e88f440ee556aa802becff1c141aeda">43d8c6a</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/dialogue/TempDialogue.gd">gd/game/dialogue/TempDialogue.gd</a>
+· 修改 +68 −60 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/43d8c6ae1e88f440ee556aa802becff1c141aeda">43d8c6a</a></li>
+</ul>
+<h3 id="gdgameinterface">gd/game/interface</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/DialogueOptionInterface.gd">gd/game/interface/DialogueOptionInterface.gd</a>
+· 修改 +16 −3 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/43d8c6ae1e88f440ee556aa802becff1c141aeda">43d8c6a</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/ImportExportSaveDataInterface.gd">gd/game/interface/ImportExportSaveDataInterface.gd</a>
+· 修改 +3 −5 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3f460579be344c1b5eb309539ac82d8a751d923a">3f46057</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/LoadGameInterface.gd">gd/game/interface/LoadGameInterface.gd</a>
+· 修改 +19 −8 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3f460579be344c1b5eb309539ac82d8a751d923a">3f46057</a></li>
+</ul>
+<h3 id="gdgameinterfacesoldier">gd/game/interface/soldier</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/soldier/EquipmentDetailInterface.gd">gd/game/interface/soldier/EquipmentDetailInterface.gd</a>
+· 修改 +7 −2 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+</ul>
+<h3 id="gdgameinterfacews">gd/game/interface/ws</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/ws/EconomyBountyBoardInterface.gd">gd/game/interface/ws/EconomyBountyBoardInterface.gd</a>
+· 修改 +182 −7 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/93fb0e5746396f63208236a0ea695be850249ac1">93fb0e5</a></li>
+<li>gd/game/interface/ws/EconomyCaravanInterface.gd · 无净变化 +0 −0 ·
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/ws/EconomyIndustryInterface.gd">gd/game/interface/ws/EconomyIndustryInterface.gd</a>
+· 新增 +1215 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed0a95f62c715731e1c2c040ff0805f9894e39a0">ed0a95f</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/689fbae8599606859cab9d85dfbc4bef55bea7ba">689fbae</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/babe9796de173672c3a3f8c1e1188e803ac2e2b4">babe979</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/54a26c792f0e6e54439834deca1d1bf07c1f02e9">54a26c7</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/14759b259d3ec7fd667df8fea96e49a53f6d3711">14759b2</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/ws/EconomyMarketInterface.gd">gd/game/interface/ws/EconomyMarketInterface.gd</a>
+· 修改 +149 −16 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3f460579be344c1b5eb309539ac82d8a751d923a">3f46057</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/bf49445f51998fd8fcd7c724d59b1866835114a1">bf49445</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/ws/EconomyRoadEventInterface.gd">gd/game/interface/ws/EconomyRoadEventInterface.gd</a>
+· 新增 +429 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/ws/GoodsExchangeInterface.gd">gd/game/interface/ws/GoodsExchangeInterface.gd</a>
+· 修改 +222 −13 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/65d9a7a7a3be9ffcb295883b7b28dfed2b97e096">65d9a7a</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/93fb0e5746396f63208236a0ea695be850249ac1">93fb0e5</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/ws/IncomeDetailInterface.gd">gd/game/interface/ws/IncomeDetailInterface.gd</a>
+· 修改 +33 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/interface/ws/LocationEnterInterface.gd">gd/game/interface/ws/LocationEnterInterface.gd</a>
+· 修改 +197 −85 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed0a95f62c715731e1c2c040ff0805f9894e39a0">ed0a95f</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/bf49445f51998fd8fcd7c724d59b1866835114a1">bf49445</a></li>
+</ul>
+<h3 id="gdgamemap">gd/game/map</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/map/EconomyCaravanBadge.gd">gd/game/map/EconomyCaravanBadge.gd</a>
+· 新增 +56 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/map/EconomyPriceSignRoot.gd">gd/game/map/EconomyPriceSignRoot.gd</a>
+· 修改 +39 −27 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3f460579be344c1b5eb309539ac82d8a751d923a">3f46057</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/bf49445f51998fd8fcd7c724d59b1866835114a1">bf49445</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/map/EconomyTrackMarkerRoot.gd">gd/game/map/EconomyTrackMarkerRoot.gd</a>
+· 修改 +16 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+</ul>
+<h3 id="gdgamemwai">gd/game/mw/ai</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/mw/ai/DecisionAILordFollowPlayer.gd">gd/game/mw/ai/DecisionAILordFollowPlayer.gd</a>
+· 修改 +1 −1 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4">3bd3129</a></li>
+</ul>
+<h3 id="gdgamemwbuild">gd/game/mwBuild</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/mwBuild/LocationInfoPanel.gd">gd/game/mwBuild/LocationInfoPanel.gd</a>
+· 修改 +90 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/mwBuild/MWLocationBase.gd">gd/game/mwBuild/MWLocationBase.gd</a>
+· 修改 +5 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/93fb0e5746396f63208236a0ea695be850249ac1">93fb0e5</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4">3bd3129</a></li>
+</ul>
+<h3 id="gdgamemwbuildspecialbuild">gd/game/mwBuild/specialBuild</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/mwBuild/specialBuild/ModLumberMillInterface.gd">gd/game/mwBuild/specialBuild/ModLumberMillInterface.gd</a>
+· 修改 +749 −568 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/babe9796de173672c3a3f8c1e1188e803ac2e2b4">babe979</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/54a26c792f0e6e54439834deca1d1bf07c1f02e9">54a26c7</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/mwBuild/specialBuild/ModMineInterface.gd">gd/game/mwBuild/specialBuild/ModMineInterface.gd</a>
+· 修改 +808 −573 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/babe9796de173672c3a3f8c1e1188e803ac2e2b4">babe979</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/54a26c792f0e6e54439834deca1d1bf07c1f02e9">54a26c7</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a></li>
+</ul>
+<h3 id="gdgamesoldier">gd/game/soldier</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldier.gd">gd/game/soldier/BSSoldier.gd</a>
+· 修改 +272 −217 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ccf1dc9d8a58667981c5044d85db4dad2e6c94ca">ccf1dc9</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/9139e13703939eb8f9501660525a5fecb3193531">9139e13</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/a19c417c3220f352b0207f2d2e6f9cf341e2cfe0">a19c417</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0b0eddea0dbee7db43e2da30e2a856fde4145108">0b0edde</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed6ad11f75f784af204e1e7ee7531735c6de88db">ed6ad11</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/8ebecc9af5edfd4bf0948124d5889acd596f8606">8ebecc9</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierAvatarTag.gd">gd/game/soldier/BSSoldierAvatarTag.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li>gd/game/soldier/BSSoldierState.gd · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachine.gd">gd/game/soldier/BSSoldierStatusMachine.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed6ad11f75f784af204e1e7ee7531735c6de88db">ed6ad11</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/8ebecc9af5edfd4bf0948124d5889acd596f8606">8ebecc9</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineAttack.gd">gd/game/soldier/BSSoldierStatusMachineAttack.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineDie.gd">gd/game/soldier/BSSoldierStatusMachineDie.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineDieing.gd">gd/game/soldier/BSSoldierStatusMachineDieing.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineFlee.gd">gd/game/soldier/BSSoldierStatusMachineFlee.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineIdle.gd">gd/game/soldier/BSSoldierStatusMachineIdle.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed6ad11f75f784af204e1e7ee7531735c6de88db">ed6ad11</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/8ebecc9af5edfd4bf0948124d5889acd596f8606">8ebecc9</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineLanceMove.gd">gd/game/soldier/BSSoldierStatusMachineLanceMove.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed6ad11f75f784af204e1e7ee7531735c6de88db">ed6ad11</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/8ebecc9af5edfd4bf0948124d5889acd596f8606">8ebecc9</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineLancePackUp.gd">gd/game/soldier/BSSoldierStatusMachineLancePackUp.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineMove.gd">gd/game/soldier/BSSoldierStatusMachineMove.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineMoveAndSE.gd">gd/game/soldier/BSSoldierStatusMachineMoveAndSE.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineMoveToEnemy.gd">gd/game/soldier/BSSoldierStatusMachineMoveToEnemy.gd</a>
+· 修改 +4 −6 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/9139e13703939eb8f9501660525a5fecb3193531">9139e13</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed6ad11f75f784af204e1e7ee7531735c6de88db">ed6ad11</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/8ebecc9af5edfd4bf0948124d5889acd596f8606">8ebecc9</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachinePrepare.gd">gd/game/soldier/BSSoldierStatusMachinePrepare.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineSetPike.gd">gd/game/soldier/BSSoldierStatusMachineSetPike.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BSSoldierStatusMachineStun.gd">gd/game/soldier/BSSoldierStatusMachineStun.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/BattlePopup.gd">gd/game/soldier/BattlePopup.gd</a>
+· 新增 +66 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0b0eddea0dbee7db43e2da30e2a856fde4145108">0b0edde</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/ChangeWeaponTag.gd">gd/game/soldier/ChangeWeaponTag.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/DamageLabel.gd">gd/game/soldier/DamageLabel.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/MWTeam.gd">gd/game/soldier/MWTeam.gd</a>
+· 修改 +74 −7 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f380d31e4c188e52e78e7701c68113b9157d2294">f380d31</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4">3bd3129</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/MWTeamLord.gd">gd/game/soldier/MWTeamLord.gd</a>
+· 修改 +8 −7 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4">3bd3129</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/MWTeamPlayer.gd">gd/game/soldier/MWTeamPlayer.gd</a>
+· 修改 +11 −9 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f380d31e4c188e52e78e7701c68113b9157d2294">f380d31</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4">3bd3129</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/MWTeamStatusMachinePursue.gd">gd/game/soldier/MWTeamStatusMachinePursue.gd</a>
+· 修改 +14 −1 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f380d31e4c188e52e78e7701c68113b9157d2294">f380d31</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/MWTeamVillager.gd">gd/game/soldier/MWTeamVillager.gd</a>
+· 修改 +18 −49 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f380d31e4c188e52e78e7701c68113b9157d2294">f380d31</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4">3bd3129</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/SoldierAnimationOptimizer.gd">gd/game/soldier/SoldierAnimationOptimizer.gd</a>
+· 修改 +70 −92 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ccf1dc9d8a58667981c5044d85db4dad2e6c94ca">ccf1dc9</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/SoldierBodyCompositeRenderer.gd">gd/game/soldier/SoldierBodyCompositeRenderer.gd</a>
+· 修改 +316 −473 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ccf1dc9d8a58667981c5044d85db4dad2e6c94ca">ccf1dc9</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/a19c417c3220f352b0207f2d2e6f9cf341e2cfe0">a19c417</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/SoldierBodyEffect.gd">gd/game/soldier/SoldierBodyEffect.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/SoldierCrowdPhysics.gd">gd/game/soldier/SoldierCrowdPhysics.gd</a>
+· 修改 +134 −59 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/a19c417c3220f352b0207f2d2e6f9cf341e2cfe0">a19c417</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3b730902d4264122dfba5883661bfc4b0aed1c5f">3b73090</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed6ad11f75f784af204e1e7ee7531735c6de88db">ed6ad11</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/8ebecc9af5edfd4bf0948124d5889acd596f8606">8ebecc9</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a></li>
+<li>gd/game/soldier/SoldierFeedback.gd · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/TargetLine.gd">gd/game/soldier/TargetLine.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/game/soldier/TeamInfo.gd">gd/game/soldier/TeamInfo.gd</a>
+· 修改 +5 −3 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/bf49445f51998fd8fcd7c724d59b1866835114a1">bf49445</a></li>
+</ul>
+<h3 id="gdglobal">gd/global</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/global/AchievementManager.gd">gd/global/AchievementManager.gd</a>
+· 修改 +5 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/global/GlobalCountryData.gd">gd/global/GlobalCountryData.gd</a>
+· 修改 +4 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/global/GlobalLocationData.gd">gd/global/GlobalLocationData.gd</a>
+· 修改 +45 −2 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4">3bd3129</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/global/GlobalMessageInterface.gd">gd/global/GlobalMessageInterface.gd</a>
+· 修改 +15 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/global/GlobalNode.gd">gd/global/GlobalNode.gd</a>
+· 修改 +1 −1 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/global/GlobalNpcTeamData.gd">gd/global/GlobalNpcTeamData.gd</a>
+· 修改 +4 −1 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/global/GlobalSave.gd">gd/global/GlobalSave.gd</a>
+· 修改 +217 −271 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3f460579be344c1b5eb309539ac82d8a751d923a">3f46057</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/global/WSLocationData.gd">gd/global/WSLocationData.gd</a>
+· 修改 +2 −2 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/bf49445f51998fd8fcd7c724d59b1866835114a1">bf49445</a></li>
+</ul>
+<h3 id="gdtest">gd/test</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconBalanceTest.gd">gd/test/EconBalanceTest.gd</a>
+· 新增 +239 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/14759b259d3ec7fd667df8fea96e49a53f6d3711">14759b2</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconBountyTest.gd">gd/test/EconBountyTest.gd</a>
+· 修改 +3 −1 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconFacilityAutoTest.gd">gd/test/EconFacilityAutoTest.gd</a>
+· 新增 +366 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/54a26c792f0e6e54439834deca1d1bf07c1f02e9">54a26c7</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconIndustryShots.gd">gd/test/EconIndustryShots.gd</a>
+· 新增 +145 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed0a95f62c715731e1c2c040ff0805f9894e39a0">ed0a95f</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/babe9796de173672c3a3f8c1e1188e803ac2e2b4">babe979</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/54a26c792f0e6e54439834deca1d1bf07c1f02e9">54a26c7</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconIndustryTest.gd">gd/test/EconIndustryTest.gd</a>
+· 新增 +389 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed0a95f62c715731e1c2c040ff0805f9894e39a0">ed0a95f</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/689fbae8599606859cab9d85dfbc4bef55bea7ba">689fbae</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/babe9796de173672c3a3f8c1e1188e803ac2e2b4">babe979</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/54a26c792f0e6e54439834deca1d1bf07c1f02e9">54a26c7</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3f460579be344c1b5eb309539ac82d8a751d923a">3f46057</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconIntelDialogueShots.gd">gd/test/EconIntelDialogueShots.gd</a>
+· 修改 +16 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/43d8c6ae1e88f440ee556aa802becff1c141aeda">43d8c6a</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconIntelSourceTest.gd">gd/test/EconIntelSourceTest.gd</a>
+· 修改 +83 −4 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/43d8c6ae1e88f440ee556aa802becff1c141aeda">43d8c6a</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconIntelTest.gd">gd/test/EconIntelTest.gd</a>
+· 修改 +12 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3f460579be344c1b5eb309539ac82d8a751d923a">3f46057</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconLongRunTest.gd">gd/test/EconLongRunTest.gd</a>
+· 修改 +7 −1 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconMarketBgCoreTest.gd">gd/test/EconMarketBgCoreTest.gd</a>
+· 新增 +263 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0c115a55bb628d381f391adc124ff4193bde81d4">0c115a5</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/93fb0e5746396f63208236a0ea695be850249ac1">93fb0e5</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconMarketBgPlayerAndWorldTest.gd">gd/test/EconMarketBgPlayerAndWorldTest.gd</a>
+· 新增 +309 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/93fb0e5746396f63208236a0ea695be850249ac1">93fb0e5</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconMarketBgSaveBridgeTest.gd">gd/test/EconMarketBgSaveBridgeTest.gd</a>
+· 新增 +176 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0fe9253ee8ba25bfd01e316176ea8f7858f24b56">0fe9253</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/93fb0e5746396f63208236a0ea695be850249ac1">93fb0e5</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconPanelFitTest.gd">gd/test/EconPanelFitTest.gd</a>
+· 修改 +4 −1 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconShopWorldClockTest.gd">gd/test/EconShopWorldClockTest.gd</a>
+· 修改 +3 −1 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconTextFitTest.gd">gd/test/EconTextFitTest.gd</a>
+· 修改 +4 −1 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconTrade2E2ETest.gd">gd/test/EconTrade2E2ETest.gd</a>
+· 新增 +501 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconTrade2Shots.gd">gd/test/EconTrade2Shots.gd</a>
+· 新增 +164 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/EconTrade2Test.gd">gd/test/EconTrade2Test.gd</a>
+· 新增 +636 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/ImperialUnionTestConfig.gd">gd/test/ImperialUnionTestConfig.gd</a>
+· 修改 +1 −1 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/SaveIoTest.gd">gd/test/SaveIoTest.gd</a>
+· 新增 +109 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3f460579be344c1b5eb309539ac82d8a751d923a">3f46057</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/SquadContactTest.gd">gd/test/SquadContactTest.gd</a>
+· 新增 +118 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f380d31e4c188e52e78e7701c68113b9157d2294">f380d31</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/TestBattleScene.gd">gd/test/TestBattleScene.gd</a>
+· 修改 +81 −2 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ccf1dc9d8a58667981c5044d85db4dad2e6c94ca">ccf1dc9</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/8ebecc9af5edfd4bf0948124d5889acd596f8606">8ebecc9</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/test/WorldRustTest.gd">gd/test/WorldRustTest.gd</a>
+· 新增 +58 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4">3bd3129</a></li>
+</ul>
+<h3 id="gdutil">gd/util</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/BattleChatUtils.gd">gd/util/BattleChatUtils.gd</a>
+· 修改 +6 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3f460579be344c1b5eb309539ac82d8a751d923a">3f46057</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/DialogueCustomUtils.gd">gd/util/DialogueCustomUtils.gd</a>
+· 修改 +188 −87 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/43d8c6ae1e88f440ee556aa802becff1c141aeda">43d8c6a</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/bf49445f51998fd8fcd7c724d59b1866835114a1">bf49445</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyBountyUtils.gd">gd/util/EconomyBountyUtils.gd</a>
+· 修改 +7 −1 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0fe9253ee8ba25bfd01e316176ea8f7858f24b56">0fe9253</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyConsignUtils.gd">gd/util/EconomyConsignUtils.gd</a>
+· 修改 +20 −3 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyEventUtils.gd">gd/util/EconomyEventUtils.gd</a>
+· 新增 +318 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyFacilityAutoUtils.gd">gd/util/EconomyFacilityAutoUtils.gd</a>
+· 新增 +793 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/54a26c792f0e6e54439834deca1d1bf07c1f02e9">54a26c7</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyIndustryUtils.gd">gd/util/EconomyIndustryUtils.gd</a>
+· 新增 +1438 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed0a95f62c715731e1c2c040ff0805f9894e39a0">ed0a95f</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/54a26c792f0e6e54439834deca1d1bf07c1f02e9">54a26c7</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/14759b259d3ec7fd667df8fea96e49a53f6d3711">14759b2</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3f460579be344c1b5eb309539ac82d8a751d923a">3f46057</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/93fb0e5746396f63208236a0ea695be850249ac1">93fb0e5</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyIntelUtils.gd">gd/util/EconomyIntelUtils.gd</a>
+· 修改 +26 −3 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3f460579be344c1b5eb309539ac82d8a751d923a">3f46057</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/bf49445f51998fd8fcd7c724d59b1866835114a1">bf49445</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyMarketBgUtils.gd">gd/util/EconomyMarketBgUtils.gd</a>
+· 新增 +2020 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0c115a55bb628d381f391adc124ff4193bde81d4">0c115a5</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/93fb0e5746396f63208236a0ea695be850249ac1">93fb0e5</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4">3bd3129</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyOrderUtils.gd">gd/util/EconomyOrderUtils.gd</a>
+· 修改 +17 −5 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyPixelUiHelper.gd">gd/util/EconomyPixelUiHelper.gd</a>
+· 新增 +234 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/babe9796de173672c3a3f8c1e1188e803ac2e2b4">babe979</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyPriceUtils.gd">gd/util/EconomyPriceUtils.gd</a>
+· 修改 +2 −1 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0fe9253ee8ba25bfd01e316176ea8f7858f24b56">0fe9253</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyShopMarketUtils.gd">gd/util/EconomyShopMarketUtils.gd</a>
+· 修改 +7 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/93fb0e5746396f63208236a0ea695be850249ac1">93fb0e5</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyShopUtils.gd">gd/util/EconomyShopUtils.gd</a>
+· 修改 +7 −4 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyTrade2Utils.gd">gd/util/EconomyTrade2Utils.gd</a>
+· 新增 +1299 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyTripUtils.gd">gd/util/EconomyTripUtils.gd</a>
+· 修改 +4 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/EconomyUtils.gd">gd/util/EconomyUtils.gd</a>
+· 修改 +2 −2 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/LocationUtils.gd">gd/util/LocationUtils.gd</a>
+· 修改 +3 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/93fb0e5746396f63208236a0ea695be850249ac1">93fb0e5</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/MarketDialogueMenu.gd">gd/util/MarketDialogueMenu.gd</a>
+· 新增 +96 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/43d8c6ae1e88f440ee556aa802becff1c141aeda">43d8c6a</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/SoldierBuffUtils.gd">gd/util/SoldierBuffUtils.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/SoldierUtils.gd">gd/util/SoldierUtils.gd</a>
+· 修改 +13 −2 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/bf49445f51998fd8fcd7c724d59b1866835114a1">bf49445</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/SortUtils.gd">gd/util/SortUtils.gd</a>
+· 修改 +2 −2 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/gd/util/TeamUtils.gd">gd/util/TeamUtils.gd</a>
+· 修改 +33 −11 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ccf1dc9d8a58667981c5044d85db4dad2e6c94ca">ccf1dc9</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/10e874847ddca0178aa5a408c0fb5bfab2a0a295">10e8748</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f380d31e4c188e52e78e7701c68113b9157d2294">f380d31</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/bf49445f51998fd8fcd7c724d59b1866835114a1">bf49445</a></li>
+</ul>
+<h3 id="nativecrowd">native/crowd</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/.gitignore">native/crowd/.gitignore</a>
+· 新增 +1 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3b730902d4264122dfba5883661bfc4b0aed1c5f">3b73090</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/Cargo.lock">native/crowd/Cargo.lock</a>
+· 新增 +381 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3b730902d4264122dfba5883661bfc4b0aed1c5f">3b73090</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/Cargo.toml">native/crowd/Cargo.toml</a>
+· 新增 +14 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3b730902d4264122dfba5883661bfc4b0aed1c5f">3b73090</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/README.md">native/crowd/README.md</a>
+· 新增 +8 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3b730902d4264122dfba5883661bfc4b0aed1c5f">3b73090</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed6ad11f75f784af204e1e7ee7531735c6de88db">ed6ad11</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a></li>
+</ul>
+<h3 id="nativecrowdbinandroid">native/crowd/bin/android</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/bin/android/librodri_crowd.so">native/crowd/bin/android/librodri_crowd.so</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3b730902d4264122dfba5883661bfc4b0aed1c5f">3b73090</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed6ad11f75f784af204e1e7ee7531735c6de88db">ed6ad11</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4">3bd3129</a></li>
+</ul>
+<h3 id="nativecrowdbinlinux">native/crowd/bin/linux</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/bin/linux/librodri_crowd.so">native/crowd/bin/linux/librodri_crowd.so</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3b730902d4264122dfba5883661bfc4b0aed1c5f">3b73090</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed6ad11f75f784af204e1e7ee7531735c6de88db">ed6ad11</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4">3bd3129</a></li>
+</ul>
+<h3 id="nativecrowd-1">native/crowd</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/build.sh">native/crowd/build.sh</a>
+· 新增 +19 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3b730902d4264122dfba5883661bfc4b0aed1c5f">3b73090</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/crowd.gdextension">native/crowd/crowd.gdextension</a>
+· 新增 +8 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3b730902d4264122dfba5883661bfc4b0aed1c5f">3b73090</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/crowd.gdextension.in">native/crowd/crowd.gdextension.in</a>
+· 新增 +8 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3b730902d4264122dfba5883661bfc4b0aed1c5f">3b73090</a></li>
+</ul>
+<h3 id="nativecrowdsrc">native/crowd/src</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/native/crowd/src/lib.rs">native/crowd/src/lib.rs</a>
+· 新增 +150 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3b730902d4264122dfba5883661bfc4b0aed1c5f">3b73090</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed6ad11f75f784af204e1e7ee7531735c6de88db">ed6ad11</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4">3bd3129</a></li>
+<li>native/crowd/src/targeting.rs · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed6ad11f75f784af204e1e7ee7531735c6de88db">ed6ad11</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a></li>
+</ul>
+<h3 id="nativecrowdtests">native/crowd/tests</h3>
+<ul>
+<li>native/crowd/tests/.gdignore · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed6ad11f75f784af204e1e7ee7531735c6de88db">ed6ad11</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a></li>
+<li>native/crowd/tests/charge.gd · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed6ad11f75f784af204e1e7ee7531735c6de88db">ed6ad11</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a></li>
+<li>native/crowd/tests/run.sh · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed6ad11f75f784af204e1e7ee7531735c6de88db">ed6ad11</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a></li>
+</ul>
+<h3 id="根目录-1">根目录</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/project.godot">project.godot</a>
+· 修改 +4 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3b730902d4264122dfba5883661bfc4b0aed1c5f">3b73090</a></li>
+</ul>
+<h3 id="reports">reports</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/reports/cavalry-600.md">reports/cavalry-600.md</a>
+· 新增 +61 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ccf1dc9d8a58667981c5044d85db4dad2e6c94ca">ccf1dc9</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/reports/nodes-600.md">reports/nodes-600.md</a>
+· 新增 +106 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/a19c417c3220f352b0207f2d2e6f9cf341e2cfe0">a19c417</a></li>
+<li>reports/rust-battle-step.md · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed6ad11f75f784af204e1e7ee7531735c6de88db">ed6ad11</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a></li>
+<li>reports/soldier-budget-38.md · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/reports/targeting-600.md">reports/targeting-600.md</a>
+· 新增 +57 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/9139e13703939eb8f9501660525a5fecb3193531">9139e13</a></li>
+</ul>
+<h3
+id="resourcebssoldierpartcarriage">resource/bs/soldierPart/carriage</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/bs/soldierPart/carriage/carriage_0002.png">resource/bs/soldierPart/carriage/carriage_0002.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/bs/soldierPart/carriage/carriage_0002.png.import">resource/bs/soldierPart/carriage/carriage_0002.png.import</a>
+· 新增 +34 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/bs/soldierPart/carriage/carriage_0003.png">resource/bs/soldierPart/carriage/carriage_0003.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/bs/soldierPart/carriage/carriage_0003.png.import">resource/bs/soldierPart/carriage/carriage_0003.png.import</a>
+· 新增 +34 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/bs/soldierPart/carriage/carriage_0004.png">resource/bs/soldierPart/carriage/carriage_0004.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/bs/soldierPart/carriage/carriage_0004.png.import">resource/bs/soldierPart/carriage/carriage_0004.png.import</a>
+· 新增 +34 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+</ul>
+<h3 id="resourceiconeconomytrade2">resource/icon/economy/trade2</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv0_pack.png">resource/icon/economy/trade2/caravan_lv0_pack.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv0_pack.png.import">resource/icon/economy/trade2/caravan_lv0_pack.png.import</a>
+· 新增 +34 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv1_donkey.png">resource/icon/economy/trade2/caravan_lv1_donkey.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv1_donkey.png.import">resource/icon/economy/trade2/caravan_lv1_donkey.png.import</a>
+· 新增 +34 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv2_cart.png">resource/icon/economy/trade2/caravan_lv2_cart.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv2_cart.png.import">resource/icon/economy/trade2/caravan_lv2_cart.png.import</a>
+· 新增 +34 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv3_double_cart.png">resource/icon/economy/trade2/caravan_lv3_double_cart.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv3_double_cart.png.import">resource/icon/economy/trade2/caravan_lv3_double_cart.png.import</a>
+· 新增 +34 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv4_escort.png">resource/icon/economy/trade2/caravan_lv4_escort.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/caravan_lv4_escort.png.import">resource/icon/economy/trade2/caravan_lv4_escort.png.import</a>
+· 新增 +34 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li>resource/icon/economy/trade2/icon_boom.png · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/icon_boom.png.import · 无净变化 +0 −0 ·
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/icon_check.png · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/icon_check.png.import · 无净变化 +0 −0
+· <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/icon_risk.png · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/icon_risk.png.import · 无净变化 +0 −0 ·
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/icon_streak.png · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/icon_streak.png.import · 无净变化 +0 −0
+· <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/mod_abacus_box.png · 无净变化 +0 −0 ·
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/mod_abacus_box.png.import · 无净变化 +0
+−0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/mod_crossbow_rack.png · 无净变化 +0 −0
+· <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/mod_crossbow_rack.png.import · 无净变化
++0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/mod_guild_sign.png · 无净变化 +0 −0 ·
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/mod_guild_sign.png.import · 无净变化 +0
+−0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/mod_hidden_box.png · 无净变化 +0 −0 ·
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/mod_hidden_box.png.import · 无净变化 +0
+−0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/mod_iron_wheels.png · 无净变化 +0 −0 ·
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/mod_iron_wheels.png.import · 无净变化
++0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/mod_rain_tarp.png · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li>resource/icon/economy/trade2/mod_rain_tarp.png.import · 无净变化 +0
+−0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/rep_regular.png">resource/icon/economy/trade2/rep_regular.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/rep_regular.png.import">resource/icon/economy/trade2/rep_regular.png.import</a>
+· 新增 +34 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/rep_stranger.png">resource/icon/economy/trade2/rep_stranger.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/rep_stranger.png.import">resource/icon/economy/trade2/rep_stranger.png.import</a>
+· 新增 +34 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/rep_vip.png">resource/icon/economy/trade2/rep_vip.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/rep_vip.png.import">resource/icon/economy/trade2/rep_vip.png.import</a>
+· 新增 +34 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/road_event_banner.png">resource/icon/economy/trade2/road_event_banner.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/road_event_banner.png.import">resource/icon/economy/trade2/road_event_banner.png.import</a>
+· 新增 +34 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/road_event_banner_gate.png">resource/icon/economy/trade2/road_event_banner_gate.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/road_event_banner_gate.png.import">resource/icon/economy/trade2/road_event_banner_gate.png.import</a>
+· 新增 +34 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/trait_contraband.png">resource/icon/economy/trade2/trait_contraband.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/trait_contraband.png.import">resource/icon/economy/trade2/trait_contraband.png.import</a>
+· 新增 +34 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/trait_heavy.png">resource/icon/economy/trade2/trait_heavy.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/trait_heavy.png.import">resource/icon/economy/trade2/trait_heavy.png.import</a>
+· 新增 +34 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/trait_light.png">resource/icon/economy/trade2/trait_light.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/trait_light.png.import">resource/icon/economy/trade2/trait_light.png.import</a>
+· 新增 +34 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/trait_perishable.png">resource/icon/economy/trade2/trait_perishable.png</a>
+· 新增 二进制 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/trade2/trait_perishable.png.import">resource/icon/economy/trade2/trait_perishable.png.import</a>
+· 新增 +34 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+</ul>
+<h3 id="resourceiconeconomy">resource/icon/economy</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/resource/icon/economy/%E6%9D%A5%E6%BA%90%E6%B8%85%E5%8D%95.md">resource/icon/economy/来源清单.md</a>
+· 修改 +30 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/b426138dd441dd16ab23d49a3a0ecbd077ea1f02">b426138</a></li>
+</ul>
+<h3 id="tools">tools</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/ProbeAnimEquivalence.tscn">tools/ProbeAnimEquivalence.tscn</a>
+· 新增 +6 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ccf1dc9d8a58667981c5044d85db4dad2e6c94ca">ccf1dc9</a></li>
+<li>tools/ProbeBudget.tscn · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/ProbeChargeEquivalence.tscn">tools/ProbeChargeEquivalence.tscn</a>
+· 新增 +6 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ccf1dc9d8a58667981c5044d85db4dad2e6c94ca">ccf1dc9</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/ProbeManagement.gd">tools/ProbeManagement.gd</a>
+· 新增 +246 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/ProbeManagement.tscn">tools/ProbeManagement.tscn</a>
+· 新增 +6 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/46daffe9965ba942969e59ec673fd6bb01511127">46daffe</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/ProbeMenuTeam.tscn">tools/ProbeMenuTeam.tscn</a>
+· 新增 +6 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ccf1dc9d8a58667981c5044d85db4dad2e6c94ca">ccf1dc9</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/battle_apk.py">tools/battle_apk.py</a>
+· 新增 +73 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/a19c417c3220f352b0207f2d2e6f9cf341e2cfe0">a19c417</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/probe_anim_equivalence.gd">tools/probe_anim_equivalence.gd</a>
+· 新增 +141 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ccf1dc9d8a58667981c5044d85db4dad2e6c94ca">ccf1dc9</a></li>
+<li>tools/probe_budget.gd · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/probe_charge_equivalence.gd">tools/probe_charge_equivalence.gd</a>
+· 新增 +222 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ccf1dc9d8a58667981c5044d85db4dad2e6c94ca">ccf1dc9</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/9139e13703939eb8f9501660525a5fecb3193531">9139e13</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/probe_menu_team.gd">tools/probe_menu_team.gd</a>
+· 新增 +18 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ccf1dc9d8a58667981c5044d85db4dad2e6c94ca">ccf1dc9</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/probe_zero_cost.gd">tools/probe_zero_cost.gd</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tools/test_stress_button.gd">tools/test_stress_button.gd</a>
+· 修改 +47 −41 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ccf1dc9d8a58667981c5044d85db4dad2e6c94ca">ccf1dc9</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/6f62e5a0f68c4e8cb0632c8f80699cfefe3e08a6">6f62e5a</a></li>
+</ul>
+<h3 id="tscngame">tscn/game</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/BattleScene.tscn">tscn/game/BattleScene.tscn</a>
+· 修改 +2 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0b0eddea0dbee7db43e2da30e2a856fde4145108">0b0edde</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/GameRoot2.gd">tscn/game/GameRoot2.gd</a>
+· 修改 +13 −2 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3f460579be344c1b5eb309539ac82d8a751d923a">3f46057</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/StartInterface.tscn">tscn/game/StartInterface.tscn</a>
+· 修改 +8 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/8ebecc9af5edfd4bf0948124d5889acd596f8606">8ebecc9</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/abe29566e5d246af765a4014a45877d3642a37a7">abe2956</a></li>
+</ul>
+<h3 id="tscngamebs">tscn/game/bs</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/bs/BattleChatBubble.tscn">tscn/game/bs/BattleChatBubble.tscn</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li>tscn/game/bs/ChatLeft.tres · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li>tscn/game/bs/ChatRight.tres · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+</ul>
+<h3 id="tscngamebssoldierbuff">tscn/game/bs/soldierBuff</h3>
+<ul>
+<li>tscn/game/bs/soldierBuff/ArmorOpenBuff.tres · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/bs/soldierBuff/ArmorOpenBuff.tscn">tscn/game/bs/soldierBuff/ArmorOpenBuff.tscn</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/bs/soldierBuff/BuffBase.tscn">tscn/game/bs/soldierBuff/BuffBase.tscn</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li>tscn/game/bs/soldierBuff/MeleePerfectHitBuff.tres · 无净变化 +0 −0 ·
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/bs/soldierBuff/MeleePerfectHitBuff.tscn">tscn/game/bs/soldierBuff/MeleePerfectHitBuff.tscn</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li>tscn/game/bs/soldierBuff/PanicBuff.tres · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/bs/soldierBuff/PanicBuff.tscn">tscn/game/bs/soldierBuff/PanicBuff.tscn</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li>tscn/game/bs/soldierBuff/PlusAtkBuff.tres · 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/bs/soldierBuff/PlusAtkBuff.tscn">tscn/game/bs/soldierBuff/PlusAtkBuff.tscn</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+</ul>
+<h3 id="tscngamesoldier">tscn/game/soldier</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/BSSoldier.tscn">tscn/game/soldier/BSSoldier.tscn</a>
+· 修改 +7 −1 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0b0eddea0dbee7db43e2da30e2a856fde4145108">0b0edde</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/BSSoldierAvatarTag.tscn">tscn/game/soldier/BSSoldierAvatarTag.tscn</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/BSSoldierEnemy.tscn">tscn/game/soldier/BSSoldierEnemy.tscn</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/BSSoldierEnemyHeroOrLeader.tscn">tscn/game/soldier/BSSoldierEnemyHeroOrLeader.tscn</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/BSSoldierPlayer.tscn">tscn/game/soldier/BSSoldierPlayer.tscn</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/BSSoldierPlayerHeroOrLeader.tscn">tscn/game/soldier/BSSoldierPlayerHeroOrLeader.tscn</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/BSSoldierTeammate.tscn">tscn/game/soldier/BSSoldierTeammate.tscn</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/BSSoldierTeammateHeroOrLeader.tscn">tscn/game/soldier/BSSoldierTeammateHeroOrLeader.tscn</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/ChangeWeaponTag.tscn">tscn/game/soldier/ChangeWeaponTag.tscn</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/DamageLabel.tscn">tscn/game/soldier/DamageLabel.tscn</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/game/soldier/TargetLine.tscn">tscn/game/soldier/TargetLine.tscn</a>
+· 无净变化 +0 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/e635280bad2c6fbfbf6dc39aa0508a12df12999c">e635280</a>
+<a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/5796d72b0424f4607299306d3c11ea1c86eceacd">5796d72</a></li>
+</ul>
+<h3 id="tscntest">tscn/test</h3>
+<ul>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconBalanceTest.tscn">tscn/test/EconBalanceTest.tscn</a>
+· 新增 +6 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/fff74b293a6d732ae7e5a0fed8693c0fffe8cfb3">fff74b2</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconFacilityAutoTest.tscn">tscn/test/EconFacilityAutoTest.tscn</a>
+· 新增 +6 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/54a26c792f0e6e54439834deca1d1bf07c1f02e9">54a26c7</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconIndustryShots.tscn">tscn/test/EconIndustryShots.tscn</a>
+· 新增 +12 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed0a95f62c715731e1c2c040ff0805f9894e39a0">ed0a95f</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconIndustryTest.tscn">tscn/test/EconIndustryTest.tscn</a>
+· 新增 +6 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/ed0a95f62c715731e1c2c040ff0805f9894e39a0">ed0a95f</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconMarketBgCoreTest.tscn">tscn/test/EconMarketBgCoreTest.tscn</a>
+· 新增 +6 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0c115a55bb628d381f391adc124ff4193bde81d4">0c115a5</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconMarketBgPlayerAndWorldTest.tscn">tscn/test/EconMarketBgPlayerAndWorldTest.tscn</a>
+· 新增 +6 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/93fb0e5746396f63208236a0ea695be850249ac1">93fb0e5</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconMarketBgSaveBridgeTest.tscn">tscn/test/EconMarketBgSaveBridgeTest.tscn</a>
+· 新增 +6 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/0fe9253ee8ba25bfd01e316176ea8f7858f24b56">0fe9253</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconTrade2E2ETest.tscn">tscn/test/EconTrade2E2ETest.tscn</a>
+· 新增 +6 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f0111c06221b6b9db48b45a7c897296409f9ff5a">f0111c0</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconTrade2Shots.tscn">tscn/test/EconTrade2Shots.tscn</a>
+· 新增 +12 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/EconTrade2Test.tscn">tscn/test/EconTrade2Test.tscn</a>
+· 新增 +6 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/7817376e6d418322b88fa52dbb77b69fe03bb0c4">7817376</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/SaveIoTest.tscn">tscn/test/SaveIoTest.tscn</a>
+· 新增 +6 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3f460579be344c1b5eb309539ac82d8a751d923a">3f46057</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/SquadContactTest.tscn">tscn/test/SquadContactTest.tscn</a>
+· 新增 +6 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/f380d31e4c188e52e78e7701c68113b9157d2294">f380d31</a></li>
+<li><a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/blob/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4/tscn/test/WorldRustTest.tscn">tscn/test/WorldRustTest.tscn</a>
+· 新增 +6 −0 · <a
+href="https://github.com/qq416423-eng/rodri-5.0-remake/commit/3bd312985d40fa9fad0eaa4c8f1d0ab80b557ea4">3bd3129</a></li>
+</ul>
+<script>document.querySelector('input').oninput=e=>{const q=e.target.value.trim().toLowerCase();for(const el of document.querySelectorAll('li,body>p'))el.hidden=!el.textContent.toLowerCase().includes(q);for(const el of document.querySelectorAll('h2,h3')){let t=el.nextElementSibling,show=!q||el.textContent.toLowerCase().includes(q);while(t&&!t.matches('h2,h3')){if(t.matches('p:not([hidden])')||t.querySelector('li:not([hidden])'))show=true;t=t.nextElementSibling}el.hidden=!show}window.scrollTo(0,0)}</script></html>
