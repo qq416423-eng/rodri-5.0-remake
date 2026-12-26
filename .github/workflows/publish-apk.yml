@@ -1,0 +1,22 @@
+name: Publish verified world performance APK
+on:
+  push:
+    branches: [downloads/world-performance-apk]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and publish the existing signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat rodri-world-arm64.apk.part-0 rodri-world-arm64.apk.part-1 > rodri-world-arm64.apk
+          echo "9039a72c6d22425bb863818f3343ae91111e9213ddb0ebf39504b51a44b16404  rodri-world-arm64.apk" | sha256sum -c -
+          gh release upload v6.1-world-perf rodri-world-arm64.apk
+          gh release edit v6.1-world-perf --draft=false --prerelease
