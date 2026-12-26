@@ -1,0 +1,22 @@
+name: Publish verified world performance APK
+on:
+  push:
+    branches: [downloads/rust-world-apk]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and publish the existing signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat rodri-rust-world-arm64.apk.part-0 rodri-rust-world-arm64.apk.part-1 > rodri-rust-world-arm64.apk
+          echo "62e8507f694bb09c67e397610c0fdf4696665387e7eddee8d51613165e6e50aa  rodri-rust-world-arm64.apk" | sha256sum -c -
+          gh release upload v6.1-rust-world rodri-rust-world-arm64.apk
+          gh release edit v6.1-rust-world --draft=false --prerelease
