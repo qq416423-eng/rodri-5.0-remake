@@ -726,7 +726,7 @@ static func fund_live_canopy(state: Dictionary) -> Dictionary:
 	var budget := linen_price + timber_price + freight + wages
 	var linen := EconomyStage2MarketUtils.get_sellable_stock(state, C.ACTOR_LIGHT_VILLAGE, C.GOODS_LINEN)
 	var carrier: Dictionary = state.actors[C.ACTOR_DELA_CARRIER]
-	var local_wood := carrier.loc == C.LOC_DELA and EconomyStage2MarketUtils.get_sellable_stock(state, C.ACTOR_DELA_CARRIER, C.GOODS_TIMBER) >= 1
+	var local_wood: bool = carrier.loc == C.LOC_DELA and EconomyStage2MarketUtils.get_sellable_stock(state, C.ACTOR_DELA_CARRIER, C.GOODS_TIMBER) >= 1
 	var wood_owner := C.ACTOR_DELA_CARRIER if local_wood else C.ACTOR_DELA_HH
 	if not local_wood:
 		budget -= timber_price
