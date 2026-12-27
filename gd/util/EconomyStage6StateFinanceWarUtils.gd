@@ -706,13 +706,17 @@ static func requisition_civilian_transport(_state: Dictionary, _unit_id: String,
 	var _today: int = _day if _day >= 0 else int(_state.get("sim_day", int(WSData.system_counter)))
 	if _s6["requisitions"].has(_unit_id) and str(_s6["requisitions"][_unit_id].get("status", "")) == "military_active":
 		return {"ok": false, "reason": "already_requisitioned"}
+	var actor: Dictionary = _state.get("actors", {}).get(_unit_id, {})
 	_s6["requisitions"][_unit_id] = {
+		"prior_status": actor.get("status", "active"),
 		"unit_id": _unit_id,
 		"polity_id": _polity_id,
 		"status": "military_active",
 		"civilian_schedule_active": false,
 		"start_day": _today,
 	}
+	if not actor.is_empty():
+		actor.status = "requisitioned"
 	return {"ok": true, "unit_id": _unit_id, "civilian_schedule_active": false}
 
 
@@ -722,6 +726,9 @@ static func release_requisitioned_transport(_state: Dictionary, _unit_id: String
 		return {"ok": false, "reason": "requisition_not_found"}
 	_s6["requisitions"][_unit_id]["status"] = "returned_civilian"
 	_s6["requisitions"][_unit_id]["civilian_schedule_active"] = true
+	var actor: Dictionary = _state.get("actors", {}).get(_unit_id, {})
+	if actor.get("status") == "requisitioned":
+		actor.status = _s6.requisitions[_unit_id].get("prior_status", "active")
 	return {"ok": true, "unit_id": _unit_id, "civilian_schedule_active": true}
 
 
@@ -816,7 +823,7 @@ static func evaluate_trade_route_under_pressure(_state: Dictionary, _shipment: D
 		var _r: Dictionary = _s6["restrictions"][_rid]
 		if str(_r.get("status", "")) != "active":
 			continue
-		if _day > int(_r.get("end_day", 999999)):
+		if _day < int(_r.get("start_day", 0)) or _day > int(_r.get("end_day", 999999)):
 			continue
 		var _ctrl: String = str(_r.get("control_location", ""))
 		if not _route_locs.has(_ctrl):
@@ -828,8 +835,8 @@ static func evaluate_trade_route_under_pressure(_state: Dictionary, _shipment: D
 		var _exempt: bool = false
 		for _tpid: String in _s6.get("transit_pacts", {}).keys():
 			var _tp: Dictionary = _s6["transit_pacts"][_tpid]
-			if str(_tp.get("status", "")) == "active" and str(_tp.get("route_location", "")) == _ctrl and _day <= int(_tp.get("end_day", 0)):
-				if (_tp.get("goods_uids", []) as Array).has(_goods_uid):
+			if str(_tp.get("status", "")) == "active" and str(_tp.get("route_location", "")) == _ctrl and _day >= int(_tp.get("start_day", 0)) and _day <= int(_tp.get("end_day", 0)):
+				if _tp.get("goods_uids", []).is_empty() or _tp["goods_uids"].has(_goods_uid):
 					_exempt = true
 					break
 		if _exempt:
@@ -1008,6 +1015,7 @@ static func get_live_route_trade_effect(
 
 	var _blocked: bool = false
 	var _tariff_unit: int = 0
+	var _levies: Array = []
 	var _polity_id: String = ""
 	var _ctrl_loc: String = ""
 	var _rtype_hit: String = ""
@@ -1016,7 +1024,7 @@ static func get_live_route_trade_effect(
 
 	for _rid: String in _rests.keys():
 		var _r: Dictionary = _rests[_rid]
-		if str(_r.get("status", "")) != "active" or _day > int(_r.get("end_day", 999999)):
+		if str(_r.get("status", "")) != "active" or _day < int(_r.get("start_day", 0)) or _day > int(_r.get("end_day", 999999)):
 			continue
 		var _cl: String = str(_r.get("control_location", ""))
 		if _cl != _from_loc and _cl != _to_loc:
@@ -1029,7 +1037,7 @@ static func get_live_route_trade_effect(
 		if _is_player:
 			for _tpid: String in _pacts.keys():
 				var _tp: Dictionary = _pacts[_tpid]
-				if str(_tp.get("status", "")) == "active" and str(_tp.get("route_location", "")) == _cl and _day <= int(_tp.get("end_day", 0)):
+				if str(_tp.get("status", "")) == "active" and str(_tp.get("route_location", "")) == _cl and _day >= int(_tp.get("start_day", 0)) and _day <= int(_tp.get("end_day", 0)):
 					var _tp_goods: Array = _tp.get("goods_uids", [])
 					if _tp_goods.is_empty() or _tp_goods.has(_goods_uid):
 						_exempt = true
@@ -1041,23 +1049,42 @@ static func get_live_route_trade_effect(
 		var _rt: String = str(_r.get("type", "tariff"))
 		_rtype_hit = _rt
 		if _rt == "tariff":
-			var _t: int = maxi(int(floor(float(maxi(_unit_price, 1)) * float(_r.get("tariff_rate", 0.15)))), 1)
+			var rate := float(_r.get("tariff_rate", 0.15))
+			if rate <= 0.0:
+				continue
+			var _t: int = maxi(int(floor(float(maxi(_unit_price, 1)) * rate)), 1)
 			_tariff_unit += _t
 			_polity_id = str(_r.get("enforcer_id", ""))
 			if _polity_id.is_empty() or not _s6.get("polities", {}).has(_polity_id):
 				if _s6.get("polities", {}).has("pol_" + _cl):
 					_polity_id = "pol_" + _cl
+			_levies.append({"polity": _polity_id, "location": _cl, "unit": _t})
 		else:
 			_blocked = true
 
 	return {
 		"blocked": _blocked,
 		"tariff_per_unit": _tariff_unit,
+		"levies": _levies,
 		"tariff_polity_id": _polity_id,
 		"control_location": _ctrl_loc,
 		"exempt_by_pact": _exempt_any,
 		"restriction_type": _rtype_hit,
 	}
+
+
+# 两端同时征税时，分别入账。只分配已扣款，取整尾差归最后一项。
+static func settle_route_tariffs(state: Dictionary, levies: Array, amount: int) -> void:
+	var weight := 0
+	for levy in levies:
+		weight += int(levy.unit)
+	for levy in levies:
+		if amount <= 0:
+			break
+		var share := amount * int(levy.unit) / weight
+		collect_live_tariff_cash(state, levy.polity, levy.location, share)
+		amount -= share
+		weight -= int(levy.unit)
 
 
 # 调用方已从货款/商队现钱实扣 _amount 后调用，转入对应城库或口岸税款托管账户，保证三账守恒

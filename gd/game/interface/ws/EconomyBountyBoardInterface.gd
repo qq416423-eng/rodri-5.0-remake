@@ -1230,18 +1230,19 @@ func _refresh_partner_page() -> void:
         _partner_button(ledger, "查看全部商路" if _new_cities_only else "只看未开分号的城市", "filter", "")
 
     # 第二行：第四～六阶段可交互实业、拼棚/养村、护运与财政通商卡（每行最多 3 张，不撑宽）
-    var ops_row := BoxContainer.new()
-    ops_row.vertical = narrow
-    ops_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    ops_row.alignment = BoxContainer.ALIGNMENT_CENTER
-    ops_row.add_theme_constant_override("separation", 10)
+    var ops_row := GridContainer.new()
+    ops_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    ops_row.add_theme_constant_override("h_separation", 10)
+    ops_row.add_theme_constant_override("v_separation", 12)
     stack.add_child(ops_row)
 
     _append_stage4_escort_card(ops_row, state)
     _append_stage5_industry_card(ops_row, state)
     _append_stage5_chain_card(ops_row, state)
     _append_stage6_fiscal_card(ops_row, state)
-    if ops_row.get_child_count() == 0:
+    var count := ops_row.get_child_count()
+    ops_row.columns = 1 if narrow else (2 if count == 4 else clampi(count, 1, 3))
+    if count == 0:
         ops_row.queue_free()
 
 
@@ -1255,6 +1256,12 @@ func _recommended_project_type_for_location() -> String:
     if location_code == MarketNames.LOC_LIGHT_VILLAGE:
         return "port_or_market"
     return "port_or_market"
+
+
+# 仅出售当前口岸确实需要且尚未持有的亚麻布通商证。
+func _can_sign_linen_pact(state: Dictionary, loc: String) -> bool:
+    var effect := Stage6Utils.get_live_route_trade_effect(state, loc, loc, MarketNames.GOODS_LINEN, 100, int(WSData.get_system_counter()), true)
+    return bool(effect.blocked) or int(effect.tariff_per_unit) > 0
 
 
 func _append_stage6_fiscal_card(row: Container, state: Dictionary) -> void:
@@ -1284,18 +1291,16 @@ func _append_stage6_fiscal_card(row: Container, state: Dictionary) -> void:
             lines.append("已实收过境关税：%d 德里" % int(p.get("total_tariff_collected", 0)))
         if int(p.get("war_debt", 0)) > 0:
             lines.append("盟商垫款在账：余 %d 德里（战后可收回）" % int(p.get("war_debt", 0)))
-    var active_local_rest: String = ""
+    var today := int(WSData.get_system_counter())
     for rid: String in restrictions.keys():
         var r: Dictionary = restrictions[rid]
-        if str(r.get("status", "")) == "active":
+        if str(r.get("status", "")) == "active" and int(r.get("start_day", 0)) <= today and today <= int(r.get("end_day", 999999)):
             var rloc: String = str(r.get("control_location", ""))
             var rloc_lbl: String = str(MarketNames.LOCATION_LABEL.get(rloc, rloc))
             lines.append("商路管制·%s：地点 %s（至第%d天）" % [_restriction_type_label(str(r.get("type", ""))), rloc_lbl, int(r.get("end_day", 0))])
-            if rloc == location_code:
-                active_local_rest = rid
     for tpid: String in pacts.keys():
         var tp: Dictionary = pacts[tpid]
-        if str(tp.get("status", "")) == "active":
+        if str(tp.get("status", "")) == "active" and int(tp.get("start_day", 0)) <= today and today <= int(tp.get("end_day", 0)):
             var tploc: String = str(tp.get("route_location", ""))
             var tploc_lbl: String = str(MarketNames.LOCATION_LABEL.get(tploc, tploc))
             lines.append("限期通商：%s（垫资 %d · 至第%d天）" % [tploc_lbl, int(tp.get("advance_cash", 0)), int(tp.get("end_day", 0))])
@@ -1316,8 +1321,8 @@ func _append_stage6_fiscal_card(row: Container, state: Dictionary) -> void:
         _partner_button(card, "盟商垫资 200 周转", "s6_advance", local_pid, 200)
         if int(local_pol.get("war_debt", 0)) > 0 and int(local_pol.get("treasury_cash", 0)) > 0:
             _partner_button(card, "收回垫款（%d）" % mini(int(local_pol["war_debt"]), int(local_pol["treasury_cash"])), "s6_repay", local_pid)
-    if not active_local_rest.is_empty():
-        _partner_button(card, "垫资 120 签限期通商", "s6_transit", location_code, 120)
+    if _can_sign_linen_pact(state, location_code):
+        _partner_button(card, "亚麻布通商证 · 120 德里", "s6_transit", location_code, 120)
 
 
 func _append_stage5_industry_card(row: Container, state: Dictionary) -> void:
@@ -1338,11 +1343,13 @@ func _append_stage5_industry_card(row: Container, state: Dictionary) -> void:
         slines.append("工程·%s：%s（%s=%d）" % [str(p.get("name", pid)), st_label, m_label, int(p.get("metric_value", 0))])
         if str(p.get("location_code", "")) == location_code and local_proj.is_empty():
             local_proj = p
+            slines.append("每日维护 %d 德里，连欠 5 天停用" % int(p.get("daily_upkeep", 0)))
     var active_oid: String = ""
     for oid: String in orders.keys():
         var o: Dictionary = orders[oid]
         if str(o.get("status", "")) in ["in_progress", "paused"]:
-            active_oid = oid
+            if o.get("worker_id") == "artisan_board_1" and o.get("industry") == "textile" and o.get("owner_id") == MarketNames.ACTOR_LIGHT_VILLAGE:
+                active_oid = oid
             var ind_name: String = str(Stage5Utils.INDUSTRY_CATALOG.get(str(o.get("industry", "")), {}).get("name", str(o.get("industry", ""))))
             slines.append("工单·%s：进行中（完工第%d天）" % [ind_name, int(o.get("finish_day", 0))])
     for lid: String in loans.keys():
@@ -1357,7 +1364,7 @@ func _append_stage5_industry_card(row: Container, state: Dictionary) -> void:
     var rec_name: String = str(Stage5Utils.PROJECT_CATALOG.get(rec_type, {}).get("name", "地方工程"))
     if slines.is_empty():
         slines.append("可在本处推进地方工程：先试低成本办法，再实扣建料动工。")
-        slines.append("推荐：%s（完工有真实指标与维护费，绝非空倍率）。" % rec_name)
+        slines.append("推荐修建%s，投用后每天需付维护费。" % rec_name)
 
     var card := _partner_card(row, "产业与工程  ·  项目 %d" % projs.size(), slines, ICON_BUILD_WAREHOUSE)
     if local_proj.is_empty():
@@ -1375,9 +1382,9 @@ func _append_stage5_industry_card(row: Container, state: Dictionary) -> void:
         elif pst == "needs_repair":
             _partner_button(card, "出资 30 德里修缮复工", "s5_repair", lpid, 30)
     if active_oid.is_empty():
-        _partner_button(card, "开纺织实业工单(锁料工钱)", "s5_order_start", location_code)
+        _partner_button(card, "光村织布 · 预留40工钱", "s5_order_start", location_code)
     else:
-        _partner_button(card, "撤工单退料(绝不毁货)", "s5_order_cancel", active_oid)
+        _partner_button(card, "撤织布单 · 退料退工钱", "s5_order_cancel", active_oid)
 
 
 func _project_status_label(_status: String) -> String:
@@ -1596,11 +1603,11 @@ func _partner_offer(row: Container, book: Dictionary, offer: Dictionary) -> void
         terms,
     ]
     if int(offer.get("bridge_saved_days", 0)) > 0:
-        olines.append("新路桥省 %d 天 · 运费降低" % int(offer["bridge_saved_days"]))
+        olines.append("走新桥，路程缩短 %d 天" % int(offer["bridge_saved_days"]))
     if bool(offer.get("exempt_by_pact", false)):
-        olines.append("持限期通商证 · 豁免封锁/关税")
-    elif int(offer.get("tariff_per_unit", 0)) > 0:
-        olines.append("口岸关税：-%d/件（入当地城库）" % int(offer["tariff_per_unit"]))
+        olines.append("通商证有效，持证口岸放行")
+    if int(offer.get("tariff_per_unit", 0)) > 0:
+        olines.append("预计关税每件 %d，成交时扣除" % int(offer["tariff_per_unit"]))
     var card := _partner_card(row, "%s → %s" % [MarketNames.LOCATION_LABEL[offer.origin], MarketNames.LOCATION_LABEL[offer.dest]], olines, icon_tex)
     _partner_button(card, "出资 %d 德里" % offer.cost, "start", offer.key, offer.cost)
 
@@ -1717,7 +1724,7 @@ func _handle_stage56_partner_action(state: Dictionary, action: String, key: Stri
             msg = "已开纺织实业工单：锁真实亚麻布与40工钱，次日完工。" if bool(res.get("ok", false)) else "开单受阻：当地实料、工钱或空闲工匠不足。"
         "s5_order_cancel":
             var res := Stage5Utils.pause_or_cancel_production_order(state, key, true)
-            msg = "已撤工单：原料与40工钱原路退回，绝不毁货。" if bool(res.get("ok", false)) else "无法撤单。"
+            msg = "织布单已撤，布料和工钱已退给光村。" if bool(res.get("ok", false)) else "无法撤单。"
         "s5_canopy_start":
             Stage5Utils.create_stall_canopy_chain(state)
             msg = "已算清本趟 2 布 2 盐车账，请选择解决方式。"
@@ -1777,14 +1784,16 @@ func _handle_stage56_partner_action(state: Dictionary, action: String, key: Stri
             else:
                 msg = "城库眼下无足够可还余额。"
         "s6_transit":
+            if key != location_code or not _can_sign_linen_pact(state, key):
+                return
             var res := Stage6Utils.sign_limited_transit_pact(state, {
                 "authorized_party_agreed": true, "payer_id": "player", "payee_id": "pol_" + key,
                 "route_location": key, "goods_uids": [MarketNames.GOODS_LINEN], "advance_cash": 120,
-                "start_day": int(WSData.get_system_counter()), "end_day": int(WSData.get_system_counter()) + 10,
+                "start_day": int(WSData.get_system_counter()), "end_day": int(WSData.get_system_counter()) + 9,
             })
             if bool(res.get("ok", false)):
                 GlobalSoundManager.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
-                msg = "已垫资 120 签下 10 日限期通商，到期自动恢复原管制。"
+                msg = "本地亚麻布通商证已生效，含今天共 10 天。"
             else:
                 msg = "现金不足或条件不符。"
     if not msg.is_empty():

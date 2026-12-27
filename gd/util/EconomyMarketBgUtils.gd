@@ -1004,8 +1004,8 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 				if not bool(_te_carry.get("blocked", false)):
 					var _days: int = _get_route_days(_cur_loc, _best_dest, _state)
 					var _porter_fee: int = _carry_qty * _get_porter_unit_fee(_days)
-					if EconomyMarketPilot1AUtils.get_actor_spendable_cash(_carrier) >= _porter_fee:
-						_dispatch_transit(_state, _carrier_id, _carrier, _cur_loc, _best_dest, _carry_uid, _carry_qty, _days, _porter_fee, _day)
+					if _carry_qty > 0 and EconomyMarketPilot1AUtils.get_actor_spendable_cash(_carrier) >= _porter_fee + _carry_qty * int(_te_carry.tariff_per_unit):
+						_dispatch_transit(_state, _carrier_id, _carrier, _cur_loc, _best_dest, _carry_uid, _carry_qty, _days, _porter_fee, _day, _te_carry)
 						continue
 
 		var _plan := EconomyStage2MarketUtils.evaluate_cross_region_decision(_state, _carrier_id, _carrier, _day, false)
@@ -1050,12 +1050,6 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 			_modes["pause"] = int(_modes.get("pause", 0)) + 1
 			continue
 		_move_stock(_seller, _carrier, _uid, _qty)
-		if _unit_tariff > 0:
-			var _t_paid: int = mini(_qty * _unit_tariff, maxi(EconomyMarketPilot1AUtils.get_actor_spendable_cash(_carrier) - _porter_total, 0))
-			if _t_paid > 0:
-				_carrier["cash"] = int(_carrier["cash"]) - _t_paid
-				Stage6Utils.collect_live_tariff_cash(_state, str(_plan.get("tariff_polity_id", "")), str(_plan.get("tariff_ctrl_loc", _to_loc)), _t_paid)
-
 		var _route_key: String = "%s->%s:%s" % [_from_loc, _to_loc, _uid]
 		var _prev_route: String = str(_carrier.get("last_route", ""))
 		if _prev_route != "" and _prev_route != _route_key:
@@ -1069,14 +1063,19 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 			_carrier["status"] = "active"
 			_modes["full_dispatch"] = int(_modes.get("full_dispatch", 0)) + 1
 
-		_dispatch_transit(_state, _carrier_id, _carrier, _from_loc, _to_loc, _uid, _qty, _days, _porter_total, _day)
+		_dispatch_transit(_state, _carrier_id, _carrier, _from_loc, _to_loc, _uid, _qty, _days, _porter_total, _day, _plan)
 
 
 static func _dispatch_transit(
 	_state: Dictionary, _carrier_id: String, _carrier: Dictionary,
 	_from_loc: String, _to_loc: String, _uid: String, _qty: int,
-	_days: int, _porter_fee: int, _day: int
+	_days: int, _porter_fee: int, _day: int, trade: Dictionary
 ) -> void:
+	# 两条发车路径均已按可用余额预留运费与税款，只在正式发车时扣一次。
+	var tax := _qty * int(trade.get("tariff_per_unit", 0))
+	if tax > 0:
+		_carrier.cash -= tax
+		Stage6Utils.settle_route_tariffs(_state, trade.levies, tax)
 	var _actual_porter: int = mini(_porter_fee, int(_carrier["cash"]))
 	var _half_load: int = _actual_porter / 2
 	var _half_unload: int = _actual_porter - _half_load
@@ -2235,8 +2234,11 @@ static func _pick_best_sell_destination(_state: Dictionary, _carrier_id: String,
 		var quote := EconomyStage2MarketUtils.route_quote(_state, _carrier_id, _from_loc, _ls, _uid, _day)
 		if quote.is_empty():
 			continue
-		var _days: int = _get_route_days(_from_loc, _ls)
-		var _net := int(quote.price) - int(quote.discount) - _get_porter_unit_fee(_days)
+		var trade := Stage6Utils.get_live_route_trade_effect(_state, _from_loc, _ls, _uid, get_node_unit_price(_state, _from_loc, _uid), _day, false)
+		if trade.blocked:
+			continue
+		var _days: int = _get_route_days(_from_loc, _ls, _state)
+		var _net := int(quote.price) - int(quote.discount) - _get_porter_unit_fee(_days) - int(trade.tariff_per_unit)
 		if _net > _best_net:
 			_best_net = _net
 			_best_loc = _ls

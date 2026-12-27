@@ -1196,15 +1196,18 @@ static func on_daily_tick(_state: Dictionary, _day: int) -> void:
 	# 1) 推进施工中的地方工程（确定性无随机数）
 	for _pid: String in _s5["projects"].keys():
 		var _p: Dictionary = _s5["projects"][_pid]
+		if int(_p.get("last_project_tick", -1)) >= _day:
+			continue
+		_p["last_project_tick"] = _day
 		if str(_p.get("status", "")) == "building":
 			advance_project_construction(_state, _pid, 1, _p.get("users", []))
 		elif str(_p.get("status", "")) == "operational":
-			# 收取工程日维护费（从受益出资方按比例扣付当地居民，余额不足暂停维护并记录）
+			# 收取工程日维护费（由首位出资方支付给当地居民，余额不足暂停维护并记录）
 			var _upkeep: int = int(_p.get("daily_upkeep", 0))
 			var _sponsors: Array = _p.get("sponsors", [])
 			if _upkeep > 0 and not _sponsors.is_empty():
 				var _payer: String = str(_sponsors[0].get("actor_id", ""))
-				if _payer != "" and _payer != "player" and _get_actor_spendable_cash(_state, _payer) >= _upkeep:
+				if _payer != "" and _get_actor_spendable_cash(_state, _payer) >= _upkeep:
 					var _loc: String = str(_p["location_code"])
 					var _payee: String = str(C.NODE_PRIMARY_ACTOR.get(_loc, C.ACTOR_DELA_HH))
 					if _payer != _payee:
@@ -1212,7 +1215,7 @@ static func on_daily_tick(_state: Dictionary, _day: int) -> void:
 						_credit_cash(_state, _payee, _upkeep)
 					_p["upkeep_paid_days"] = int(_p.get("upkeep_paid_days", 0)) + 1
 					_p["unpaid_upkeep_days"] = 0
-				elif _payer != "" and _payer != "player" and _get_actor_spendable_cash(_state, _payer) < _upkeep:
+				elif _payer != "" and _get_actor_spendable_cash(_state, _payer) < _upkeep:
 					_p["unpaid_upkeep_days"] = int(_p.get("unpaid_upkeep_days", 0)) + 1
 					if int(_p["unpaid_upkeep_days"]) >= 5:
 						_p["status"] = "needs_repair"

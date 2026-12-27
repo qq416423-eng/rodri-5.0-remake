@@ -43,15 +43,7 @@ static func get_quest_data() -> Dictionary:
     _quest[EconomyJoinConstants.FIELD_LAST_DAY] = int(CommonUtils.get_value(
         _quest, EconomyJoinConstants.FIELD_LAST_DAY, -1
     ))
-    _quest[EconomyJoinConstants.FIELD_ENVOY_LAST_X] = int(CommonUtils.get_value(
-        _quest, EconomyJoinConstants.FIELD_ENVOY_LAST_X, 0
-    ))
-    _quest[EconomyJoinConstants.FIELD_ENVOY_LAST_Y] = int(CommonUtils.get_value(
-        _quest, EconomyJoinConstants.FIELD_ENVOY_LAST_Y, 0
-    ))
-    _quest[EconomyJoinConstants.FIELD_ENVOY_STUCK_DAYS] = int(CommonUtils.get_value(
-        _quest, EconomyJoinConstants.FIELD_ENVOY_STUCK_DAYS, 0
-    ))
+    # 只有使者实际出发才需要位置和停滞计数。已有旧档字段仍保留。
     return _quest
 
 
@@ -511,12 +503,12 @@ static func _drive_envoy(_quest: Dictionary, _envoy: MWTeam) -> void:
         return
     var _player_position: Vector2 = _player_node.global_position
 
-    var _last_x: int = int(_quest[EconomyJoinConstants.FIELD_ENVOY_LAST_X])
-    var _last_y: int = int(_quest[EconomyJoinConstants.FIELD_ENVOY_LAST_Y])
+    var _last_x: int = int(CommonUtils.get_value(_quest, EconomyJoinConstants.FIELD_ENVOY_LAST_X, 0))
+    var _last_y: int = int(CommonUtils.get_value(_quest, EconomyJoinConstants.FIELD_ENVOY_LAST_Y, 0))
     var _now_x: int = roundi(_envoy.global_position.x)
     var _now_y: int = roundi(_envoy.global_position.y)
     var _moved: bool = (_now_x != _last_x) or (_now_y != _last_y)
-    var _stuck_days: int = int(_quest[EconomyJoinConstants.FIELD_ENVOY_STUCK_DAYS])
+    var _stuck_days: int = int(CommonUtils.get_value(_quest, EconomyJoinConstants.FIELD_ENVOY_STUCK_DAYS, 0))
     if _moved:
         _stuck_days = 0
     else:

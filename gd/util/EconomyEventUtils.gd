@@ -100,14 +100,20 @@ static func set_event_deferred(_deferred: bool) -> void:
 
 
 static func get_recent_ids() -> Array:
+    if not (WSData.economy_data.get(FIELD_EVENT_QUEUE) is Dictionary):
+        return []
     return get_store().get(KEY_RECENT_IDS, [])
 
 
 static func get_queue_size() -> int:
+    if not (WSData.economy_data.get(FIELD_EVENT_QUEUE) is Dictionary):
+        return 0
     return (get_store().get(KEY_QUEUE, []) as Array).size()
 
 
 static func get_resolved_count() -> int:
+    if not (WSData.economy_data.get(FIELD_EVENT_QUEUE) is Dictionary):
+        return 0
     return int(get_store().get(KEY_RESOLVED_COUNT, 0))
 
 
@@ -201,6 +207,8 @@ static func clear_all() -> void:
 
 # 清理已过期的 active（包括稍后处理拖太久的）与 queue 条目，返回过期条数
 static func expire_stale_events(_today: int = -1) -> int:
+    if not (WSData.economy_data.get(FIELD_EVENT_QUEUE) is Dictionary):
+        return 0
     var _day: int = _today if _today >= 0 else int(WSData.get_system_counter())
     var _store: Dictionary = get_store()
     var _expired: int = 0

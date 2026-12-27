@@ -42,7 +42,7 @@ static func offers(state: Dictionary, new_cities_only := false) -> Array:
 					var quote := EconomyStage2MarketUtils.route_quote(state, carrier, src.loc, dest, uid, day)
 					if quote.is_empty() or EconomyMarketPilot1BUtils.is_route_disrupted(state, src.loc, dest, day):
 						continue
-					var te := Stage6Utils.get_live_route_trade_effect(state, src.loc, dest, uid, buy, day, true)
+					var te := Stage6Utils.get_live_route_trade_effect(state, src.loc, dest, uid, int(quote.price), day, true)
 					if bool(te.get("blocked", false)):
 						continue
 					var base_days := EconomyMarketBgUtils._get_route_days(src.loc, dest)
@@ -76,6 +76,7 @@ static func offers(state: Dictionary, new_cities_only := false) -> Array:
 			best.qty = 1
 		best.cost = (best.buy + best.fee) * best.qty
 		best.key = "%d/%s/%s/%s/%s/%d/%d/%d" % [day, best.carrier, best.origin, best.dest, best.uid, best.qty, best.cost, best.price]
+		best.key += "/%d/%d" % [best.days, best.tariff_per_unit]
 		result.append(best)
 	return result
 
@@ -145,8 +146,13 @@ static func on_market(state: Dictionary, day: int, opening: bool) -> void:
 	if trip.phase == "road":
 		EconomyStage2MarketUtils.record_real_arrival_event(state, trip.dest, uid, trip.qty, day)
 	var bid := EconomyMarketBgUtils.wholesale_bid(state, trip.dest, uid)
-	var te := Stage6Utils.get_live_route_trade_effect(state, str(trip.origin), str(trip.dest), uid, int(bid.price), day, true)
+	var te := Stage6Utils.get_live_route_trade_effect(state, str(trip.get("leg_origin", trip.origin)), str(trip.dest), uid, int(bid.price), day, true)
 	var tariff_unit := maxi(int(te.get("tariff_per_unit", 0)), 0)
+	if te.blocked:
+		trip.phase = "stalled"
+		trip.key += "/blocked/" + str(day)
+		trip.note = "口岸封锁，货物仍在车上。可等候或改道。"
+		return
 	var tariff_paid_total := 0
 	var earlier := int(node.daily_traded.get(uid, 0))
 	var left := int(bid.qty)
@@ -160,7 +166,7 @@ static func on_market(state: Dictionary, day: int, opening: bool) -> void:
 		var t_cut: int = mini(n * tariff_unit, sale_cash) if tariff_unit > 0 else 0
 		buyer.cash -= sale_cash
 		if t_cut > 0:
-			Stage6Utils.collect_live_tariff_cash(state, str(te.get("tariff_polity_id", "")), str(te.get("control_location", trip.dest)), t_cut)
+			Stage6Utils.settle_route_tariffs(state, te.levies, t_cut)
 			tariff_paid_total += t_cut
 		trip.gross += sale_cash - t_cut
 		trip.qty -= n
@@ -219,6 +225,7 @@ static func decide(state: Dictionary, action: String, key: String, location: Str
 		state.actors[trip.carrier].cash += route.cost
 		trip.cost += route.cost
 		trip.redirected = true
+		trip.leg_origin = trip.dest
 		trip.dest = route.dest
 		trip.phase = "road"
 		trip.eta = int(state.last_sim_day) + route.days

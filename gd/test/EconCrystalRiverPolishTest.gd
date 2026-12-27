@@ -357,6 +357,7 @@ func _test_5_hall_weaver_tavern_alan_and_elara_lantern_gate() -> void:
 			_has_opt_after = true
 	_check("克里斯塔拉老板娘未收剩烛时不出现灯会选项，真收烛后出现且不破坏原选项",
 		not _has_opt_before and _has_opt_after and (_tpl_after["next"]["option_list"] as Array).size() > (_tpl_before["next"]["option_list"] as Array).size())
+	_elara_gd.free()
 
 
 func _rebaseline(_st: Dictionary) -> void:
@@ -379,10 +380,10 @@ func _test_6_systemic_cross_stage_gameplay_coupling() -> void:
 	var _base_days: int = EconomyMarketBgUtils._get_route_days(C.LOC_WING_VILLAGE, C.LOC_DELA, _st)
 	var _br_p := S5.propose_local_project(_st, {
 		"project_type": "bridge", "location_code": C.LOC_DELA, "has_waterway": false,
-		"timber_req": 1, "cash_req": 50, "build_days": 2, "upkeep_per_day": 5,
+		"timber_req": 1, "cash_req": 50, "build_days": 2, "daily_upkeep": 5,
 		"sponsors": [{"actor_id": "player", "share_cash": 50}],
 	})
-	var _br_id: String = str(_br_p.get("project_id", ""))
+	var _br_id: String = str(_br_p["project"]["id"])
 	S5.try_project_low_cost_workaround(_st, _br_id, true)
 	S5.commit_project_construction(_st, _br_id, C.ACTOR_WING_VILLAGE)
 	S5.advance_project_construction(_st, _br_id, 2, [C.ACTOR_DELA_HH])
@@ -426,7 +427,7 @@ func _test_6_systemic_cross_stage_gameplay_coupling() -> void:
 			"has_waterway": false, "timber_req": 1, "cash_req": 40, "build_days": 1,
 			"sponsors": [{"actor_id": "player", "share_cash": 40}],
 		})
-		var _pid2: String = str(_pr.get("project_id", ""))
+		var _pid2: String = str(_pr["project"]["id"])
 		S5.try_project_low_cost_workaround(_st2, _pid2, true)
 		S5.commit_project_construction(_st2, _pid2, C.ACTOR_WING_VILLAGE)
 		S5.advance_project_construction(_st2, _pid2, 1, [C.ACTOR_DELA_HH])
@@ -452,8 +453,9 @@ func _test_6_systemic_cross_stage_gameplay_coupling() -> void:
 	# 6.3 封锁驱离 NPC 商队并拦截无证玩家报价；签下限期通商证后玩家可合法通行带豁免标记
 	var _st3: Dictionary = _reset_world(12, 20000)
 	_st3["actors"][C.ACTOR_LIGHT_VILLAGE]["stock"][C.GOODS_LINEN] = 10
-	_st3["nodes"][C.LOC_DELA]["need"][C.GOODS_LINEN] = 10
+	_st3["nodes"][C.LOC_DELA]["deferred_need"][C.GOODS_LINEN] = 10
 	_st3["actors"][C.ACTOR_DELA_HH]["cash"] = 6000
+	_st3["actors"][C.ACTOR_DELA_HH]["stock"][C.GOODS_LINEN] = 0
 	_rebaseline(_st3)
 	S6.register_polity_fiscal(_st3, {"polity_id": "pol_" + C.LOC_DELA, "name": "德拉城库", "collection_point": C.LOC_DELA, "initial_cash": 0})
 	S6.enact_trade_restriction(_st3, {
@@ -487,8 +489,9 @@ func _test_6_systemic_cross_stage_gameplay_coupling() -> void:
 	# 6.4 真实口岸关税在合伙商队成交时从卖货款直入城库，三账严守 0 漂移
 	var _st4: Dictionary = _reset_world(12, 20000)
 	_st4["actors"][C.ACTOR_LIGHT_VILLAGE]["stock"][C.GOODS_LINEN] = 10
-	_st4["nodes"][C.LOC_DELA]["need"][C.GOODS_LINEN] = 10
+	_st4["nodes"][C.LOC_DELA]["deferred_need"][C.GOODS_LINEN] = 10
 	_st4["actors"][C.ACTOR_DELA_HH]["cash"] = 6000
+	_st4["actors"][C.ACTOR_DELA_HH]["stock"][C.GOODS_LINEN] = 0
 	_rebaseline(_st4)
 	S6.register_polity_fiscal(_st4, {"polity_id": "pol_" + C.LOC_DELA, "name": "德拉城库", "collection_point": C.LOC_DELA, "initial_cash": 0})
 	S6.enact_trade_restriction(_st4, {
@@ -546,7 +549,8 @@ func _test_6_systemic_cross_stage_gameplay_coupling() -> void:
 	_board6.press_tab(EconomyBountyBoardInterface.TAB_PARTNER)
 	await get_tree().process_frame
 	var _btn_start := _find_btn(_board6, "Partner_s5_order_start")
-	if _btn_start != null:
+	var clicked_start := is_instance_valid(_btn_start) and not _btn_start.disabled
+	if clicked_start:
 		_btn_start.pressed.emit()
 		await get_tree().process_frame
 	var _orders_after_start: int = 0
@@ -555,15 +559,16 @@ func _test_6_systemic_cross_stage_gameplay_coupling() -> void:
 			_orders_after_start += 1
 	var _inv_mid: bool = bool(EconomyMarketBgUtils.verify_invariants(_st6)["ok"])
 	var _btn_cancel := _find_btn(_board6, "Partner_s5_order_cancel")
-	if _btn_cancel != null:
+	var clicked_cancel := is_instance_valid(_btn_cancel) and not _btn_cancel.disabled
+	if clicked_cancel:
 		_btn_cancel.pressed.emit()
 		await get_tree().process_frame
 	var _linen_after: int = int(_st6["actors"][C.ACTOR_LIGHT_VILLAGE]["stock"][C.GOODS_LINEN])
 	var _inv_end: bool = bool(EconomyMarketBgUtils.verify_invariants(_st6)["ok"])
 	_check("系统联动6·布告栏真实点击开纺织工单锁料再撤单原路退料(绝不毁货)且三账守恒",
-		_btn_start != null and _orders_after_start == 1 and _inv_mid
-		and _btn_cancel != null and _linen_after == _linen_before and _inv_end,
-		"start=%s orders=%d cancel=%s linen=%d->%d inv=%s/%s" % [str(_btn_start != null), _orders_after_start, str(_btn_cancel != null), _linen_before, _linen_after, str(_inv_mid), str(_inv_end)])
+		clicked_start and _orders_after_start == 1 and _inv_mid
+		and clicked_cancel and int(_st6.actors[C.ACTOR_LIGHT_VILLAGE].cash) == 600 and _linen_after == _linen_before and _inv_end,
+		"start=%s orders=%d cancel=%s linen=%d->%d inv=%s/%s" % [str(clicked_start), _orders_after_start, str(clicked_cancel), _linen_before, _linen_after, str(_inv_mid), str(_inv_end)])
 	_board6.queue_free()
 	await get_tree().process_frame
 

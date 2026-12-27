@@ -772,6 +772,7 @@ static func evaluate_cross_region_decision(_state: Dictionary, _carrier_id: Stri
 						"stale_discount": _stale_disc,
 						"risk_penalty": _risk_penalty,
 						"tariff_per_unit": _tariff_unit,
+						"levies": _te.get("levies", []),
 						"tariff_polity_id": str(_te.get("tariff_polity_id", "")),
 						"tariff_ctrl_loc": str(_te.get("control_location", _dloc)),
 					}

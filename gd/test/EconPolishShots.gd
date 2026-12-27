@@ -8,6 +8,7 @@ const S5 = preload("res://gd/util/EconomyStage5IndustryProjectsUtils.gd")
 const S6 = preload("res://gd/util/EconomyStage6StateFinanceWarUtils.gd")
 const BOUNTY_BOARD: PackedScene = preload("res://tscn/game/interface/ws/EconomyBountyBoardInterface.tscn")
 
+var _failed := false
 var _out_dir: String = "/tmp/econ_polish_shots"
 
 
@@ -18,12 +19,15 @@ func _ready() -> void:
 		_out_dir = _env_dir
 	DirAccess.make_dir_recursive_absolute(_out_dir)
 
+	# 截图只保留面板，不让上一轮扣费通知盖住下一张卡片。
+	GlobalMessageInterface.hide()
 	var _st: Dictionary = _setup_world()
 	await _shot_market_light_village(_st)
 	await _shot_partner_dela_interactive(_st)
 	await _shot_partner_dela_row2_scrolled(_st)
+	await _shot_badges()
 	print("POLISH_SHOTS_DONE dir=", _out_dir)
-	get_tree().quit(0)
+	get_tree().quit(1 if _failed else 0)
 
 
 func _setup_world() -> Dictionary:
@@ -66,11 +70,24 @@ func _setup_world() -> Dictionary:
 
 
 func _snap(_filename: String) -> void:
-	await get_tree().create_timer(0.35, true).timeout
+	for frame in 12:
+		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+	for child in get_children():
+		if child is EconomyBountyBoardInterface and not child.is_queued_for_deletion():
+			var size_px: Vector2 = child.panel_node.size
+			print("PANEL ", _filename, " ", size_px)
+			if size_px.x > 1040 or size_px.y > 680:
+				_failed = true
+			for control in child.cards_root_node.get_children():
+				if control is ScrollContainer and control.get_h_scroll_bar().visible:
+					push_error("合伙卡片横向越界")
+					_failed = true
 	var _img: Image = get_viewport().get_texture().get_image()
 	var _path: String = _out_dir + "/" + _filename
-	_img.save_png(_path)
+	if _img.save_png(_path) != OK:
+		_failed = true
+		return
 	print("POLISH_SHOT saved=", _path, " size=", _img.get_size())
 
 
@@ -121,3 +138,52 @@ func _shot_partner_dela_row2_scrolled(_st: Dictionary) -> void:
 	await _snap("polish_shot_03_partner_stage56.png")
 	_board.queue_free()
 	await get_tree().process_frame
+
+# 固定收盘行情和目的地，用同一条路核对投用路桥、关税与通商证的显示。
+func _shot_badges() -> void:
+	var st := EconomyMarketBgUtils.reset_state(12)
+	var uid: String = C.GOODS_LINEN
+	st.actors[C.ACTOR_LIGHT_VILLAGE].stock[uid] = 12
+	st.actors[C.ACTOR_DELA_HH].stock[uid] = 0
+	st.actors[C.ACTOR_DELA_HH].cash = 5000
+	st.nodes[C.LOC_LIGHT_VILLAGE].price_bp[uid] = C.PRICE_BP_MIN
+	st.nodes[C.LOC_DELA].price_bp[uid] = C.PRICE_BP_MAX
+	st.nodes[C.LOC_DELA].deferred_need[uid] = 10
+	EconomyStage2MarketUtils.publish_closing_quotes(st, 11)
+	var bridge := S5.propose_local_project(st, {"project_type":"bridge","location_code":C.LOC_DELA})
+	bridge.project.status = "operational"
+	S6.enact_trade_restriction(st, {"type":"tariff","control_location":C.LOC_DELA,"start_day":12})
+	var board: EconomyBountyBoardInterface = BOUNTY_BOARD.instantiate()
+	add_child(board)
+	board.init(C.LOC_DELA)
+	board.press_tab(EconomyBountyBoardInterface.TAB_PARTNER)
+	board.show()
+	await _snap("polish_shot_04_bridge_tax.png")
+	var btn := board.find_child("Partner_s6_transit", true, false) as Button
+	if btn != null and not btn.disabled:
+		btn.pressed.emit()
+	else:
+		_failed = true
+	await _snap("polish_shot_05_pact.png")
+	if board.find_child("Partner_s6_transit", true, false) != null:
+		_failed = true
+	# 只在截图夹具中补一张护运卡，覆盖四卡并存和撤单按钮。
+	var s4 := S4.ensure_stage4_state(st)
+	s4.escorts["preview"] = {"id":"preview", "status":"signed", "settled":false,
+		"dest_loc":C.LOC_DELA, "total_reserved":100, "delivery_deadline_day":18}
+	var start := board.find_child("Partner_s5_order_start", true, false) as Button
+	if start == null:
+		_failed = true
+		return
+	start.pressed.emit()
+	for frame in 6:
+		await get_tree().process_frame
+	var cancel := board.find_child("Partner_s5_order_cancel", true, false) as Button
+	var detour := board.find_child("Partner_escort_detour", true, false) as Button
+	if cancel == null or detour == null:
+		_failed = true
+	for control in board.cards_root_node.get_children():
+		if control is ScrollContainer:
+			control.scroll_vertical = 9999
+	await _snap("polish_shot_06_four_cards.png")
+	board.queue_free()
