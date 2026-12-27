@@ -9,6 +9,8 @@ class_name EconomyStage2MarketUtils
 extends RefCounted
 
 const C = preload("res://gd/constant/EconomyMarketBgConstants.gd")
+const Stage5Utils = preload("res://gd/util/EconomyStage5IndustryProjectsUtils.gd")
+const Stage6Utils = preload("res://gd/util/EconomyStage6StateFinanceWarUtils.gd")
 
 const STAGE2_KEY: String = "stage2"
 const MAX_STANDING_SLOTS_PER_LOC: int = 2
@@ -708,11 +710,15 @@ static func evaluate_cross_region_decision(_state: Dictionary, _carrier_id: Stri
 					continue
 				if EconomyMarketPilot1BUtils.is_carrier_route_in_cooldown(_state, _carrier_id, _src_loc, _dloc, _today):
 					continue
-				var _days: int = EconomyMarketBgUtils._get_route_days(_src_loc, _dloc)
+				var _te: Dictionary = Stage6Utils.get_live_route_trade_effect(_state, _src_loc, _dloc, _uid, _buy_price, _today, false)
+				if bool(_te.get("blocked", false)):
+					continue
+				var _days: int = EconomyMarketBgUtils._get_route_days(_src_loc, _dloc, _state)
 				var _stale_disc := int(_qinfo.discount)
 				var _eff_sell_price := maxi(int(_qinfo.price) - _stale_disc, 1)
 				var _porter_unit := EconomyMarketBgUtils._get_porter_unit_fee(_days)
-				var _outlay := _buy_price + _porter_unit
+				var _tariff_unit: int = maxi(int(_te.get("tariff_per_unit", 0)), 0)
+				var _outlay := _buy_price + _porter_unit + _tariff_unit
 				var _affordable := _budget / _outlay
 				if _affordable == 0:
 					_affordable = mini(2, maxi(_funds - 80, 0) / _outlay)
@@ -722,6 +728,9 @@ static func evaluate_cross_region_decision(_state: Dictionary, _carrier_id: Stri
 				# 后台为单程托运，不预支未成交的返程收益。每趟分摊实际车轴修理费。
 				var _repair_wear_total := C.CART_REPAIR_FEE * C.CART_WEAR_PER_TRIP / 48
 				var _risk_penalty := _estimate_route_risk_penalty(_state, _dloc)
+				var _raid_cut_pct: int = Stage5Utils.get_route_raid_reduction_pct(_state, _src_loc, _dloc)
+				if _raid_cut_pct > 0 and _risk_penalty > 0:
+					_risk_penalty = int(round(float(_risk_penalty) * float(100 - _raid_cut_pct) / 100.0))
 				var _expected_net := (_eff_sell_price - _outlay) * _batch_qty - _repair_wear_total - _risk_penalty
 				var _unit_margin: int = _expected_net / maxi(_batch_qty, 1)
 				var _net_per_day: int = _expected_net / maxi(_days, 1)
@@ -737,6 +746,7 @@ static func evaluate_cross_region_decision(_state: Dictionary, _carrier_id: Stri
 						"return_cargo_net": 0,
 						"stale_discount": _stale_disc,
 						"risk_penalty": _risk_penalty,
+						"tariff_per_unit": _tariff_unit,
 					})
 
 				if _unit_margin < _min_margin or _expected_net <= _local_net:
@@ -761,6 +771,9 @@ static func evaluate_cross_region_decision(_state: Dictionary, _carrier_id: Stri
 						"return_cargo_net": 0,
 						"stale_discount": _stale_disc,
 						"risk_penalty": _risk_penalty,
+						"tariff_per_unit": _tariff_unit,
+						"tariff_polity_id": str(_te.get("tariff_polity_id", "")),
+						"tariff_ctrl_loc": str(_te.get("control_location", _dloc)),
 					}
 
 	if _best_plan.is_empty():

@@ -5118,6 +5118,27 @@ func _on_special_build_interface_interact_with_charactar_sign(_npc_info: Diction
         return
     var _uid: String = _npc_info.get("npc_uid", "")
 
+    # 经营支柱 · 水晶之河：光村织户与蓝旗阿岚现场事实对话（只读后台真值表，绝不二次结算）
+    if _uid == "econ_story_weaver" or _uid == "econ_story_alan":
+        const StoryUtils = preload("res://gd/util/EconomyCrystalRiverStoryUtils.gd")
+        _mod_dialogue_active = true
+        _mod_dialogue_start_time = Time.get_ticks_msec() / 1000.0
+        _mod_current_npc_name = str(_npc_info.get("npc_name", "光村织户" if _uid == "econ_story_weaver" else "蓝旗阿岚"))
+        var _story_loc: String = str(_npc_info.get("econ_story_loc", EconomyMarketBgConstants.LOC_DELA))
+        var _story_tpl: Dictionary = StoryUtils.get_weaver_npc_dialogue_template() if _uid == "econ_story_weaver" else StoryUtils.get_alan_npc_dialogue_template(_story_loc)
+        var _story_right: Dictionary = {
+            "leader_uid": _uid,
+            "leader_name": _mod_current_npc_name,
+            "leader_gender": BSSoldierConstants.GENDER_ENUM.FEMALE if _uid == "econ_story_weaver" else BSSoldierConstants.GENDER_ENUM.MALE,
+        }
+        dialogue_interface_node.cshow()
+        dialogue_interface_node.init(
+            _story_tpl,
+            WSData.get_player_team_node().get_dialogue_info(),
+            _story_right
+        )
+        return
+
     # MOD: 赌徒老鬼 — 内嵌对话模板
     if _uid == "mod_gambler":
         _mod_gambler_dialogue_active = true

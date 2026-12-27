@@ -2,6 +2,8 @@
 extends RefCounted
 
 const C = preload("res://gd/constant/EconomyMarketBgConstants.gd")
+const Stage5Utils = preload("res://gd/util/EconomyStage5IndustryProjectsUtils.gd")
+const Stage6Utils = preload("res://gd/util/EconomyStage6StateFinanceWarUtils.gd")
 const BRANCH_COST := 90
 const WORK_ORDERS := 3
 const WAIT_DAYS := 2
@@ -27,6 +29,8 @@ static func offers(state: Dictionary, new_cities_only := false) -> Array:
 				continue
 			var buy := EconomyMarketBgUtils.get_node_unit_price(state, src.loc, uid)
 			for carrier in C.CARRIER_ACTORS:
+				if not Stage6Utils.is_unit_available_for_civilian_schedule(state, carrier):
+					continue
 				var area: Array = C.CARRIER_SERVED_NODES[carrier]
 				if not area.has(src.loc):
 					continue
@@ -38,14 +42,21 @@ static func offers(state: Dictionary, new_cities_only := false) -> Array:
 					var quote := EconomyStage2MarketUtils.route_quote(state, carrier, src.loc, dest, uid, day)
 					if quote.is_empty() or EconomyMarketPilot1BUtils.is_route_disrupted(state, src.loc, dest, day):
 						continue
-					var days := EconomyMarketBgUtils._get_route_days(src.loc, dest)
+					var te := Stage6Utils.get_live_route_trade_effect(state, src.loc, dest, uid, buy, day, true)
+					if bool(te.get("blocked", false)):
+						continue
+					var base_days := EconomyMarketBgUtils._get_route_days(src.loc, dest)
+					var days := EconomyMarketBgUtils._get_route_days(src.loc, dest, state)
 					var fee := _freight(state, book, carrier, days)
-					var margin := int(quote.price) - buy - fee
+					var tariff_unit := maxi(int(te.get("tariff_per_unit", 0)), 0)
+					var margin := int(quote.price) - buy - fee - tariff_unit
 					if margin <= 0:
 						continue
 					var qty := mini(mini(spare, limit), int(quote.qty))
 					choices.append({"carrier": carrier, "origin": src.loc, "dest": dest, "uid": uid,
-						"buy": buy, "fee": fee, "days": days, "price": quote.price, "age": quote.age,
+						"buy": buy, "fee": fee, "days": days, "bridge_saved_days": maxi(base_days - days, 0),
+						"tariff_per_unit": tariff_unit, "exempt_by_pact": bool(te.get("exempt_by_pact", false)),
+						"price": quote.price, "age": quote.age,
 						"qty": qty, "margin": margin, "score": margin - int(quote.discount)})
 	# 小单按日回报率排序，另一条按预期总利润排序。切换地点、开关面板均不重抽。
 	var result := []
@@ -134,6 +145,9 @@ static func on_market(state: Dictionary, day: int, opening: bool) -> void:
 	if trip.phase == "road":
 		EconomyStage2MarketUtils.record_real_arrival_event(state, trip.dest, uid, trip.qty, day)
 	var bid := EconomyMarketBgUtils.wholesale_bid(state, trip.dest, uid)
+	var te := Stage6Utils.get_live_route_trade_effect(state, str(trip.origin), str(trip.dest), uid, int(bid.price), day, true)
+	var tariff_unit := maxi(int(te.get("tariff_per_unit", 0)), 0)
+	var tariff_paid_total := 0
 	var earlier := int(node.daily_traded.get(uid, 0))
 	var left := int(bid.qty)
 	for id in EconomyMarketBgUtils._get_local_buyers_for(trip.dest, uid):
@@ -142,8 +156,13 @@ static func on_market(state: Dictionary, day: int, opening: bool) -> void:
 		if n <= 0:
 			continue
 		left -= n
-		buyer.cash -= n * bid.price
-		trip.gross += n * bid.price
+		var sale_cash: int = n * int(bid.price)
+		var t_cut: int = mini(n * tariff_unit, sale_cash) if tariff_unit > 0 else 0
+		buyer.cash -= sale_cash
+		if t_cut > 0:
+			Stage6Utils.collect_live_tariff_cash(state, str(te.get("tariff_polity_id", "")), str(te.get("control_location", trip.dest)), t_cut)
+			tariff_paid_total += t_cut
+		trip.gross += sale_cash - t_cut
 		trip.qty -= n
 		EconomyMarketBgUtils._add_stock(buyer, uid, n)
 		EconomyMarketBgUtils._reduce_need_after_buy(buyer, node, uid, n)
@@ -155,6 +174,8 @@ static func on_market(state: Dictionary, day: int, opening: bool) -> void:
 		trip.note = "本地已成交%d件，余货压仓" % earlier if earlier > 0 else "当地肯出钱的买家不够"
 		if trip.has("rival") and earlier > 0:
 			trip.note = "%s先成交，余货压仓" % EconomyStage3IntelPeerUtils.local_trader_name(trip.rival)
+	if tariff_paid_total > 0:
+		trip.note += "（实缴口岸关税%d）" % tariff_paid_total
 	trip.erase("rival")
 	EconomyMarketBgUtils._push_rumor(state, day, "partner", trip.dest,
 		"%s来信，%s%s，%s。" % [EconomyStage3IntelPeerUtils.local_trader_name(trip.carrier), C.LOCATION_LABEL[trip.dest], C.GOODS_LABEL[uid], trip.note])
@@ -172,9 +193,13 @@ static func redirect_offer(state: Dictionary) -> Dictionary:
 		var quote := EconomyStage2MarketUtils.route_quote(state, trip.carrier, trip.dest, city, trip.uid, day)
 		if quote.is_empty() or EconomyMarketPilot1BUtils.is_route_disrupted(state, trip.dest, city, day):
 			continue
-		var days := EconomyMarketBgUtils._get_route_days(trip.dest, city)
+		var te := Stage6Utils.get_live_route_trade_effect(state, str(trip.dest), city, str(trip.uid), int(quote.price), day, true)
+		if bool(te.get("blocked", false)):
+			continue
+		var days := EconomyMarketBgUtils._get_route_days(trip.dest, city, state)
 		var cost: int = _freight(state, state.partnership, trip.carrier, days) * trip.qty
-		var expected := int(quote.price) * mini(quote.qty, trip.qty) - cost
+		var t_est: int = maxi(int(te.get("tariff_per_unit", 0)), 0) * mini(quote.qty, trip.qty)
+		var expected := int(quote.price) * mini(quote.qty, trip.qty) - cost - t_est
 		if expected > int(best.get("expected", 0)):
 			best = {"dest": city, "cost": cost, "days": days, "expected": expected,
 				"key": "%s/%d/%s/%d/%d" % [trip.key, day, city, cost, expected]}

@@ -978,6 +978,109 @@ static func on_daily_tick(_state: Dictionary, _day: int) -> void:
 			_tp["status"] = "expired"
 
 
+# ------------------------------------------------------------------ 活世界商路实时管制判定与真金关税入库
+
+static func get_live_route_trade_effect(
+	_state: Dictionary,
+	_from_loc: String,
+	_to_loc: String,
+	_goods_uid: String,
+	_unit_price: int,
+	_day: int,
+	_is_player: bool = false
+) -> Dictionary:
+	var _neutral: Dictionary = {
+		"blocked": false,
+		"tariff_per_unit": 0,
+		"tariff_polity_id": "",
+		"control_location": "",
+		"exempt_by_pact": false,
+		"restriction_type": "",
+	}
+	if not is_enabled(_state):
+		return _neutral
+	var _s6: Dictionary = get_stage6_readonly(_state)
+	if _s6.is_empty():
+		return _neutral
+	var _rests: Dictionary = _s6.get("restrictions", {})
+	if _rests.is_empty():
+		return _neutral
+
+	var _blocked: bool = false
+	var _tariff_unit: int = 0
+	var _polity_id: String = ""
+	var _ctrl_loc: String = ""
+	var _rtype_hit: String = ""
+	var _exempt_any: bool = false
+	var _pacts: Dictionary = _s6.get("transit_pacts", {})
+
+	for _rid: String in _rests.keys():
+		var _r: Dictionary = _rests[_rid]
+		if str(_r.get("status", "")) != "active" or _day > int(_r.get("end_day", 999999)):
+			continue
+		var _cl: String = str(_r.get("control_location", ""))
+		if _cl != _from_loc and _cl != _to_loc:
+			continue
+		var _r_goods: Array = _r.get("goods_uids", [])
+		if not _r_goods.is_empty() and not _r_goods.has(_goods_uid):
+			continue
+		# 玩家若签有生效中的限期通商协议，合法放行并豁免该口岸管制
+		var _exempt: bool = false
+		if _is_player:
+			for _tpid: String in _pacts.keys():
+				var _tp: Dictionary = _pacts[_tpid]
+				if str(_tp.get("status", "")) == "active" and str(_tp.get("route_location", "")) == _cl and _day <= int(_tp.get("end_day", 0)):
+					var _tp_goods: Array = _tp.get("goods_uids", [])
+					if _tp_goods.is_empty() or _tp_goods.has(_goods_uid):
+						_exempt = true
+						break
+		if _exempt:
+			_exempt_any = true
+			continue
+		_ctrl_loc = _cl
+		var _rt: String = str(_r.get("type", "tariff"))
+		_rtype_hit = _rt
+		if _rt == "tariff":
+			var _t: int = maxi(int(floor(float(maxi(_unit_price, 1)) * float(_r.get("tariff_rate", 0.15)))), 1)
+			_tariff_unit += _t
+			_polity_id = str(_r.get("enforcer_id", ""))
+			if _polity_id.is_empty() or not _s6.get("polities", {}).has(_polity_id):
+				if _s6.get("polities", {}).has("pol_" + _cl):
+					_polity_id = "pol_" + _cl
+		else:
+			_blocked = true
+
+	return {
+		"blocked": _blocked,
+		"tariff_per_unit": _tariff_unit,
+		"tariff_polity_id": _polity_id,
+		"control_location": _ctrl_loc,
+		"exempt_by_pact": _exempt_any,
+		"restriction_type": _rtype_hit,
+	}
+
+
+# 调用方已从货款/商队现钱实扣 _amount 后调用，转入对应城库或口岸税款托管账户，保证三账守恒
+static func collect_live_tariff_cash(_state: Dictionary, _polity_id: String, _control_loc: String, _amount: int) -> int:
+	if _amount <= 0:
+		return 0
+	var _s6: Dictionary = ensure_stage6_state(_state)
+	var _pid: String = _polity_id
+	if _pid.is_empty() or not _s6["polities"].has(_pid):
+		if _s6["polities"].has("pol_" + _control_loc):
+			_pid = "pol_" + _control_loc
+	if not _pid.is_empty() and _s6["polities"].has(_pid):
+		var _p: Dictionary = _s6["polities"][_pid]
+		_p["treasury_cash"] = int(_p["treasury_cash"]) + _amount
+		_p["available_cash"] = maxi(int(_p["treasury_cash"]) - int(_p["committed_spend"]), 0)
+		_p["total_tax_collected"] = int(_p.get("total_tax_collected", 0)) + _amount
+		_p["total_tariff_collected"] = int(_p.get("total_tariff_collected", 0)) + _amount
+		return _amount
+	var _wk: String = "tariff_" + _control_loc
+	_s6["escrow_wallets"][_wk] = int(_s6["escrow_wallets"].get(_wk, 0)) + _amount
+	return _amount
+
+
 static func get_stage6_extra_cash(_state: Dictionary) -> int:
 	var _s6: Dictionary = get_stage6_readonly(_state)
 	if _s6.is_empty():

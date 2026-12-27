@@ -35,6 +35,18 @@ const TAB_BOUNTY: String = "bounty"
 const TAB_ORDER: String = "order"
 const Partnership = preload("res://gd/util/EconomyPartnershipUtils.gd")
 const MarketNames = preload("res://gd/constant/EconomyMarketBgConstants.gd")
+const Stage5Utils = preload("res://gd/util/EconomyStage5IndustryProjectsUtils.gd")
+const Stage6Utils = preload("res://gd/util/EconomyStage6StateFinanceWarUtils.gd")
+const StoryUtils = preload("res://gd/util/EconomyCrystalRiverStoryUtils.gd")
+const ICON_TAG_SCARCE: Texture2D = preload("res://resource/icon/economy/tag_scarce.png")
+const ICON_TAG_SPECIAL: Texture2D = preload("res://resource/icon/economy/tag_special.png")
+const ICON_CARAVAN_CART: Texture2D = preload("res://resource/icon/economy/trade2/caravan_lv2_cart.png")
+const ICON_CARAVAN_ESCORT: Texture2D = preload("res://resource/icon/economy/trade2/caravan_lv4_escort.png")
+const ICON_REP_VIP: Texture2D = preload("res://resource/icon/economy/trade2/rep_vip.png")
+const ICON_UNIT_GUARD: Texture2D = preload("res://resource/icon/economy/unit_guard.png")
+const ICON_BUILD_WAREHOUSE: Texture2D = preload("res://resource/icon/buildIcon/build_warehouse_small_icon.png")
+const ICON_MINT: Texture2D = preload("res://resource/icon/buildIcon/mod_mint_icon.png")
+const ICON_FLAG: Texture2D = preload("res://resource/icon/economy/marker_flag.png")
 const TAB_PARTNER := "partner"
 const TAB_MARKET: String = "market"
 const CONFIRM_BOX_SCENE: PackedScene = preload("res://tscn/game/interface/other/ConfirmBox.tscn")
@@ -43,6 +55,8 @@ var tab_row_node: HBoxContainer = null
 var tab_bounty_button: Button = null
 var tab_order_button: Button = null
 var _new_cities_only := false
+var _story_detail_open: bool = false
+var _stage5_market_day_quote: String = ""
 var tab_partner_button: Button
 var tab_market_button: Button = null
 var license_root_node: VBoxContainer = null
@@ -78,6 +92,8 @@ func _ready() -> void :
 func init(_location_code: String) -> void :
     location_code = _location_code
     _new_cities_only = false
+    _story_detail_open = false
+    _stage5_market_day_quote = ""
     # 每次打开都从悬赏页开始（订单页只给城市开）
     current_tab = TAB_BOUNTY
     _pending_abandon_id = ""
@@ -878,13 +894,24 @@ func _refresh_market_page() -> void :
     empty_hint_node.text = "眼下供需平稳，暂无紧缺分单或清仓货，过两天再来看看"
     empty_hint_node.visible = _offers.is_empty()
 
+    var _mscroll: ScrollContainer = ScrollContainer.new()
+    _mscroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _mscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    cards_root_node.add_child(_mscroll)
+
     var _root: VBoxContainer = VBoxContainer.new()
     _root.name = "MarketRoot"
     _root.add_theme_constant_override("separation", 8)
+    _root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _root.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    cards_root_node.add_child(_root)
+    _mscroll.add_child(_root)
 
-    # 第二阶段：现有市集页内嵌入紧凑货行（点选展开当前可售量、上次价、变化缘由、行情日与真实到货记录）
+    # 水晶之河现场见闻羊皮纸条（只读真实后台事实，绝不二次结算，不改变 get_market_card_count）
+    var _story_ribbon: Control = _build_live_story_ribbon(EconomyMarketBgUtils.get_state())
+    if _story_ribbon != null:
+        _root.add_child(_story_ribbon)
+
+    # 第二阶段：紧凑货行（带原版货品像素图标、涨跌标识与点选明细）
     var _goods_rows: Array = _snap.get("goods_rows", [])
     if not _goods_rows.is_empty():
         _root.add_child(_build_stage2_goods_strip(_goods_rows))
@@ -902,15 +929,95 @@ func _refresh_market_page() -> void :
         _row.add_child(_build_market_offer_card(_offers[_i]))
 
 
+func _build_live_story_ribbon(_state: Dictionary) -> Control:
+    var _live: Dictionary = StoryUtils.get_location_live_story(_state, location_code)
+    if _live.is_empty():
+        return null
+    var _panel: PanelContainer = PanelContainer.new()
+    _panel.name = "CrystalRiverStoryRibbon"
+    _panel.add_theme_stylebox_override("panel", EconomyUiKit.paper_style())
+    _panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+    var _vbox: VBoxContainer = VBoxContainer.new()
+    _vbox.add_theme_constant_override("separation", 4)
+    _panel.add_child(_vbox)
+
+    var _top: HBoxContainer = HBoxContainer.new()
+    _top.add_theme_constant_override("separation", 10)
+    _top.alignment = BoxContainer.ALIGNMENT_CENTER
+    _vbox.add_child(_top)
+
+    var _sp_tex: Texture2D = StoryUtils.get_speaker_icon(str(_live.get("speaker_role", "alan")))
+    if _sp_tex != null:
+        _top.add_child(EconomyUiKit.make_icon(_sp_tex, Vector2(30, 30)))
+
+    var _sp_name: Label = Label.new()
+    _sp_name.text = "【%s】" % str(_live.get("speaker", "街口见闻"))
+    _sp_name.add_theme_font_size_override("font_size", 15)
+    _sp_name.add_theme_color_override("font_color", Color(0.45, 0.22, 0.08, 1.0))
+    _top.add_child(_sp_name)
+
+    var _quote: Label = Label.new()
+    _quote.text = "“%s”" % str(_live.get("line", ""))
+    _quote.add_theme_font_size_override("font_size", 15)
+    _quote.add_theme_color_override("font_color", Color(0.16, 0.11, 0.08, 1.0))
+    _quote.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _top.add_child(_quote)
+
+    var _detail_txt: String = str(_live.get("detail", ""))
+    if not _detail_txt.is_empty():
+        var _btn: Button = EconomyUiKit.make_button("收起" if _story_detail_open else "细听", Vector2(72, 32))
+        _btn.name = "StoryDetailButton"
+        _btn.pressed.connect(func():
+            _story_detail_open = not _story_detail_open
+            var _fid: String = str(_live.get("fact_id", ""))
+            if _story_detail_open and not _fid.is_empty():
+                StoryUtils.mark_told(_state, _fid, "player", "market_ribbon")
+            refresh()
+        )
+        _top.add_child(_btn)
+        if _story_detail_open:
+            var _sep: HSeparator = HSeparator.new()
+            _vbox.add_child(_sep)
+            var _det: Label = Label.new()
+            _det.name = "StoryDetailLabel"
+            _det.text = "· 实情：%s" % _detail_txt
+            _det.add_theme_font_size_override("font_size", 14)
+            _det.add_theme_color_override("font_color", Color(0.28, 0.18, 0.11, 1.0))
+            _det.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            _vbox.add_child(_det)
+    return _panel
+
+
 func _build_market_offer_card(_offer: Dictionary) -> Control:
     var _vbox: VBoxContainer = _build_card_root("", 6)
     var _oid: String = str(_offer.get("id", ""))
     var _otype: String = str(_offer.get("type", ""))
     var _days_left: int = maxi(int(_offer.get("expire_day", 0)) - int(WSData.get_system_counter()), 0)
 
+    var _head: HBoxContainer = HBoxContainer.new()
+    _head.alignment = BoxContainer.ALIGNMENT_CENTER
+    _head.add_theme_constant_override("separation", 6)
+    var _head_icon: Texture2D = ICON_TAG_SCARCE if _otype == "split_deal" else (ICON_TAG_SPECIAL if _otype == "clearance" else ICON_CARAVAN_CART)
+    if _otype == "clearance":
+        var _gtex: Texture2D = StoryUtils.get_goods_icon(str(_offer.get("goods_uid", "")))
+        if _gtex != null:
+            _head_icon = _gtex
+    elif _otype == "split_deal":
+        var _need_k: Array = (_offer.get("need", {}) as Dictionary).keys()
+        if not _need_k.is_empty():
+            var _gtex2: Texture2D = StoryUtils.get_goods_icon(str(_need_k[0]))
+            if _gtex2 != null:
+                _head_icon = _gtex2
+    if _head_icon != null:
+        _head.add_child(EconomyUiKit.make_icon(_head_icon, Vector2(24, 24)))
     var _title: Label = _build_card_row(str(_offer.get("title", "本地商情")))
     _title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    _vbox.add_child(_title)
+    _title.add_theme_color_override("font_color", EconomyUiKit.COLOR_ACCENT)
+    _head.add_child(_title)
+    _vbox.add_child(_head)
+    _vbox.add_child(HSeparator.new())
 
     if _otype == "split_deal":
         var _need: Dictionary = _offer.get("need", {})
@@ -919,7 +1026,9 @@ func _build_market_offer_card(_offer: Dictionary) -> Control:
             var _lbl: String = str(EconomyMarketBgConstants.GOODS_LABEL.get(_uid, _uid))
             _parts.append("%s×%d" % [_lbl, int(_need[_uid])])
         _vbox.add_child(_build_card_row("交货：%s" % " + ".join(_parts)))
-        _vbox.add_child(_build_card_row("独自交齐得 %d 德里" % int(_offer.get("total_payout", 0))))
+        var _pay_lbl: Label = _build_card_row("独自交齐得 %d 德里" % int(_offer.get("total_payout", 0)))
+        _pay_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_GOOD)
+        _vbox.add_child(_pay_lbl)
         _vbox.add_child(_build_card_row("剩余期限：%d 天" % _days_left))
         var _sp: Control = Control.new()
         _sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -946,7 +1055,9 @@ func _build_market_offer_card(_offer: Dictionary) -> Control:
         var _uid: String = str(_offer.get("goods_uid", ""))
         var _lbl: String = str(EconomyMarketBgConstants.GOODS_LABEL.get(_uid, _uid))
         _vbox.add_child(_build_card_row("甩卖：%s × %d" % [_lbl, int(_offer.get("qty", 0))]))
-        _vbox.add_child(_build_card_row("实付总价：%d 德里" % int(_offer.get("total_cost", 0))))
+        var _cost_lbl: Label = _build_card_row("实付总价：%d 德里" % int(_offer.get("total_cost", 0)))
+        _cost_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_ACCENT)
+        _vbox.add_child(_cost_lbl)
         _vbox.add_child(_build_card_row("剩余期限：%d 天" % _days_left))
         var _sp2: Control = Control.new()
         _sp2.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -992,10 +1103,7 @@ func _on_market_offer_action(_offer_id: String, _choice_key: String) -> void :
 
 
 func _get_market_root() -> Node:
-    for _child in cards_root_node.get_children():
-        if _child.name == "MarketRoot":
-            return _child
-    return null
+    return cards_root_node.find_child("MarketRoot", true, false)
 
 
 func get_market_card_count() -> int:
@@ -1032,21 +1140,30 @@ func _build_stage2_goods_strip(_goods_rows: Array) -> Control:
     _box.add_theme_constant_override("separation", 4)
     var _btn_row: HBoxContainer = HBoxContainer.new()
     _btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
-    _btn_row.add_theme_constant_override("separation", 8)
+    _btn_row.add_theme_constant_override("separation", 6)
     _box.add_child(_btn_row)
-    var _detail_lbl: Label = _build_card_row("点选上方货品查看：当前可售、上次价、变化缘由与行情日")
+    var _detail_lbl: Label = _build_card_row("点选上方货品查看：当前可售、上次价、变化缘由与真实到货记录")
     _detail_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _detail_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_DIM)
     _box.add_child(_detail_lbl)
     for _gr in _goods_rows:
         if not (_gr is Dictionary):
             continue
+        var _uid: String = str(_gr.get("goods_uid", _gr.get("uid", "")))
         var _lbl: String = str(_gr.get("label", ""))
         var _p: int = int(_gr.get("unit_price", 0))
+        var _lp: int = int(_gr.get("last_unit_price", _p))
         var _sq: int = int(_gr.get("sellable_qty", 0))
-        var _btn: Button = EconomyUiKit.make_button("%s %d(%d)" % [_lbl, _p, _sq], Vector2(128, 32))
+        var _arrow: String = "↑" if _p > _lp else ("↓" if _p < _lp else "")
+        var _btn: Button = EconomyUiKit.make_button("%s %d%s(%d)" % [_lbl, _p, _arrow, _sq], Vector2(176, 36))
+        var _gicon: Texture2D = StoryUtils.get_goods_icon(_uid)
+        if _gicon != null:
+            _btn.icon = _gicon
+            _btn.expand_icon = true
         _btn.pressed.connect(func():
             var _arr_txt: String = str(_gr.get("arrival_note", ""))
             var _extra: String = (" · " + _arr_txt) if _arr_txt != "" else ""
+            _detail_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_TEXT)
             _detail_lbl.text = "%s：可售%d份(留用%d) · 现价%d(上次%d) · %s · 第%d日%s" % [
                 _lbl,
                 int(_gr.get("sellable_qty", 0)),
@@ -1062,7 +1179,8 @@ func _build_stage2_goods_strip(_goods_rows: Array) -> Control:
     return _box
 
 
-# 商路与本地市集共用布告栏。窄屏纵排，滚动区域不挤走标题与关闭按钮。
+# 商路与本地市集共用布告栏。两行分组排布（上行：合伙商路与护运；下行：产业工程、四户拼棚/养村、地方财政与通商），
+# 窄屏自动纵排，外包 ScrollContainer 严格锁在 1040×680 面板内。
 func _refresh_partner_page() -> void:
     _refresh_notices_clear()
     empty_hint_node.visible = false
@@ -1072,13 +1190,22 @@ func _refresh_partner_page() -> void:
         WSData.get_player_money(), book.get("trips", 0), book.get("net", 0)])
     var scroll := ScrollContainer.new()
     scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
     cards_root_node.add_child(scroll)
+
+    var narrow: bool = get_viewport_rect().size.x < 1010
+    var stack := VBoxContainer.new()
+    stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    stack.add_theme_constant_override("separation", 12)
+    scroll.add_child(stack)
+
     var row := BoxContainer.new()
-    row.vertical = get_viewport_rect().size.x < 1010
+    row.vertical = narrow
     row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     row.alignment = BoxContainer.ALIGNMENT_CENTER
     row.add_theme_constant_override("separation", 10)
-    scroll.add_child(row)
+    stack.add_child(row)
+
     var branches: Dictionary = book.get("branches", {})
     if branches.size() == MarketNames.CITY_LOCATIONS.size():
         _new_cities_only = false
@@ -1088,7 +1215,7 @@ func _refresh_partner_page() -> void:
         var offers := Partnership.offers(state, _new_cities_only)
         if offers.is_empty():
             var why := "新城暂无合适价差，可切回全部。" if _new_cities_only else "今天还没找到有赚头的价差。"
-            _partner_card(row, "等商队带回新消息", [why, "明天再来看收盘行情。"])
+            _partner_card(row, "等商队带回新消息", [why, "明天再来看收盘行情。"], ICON_CARAVAN_CART)
         for offer in offers:
             _partner_offer(row, book, offer)
     var goal := "已有两处分号，大车可装3件。" if branches.size() >= 2 else "开两处分号，大车可装3件。"
@@ -1098,26 +1225,52 @@ func _refresh_partner_page() -> void:
     for city in branches:
         var last: String = MarketNames.GOODS_LABEL.get(branches[city].get("last", ""), "待命")
         lines.append("%s · 补缺 %d/%d · %s" % [MarketNames.LOCATION_LABEL[city], branches[city].supplied, Partnership.WORK_ORDERS, last])
-    var ledger := _partner_card(row, "商号账簿  ·  分号 %d/%d" % [branches.size(), MarketNames.CITY_LOCATIONS.size()], lines)
+    var ledger := _partner_card(row, "商号账簿  ·  分号 %d/%d" % [branches.size(), MarketNames.CITY_LOCATIONS.size()], lines, ICON_REP_VIP)
     if not book.has("active") and not branches.is_empty() and branches.size() < MarketNames.CITY_LOCATIONS.size():
         _partner_button(ledger, "查看全部商路" if _new_cities_only else "只看未开分号的城市", "filter", "")
-    _append_stage4_escort_card(row, state)
-    _append_stage5_industry_card(row, state)
-    _append_stage6_fiscal_card(row, state)
+
+    # 第二行：第四～六阶段可交互实业、拼棚/养村、护运与财政通商卡（每行最多 3 张，不撑宽）
+    var ops_row := BoxContainer.new()
+    ops_row.vertical = narrow
+    ops_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    ops_row.alignment = BoxContainer.ALIGNMENT_CENTER
+    ops_row.add_theme_constant_override("separation", 10)
+    stack.add_child(ops_row)
+
+    _append_stage4_escort_card(ops_row, state)
+    _append_stage5_industry_card(ops_row, state)
+    _append_stage5_chain_card(ops_row, state)
+    _append_stage6_fiscal_card(ops_row, state)
+    if ops_row.get_child_count() == 0:
+        ops_row.queue_free()
+
+
+func _recommended_project_type_for_location() -> String:
+    if location_code == MarketNames.LOC_DELA:
+        return "bridge"
+    if location_code == MarketNames.LOC_WING_VILLAGE:
+        return "granary_warehouse"
+    if location_code == MarketNames.LOC_KRISTALA:
+        return "canal"
+    if location_code == MarketNames.LOC_LIGHT_VILLAGE:
+        return "port_or_market"
+    return "port_or_market"
 
 
 func _append_stage6_fiscal_card(row: Container, state: Dictionary) -> void:
-    const Stage6Utils = preload("res://gd/util/EconomyStage6StateFinanceWarUtils.gd")
     if not Stage6Utils.is_enabled(state):
         return
+    var is_city: bool = MarketNames.CITY_LOCATIONS.has(location_code)
     var s6: Dictionary = Stage6Utils.get_stage6_readonly(state)
-    if s6.is_empty():
-        return
     var polities: Dictionary = s6.get("polities", {})
     var restrictions: Dictionary = s6.get("restrictions", {})
     var pacts: Dictionary = s6.get("transit_pacts", {})
-    if polities.is_empty() and restrictions.is_empty() and pacts.is_empty():
+    if not is_city and polities.is_empty() and restrictions.is_empty() and pacts.is_empty():
         return
+
+    var loc_name: String = str(MarketNames.LOCATION_LABEL.get(location_code, location_code))
+    var local_pid: String = "pol_" + location_code
+    var local_pol: Dictionary = polities.get(local_pid, {})
     var lines: Array = []
     for pid: String in polities.keys():
         var p: Dictionary = polities[pid]
@@ -1127,39 +1280,71 @@ func _append_stage6_fiscal_card(row: Container, state: Dictionary) -> void:
             int(p.get("available_cash", 0)),
             int(round(float(p.get("tax_rate", 0.0)) * 100.0)),
         ])
+        if int(p.get("total_tariff_collected", 0)) > 0:
+            lines.append("已实收过境关税：%d 德里" % int(p.get("total_tariff_collected", 0)))
+        if int(p.get("war_debt", 0)) > 0:
+            lines.append("盟商垫款在账：余 %d 德里（战后可收回）" % int(p.get("war_debt", 0)))
+    var active_local_rest: String = ""
     for rid: String in restrictions.keys():
         var r: Dictionary = restrictions[rid]
         if str(r.get("status", "")) == "active":
-            lines.append("商路管制·%s：地点 %s（至第%d天）" % [str(r.get("type", "")), str(r.get("control_location", "")), int(r.get("end_day", 0))])
+            var rloc: String = str(r.get("control_location", ""))
+            var rloc_lbl: String = str(MarketNames.LOCATION_LABEL.get(rloc, rloc))
+            lines.append("商路管制·%s：地点 %s（至第%d天）" % [_restriction_type_label(str(r.get("type", ""))), rloc_lbl, int(r.get("end_day", 0))])
+            if rloc == location_code:
+                active_local_rest = rid
     for tpid: String in pacts.keys():
         var tp: Dictionary = pacts[tpid]
         if str(tp.get("status", "")) == "active":
-            lines.append("限期通商：%s（垫资 %d · 至第%d天）" % [str(tp.get("route_location", "")), int(tp.get("advance_cash", 0)), int(tp.get("end_day", 0))])
+            var tploc: String = str(tp.get("route_location", ""))
+            var tploc_lbl: String = str(MarketNames.LOCATION_LABEL.get(tploc, tploc))
+            lines.append("限期通商：%s（垫资 %d · 至第%d天）" % [tploc_lbl, int(tp.get("advance_cash", 0)), int(tp.get("end_day", 0))])
+    var req_count: int = 0
+    for ruid: String in s6.get("requisitions", {}).keys():
+        if not bool(s6["requisitions"][ruid].get("civilian_schedule_active", true)):
+            req_count += 1
+    if req_count > 0:
+        lines.append("战时征用民运：%d 支商队暂离民用商路" % req_count)
     if lines.is_empty():
-        return
-    _partner_card(row, "财政与通商  ·  政权 %d" % polities.size(), lines)
+        lines.append("%s城库税制按真实现金征收，绝不印钱。" % loc_name)
+        lines.append("核查立账后可替城库周转垫款，或谈限期通商。")
+
+    var card := _partner_card(row, "财政与通商  ·  政权 %d" % polities.size(), lines, ICON_MINT)
+    if is_city and local_pol.is_empty():
+        _partner_button(card, "核查立账：%s城库" % loc_name, "s6_open_fiscal", location_code)
+    elif is_city and not local_pol.is_empty():
+        _partner_button(card, "盟商垫资 200 周转", "s6_advance", local_pid, 200)
+        if int(local_pol.get("war_debt", 0)) > 0 and int(local_pol.get("treasury_cash", 0)) > 0:
+            _partner_button(card, "收回垫款（%d）" % mini(int(local_pol["war_debt"]), int(local_pol["treasury_cash"])), "s6_repay", local_pid)
+    if not active_local_rest.is_empty():
+        _partner_button(card, "垫资 120 签限期通商", "s6_transit", location_code, 120)
 
 
 func _append_stage5_industry_card(row: Container, state: Dictionary) -> void:
-    if not EconomyStage5IndustryProjectsUtils.is_enabled(state):
+    if not Stage5Utils.is_enabled(state):
         return
-    var s5: Dictionary = EconomyStage5IndustryProjectsUtils.get_stage5_readonly(state)
-    if s5.is_empty():
-        return
+    var s5: Dictionary = Stage5Utils.get_stage5_readonly(state)
     var projs: Dictionary = s5.get("projects", {})
     var orders: Dictionary = s5.get("orders", {})
     var loans: Dictionary = s5.get("loans", {})
     var handovers: Dictionary = s5.get("handovers", {})
-    if projs.is_empty() and orders.is_empty() and loans.is_empty() and handovers.is_empty():
-        return
+
     var slines: Array = []
+    var local_proj: Dictionary = {}
     for pid: String in projs.keys():
         var p: Dictionary = projs[pid]
-        slines.append("工程·%s：%s（%s=%d）" % [str(p.get("name", pid)), str(p.get("status", "")), str(p.get("metric_name", "")), int(p.get("metric_value", 0))])
+        var st_label: String = _project_status_label(str(p.get("status", "")))
+        var m_label: String = _project_metric_label(str(p.get("metric_name", "")))
+        slines.append("工程·%s：%s（%s=%d）" % [str(p.get("name", pid)), st_label, m_label, int(p.get("metric_value", 0))])
+        if str(p.get("location_code", "")) == location_code and local_proj.is_empty():
+            local_proj = p
+    var active_oid: String = ""
     for oid: String in orders.keys():
         var o: Dictionary = orders[oid]
         if str(o.get("status", "")) in ["in_progress", "paused"]:
-            slines.append("工单·%s：%s（完工第%d天）" % [str(o.get("industry", "")), str(o.get("status", "")), int(o.get("finish_day", 0))])
+            active_oid = oid
+            var ind_name: String = str(Stage5Utils.INDUSTRY_CATALOG.get(str(o.get("industry", "")), {}).get("name", str(o.get("industry", ""))))
+            slines.append("工单·%s：进行中（完工第%d天）" % [ind_name, int(o.get("finish_day", 0))])
     for lid: String in loans.keys():
         var ln: Dictionary = loans[lid]
         if str(ln.get("status", "")) == "active":
@@ -1167,9 +1352,163 @@ func _append_stage5_industry_card(row: Container, state: Dictionary) -> void:
     if handovers.has(location_code):
         var ho: Dictionary = handovers[location_code]
         slines.append("本城交班：%s（%s）" % [str(ho.get("status", "")), str(ho.get("last_event", ""))])
+
+    var rec_type: String = _recommended_project_type_for_location()
+    var rec_name: String = str(Stage5Utils.PROJECT_CATALOG.get(rec_type, {}).get("name", "地方工程"))
     if slines.is_empty():
+        slines.append("可在本处推进地方工程：先试低成本办法，再实扣建料动工。")
+        slines.append("推荐：%s（完工有真实指标与维护费，绝非空倍率）。" % rec_name)
+
+    var card := _partner_card(row, "产业与工程  ·  项目 %d" % projs.size(), slines, ICON_BUILD_WAREHOUSE)
+    if local_proj.is_empty():
+        _partner_button(card, "提议工程：%s" % rec_name, "s5_propose", rec_type)
+    else:
+        var pst: String = str(local_proj.get("status", ""))
+        var lpid: String = str(local_proj.get("id", ""))
+        if pst == "proposed":
+            _partner_button(card, "先试低成本办法", "s5_trial", lpid)
+        elif pst == "trial_done" or pst == "incomplete_insufficient_resources":
+            var cash_req: int = int(local_proj.get("cash_req", 50))
+            _partner_button(card, "出资动工（%d德里+实木）" % cash_req, "s5_build", lpid, cash_req)
+        elif pst == "building":
+            _partner_button(card, "督工推进 1 日", "s5_advance", lpid)
+        elif pst == "needs_repair":
+            _partner_button(card, "出资 30 德里修缮复工", "s5_repair", lpid, 30)
+    if active_oid.is_empty():
+        _partner_button(card, "开纺织实业工单(锁料工钱)", "s5_order_start", location_code)
+    else:
+        _partner_button(card, "撤工单退料(绝不毁货)", "s5_order_cancel", active_oid)
+
+
+func _project_status_label(_status: String) -> String:
+    match _status:
+        "proposed":
+            return "已提议(待试探)"
+        "trial_done":
+            return "已试探(可动工)"
+        "building":
+            return "施工中"
+        "operational":
+            return "已投用"
+        "needs_repair":
+            return "欠修停摆"
+        "incomplete_insufficient_resources":
+            return "缺料未成"
+        _:
+            return _status
+
+
+func _project_metric_label(_m: String) -> String:
+    match _m:
+        "detour_time_saved_days":
+            return "省绕路天数"
+        "irrigated_plots":
+            return "灌溉田块"
+        "night_trade_hours":
+            return "夜商时段"
+        "real_storage_slots":
+            return "实增仓位"
+        "trade_customer_flow":
+            return "集市客流"
+        "independent_workers_trained":
+            return "育成工匠"
+        "venue_capacity_slots":
+            return "节庆场次"
+        _:
+            return _m
+
+
+func _canopy_resolution_label(_r: String) -> String:
+    match _r:
+        "four_stalls_pool_canopy":
+            return "四户拼棚成市"
+        "rent_warehouse_extra_salt":
+            return "租仓多回一包盐"
+        "player_subsidize_12":
+            return "玩家补12保发车"
+        "no_intervention":
+            return "暂未干预"
+        "cloth_delivered_waiting_craftsman":
+            return "布到待工匠"
+        _:
+            return _r
+
+
+func _restriction_type_label(_t: String) -> String:
+    match _t:
+        "tariff":
+            return "关税"
+        "embargo":
+            return "禁运"
+        "blockade":
+            return "封路"
+        _:
+            return _t
+
+
+# 第五阶段交互样板卡：德拉/光村「四户拼一匹布做雨棚 + 第二个集日」；村庄「不当领主租工位养村」
+func _append_stage5_chain_card(row: Container, state: Dictionary) -> void:
+    if not Stage5Utils.is_enabled(state):
         return
-    _partner_card(row, "产业与工程  ·  项目 %d" % projs.size(), slines)
+    var s5: Dictionary = Stage5Utils.get_stage5_readonly(state)
+    var is_canopy_loc: bool = location_code in [MarketNames.LOC_DELA, MarketNames.LOC_LIGHT_VILLAGE]
+    var is_village_loc: bool = location_code == MarketNames.LOC_WING_VILLAGE
+
+    if is_canopy_loc:
+        var chains: Dictionary = s5.get("canopy_chains", {})
+        var active_chain: Dictionary = {}
+        for cid: String in chains.keys():
+            active_chain = chains[cid]
+        var clines: Array = []
+        var cres: String = str(active_chain.get("resolution", "stalled"))
+        var is_open_chain: bool = cres.is_empty() or cres == "stalled"
+        if active_chain.is_empty():
+            clines.append("2匹布+2包盐运费仅80，车行保本要92，这趟车发不出去。")
+            clines.append("可补12、租仓多回1包盐，或找四户各出50拼一匹布做雨棚。")
+        elif is_open_chain:
+            clines.append("待定商路：运费 80 / 保本 92，选一条现实出路：")
+            clines.append("· 拼棚：布160+工40=200，车行净+12，总账严守2,500")
+        else:
+            var bal: Dictionary = active_chain.get("cash", {})
+            var sum_bal: int = int(bal.get("light_village", 0)) + int(bal.get("dela_coop", 0)) + int(bal.get("carrier", 0)) + int(bal.get("stalls_pool", 0)) + int(bal.get("craftsman", 0))
+            clines.append("已结算：%s（五方总账=%d）" % [_canopy_resolution_label(cres), sum_bal])
+            if not _stage5_market_day_quote.is_empty():
+                clines.append("集日实况：" + _stage5_market_day_quote)
+        var ccard := _partner_card(row, "四户拼棚  ·  活商路", clines, ICON_TAG_SPECIAL)
+        if active_chain.is_empty():
+            _partner_button(ccard, "发起四户拼棚算账", "s5_canopy_start", location_code)
+        elif is_open_chain:
+            var cid0: String = str(active_chain["id"])
+            _partner_button(ccard, "四户各出50拼雨棚(+12)", "s5_canopy_pool", cid0)
+            _partner_button(ccard, "租仓多回一包盐(+4)", "s5_canopy_wh", cid0)
+            _partner_button(ccard, "玩家补12保发车(0)", "s5_canopy_sub", cid0, 12)
+        elif bool(active_chain.get("canopy_built", false)):
+            var cid1: String = str(active_chain["id"])
+            _partner_button(ccard, "看第二个集日（雨天）", "s5_market_rain", cid1)
+            _partner_button(ccard, "看第二个集日（晴天）", "s5_market_sun", cid1)
+        return
+
+    if is_village_loc:
+        var ventures: Dictionary = s5.get("village_ventures", {})
+        var vcur: Dictionary = {}
+        for vid: String in ventures.keys():
+            if str(ventures[vid].get("village_code", "")) == location_code:
+                vcur = ventures[vid]
+        var vlines: Array = []
+        if vcur.is_empty():
+            vlines.append("不当领主也能用租工位、买料、付薪带活丽村。")
+            vlines.append("村庄保公仓与税收；撤保后连跑两趟自主闭环即成功。")
+        else:
+            var vstat: String = "已验证自立" if bool(vcur.get("self_sustaining_verified", false)) else ("已撤保试跑" if bool(vcur.get("guarantee_withdrawn", false)) else "玩家担保中")
+            vlines.append("状态：%s · 撤保后自主 %d/2 趟" % [vstat, int(vcur.get("autonomous_trips_after_withdrawal", 0))])
+            vlines.append("村营运资金：%d 德里（工钱门槛 %d）" % [int(vcur.get("npc_working_cash", 0)), int(vcur.get("shift_wage", 25))])
+        var vcard := _partner_card(row, "租工位养村  ·  丽村", vlines, ICON_FLAG)
+        if vcur.is_empty():
+            _partner_button(vcard, "出60担保租工位试运转", "s5_village_start", location_code, 60)
+        elif not bool(vcur.get("guarantee_withdrawn", false)):
+            _partner_button(vcard, "撤回60担保验自主闭环", "s5_village_withdraw", str(vcur["id"]))
+        elif not bool(vcur.get("self_sustaining_verified", false)):
+            _partner_button(vcard, "验下一趟 NPC 自主跑货", "s5_village_trip", str(vcur["id"]))
 
 
 func _append_stage4_escort_card(row: Container, state: Dictionary) -> void:
@@ -1199,7 +1538,7 @@ func _append_stage4_escort_card(row: Container, state: Dictionary) -> void:
         var first_offer: Dictionary = offers[0]
         elines.append("可接护运：%s" % str(first_offer.get("label", "")))
         elines.append("按时送达最高 %d 德里 · 未集合取消得 0" % int(first_offer.get("max_payout", 0)))
-    var ecard := _partner_card(row, "佣兵护运  ·  独立团 %d" % corps_map.size(), elines)
+    var ecard := _partner_card(row, "佣兵护运  ·  独立团 %d" % corps_map.size(), elines, ICON_UNIT_GUARD)
     if active_escorts.is_empty() and not offers.is_empty():
         var o0: Dictionary = offers[0]
         _partner_button(ecard, "接护运（最高 %d）" % int(o0.get("max_payout", 0)), "escort_accept", str(o0.get("shipment_id", "")))
@@ -1209,16 +1548,22 @@ func _append_stage4_escort_card(row: Container, state: Dictionary) -> void:
             _partner_button(ecard, "协商绕路（延1天/减护费）", "escort_detour", str(e0.get("id", "")))
 
 
-func _partner_card(row: Container, heading: String, lines: Array) -> VBoxContainer:
+func _partner_card(row: Container, heading: String, lines: Array, icon_tex: Texture2D = null) -> VBoxContainer:
     var card := _build_card_root("", 7)
     var panel := card.get_parent().get_parent()
     panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
     row.add_child(panel)
+    var head := HBoxContainer.new()
+    head.alignment = BoxContainer.ALIGNMENT_CENTER
+    head.add_theme_constant_override("separation", 6)
+    if icon_tex != null:
+        head.add_child(EconomyUiKit.make_icon(icon_tex, Vector2(24, 24)))
     var title := _build_card_row(heading)
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    title.add_theme_font_size_override("font_size", 18)
+    title.add_theme_font_size_override("font_size", 17)
     title.add_theme_color_override("font_color", Color("f4d493"))
-    card.add_child(title)
+    head.add_child(title)
+    card.add_child(head)
     card.add_child(HSeparator.new())
     for line in lines:
         var label := _build_card_row(line)
@@ -1229,7 +1574,7 @@ func _partner_card(row: Container, heading: String, lines: Array) -> VBoxContain
 
 
 func _partner_button(card: VBoxContainer, caption: String, action: String, key: String, cost := 0) -> void:
-    var button := EconomyUiKit.make_button(caption, Vector2(200, 42))
+    var button := EconomyUiKit.make_button(caption, Vector2(210, 38))
     button.name = "Partner_" + action
     button.disabled = cost > WSData.get_player_money()
     button.pressed.connect(_on_partner_pressed.bind(action, key))
@@ -1240,11 +1585,23 @@ func _partner_offer(row: Container, book: Dictionary, offer: Dictionary) -> void
     var priority: bool = book.get("branches", {}).has(offer.dest)
     var terms := "分号开市先卖" if priority else "同行先卖，可能压货"
     var freight := "熟客运费" if offer.fee < EconomyMarketBgUtils._get_porter_unit_fee(offer.days) else "运费"
-    var card := _partner_card(row, "%s → %s" % [MarketNames.LOCATION_LABEL[offer.origin], MarketNames.LOCATION_LABEL[offer.dest]], [
+    var icon_tex: Texture2D = StoryUtils.get_goods_icon(str(offer.uid))
+    if icon_tex == null:
+        icon_tex = ICON_CARAVAN_CART
+    var olines: Array = [
         "%s  ·  %s × %d" % [EconomyStage3IntelPeerUtils.local_trader_name(offer.carrier), MarketNames.GOODS_LABEL[offer.uid], offer.qty],
         "每件进价 %d  +  %s %d" % [offer.buy, freight, offer.fee],
         "%d 天前收价 %d  ·  路程 %d 天" % [offer.age, offer.price, offer.days],
-        "照旧价卖清可赚 %d 德里" % (offer.margin * offer.qty), terms])
+        "照旧价卖清可赚 %d 德里" % (offer.margin * offer.qty),
+        terms,
+    ]
+    if int(offer.get("bridge_saved_days", 0)) > 0:
+        olines.append("新路桥省 %d 天 · 运费降低" % int(offer["bridge_saved_days"]))
+    if bool(offer.get("exempt_by_pact", false)):
+        olines.append("持限期通商证 · 豁免封锁/关税")
+    elif int(offer.get("tariff_per_unit", 0)) > 0:
+        olines.append("口岸关税：-%d/件（入当地城库）" % int(offer["tariff_per_unit"]))
+    var card := _partner_card(row, "%s → %s" % [MarketNames.LOCATION_LABEL[offer.origin], MarketNames.LOCATION_LABEL[offer.dest]], olines, icon_tex)
     _partner_button(card, "出资 %d 德里" % offer.cost, "start", offer.key, offer.cost)
 
 
@@ -1256,7 +1613,7 @@ func _partner_trip(row: Container, state: Dictionary, trip: Dictionary) -> void:
         var next := "再次开卖" if trip.phase == "wait" else "抵达"
         lines.append("还有 %d 天%s" % [maxi(0, trip.eta - state.last_sim_day), next])
         lines.append("届时可在任一市集布告栏处理。")
-        _partner_card(row, dest + " · " + ("等市" if trip.phase == "wait" else "在途"), lines)
+        _partner_card(row, dest + " · " + ("等市" if trip.phase == "wait" else "在途"), lines, ICON_CARAVAN_ESCORT)
         return
     lines.append(trip.note)
     if trip.phase == "sold":
@@ -1264,13 +1621,13 @@ func _partner_trip(row: Container, state: Dictionary, trip: Dictionary) -> void:
         var can_open: bool = not state.partnership.branches.has(trip.dest) and trip.gross >= Partnership.BRANCH_COST
         if can_open:
             lines.append("开分号后本城优先卖货，并雇工为居民补缺货%d次。" % Partnership.WORK_ORDERS)
-        var card := _partner_card(row, dest + " · 已售清", lines)
+        var card := _partner_card(row, dest + " · 已售清", lines, ICON_REP_VIP)
         _partner_button(card, "收回 %d 德里" % trip.gross, "claim", trip.key)
         if can_open:
             _partner_button(card, "留 %d 开分号，收 %d" % [Partnership.BRANCH_COST, trip.gross - Partnership.BRANCH_COST], "branch", trip.key)
         return
     lines.append("可亲赴%s提货，已售货款结单时到账。" % dest)
-    var card := _partner_card(row, dest + " · 余货 %d 件" % trip.qty, lines)
+    var card := _partner_card(row, dest + " · 余货 %d 件" % trip.qty, lines, ICON_CARAVAN_CART)
     if not trip.has("waited"):
         _partner_button(card, "等 %d 天再卖一次" % Partnership.WAIT_DAYS, "wait", trip.key)
     var route := Partnership.redirect_offer(state)
@@ -1310,8 +1667,125 @@ func _on_partner_pressed(action: String, key: String) -> void:
         _refresh_tabs()
         refresh()
         return
+    if action.begins_with("s5_") or action.begins_with("s6_"):
+        _handle_stage56_partner_action(state, action, key)
+        _refresh_tabs()
+        refresh()
+        return
     var ok := Partnership.start(state, key, _new_cities_only) if action == "start" else Partnership.decide(state, action, key, location_code)
     if not ok:
         GlobalMessageInterface.show_center_message("钱款或行情有变，请重新查看。", 2.5)
     _refresh_tabs()
     refresh()
+
+
+func _handle_stage56_partner_action(state: Dictionary, action: String, key: String) -> void:
+    var msg: String = ""
+    match action:
+        "s5_propose":
+            var res := Stage5Utils.propose_local_project(state, {
+                "project_type": key, "location_code": location_code, "has_waterway": false,
+                "timber_req": 1, "cash_req": 50, "build_days": 2,
+                "sponsors": [{"actor_id": "player", "share_cash": 50}],
+            })
+            msg = "已提议工程，请先试低成本办法。" if bool(res.get("ok", false)) else "当前无法立项。"
+        "s5_trial":
+            var res := Stage5Utils.try_project_low_cost_workaround(state, key, true)
+            msg = "低成本办法已试完，瓶颈仍在，现可出资动工。" if bool(res.get("ok", false)) else "试探失败。"
+        "s5_build":
+            var res := Stage5Utils.commit_project_construction(state, key, MarketNames.ACTOR_WING_VILLAGE)
+            if bool(res.get("ok", false)):
+                GlobalSoundManager.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
+                msg = "已扣真金实料动工，工期 2 日。"
+            else:
+                msg = "资源不足未开工（需 50 德里且当地有实木）。"
+        "s5_advance":
+            var res := Stage5Utils.advance_project_construction(state, key, 1, [MarketNames.ACTOR_DELA_HH])
+            msg = "工程完工投用！真实指标已记账。" if str(res.get("status", "")) == "operational" else "工期推进 1 日。"
+        "s5_repair":
+            var res := Stage5Utils.repair_project(state, key, "player", 30)
+            if bool(res.get("ok", false)):
+                GlobalSoundManager.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
+                msg = "已付 30 德里修缮工程，路桥/设施恢复投用。"
+            else:
+                msg = "现钱不足 30 德里，无法修缮。"
+        "s5_order_start":
+            var res := Stage5Utils.start_production_order(state, {
+                "industry": "textile", "owner_id": MarketNames.ACTOR_LIGHT_VILLAGE, "worker_id": "artisan_board_1",
+                "has_affordable_order": true, "qty": 1, "wage": 40, "work_days": 1,
+            })
+            msg = "已开纺织实业工单：锁真实亚麻布与40工钱，次日完工。" if bool(res.get("ok", false)) else "开单受阻：当地实料、工钱或空闲工匠不足。"
+        "s5_order_cancel":
+            var res := Stage5Utils.pause_or_cancel_production_order(state, key, true)
+            msg = "已撤工单：原料与40工钱原路退回，绝不毁货。" if bool(res.get("ok", false)) else "无法撤单。"
+        "s5_canopy_start":
+            Stage5Utils.create_stall_canopy_chain(state)
+            msg = "已算清本趟 2 布 2 盐车账，请选择解决方式。"
+        "s5_canopy_pool":
+            var res := Stage5Utils.resolve_stall_canopy_chain(state, key, "four_stalls_pool_canopy")
+            msg = "四户各出 50 拼成新雨棚！车行净赚 +12，五方总账严守 2,500。" if bool(res.get("ok", false)) else "拼棚条件未满足。"
+        "s5_canopy_wh":
+            var res := Stage5Utils.resolve_stall_canopy_chain(state, key, "rent_warehouse_extra_salt")
+            msg = "租仓多回一包盐，运费 96，车行净赚 +4。" if bool(res.get("ok", false)) else "仓库已租出，无法采用。"
+        "s5_canopy_sub":
+            var res := Stage5Utils.resolve_stall_canopy_chain(state, key, "player_subsidize_12")
+            msg = "你补了 12 德里保这趟车发出，车行保本 0。" if bool(res.get("ok", false)) else "现钱不足。"
+        "s5_market_rain":
+            var res := Stage5Utils.simulate_second_market_day(state, key, "rainy_with_customers", {"city_customer_budget": 200})
+            _stage5_market_day_quote = str(res.get("feedback_line", ""))
+            msg = _stage5_market_day_quote
+        "s5_market_sun":
+            var res := Stage5Utils.simulate_second_market_day(state, key, "sunny", {"city_customer_budget": 200})
+            _stage5_market_day_quote = str(res.get("feedback_line", ""))
+            msg = _stage5_market_day_quote
+        "s5_village_start":
+            var res := Stage5Utils.start_village_self_sustaining_venture(state, {
+                "village_code": key, "goods_uid": MarketNames.GOODS_TIMBER, "player_guarantee": 60, "npc_seed_cash": 100, "shift_wage": 25,
+            })
+            if bool(res.get("ok", false)):
+                GlobalSoundManager.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
+                msg = "已出 60 德里担保帮丽村租工位开跑，村庄保留公仓与税收。"
+            else:
+                msg = "现钱不足 60 德里。"
+        "s5_village_withdraw":
+            var res := Stage5Utils.withdraw_village_guarantee(state, key)
+            if bool(res.get("ok", false)):
+                GlobalSoundManager.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
+                msg = "已撤回 60 德里担保，接下来看丽村能否自己连跑两趟。"
+        "s5_village_trip":
+            var res := Stage5Utils.run_autonomous_venture_trip(state, key, 95, 55)
+            msg = "丽村已连续自主闭环 2 趟，不用领主也能自己养活这门生意！" if bool(res.get("self_sustaining_verified", false)) else "丽村自主跑通第 1 趟，再跑 1 趟即可验证彻底自立。"
+        "s6_open_fiscal":
+            var loc_name: String = str(MarketNames.LOCATION_LABEL.get(key, key))
+            var res := Stage6Utils.register_polity_fiscal(state, {
+                "polity_id": "pol_" + key, "name": loc_name + "城库", "collection_point": key,
+                "initial_cash": 0, "sync_from_location_tax": true,
+            })
+            msg = "已核查并建立%s财政账簿（同步当地真实税率，零造钱）。" % loc_name if bool(res.get("ok", false)) else "无法立账。"
+        "s6_advance":
+            var res := Stage6Utils.execute_war_finance_action(state, key, "ally_merchant_advance", {"lender_id": "player", "amount": 200})
+            if bool(res.get("ok", false)):
+                GlobalSoundManager.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
+                msg = "已向城库垫资 200 德里（立真实债权，战后可回收）。"
+            else:
+                msg = "现金不足 200 德里。"
+        "s6_repay":
+            var res := Stage6Utils.execute_war_finance_action(state, key, "postwar_repay_debt", {})
+            if bool(res.get("ok", false)):
+                GlobalSoundManager.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
+                msg = "收回城库偿还垫款 %d 德里。" % int(res.get("repaid", 0))
+            else:
+                msg = "城库眼下无足够可还余额。"
+        "s6_transit":
+            var res := Stage6Utils.sign_limited_transit_pact(state, {
+                "authorized_party_agreed": true, "payer_id": "player", "payee_id": "pol_" + key,
+                "route_location": key, "goods_uids": [MarketNames.GOODS_LINEN], "advance_cash": 120,
+                "start_day": int(WSData.get_system_counter()), "end_day": int(WSData.get_system_counter()) + 10,
+            })
+            if bool(res.get("ok", false)):
+                GlobalSoundManager.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
+                msg = "已垫资 120 签下 10 日限期通商，到期自动恢复原管制。"
+            else:
+                msg = "现金不足或条件不符。"
+    if not msg.is_empty():
+        GlobalMessageInterface.show_center_message(msg, 2.8)

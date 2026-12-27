@@ -1211,12 +1211,88 @@ static func on_daily_tick(_state: Dictionary, _day: int) -> void:
 						_deduct_cash(_state, _payer, _upkeep)
 						_credit_cash(_state, _payee, _upkeep)
 					_p["upkeep_paid_days"] = int(_p.get("upkeep_paid_days", 0)) + 1
+					_p["unpaid_upkeep_days"] = 0
+				elif _payer != "" and _payer != "player" and _get_actor_spendable_cash(_state, _payer) < _upkeep:
+					_p["unpaid_upkeep_days"] = int(_p.get("unpaid_upkeep_days", 0)) + 1
+					if int(_p["unpaid_upkeep_days"]) >= 5:
+						_p["status"] = "needs_repair"
 
 	# 2) 到期在制工单自动完工入库
 	for _oid: String in _s5["orders"].keys():
 		var _ord: Dictionary = _s5["orders"][_oid]
 		if str(_ord.get("status", "")) == "in_progress" and _day >= int(_ord.get("finish_day", 0)):
 			complete_production_order(_state, _oid)
+
+
+# ------------------------------------------------------------------ 活世界系统联动查询（零开销快路径）
+
+static func has_operational_project(_state: Dictionary, _loc: String, _project_type: String) -> bool:
+	var _s5: Dictionary = get_stage5_readonly(_state)
+	if _s5.is_empty():
+		return false
+	for _pid: String in _s5.get("projects", {}).keys():
+		var _p: Dictionary = _s5["projects"][_pid]
+		if str(_p.get("status", "")) == "operational" and str(_p.get("location_code", "")) == _loc and str(_p.get("project_type", "")) == _project_type:
+			return true
+	return false
+
+
+# 已投用的路桥真正缩短两端商路 1 天行程（从而真降脚夫运费并改变同行进场格局）
+static func get_route_days_reduction(_state: Dictionary, _from_loc: String, _to_loc: String) -> int:
+	if _state.is_empty():
+		return 0
+	var _s5: Dictionary = get_stage5_readonly(_state)
+	if _s5.is_empty():
+		return 0
+	if has_operational_project(_state, _from_loc, "bridge") or has_operational_project(_state, _to_loc, "bridge"):
+		return 1
+	return 0
+
+
+# 已投用的大仓真正提高当地产区积压停产上限 +4
+static func get_node_overstock_bonus(_state: Dictionary, _loc: String) -> int:
+	return 4 if has_operational_project(_state, _loc, "granary_warehouse") else 0
+
+
+# 已投用的城墙塔楼真正降低经过该城商路遇袭风险 35%
+static func get_route_raid_reduction_pct(_state: Dictionary, _from_loc: String, _to_loc: String) -> int:
+	if has_operational_project(_state, _from_loc, "wall_tower") or has_operational_project(_state, _to_loc, "wall_tower"):
+		return 35
+	return 0
+
+
+# 返回当前全部已投用的水渠所在据点（隔日提供真实 +1 黑面包产出）
+static func get_operational_canal_locations(_state: Dictionary) -> Array:
+	var _out: Array = []
+	var _s5: Dictionary = get_stage5_readonly(_state)
+	if _s5.is_empty():
+		return _out
+	for _pid: String in _s5.get("projects", {}).keys():
+		var _p: Dictionary = _s5["projects"][_pid]
+		if str(_p.get("status", "")) == "operational" and str(_p.get("project_type", "")) == "canal":
+			var _loc: String = str(_p.get("location_code", ""))
+			if not _out.has(_loc):
+				_out.append(_loc)
+	return _out
+
+
+# 修复因欠维护停摆的工程（真扣维修费转给当地居民，恢复 operational）
+static func repair_project(_state: Dictionary, _project_id: String, _payer_id: String = "player", _repair_cost: int = 30) -> Dictionary:
+	var _s5: Dictionary = get_stage5_readonly(_state)
+	if not _s5.get("projects", {}).has(_project_id):
+		return {"ok": false, "reason": "project_not_found"}
+	var _p: Dictionary = _s5["projects"][_project_id]
+	if str(_p.get("status", "")) != "needs_repair":
+		return {"ok": false, "reason": "project_not_needing_repair"}
+	var _cost: int = maxi(_repair_cost, 1)
+	if not _deduct_cash(_state, _payer_id, _cost):
+		return {"ok": false, "reason": "insufficient_repair_cash"}
+	var _loc: String = str(_p.get("location_code", C.LOC_DELA))
+	var _payee: String = str(C.NODE_PRIMARY_ACTOR.get(_loc, C.ACTOR_DELA_HH))
+	_credit_cash(_state, _payee, _cost)
+	_p["status"] = "operational"
+	_p["unpaid_upkeep_days"] = 0
+	return {"ok": true, "project_id": _project_id, "status": "operational", "paid": _cost}
 
 
 static func get_stage5_extra_cash(_state: Dictionary) -> int:

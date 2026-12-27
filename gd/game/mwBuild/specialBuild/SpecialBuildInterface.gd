@@ -73,6 +73,15 @@ func init(
                 "func_type": "",
                 "npc_name": "赌狗",
             })
+            # 经营支柱 · 水晶之河：克里斯塔拉与德拉酒馆可见蓝旗阿岚（只读真实后台账，绝不二次结算）
+            if _location_code in [EconomyMarketBgConstants.LOC_KRISTALA, EconomyMarketBgConstants.LOC_DELA]:
+                npc_info_list.append({
+                    "npc_uid": "econ_story_alan",
+                    "func_type": "",
+                    "npc_name": "蓝旗阿岚",
+                    "hide_portrait": true,
+                    "econ_story_loc": _location_code,
+                })
     # 经营支柱 M9: 税务官 — 只出现在玩家自己的村庄厅里（税率入口从账本挪到这里）
     if _location_type_enum == LocationConstants.CITY_LOCATION_TYPE_ENUM.MOD_VILLAGE_HALL:
         if EconomyTaxUtils.is_player_village(_location_code):
@@ -82,6 +91,15 @@ func init(
                 "npc_name": EconomyTextConstants.NPC_NAME_TAX_OFFICER,
                 "hide_portrait": true,
                 "mod_tax_location_code": _location_code,
+            })
+        # 经营支柱 · 水晶之河：光村村庄厅可见「光村织户」，按实时后台事实讲述织机停复工
+        if _location_code == EconomyMarketBgConstants.LOC_LIGHT_VILLAGE:
+            npc_info_list.append({
+                "npc_uid": "econ_story_weaver",
+                "func_type": "",
+                "npc_name": "光村织户",
+                "hide_portrait": true,
+                "econ_story_loc": _location_code,
             })
 
     location_character_card_list_node.init_by_npc_info(npc_info_list)

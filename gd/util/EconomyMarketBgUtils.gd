@@ -13,6 +13,7 @@ extends RefCounted
 const Partnership = preload("res://gd/util/EconomyPartnershipUtils.gd")
 const C = preload("res://gd/constant/EconomyMarketBgConstants.gd")
 const Stage6Utils = preload("res://gd/util/EconomyStage6StateFinanceWarUtils.gd")
+const StoryUtils = preload("res://gd/util/EconomyCrystalRiverStoryUtils.gd")
 
 
 # ------------------------------------------------------------------ 存档与状态读写
@@ -491,6 +492,7 @@ static func _step2_consumption_and_wear(_state: Dictionary, _day: int) -> void:
 			_transfer_cash(_depot, _khh, C.DEPOT_JOB_WORKER_WAGE)
 			_depot["backlog"] = _backlog - 1
 			_depot["status"] = "normal"
+			StoryUtils.on_depot_repair_completed(_state, _day)
 		elif _can_axle and EconomyMarketPilot1AUtils.get_actor_spendable_cash(_depot) >= C.DEPOT_JOB_WORKER_WAGE:
 			_consume_stock(_state, _depot, C.GOODS_TIMBER, 1)
 			_consume_stock(_state, _depot, C.GOODS_WAX, 1)
@@ -547,22 +549,25 @@ static func _step3_production_and_wages(_state: Dictionary, _day: int) -> void:
 		_produce_stock(_state, _lv, C.GOODS_BREAD, 1 if _day % 2 == 0 else 2)
 
 	var _linen_stock: int = _get_stock(_lv, C.GOODS_LINEN)
+	var _lv_overstock_cap: int = 14 + EconomyStage5IndustryProjectsUtils.get_node_overstock_bonus(_state, C.LOC_LIGHT_VILLAGE)
+	var _lv_out_linen: int = 0
 	if _lv_wear >= 82:
 		_lv["status"] = "tool_broken"
-	elif _linen_stock >= 14:
+	elif _linen_stock >= _lv_overstock_cap:
 		_lv["status"] = "overstocked"
 	else:
-		var _out_linen: int = 2 if (_linen_stock < 9 and _lv_wear < 60) else 1
-		_produce_stock(_state, _lv, C.GOODS_LINEN, _out_linen)
-		_lv["tool_wear"] = mini(_lv_wear + 5 * _out_linen, 100)
+		_lv_out_linen = 2 if (_linen_stock < 9 and _lv_wear < 60) else 1
+		_produce_stock(_state, _lv, C.GOODS_LINEN, _lv_out_linen)
+		_lv["tool_wear"] = mini(_lv_wear + 5 * _lv_out_linen, 100)
 		_lv["status"] = "normal"
+	StoryUtils.on_light_village_loom_tick(_state, _day, str(_lv["status"]), int(_lv.get("tool_wear", 0)), _get_stock(_lv, C.GOODS_LINEN), _lv_out_linen)
 
 	if int(_lv["cash"]) > 950:
 		_transfer_cash(_lv, _actors[C.ACTOR_KRISTALA_HH], C.VILLAGE_CRAFT_SERVICE_FEE)
 	if _day % 3 == 0 and int(_lv["cash"]) > 1300:
 		_transfer_cash(_lv, _actors[C.ACTOR_DELA_HH], C.LOOM_REPAIR_SERVICE_FEE)
 
-	# 3.2 翼村：产蜡块 + 木材（含木材应急自修防止死锁）
+	# 3.2 翼村：产蜡块 + 木材（含木材应急自修防止死锁；已投用大仓提高库容上限 +4）
 	var _wv: Dictionary = _actors[C.ACTOR_WING_VILLAGE]
 	var _wv_wear: int = int(_wv.get("tool_wear", 0))
 	if _wv_wear >= 45 and EconomyStage2MarketUtils.get_sellable_stock(_state, C.ACTOR_WING_VILLAGE, C.GOODS_TIMBER) >= 1:
@@ -576,16 +581,17 @@ static func _step3_production_and_wages(_state: Dictionary, _day: int) -> void:
 			_wv_wear = maxi(_wv_wear - 32, 0)
 			_wv["tool_wear"] = _wv_wear
 
+	var _wv_cap: int = 12 + EconomyStage5IndustryProjectsUtils.get_node_overstock_bonus(_state, C.LOC_WING_VILLAGE)
 	if _wv_wear >= 85:
 		_wv["status"] = "tool_broken"
 	else:
 		var _wax_s: int = _get_stock(_wv, C.GOODS_WAX)
 		var _tim_s: int = _get_stock(_wv, C.GOODS_TIMBER)
 		var _did_work: bool = false
-		if _wax_s < 12:
+		if _wax_s < _wv_cap:
 			_produce_stock(_state, _wv, C.GOODS_WAX, 2 if _wax_s < 8 else 1)
 			_did_work = true
-		if _tim_s < 12:
+		if _tim_s < _wv_cap:
 			_produce_stock(_state, _wv, C.GOODS_TIMBER, 2 if _tim_s < 8 else 1)
 			_did_work = true
 		if _did_work:
@@ -596,6 +602,13 @@ static func _step3_production_and_wages(_state: Dictionary, _day: int) -> void:
 
 	if _day % 3 == 2 and int(_wv["cash"]) > 950:
 		_transfer_cash(_wv, _actors[C.ACTOR_KRISTALA_DEPOT], C.WING_TOOL_REPAIR_FEE)
+
+	# 3.2b 第五阶段已投用水渠：隔日为当地产出 +1 份真实黑面包（纳入产销守恒）
+	if _day % 2 == 0:
+		for _canal_loc: String in EconomyStage5IndustryProjectsUtils.get_operational_canal_locations(_state):
+			var _c_aid: String = str(C.NODE_PRIMARY_ACTOR.get(_canal_loc, ""))
+			if _c_aid != "" and _actors.has(_c_aid) and _get_stock(_actors[_c_aid], C.GOODS_BREAD) < 20:
+				_produce_stock(_state, _actors[_c_aid], C.GOODS_BREAD, 1)
 
 	# 克城蜡坊按库存开工，余货可以卖给修篷同行，最多存两批。
 	var workshop: Dictionary = _actors[C.ACTOR_KRISTALA_HH]
@@ -941,6 +954,11 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 			continue
 		if EconomyMarketPilot1BUtils.should_block_bg_carrier_dispatch(_state, _carrier_id, _day):
 			continue
+		# 第六阶段：被战时征用的民运商队同步退出民用档期，释放后立即恢复
+		if not Stage6Utils.is_unit_available_for_civilian_schedule(_state, _carrier_id):
+			_carrier["status"] = "requisitioned"
+			_modes["pause"] = int(_modes.get("pause", 0)) + 1
+			continue
 
 		var _wear: int = int(_carrier.get("cart_wear", 0))
 		if _wear >= C.CART_REPAIR_TRIGGER_WEAR:
@@ -982,11 +1000,13 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 			var _cur_loc: String = str(_carrier.get("loc", C.LOC_KRISTALA))
 			var _best_dest: String = _pick_best_sell_destination(_state, _carrier_id, _cur_loc, _carry_uid, _day)
 			if _best_dest != "" and _best_dest != _cur_loc:
-				var _days: int = _get_route_days(_cur_loc, _best_dest)
-				var _porter_fee: int = _carry_qty * _get_porter_unit_fee(_days)
-				if EconomyMarketPilot1AUtils.get_actor_spendable_cash(_carrier) >= _porter_fee:
-					_dispatch_transit(_state, _carrier_id, _carrier, _cur_loc, _best_dest, _carry_uid, _carry_qty, _days, _porter_fee, _day)
-					continue
+				var _te_carry: Dictionary = Stage6Utils.get_live_route_trade_effect(_state, _cur_loc, _best_dest, _carry_uid, get_node_unit_price(_state, _cur_loc, _carry_uid), _day, false)
+				if not bool(_te_carry.get("blocked", false)):
+					var _days: int = _get_route_days(_cur_loc, _best_dest, _state)
+					var _porter_fee: int = _carry_qty * _get_porter_unit_fee(_days)
+					if EconomyMarketPilot1AUtils.get_actor_spendable_cash(_carrier) >= _porter_fee:
+						_dispatch_transit(_state, _carrier_id, _carrier, _cur_loc, _best_dest, _carry_uid, _carry_qty, _days, _porter_fee, _day)
+						continue
 
 		var _plan := EconomyStage2MarketUtils.evaluate_cross_region_decision(_state, _carrier_id, _carrier, _day, false)
 		if _plan.action != "dispatch":
@@ -1002,7 +1022,8 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 		var _buy_price: int = int(_plan["buy_price"])
 		var _days: int = int(_plan["days"])
 		var _unit_porter: int = _get_porter_unit_fee(_days)
-		var _unit_outlay: int = _buy_price + _unit_porter
+		var _unit_tariff: int = maxi(int(_plan.get("tariff_per_unit", 0)), 0)
+		var _unit_outlay: int = _buy_price + _unit_porter + _unit_tariff
 		var _avail_qty: int = int(_plan["avail_qty"])
 		var _cap: int = int(_carrier.get("capacity", C.CARRIER_CAPACITY))
 
@@ -1029,6 +1050,11 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 			_modes["pause"] = int(_modes.get("pause", 0)) + 1
 			continue
 		_move_stock(_seller, _carrier, _uid, _qty)
+		if _unit_tariff > 0:
+			var _t_paid: int = mini(_qty * _unit_tariff, maxi(EconomyMarketPilot1AUtils.get_actor_spendable_cash(_carrier) - _porter_total, 0))
+			if _t_paid > 0:
+				_carrier["cash"] = int(_carrier["cash"]) - _t_paid
+				Stage6Utils.collect_live_tariff_cash(_state, str(_plan.get("tariff_polity_id", "")), str(_plan.get("tariff_ctrl_loc", _to_loc)), _t_paid)
 
 		var _route_key: String = "%s->%s:%s" % [_from_loc, _to_loc, _uid]
 		var _prev_route: String = str(_carrier.get("last_route", ""))
@@ -1484,6 +1510,8 @@ static func _exec_split_deal(_state: Dictionary, _offer: Dictionary, terms: Dict
 	LocationUtils.plus_player_relation_value(str(_offer["loc"]), 1.0)
 	_offer["done"] = true
 	_state["stats"]["player_deals"] = int(_state["stats"].get("player_deals", 0)) + 1
+	if _buyer_id == C.ACTOR_KRISTALA_DEPOT:
+		StoryUtils.on_depot_delivery(_state, int(WSData.get_system_counter()), not terms.is_empty(), str(terms.get("name", "")), _payout, int(terms.get("share", 0)))
 	return {"ok": true, "payout": _payout, "summary": message}
 
 
@@ -1513,6 +1541,8 @@ static func _exec_clearance(_state: Dictionary, _offer: Dictionary) -> Dictionar
 	_add_goods_to_bag(_uid, _qty)
 	_offer["done"] = true
 	_state["stats"]["player_deals"] = int(_state["stats"].get("player_deals", 0)) + 1
+	if _seller_id == C.ACTOR_LIGHT_VILLAGE and _uid == C.GOODS_LINEN:
+		StoryUtils.on_light_village_linen_sold(_state, int(WSData.get_system_counter()), "player", _qty, _cost)
 	return {"ok": true, "cost": _cost, "summary": "花 %d 德里扫下 %d 件%s入包，可去高价城脱手。" % [_cost, _qty, str(C.GOODS_LABEL.get(_uid, _uid))]}
 
 
@@ -2213,11 +2243,16 @@ static func _pick_best_sell_destination(_state: Dictionary, _carrier_id: String,
 	return _best_loc
 
 
-static func _get_route_days(_from_loc: String, _to_loc: String) -> int:
+static func _get_route_days(_from_loc: String, _to_loc: String, _state: Dictionary = {}) -> int:
+	var _base: int = 3
 	var _row = C.ROUTE_DAYS.get(_from_loc)
 	if _row is Dictionary:
-		return int(_row.get(_to_loc, 3))
-	return 3
+		_base = int(_row.get(_to_loc, 3))
+	if not _state.is_empty():
+		var _cut: int = EconomyStage5IndustryProjectsUtils.get_route_days_reduction(_state, _from_loc, _to_loc)
+		if _cut > 0:
+			return maxi(_base - _cut, 1)
+	return _base
 
 
 static func _get_porter_unit_fee(_days: int) -> int:
@@ -2318,6 +2353,7 @@ static func compact_state_for_save(_state: Dictionary, _today: int = -1) -> void
 	EconomyStage4MercenaryUtils.compact_stage4_state(_state, _day)
 	EconomyStage5IndustryProjectsUtils.compact_stage5_state(_state, _day)
 	Stage6Utils.compact_stage6_state(_state, _day)
+	StoryUtils.compact_story_state(_state, _day)
 	var _p1a_c = _state.get("pilot_1a")
 	if _p1a_c is Dictionary:
 		_prune_zero_ints(_p1a_c.get("stats_lost", {}))

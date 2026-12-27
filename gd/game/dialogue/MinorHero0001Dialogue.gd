@@ -1593,7 +1593,8 @@ func get_current_dialogue_template() -> Dictionary:
 
     # MOD: 如果伊莎贝拉已在玩家队伍中，强制使用NIECE_HIRED对话（无点餐/推荐选项）
     # 直接遍历队伍数组检查，不依赖belong_team_code（该字段只对MOD英雄生效）
-    var _player_team = WSData.get_player_team_node().json.team
+    var _pt_node = WSData.get_player_team_node()
+    var _player_team: Array = _pt_node.json.team if (_pt_node != null and _pt_node.json is Dictionary) else WSData.player_data.get("team", [])
     for _member in _player_team:
         if _member is Dictionary and _member.get("uid", "") == NIECE_HERO_UID:
             # MOD修复: 招募伊莎贝拉后仍需保留闲聊入口(墨言刷出的唯一途径)
@@ -1604,8 +1605,8 @@ func get_current_dialogue_template() -> Dictionary:
 
     if _hero_json.current_dialogue_flag == "COMMON":
         if _show_gossip:
-            return COMMON_WITH_GOSSIP
-        return COMMON
+            return _maybe_attach_lantern_option(COMMON_WITH_GOSSIP)
+        return _maybe_attach_lantern_option(COMMON)
 
     if _hero_json.current_dialogue_flag == "NIECE_HIRED":
         # MOD: 招募伊莎贝拉后永久保持此状态，不再回到COMMON（避免点餐等服务性选项循环出现）
@@ -1641,15 +1642,45 @@ func get_current_dialogue_template() -> Dictionary:
     return get(_hero_json.current_dialogue_flag)
 
 
+# 经营支柱 · 水晶之河故事五：仅当确有灯会剩烛送达克里斯塔拉酒馆时附加上最后一桌对话，绝不干扰原招募与闲聊/墨言分支
+func _maybe_attach_lantern_option(_base_tpl: Dictionary) -> Dictionary:
+    if not EconomyMarketBgUtils.has_active_state():
+        return _base_tpl
+    const StoryUtils = preload("res://gd/util/EconomyCrystalRiverStoryUtils.gd")
+    var _scene: Dictionary = StoryUtils.evaluate_tavern_elara_lantern_scene(EconomyMarketBgUtils.get_state())
+    if not bool(_scene.get("available", false)):
+        return _base_tpl
+    if not (_base_tpl.get("next") is Dictionary) or not (_base_tpl["next"].get("option_list") is Array):
+        return _base_tpl
+    for _ex in _base_tpl["next"]["option_list"]:
+        if _ex is Dictionary and str(_ex.get("oname", "")) == "聊聊灯会剩烛与最后一桌":
+            return _base_tpl
+    var _tpl: Dictionary = _base_tpl.duplicate(true)
+    var _speaker_tag: String = str(_scene.get("speaker", "埃拉拉"))
+    var _line: String = str(_scene.get("line", ""))
+    _tpl["next"]["option_list"].append({
+        "otype": OPTION_TYPE_ENUM.TALK,
+        "oname": "聊聊灯会剩烛与最后一桌",
+        "turn": DialogueConstants.SPEAKER_ENUM.A,
+        "content": [{"clist": ["前些天灯会剩下送到酒馆的蜡烛，还派上用场了吗？"]}],
+        "next": {
+            "step_type": STEP_TYPE_ENUM.DIALOG,
+            "turn": DialogueConstants.SPEAKER_ENUM.B,
+            "content": [{"clist": ["（%s望向窗边最后一张木桌）" % _speaker_tag, _line]}],
+        },
+    })
+    return _tpl
+
+
 # MOD修复: 招募伊莎贝拉后(NIECE_HIRED状态)的对话模板
 # 闲聊条件满足时在NIECE_HIRED基础上动态插入闲聊选项(深拷贝, 不污染原模板)
 func _get_niece_hired_template(_show_gossip: bool) -> Dictionary:
     if not _show_gossip:
-        return NIECE_HIRED
+        return _maybe_attach_lantern_option(NIECE_HIRED)
 
     var _template: Dictionary = NIECE_HIRED.duplicate(true)
     _template.next.option_list.push_front(_build_gossip_option())
-    return _template
+    return _maybe_attach_lantern_option(_template)
 
 
 # MOD修复: 闲聊选项(内容与COMMON_WITH_GOSSIP中一致)
