@@ -365,6 +365,12 @@ static func _step1_settle_arrivals_loans_and_expiries(_state: Dictionary, _day: 
 			continue
 		if int(_item.get("arrive_day", 0)) > _day:
 			continue
+		if _item.has("state_cart"):
+			if EconomyMarketPilot1BUtils.is_route_disrupted(_state, _item.from, _item.to, _day):
+				_item.arrive_day = _day + 1
+				Stage6Utils.get_stage6_readonly(_state).requisitions[_item.state_cart].release_day = _day + 1
+				continue
+			Stage6Utils.release_requisitioned_transport(_state, _item.state_cart)
 		var _actor_id: String = str(_item.get("actor", ""))
 		var _to_loc: String = str(_item.get("to", ""))
 		var _uid: String = str(_item.get("goods_uid", ""))

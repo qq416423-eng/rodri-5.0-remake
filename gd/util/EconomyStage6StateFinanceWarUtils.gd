@@ -232,7 +232,11 @@ static func register_polity_fiscal(_state: Dictionary, _spec: Dictionary) -> Dic
 	if not is_enabled(_state):
 		return {"ok": false, "reason": "stage6_disabled"}
 	var _s6: Dictionary = ensure_stage6_state(_state)
-	var _pid: String = str(_spec.get("polity_id", _next_id(_s6, "pol")))
+	var _pid: String = str(_spec.get("polity_id", ""))
+	if _pid.is_empty():
+		_pid = _next_id(_s6, "pol")
+	elif _s6.polities.has(_pid):
+		return {"ok": true, "polity": _s6.polities[_pid], "existed": true}
 	var _today: int = int(_spec.get("day", _state.get("sim_day", int(WSData.system_counter))))
 	var _init_cash: int = maxi(int(_spec.get("initial_cash", 0)), 0)
 	var _fund_src: String = str(_spec.get("fund_source_actor", ""))
@@ -538,12 +542,16 @@ static func execute_war_finance_action(_state: Dictionary, _polity_id: String, _
 			var _amount: int = maxi(int(_params.get("amount", 0)), 0)
 			if _lender_id.is_empty() or _amount <= 0:
 				return {"ok": false, "reason": "lender_required_for_advance"}
+			if int(_p.get("war_debt", 0)) > 0 and (bool(_params.get("live_terms", false)) or _p.get("war_debt_lender") != _lender_id):
+				return {"ok": false, "reason": "outstanding_advance"}
 			if not _deduct_cash(_state, _lender_id, _amount):
 				return {"ok": false, "reason": "lender_insufficient_cash"}
 			_p["treasury_cash"] = int(_p["treasury_cash"]) + _amount
 			_p["available_cash"] = maxi(int(_p["treasury_cash"]) - int(_p["committed_spend"]), 0)
 			_p["war_debt"] = int(_p.get("war_debt", 0)) + _amount
 			_p["war_debt_lender"] = _lender_id
+			if bool(_params.get("live_terms", false)):
+				_p["war_debt_due_day"] = int(_state.last_sim_day) + 14
 			return {"ok": true, "action": _action, "advance_received": _amount, "war_debt": int(_p["war_debt"])}
 
 		"shorten_frontline":
@@ -584,7 +592,13 @@ static func execute_war_finance_action(_state: Dictionary, _polity_id: String, _
 		"postwar_repay_debt":
 			var _debt: int = int(_p.get("war_debt", 0))
 			var _lender: String = str(_p.get("war_debt_lender", ""))
-			var _pay: int = mini(mini(maxi(int(_params.get("amount", _debt)), 0), _debt), int(_p["treasury_cash"]))
+			var _due := int(_p.get("war_debt_due_day", -1))
+			if _due >= 0 and int(_state.last_sim_day) < _due:
+				return {"ok": false, "reason": "not_due", "due_day": _due}
+			var _cash := _get_actor_spendable_cash(_state, _polity_id)
+			if _due >= 0:
+				_cash = maxi(_cash - 30, 0)
+			var _pay: int = mini(mini(maxi(int(_params.get("amount", _debt)), 0), _debt), _cash)
 			if _pay <= 0 or _lender.is_empty():
 				return {"ok": false, "reason": "nothing_repayable_or_no_cash"}
 			_p["treasury_cash"] = int(_p["treasury_cash"]) - _pay
@@ -761,6 +775,8 @@ static func enact_trade_restriction(_state: Dictionary, _spec: Dictionary) -> Di
 		"end_day": int(_spec.get("end_day", _today + 20)),
 		"lift_condition": str(_spec.get("lift_condition", "mutual_negotiation_or_expiry")),
 		"status": "active",
+		"external_only": bool(_spec.get("external_only", false)),
+		"exports_only": bool(_spec.get("exports_only", false)),
 	}
 	_s6["restrictions"][_rid] = _rec
 	return {"ok": true, "restriction": _rec}
@@ -971,10 +987,217 @@ static func evaluate_world_legacy_endings(_facts: Dictionary) -> Dictionary:
 # 6. 每日自动过期、三账守恒汇总、负数巡检与存盘压实
 # ==================================================================
 
+const FRONTIER_CORPS_ID := "frontier_contract_company"
+const FIELD_TERM_DAYS := 6
+const FIELD_SIGN_FEE := 72
+const FIELD_TERM_FEE := 150
+
+
+static func ensure_city_treasury(state: Dictionary, loc: String) -> Dictionary:
+	var polity: Dictionary = get_stage6_readonly(state).get("polities", {}).get("pol_" + loc, {})
+	if not polity.is_empty():
+		return polity
+	return register_polity_fiscal(state, {
+		"polity_id": "pol_" + loc, "collection_point": loc, "name": C.LOCATION_LABEL.get(loc, loc) + "城库",
+		"sync_from_location_tax": true,
+	}).get("polity", {})
+
+
+static func collect_settled_market_levy(state: Dictionary, loc: String, seller: String, turnover: int, day: int) -> void:
+	if not is_enabled(state) or turnover < 20 or not C.CITY_LOCATIONS.has(loc):
+		return
+	var city: Dictionary = get_stage6_readonly(state).get("polities", {}).get("pol_" + loc, {})
+	if city.is_empty() and is_instance_valid(GlobalNode.mworld_scene):
+		city = ensure_city_treasury(state, loc)
+	if city.is_empty():
+		return
+	# 城市既有税率折算为本市场的成交费，按实收营业额提取。
+	var rate := clampf(float(city.tax_rate) * 0.20, 0.0, 0.06)
+	assess_and_collect_trade_tax(state, city.polity_id, {
+		"taxpayer_id": seller, "turnover": turnover, "tax_basis": "turnover", "override_tax_rate": rate, "day": day,
+	})
+
+
+static func _frontier_markets() -> Dictionary:
+	var markets := {}
+	for loc in C.CITY_LOCATIONS:
+		var tag := LocationUtils.get_belong_country(loc)
+		var country: Dictionary = GlobalCountryData.country_data.get(tag, {})
+		if country.get("frontline_own_city_castle_code_list", []).has(loc):
+			markets[loc] = tag
+	return markets
+
+
+static func _run_frontier_finance(state: Dictionary, day: int, fronts: Dictionary) -> void:
+	var s6 := ensure_stage6_state(state)
+	var last := int(s6.get("last_frontier_tick", -1))
+	if last >= day:
+		return
+	s6.last_frontier_tick = day
+	var old_fronts: Dictionary = s6.get("active_frontiers", {})
+	var next_fronts := {}
+	var national_fronts := {}
+	for loc in fronts:
+		var country: String = fronts[loc]
+		var city := ensure_city_treasury(state, loc)
+		var nation_id := "army_" + country
+		var nation: Dictionary = register_polity_fiscal(state, {
+			"polity_id": nation_id, "name": CountryUtils.get_country_name_by_country_code(country) + "国库",
+			"collection_point": loc, "tax_rate": 0.0,
+		}).polity
+		# 市镇先留营运与到期债务缓冲，余额才定期汇到国库。
+		if day % 7 == 0:
+			var reserve := 60
+			if day >= int(city.get("war_debt_due_day", -1)):
+				reserve += int(city.get("war_debt", 0))
+			var surplus := maxi(int(city.available_cash) - reserve, 0)
+			remit_city_to_national_treasury(state, city.polity_id, nation_id, surplus)
+		if not national_fronts.has(nation_id):
+			national_fronts[nation_id] = loc
+		var orders: Dictionary = old_fronts.get(loc, {})
+		var tariff: Dictionary = s6.restrictions.get(orders.get("tariff", ""), {})
+		if tariff.is_empty():
+			var entry := enact_trade_restriction(state, {
+				"type": "tariff", "control_location": loc, "enforcer_id": city.polity_id,
+				"goods_uids": [C.GOODS_LINEN, C.GOODS_WAX], "tariff_rate": 0.08,
+				"external_only": true, "start_day": day, "end_day": day + 1,
+			})
+			tariff = entry.restriction
+		tariff.end_day = day + 1
+		next_fronts[loc] = {"tariff": tariff.id}
+		if EconomyMarketBgUtils._get_stock(state.actors[C.NODE_PRIMARY_ACTOR[loc]], C.GOODS_BREAD) <= 1:
+			var hold: Dictionary = s6.restrictions.get(orders.get("ration_hold", ""), {})
+			if hold.is_empty():
+				hold = enact_trade_restriction(state, {
+					"type": "embargo", "control_location": loc, "goods_uids": [C.GOODS_BREAD],
+					"exports_only": true, "external_only": true, "start_day": day, "end_day": day + 1,
+				}).restriction
+			hold.end_day = day + 1
+			next_fronts[loc].ration_hold = hold.id
+			_try_emergency_ration_cart(state, loc, nation_id, day)
+		elif orders.has("ration_hold"):
+			s6.restrictions.erase(orders.ration_hold)
+		if not nation.has("field_status"):
+			nation.field_status = "等待战费"
+	for loc in old_fronts:
+		if not next_fronts.has(loc):
+			for order_id in old_fronts[loc].values():
+				s6.restrictions.erase(order_id)
+	s6.active_frontiers = next_fronts
+	_tick_frontier_corps(state, s6, national_fronts, day)
+
+
+static func _try_emergency_ration_cart(state: Dictionary, loc: String, payer_id: String, day: int) -> void:
+	var origin := C.LOC_LIGHT_VILLAGE
+	if loc == origin or EconomyMarketPilot1BUtils.is_route_disrupted(state, origin, loc, day):
+		return
+	var uid := C.GOODS_BREAD
+	var price := EconomyMarketBgUtils.get_node_unit_price(state, origin, uid)
+	if EconomyStage2MarketUtils.get_sellable_stock(state, C.ACTOR_LIGHT_VILLAGE, uid) <= 3:
+		return
+	for carrier in C.CARRIER_ACTORS:
+		if state.get("partnership", {}).get("active", {}).get("carrier", "") == carrier:
+			continue
+		if state.actors[carrier].loc != loc or EconomyMarketBgUtils._has_in_transit(state, carrier) or not is_unit_available_for_civilian_schedule(state, carrier):
+			continue
+		if EconomyMarketPilot1BUtils._has_active_caravan_trip(EconomyMarketPilot1BUtils.get_1b_readonly(state), carrier):
+			continue
+		var days := EconomyMarketBgUtils._get_route_days(origin, loc, state)
+		var fee := EconomyMarketBgUtils._get_porter_unit_fee(days)
+		if _get_actor_spendable_cash(state, payer_id) < price + fee:
+			return
+		var res := requisition_civilian_transport(state, carrier, payer_id, day)
+		if not res.ok:
+			continue
+		_deduct_cash(state, payer_id, price + fee)
+		_credit_cash(state, C.ACTOR_LIGHT_VILLAGE, price)
+		_credit_cash(state, carrier, fee)
+		state.actors[C.ACTOR_LIGHT_VILLAGE].stock[uid] -= 1
+		var eta := day + days
+		get_stage6_readonly(state).requisitions[carrier].release_day = eta
+		state.in_transit.append({"actor": C.NODE_PRIMARY_ACTOR[loc], "from": origin, "to": loc,
+			"goods_uid": uid, "qty": 1, "depart_day": day, "arrive_day": eta, "state_cart": carrier})
+		return
+
+
+static func _tick_frontier_corps(state: Dictionary, s6: Dictionary, fronts: Dictionary, day: int) -> void:
+	var army := EconomyStage4MercenaryUtils
+	var active: Dictionary = army.get_stage4_readonly(state).get("missions", {}).get(s6.get("field_mission", ""), {})
+	if not active.is_empty() and not active.get("indemnity_settled", false):
+		var pid: String = active.payer_id
+		var paymaster: Dictionary = s6.polities[pid]
+		var loc: String = active.target_loc
+		var corps: Dictionary = army.get_stage4_readonly(state).corps[FRONTIER_CORPS_ID]
+		if fronts.get(pid) != loc:
+			army.settle_military_and_return_to_civilian(state, active.id)
+			paymaster.field_status = "停火或撤离后已结账"
+		elif corps.status == "resting":
+			army.settle_military_and_return_to_civilian(state, active.id)
+			paymaster.field_status = "缺粮返营"
+			s6.field_retry_day = day + 3
+		elif day >= int(active.deadline_day):
+			var renewal := army.renew_military_contract(state, active.id)
+			if renewal.ok:
+				paymaster.field_status = "已续约，驻防至第 %d 日" % renewal.new_deadline_day
+			else:
+				var defaulted := army.handle_military_unpaid_wages(state, active.id, 1)
+				paymaster.field_status = "无钱续约，暂由原团交接"
+				if defaulted.get("action") == "orderly_handoff_withdraw":
+					army.settle_military_and_return_to_civilian(state, active.id)
+					s6.field_retry_day = day + 3
+					paymaster.field_status = "断款撤队"
+		return
+	if fronts.is_empty() or day < int(s6.get("field_retry_day", 0)):
+		return
+	var bids := []
+	for payer_id in fronts:
+		var loc: String = fronts[payer_id]
+		var nation: Dictionary = s6.polities[payer_id]
+		var provisions := EconomyStage2MarketUtils.get_sellable_stock(state, C.NODE_PRIMARY_ACTOR[loc], C.GOODS_BREAD)
+		var cash := int(nation.available_cash)
+		if cash < FIELD_SIGN_FEE + FIELD_TERM_FEE or provisions < 3:
+			nation.field_status = "国库不足以签下驻防" if cash < FIELD_SIGN_FEE + FIELD_TERM_FEE else "前线缺粮，暂缓雇团"
+			continue
+		bids.append({"employer_id": payer_id, "offer_fee": FIELD_SIGN_FEE + FIELD_TERM_FEE + mini(90, (cash - FIELD_SIGN_FEE - FIELD_TERM_FEE) / 4),
+			"estimated_cost": FIELD_TERM_FEE, "start_day": day, "end_day": day + FIELD_TERM_DAYS})
+	if bids.is_empty() or not army.is_enabled(state):
+		return
+	army.register_independent_corps(state, {
+		"id": FRONTIER_CORPS_ID, "captain_name": "河谷独立护卫团", "member_count": 8,
+		"food_points": 0.0, "home_loc": C.LOC_DELA, "daily_wage": 20,
+	})
+	var choice := army.compete_for_corps_slot(state, FRONTIER_CORPS_ID, bids)
+	if not choice.ok:
+		return
+	var payer: String = choice.winner.employer_id
+	var loc: String = fronts[payer]
+	var deal := army.create_military_contract(state, FRONTIER_CORPS_ID, {
+		"payer_id": payer, "target_loc": loc, "today": day, "periods": 1, "days_per_period": FIELD_TERM_DAYS,
+		"mobilization_fee": int(choice.winner.offer_fee) - FIELD_TERM_FEE,
+		"period_fee": FIELD_TERM_FEE, "indemnity_escrow": 0,
+	})
+	if deal.ok:
+		s6.field_mission = deal.mission.id
+		s6.polities[payer].field_status = "%s：已付 %d，驻防至第 %d 日" % [C.LOCATION_LABEL[loc], deal.total_committed, deal.mission.deadline_day]
+		for bid in bids:
+			if bid.employer_id != payer:
+				s6.polities[bid.employer_id].field_status = "独立团接了另一城的出价，本期另等档期"
+
+
 static func on_daily_tick(_state: Dictionary, _day: int) -> void:
+	if not is_enabled(_state):
+		return
+	if is_instance_valid(GlobalNode.mworld_scene):
+		var fronts := _frontier_markets()
+		if not fronts.is_empty() or not get_stage6_readonly(_state).get("active_frontiers", {}).is_empty():
+			_run_frontier_finance(_state, _day, fronts)
 	var _s6: Dictionary = get_stage6_readonly(_state)
 	if _s6.is_empty():
 		return
+	for carrier in _s6.requisitions:
+		var cart: Dictionary = _s6.requisitions[carrier]
+		if not cart.civilian_schedule_active and _day >= int(cart.get("release_day", 2147483647)):
+			release_requisitioned_transport(_state, carrier)
 	for _rid: String in _s6.get("restrictions", {}).keys():
 		var _r: Dictionary = _s6["restrictions"][_rid]
 		if str(_r.get("status", "")) == "active" and _day > int(_r.get("end_day", 999999)):
@@ -1029,6 +1252,13 @@ static func get_live_route_trade_effect(
 		var _cl: String = str(_r.get("control_location", ""))
 		if _cl != _from_loc and _cl != _to_loc:
 			continue
+		if _r.get("exports_only", false) and _cl != _from_loc:
+			continue
+		if _r.get("external_only", false):
+			var owner := LocationUtils.get_belong_country(_cl)
+			var other := LocationUtils.get_belong_country(_from_loc if _cl == _to_loc else _to_loc)
+			if owner.is_empty() or other.is_empty() or owner == other:
+				continue
 		var _r_goods: Array = _r.get("goods_uids", [])
 		if not _r_goods.is_empty() and not _r_goods.has(_goods_uid):
 			continue

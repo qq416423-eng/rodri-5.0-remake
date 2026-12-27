@@ -275,7 +275,7 @@ func _test_4_bounty_board_interactive_stage5_and_stage6() -> void:
 	_check("后台到货并出摊，布款不重付，钱货守恒", canopy.get("market_count", 0) == 1
 		and EconomyMarketBgUtils.verify_invariants(_st).ok, str(canopy))
 
-	# 4.3 第六阶段财政与通商点击流：立城库账 → 垫资 200 → 签 120 限期通商 → 回收 200 垫款
+	# 4.3 第六阶段财政与通商点击流：立城库账 → 垫资 200 → 签 120 限期通商 → 查垫款到期
 	var _b_open := _find_btn(_board, "Partner_s6_open_fiscal")
 	if _b_open != null:
 		_b_open.pressed.emit()
@@ -293,9 +293,9 @@ func _test_4_bounty_board_interactive_stage5_and_stage6() -> void:
 		_b_rep6.pressed.emit()
 		await get_tree().process_frame
 	var _s6_after: Dictionary = S6.get_stage6_readonly(_st)
-	_check("点击完成「立账→盟商垫资200→签120限期通商→回收垫款」且三账守恒、尺寸合规",
+	_check("点击完成「立账→盟商垫资200→签120限期通商→限期还款」且三账守恒、尺寸合规",
 		_s6_after.get("polities", {}).has("pol_" + C.LOC_DELA)
-		and int(_s6_after["polities"]["pol_" + C.LOC_DELA].get("war_debt", -1)) == 0
+		and int(_s6_after["polities"]["pol_" + C.LOC_DELA].get("war_debt", -1)) == 200 and _b_rep6 == null
 		and _s6_after.get("transit_pacts", {}).size() == 1
 		and bool(EconomyMarketBgUtils.verify_invariants(_st)["ok"])
 		and _board.panel_node.size.x <= 1040.0 and _board.panel_node.size.y <= 680.0)

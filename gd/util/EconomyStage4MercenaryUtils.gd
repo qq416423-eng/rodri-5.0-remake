@@ -1910,7 +1910,7 @@ static func handle_corps_food_shortage(_state: Dictionary, _corps_id: String) ->
 	var _seller_id: String = str(C.NODE_PRIMARY_ACTOR.get(_loc, ""))
 	if _seller_id != "" and _state.get("actors", {}).has(_seller_id):
 		var _seller: Dictionary = _state["actors"][_seller_id]
-		var _bread_avail: int = maxi(int(_seller.get("stock", {}).get(C.GOODS_BREAD, 0)) - 2, 0)
+		var _bread_avail: int = maxi(EconomyStage2MarketUtils.get_sellable_stock(_state, _seller_id, C.GOODS_BREAD) - 2, 0)
 		var _price: int = EconomyMarketBgUtils.get_node_unit_price(_state, _loc, C.GOODS_BREAD)
 		if _bread_avail >= 1 and int(_cp.get("treasury_cash", 0)) >= _price:
 			_cp["treasury_cash"] = int(_cp["treasury_cash"]) - _price
@@ -2076,6 +2076,12 @@ static func on_daily_tick(_state: Dictionary, _day: int) -> void:
 			if float(_cp["food_points"]) <= 0.01:
 				handle_corps_food_shortage(_state, _cid)
 
+		if _cid == EconomyStage6StateFinanceWarUtils.FRONTIER_CORPS_ID and _cp.status == "on_duty":
+			var paid := mini(int(_cp.treasury_cash), int(_cp.daily_wage))
+			_cp.treasury_cash -= paid
+			var payroll: Dictionary = _s4.merc_wallets
+			payroll["frontier_company_wages"] = int(payroll.get("frontier_company_wages", 0)) + paid
+
 
 static func _get_payer_available_cash(_state: Dictionary, _payer_id: String) -> int:
 	if _payer_id == "player":
@@ -2083,7 +2089,7 @@ static func _get_payer_available_cash(_state: Dictionary, _payer_id: String) -> 
 	var _p1b: Dictionary = P1B.get_1b_readonly(_state)
 	if _p1b.get("lord_supply", {}).has(_payer_id):
 		return maxi(int(_p1b["lord_supply"][_payer_id].get("treasury_cash", 0)), 0)
-	return _get_actor_spendable_cash(_state, _payer_id)
+	return EconomyStage6StateFinanceWarUtils._get_actor_spendable_cash(_state, _payer_id)
 
 
 static func _deduct_payer_cash(_state: Dictionary, _payer_id: String, _amount: int) -> bool:
@@ -2102,6 +2108,8 @@ static func _deduct_payer_cash(_state: Dictionary, _payer_id: String, _amount: i
 			return false
 		_ls["treasury_cash"] = int(_ls["treasury_cash"]) - _amount
 		return true
+	if EconomyStage6StateFinanceWarUtils.get_stage6_readonly(_state).get("polities", {}).has(_payer_id):
+		return EconomyStage6StateFinanceWarUtils._deduct_cash(_state, _payer_id, _amount)
 	if _get_actor_spendable_cash(_state, _payer_id) < _amount:
 		return false
 	_state["actors"][_payer_id]["cash"] = int(_state["actors"][_payer_id]["cash"]) - _amount
@@ -2119,6 +2127,9 @@ static func _credit_payer_cash(_state: Dictionary, _payer_id: String, _amount: i
 	var _p1b: Dictionary = P1B.get_1b_readonly(_state)
 	if _p1b.get("lord_supply", {}).has(_payer_id):
 		_p1b["lord_supply"][_payer_id]["treasury_cash"] = int(_p1b["lord_supply"][_payer_id].get("treasury_cash", 0)) + _amount
+		return
+	if EconomyStage6StateFinanceWarUtils.get_stage6_readonly(_state).get("polities", {}).has(_payer_id):
+		EconomyStage6StateFinanceWarUtils._credit_cash(_state, _payer_id, _amount)
 		return
 	if _state.get("actors", {}).has(_payer_id):
 		_state["actors"][_payer_id]["cash"] = int(_state["actors"][_payer_id]["cash"]) + _amount

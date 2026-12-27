@@ -1275,8 +1275,12 @@ func _recommended_project_type_for_location() -> String:
 
 # 仅出售当前口岸确实需要且尚未持有的亚麻布通商证。
 func _can_sign_linen_pact(state: Dictionary, loc: String) -> bool:
-    var effect := Stage6Utils.get_live_route_trade_effect(state, loc, loc, MarketNames.GOODS_LINEN, 100, int(WSData.get_system_counter()), true)
-    return bool(effect.blocked) or int(effect.tariff_per_unit) > 0
+    var today := int(WSData.get_system_counter())
+    for route in MarketNames.CITY_NEIGHBORS.get(loc, []):
+        var effect := Stage6Utils.get_live_route_trade_effect(state, route, loc, MarketNames.GOODS_LINEN, 100, today, true)
+        if effect.blocked or int(effect.tariff_per_unit) > 0:
+            return true
+    return false
 
 
 func _append_stage6_fiscal_card(row: Container, state: Dictionary) -> void:
@@ -1305,7 +1309,9 @@ func _append_stage6_fiscal_card(row: Container, state: Dictionary) -> void:
         if int(p.get("total_tariff_collected", 0)) > 0:
             lines.append("已实收过境关税：%d 德里" % int(p.get("total_tariff_collected", 0)))
         if int(p.get("war_debt", 0)) > 0:
-            lines.append("盟商垫款在账：余 %d 德里（战后可收回）" % int(p.get("war_debt", 0)))
+            lines.append("盟商垫款余 %d 德里，第 %d 日到期，按城库余款偿还。" % [p.war_debt, int(p.get("war_debt_due_day", int(WSData.get_system_counter())))])
+        if p.has("field_status"):
+            lines.append(str(p.field_status))
     var today := int(WSData.get_system_counter())
     for rid: String in restrictions.keys():
         var r: Dictionary = restrictions[rid]
@@ -1333,9 +1339,10 @@ func _append_stage6_fiscal_card(row: Container, state: Dictionary) -> void:
     if is_city and local_pol.is_empty():
         _partner_button(card, "核查立账：%s城库" % loc_name, "s6_open_fiscal", location_code)
     elif is_city and not local_pol.is_empty():
-        _partner_button(card, "盟商垫资 200 周转", "s6_advance", local_pid, 200)
-        if int(local_pol.get("war_debt", 0)) > 0 and int(local_pol.get("treasury_cash", 0)) > 0:
-            _partner_button(card, "收回垫款（%d）" % mini(int(local_pol["war_debt"]), int(local_pol["treasury_cash"])), "s6_repay", local_pid)
+        if int(local_pol.get("war_debt", 0)) <= 0:
+            _partner_button(card, "盟商垫资 200 · 14 日", "s6_advance", local_pid, 200)
+        elif today >= int(local_pol.get("war_debt_due_day", -1)) and int(local_pol.get("available_cash", 0)) > 30:
+            _partner_button(card, "申请收回到期垫款", "s6_repay", local_pid)
     if _can_sign_linen_pact(state, location_code):
         _partner_button(card, "亚麻布通商证 · 120 德里", "s6_transit", location_code, 120)
 
@@ -1736,10 +1743,10 @@ func _handle_stage56_partner_action(state: Dictionary, action: String, key: Stri
             })
             msg = "已核查并建立%s财政账簿（同步当地真实税率，零造钱）。" % loc_name if bool(res.get("ok", false)) else "无法立账。"
         "s6_advance":
-            var res := Stage6Utils.execute_war_finance_action(state, key, "ally_merchant_advance", {"lender_id": "player", "amount": 200})
+            var res := Stage6Utils.execute_war_finance_action(state, key, "ally_merchant_advance", {"lender_id": "player", "amount": 200, "live_terms": true})
             if bool(res.get("ok", false)):
                 GlobalSoundManager.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
-                msg = "已向城库垫资 200 德里（立真实债权，战后可回收）。"
+                msg = "已向城库垫资 200 德里，14 日后按城库余款偿还。"
             else:
                 msg = "现金不足 200 德里。"
         "s6_repay":

@@ -59,6 +59,7 @@ func _ready() -> void:
 	_test_6_six_scenario_comparison_recovery_and_legacy_endings()
 	await _test_7_bounty_board_ui_save_roundtrip_and_kill_switch()
 	_test_8_same_start_six_scenarios_and_cross_stage_contrast()
+	_test_live_bids_and_credit()
 	print("ECON_STAGE6_STATE_FINANCE_WAR_TEST pass=%d fail=%d" % [_pass_count, _fail_count])
 	get_tree().quit(0 if _fail_count == 0 else 1)
 
@@ -390,3 +391,36 @@ func _test_8_same_start_six_scenarios_and_cross_stage_contrast() -> void:
 		and bool(_act_res["delivered"]) and _act_cash == 620
 		and bool(EconomyMarketBgUtils.verify_invariants(_st_act)["ok"]))
 
+
+func _test_live_bids_and_credit() -> void:
+	var state := _reset_world(21, 20000)
+	var dela := S6.ensure_city_treasury(state, C.LOC_DELA)
+	dela.tax_rate = 0.25
+	S6.collect_settled_market_levy(state, C.LOC_DELA, C.ACTOR_DELA_CARRIER, 200, 21)
+	_check("实际成交入城库", dela.treasury_cash == 10 and dela.total_tax_collected == 10)
+	var advance := S6.execute_war_finance_action(state, dela.polity_id, "ally_merchant_advance",
+		{"lender_id": "player", "amount": 200, "live_terms": true})
+	var early := S6.execute_war_finance_action(state, dela.polity_id, "postwar_repay_debt")
+	_check("当日垫款不能当日收回", advance.ok and early.reason == "not_due")
+	var locs := [C.LOC_DELA, C.LOC_KRISTALA]
+	var factions := [WSCountryData.COUNTRY_NAME_ENUM.LUCIANA, WSCountryData.COUNTRY_NAME_ENUM.EDRAS]
+	for i in range(locs.size()):
+		var city := S6.ensure_city_treasury(state, locs[i])
+		var stake := 450 if i == 0 else 350
+		S6._deduct_cash(state, "player", stake)
+		S6._credit_cash(state, city.polity_id, stake)
+		var household: Dictionary = state.actors[C.NODE_PRIMARY_ACTOR[locs[i]]]
+		# Test fixture only. Redistribute existing bread between households to make both bids eligible.
+		var farmer: Dictionary = state.actors[C.ACTOR_ALTALIS_HH]
+		var transfer := clampi(3 - int(household.stock[C.GOODS_BREAD]), 0, int(farmer.stock[C.GOODS_BREAD]))
+		EconomyMarketBgUtils._move_stock(farmer, household, C.GOODS_BREAD, transfer)
+	var fronts := {C.LOC_DELA: factions[0], C.LOC_KRISTALA: factions[1]}
+	S6._run_frontier_finance(state, 21, fronts)
+	var fiscal := S6.get_stage6_readonly(state)
+	var contract: Dictionary = EconomyStage4MercenaryUtils.get_stage4_readonly(state).get("missions", {}).get(fiscal.get("field_mission", ""), {})
+	_check("两座前线城市可竞价，国库资金支付胜出合同", not contract.is_empty() and contract.target_loc == C.LOC_DELA
+		and fiscal.polities["army_" + factions[1]].field_status.contains("另一城"), str(fiscal))
+	S6._run_frontier_finance(state, 22, {})
+	_check("议和撤除实际关税管制并结清军约", fiscal.active_frontiers.is_empty()
+		and fiscal.restrictions.is_empty() and contract.get("indemnity_settled", false)
+		and EconomyMarketBgUtils.verify_invariants(state).ok)
