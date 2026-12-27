@@ -43,6 +43,7 @@ func _ready() -> void :
     _test_old_save()
     _test_location_enter_interface()
     await _test_trip_summary()
+    _test_mixed_economy_save()
 
     print("ECON_TRADE_E2E_TEST pass=", _pass, " fail=", _fail)
     get_tree().quit(1 if _fail > 0 else 0)
@@ -333,8 +334,21 @@ func _test_debug_modifier_and_money() -> void :
     var _pay: int = - _shop.change_money
     _check("买一件要付的钱是负数（change_money < 0）", _shop.change_money < 0, "实际 " + str(_shop.change_money))
     _check("要付的钱等于货架上显示的价", _pay == _expect_price, "要付 " + str(_pay) + " 货架 " + str(_expect_price))
-    var _saved: bool = _shop._save()
-    _check("保存交易成功", _saved)
+    # 相同购物篮从三个操作入口确认，在二次确认前都不能写钱货。
+    var dialog := _shop.store_funds_insufficient_confirm_box_node
+    var up := false
+    for action in [_shop._on_confirm_box_confirm, _shop._on_change_category_confirm_box_confirm, _shop._on_save_button_custom_pressed]:
+        EconomyPriceUtils.debug_add_price_modifier(_location_code, _specialty_uid, up)
+        action.call()
+        _check("变价先弹窗，未扣钱 " + str(action), dialog.visible and WSData.get_player_money() == _money_before)
+        dialog._on_cancel_button_pressed()
+        _check("取消不写钱包", WSData.get_player_money() == _money_before and not _shop._pending_trade.is_valid())
+        up = not up
+    EconomyPriceUtils.debug_add_price_modifier(_location_code, _specialty_uid, true)
+    _shop._on_save_button_custom_pressed()
+    _check("恢复价格后再次确认", dialog.visible and -_shop.change_money == _pay)
+    dialog._on_confirm_button_pressed()
+    _check("保存交易成功", WSData.get_player_money() == _money_before - _pay)
     _check("实际扣的钱和界面算的一致", WSData.get_player_money() == _money_before - _pay,
         "前 " + str(_money_before) + " 后 " + str(WSData.get_player_money()) + " 要付 " + str(_pay))
 
@@ -416,8 +430,13 @@ func _test_expiry_in_daily_chain() -> void :
         var _expect_price: int = EconomyPriceUtils.get_buy_unit_price(_specialty_uid, _ratio)
         _check("到期后货架价格恢复", int(_shelf_box.goods_json.get("price", -1)) == _expect_price,
             "货架 " + str(_shelf_box.goods_json.get("price", -1)) + " 期望 " + str(_expect_price))
-        _check("到期后不再带修正",
-            _approx(_ratio, EconomyPriceUtils.get_location_base_ratio(_location_code, _specialty_uid)))
+        # 临时系数到期不应抹掉后台供需变化。独立检查两个系数和最终成交价率。
+        var base := EconomyPriceUtils.get_location_base_ratio(_location_code, _specialty_uid)
+        var market := EconomyMarketBgUtils.get_price_bridge_ratio(_location_code, _specialty_uid)
+        _check("到期后临时系数恢复为1",
+            _approx(EconomyPriceUtils.get_temp_price_modifier_ratio(_location_code, _specialty_uid), 1.0))
+        _check("到期后保留当日市场供需与最低折扣",
+            _approx(_ratio, maxf(base * market, GoodsConfig.COMMODITY_MIN_DISCOUNT)))
 
     _shop.market_button_node.custom_pressed.emit()
     _check("到期后情报册照样能打开", _shop.market_interface_node.visible)
@@ -766,3 +785,39 @@ func _test_trip_summary() -> void :
     # 只有卖出不开趟：在 B 卖一件没有在本趟买的货，离开不弹
     EconomyTripUtils.clear_trip()
     EconomyTripUtils.clear_last_summary()
+
+# 测试专用开局，强制一条盈利路线。用真实 WSData 保存和加载，经济状态跨过两个截止日。
+func _test_mixed_economy_save() -> void:
+    var st := EconomyMarketBgUtils.reset_state(10)
+    st.sim_ticks = 1
+    EconomyMarketPilot1AUtils.ensure_pilot_state(st, true)
+    EconomyMarketPilot1BUtils.ensure_1b_state(st, true)
+    var uid := EconomyMarketBgConstants.GOODS_LINEN
+    st.actors[EconomyMarketBgConstants.ACTOR_DELA_HH].stock[uid] = 10
+    st.nodes[EconomyMarketBgConstants.LOC_DELA].price_bp[uid] = 8800
+    st.nodes[EconomyMarketBgConstants.LOC_KRISTALA].price_bp[uid] = 12200
+    st.stats.initial_goods = EconomyMarketBgUtils.get_total_goods(st)
+    var trip := EconomyMarketPilot1BUtils.create_caravan_trip_and_load(st, EconomyMarketBgConstants.ACTOR_DELA_CARRIER, 10, {
+        "origin_loc": EconomyMarketBgConstants.LOC_DELA, "only_goods_uid": uid, "pre_provisioned_food_points": 25.0, "allow_speculative": true})
+    var squad := {"uid":"squad_save", "appointed_leader_uid":"test", "goods":[]}
+    WSData.player_data.food_stock_value = 100.5
+    var cash := WSData.get_player_money()
+    EconomyMarketPilot1BUtils.provision_hero_squad_from_player(st, squad, WSData.player_data)
+    var bid := EconomyStage2MarketUtils.place_standing_bid(st, "player", EconomyMarketBgConstants.LOC_DELA, uid, 120, 2, 11, 15)
+    EconomyStage3IntelPeerUtils.register_peer_trader(st, {"peer_id":"test", "stock":{uid:1}})
+    var order := EconomyStage3IntelPeerUtils.create_joint_contract(st, "joint_save", EconomyMarketBgConstants.LOC_DELA, uid, 2, 164, true, [
+        {"id":"test","pledged_qty":1}, {"id":"player","pledged_qty":1}], 11)
+    _check("混合档准备，实拨150、锁240、商队在途", trip.ok and bid.ok and order.ok and WSData.get_player_money() == cash - 390 and not st.in_transit.is_empty())
+    var payload: Dictionary = bytes_to_var(var_to_bytes(WSData.get_save_data()))
+    WSData.economy_data = {}
+    WSData.load_save_data(payload)
+    var loaded := EconomyMarketBgUtils.get_state()
+    _check("混合读档保留运输、分队和合单", loaded.in_transit == st.in_transit and EconomyMarketPilot1BUtils.get_1b_readonly(loaded).hero_squads[squad.uid].budget_remaining == 150 and EconomyStage3IntelPeerUtils.get_peer_trader(loaded, "test").reserved_stock[uid] == 1)
+    EconomyMarketBgUtils.step_days(loaded, 2)
+    _check("跨期留价退240，同行解锁，市场守恒", WSData.get_player_money() == cash - 150 and EconomyStage3IntelPeerUtils.get_peer_trader(loaded, "test").reserved_stock.is_empty() and EconomyMarketBgUtils.verify_invariants(loaded).ok)
+    loaded.enabled = false
+    DialogueCustomUtils._merge_squad_money_goods_to_player(squad, WSData.player_data)
+    DialogueCustomUtils._merge_squad_money_goods_to_player(squad, WSData.player_data)
+    _check("关停后台仍可召回，实拨钱粮仅退一次", WSData.get_player_money() == cash and WSData.player_data.food_stock_value == 100.5)
+    DialogueCustomUtils._merge_squad_money_goods_to_player({"money":100,"food_stock_value":100}, WSData.player_data)
+    _check("旧制分队初始赠款赠粮不能刷取", WSData.get_player_money() == cash and WSData.player_data.food_stock_value == 100.5)

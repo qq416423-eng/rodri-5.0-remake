@@ -28,6 +28,7 @@ func _ready() -> void:
 	_test_5_cross_region_costs_and_stale_info()
 	_test_6_standing_bid_and_peer_matrix()
 	_test_7_ui_readability_and_save_compat()
+	_test_bid_lifecycle()
 	print("=== EconStage2DynamicMarketTest END: PASS=%d FAIL=%d ===" % [_pass_count, _fail_count])
 	get_tree().quit(0 if _fail_count == 0 else 1)
 
@@ -107,8 +108,12 @@ func _test_2_gdscript_rust_parity() -> void:
 		10000, 4, 10, 2, 0, 11000,
 	])
 	var _res: Dictionary = S2.verify_gdscript_rust_price_parity(_rows, C.PRICE_BP_MIN, C.PRICE_BP_MAX, C.PRICE_BP_MAX_DAILY_STEP)
-	print("  [Parity] has_rust=%s count=%d match=%s gd=%s" % [str(_res["has_rust"]), int(_res["count"]), str(_res["match"]), str(_res["gd"])])
-	_assert(bool(_res["match"]) and int(_res["count"]) == 6, "GDScript 与 Rust world_prices 固定输入取整与结果逐位一致（has_rust=%s）" % str(_res["has_rust"]))
+	_assert(_res.gd.size() == 6, "脚本价格输出六项")
+	if _res.has_rust:
+		print("  [Parity] gd=", _res.gd, " rust=", _res.rust)
+		_assert(_res.match and _res.rust.size() == 6, "原生 Rust 与脚本价格逐位一致")
+	else:
+		print("  SKIP 未加载 Rust，未进行原生价格对照")
 
 
 func _test_3_anti_arbitrage_and_abundant_supply() -> void:
@@ -324,7 +329,17 @@ func _test_6_standing_bid_and_peer_matrix() -> void:
 	var _r_settle_dup: Dictionary = S2.settle_standing_bids_at_close(_state, C.LOC_DELA, C.GOODS_WAX, C.ACTOR_DELA_HH, 1, 10, 0, [], true)
 	var _cash_after_settle: int = WSData.get_player_money()
 	var _pickup_qty_before: int = S2.get_node_pickup_ready_qty(_state, C.LOC_DELA, C.GOODS_WAX)
+	GlobalTempData.set_current_location_code(C.LOC_KRISTALA)
+	var remote := S2.pickup_standing_bid_goods(_state, "player", C.LOC_DELA, C.GOODS_WAX)
+	_assert(not remote.ok and S2.get_node_pickup_ready_qty(_state, C.LOC_DELA, C.GOODS_WAX) == 1, "异地不能提货")
+	GlobalTempData.set_current_location_code(C.LOC_DELA)
+	var bag = WSData.player_data.goods
+	WSData.player_data.goods = null
+	var failed_pick := S2.pickup_standing_bid_goods(_state, "player", C.LOC_DELA, C.GOODS_WAX)
+	WSData.player_data.goods = bag
+	_assert(not failed_pick.ok and S2.get_node_pickup_ready_qty(_state, C.LOC_DELA, C.GOODS_WAX) == 1, "背包不可写时待提货保留")
 	var _r_pick: Dictionary = S2.pickup_standing_bid_goods(_state, "player", C.LOC_DELA, C.GOODS_WAX)
+	GlobalTempData.set_current_location_code("")
 	var _cash_after_pick: int = WSData.get_player_money()
 	_assert(
 		bool(_r_settle["ok"]) and (_r_settle["fills"] as Array).size() == 1
@@ -389,3 +404,17 @@ func _test_7_ui_readability_and_save_compat() -> void:
 		_open_after_compact == 1 and _json_bytes < 25600 and bool(BG.verify_invariants(_state)["ok"]),
 		"旧档兼容与存盘压实：缺stage2旧档推演正常，压实保留未结留价单，体积=%dB<25600B且守恒" % _json_bytes
 	)
+
+func _test_bid_lifecycle() -> void:
+	var st := _reset_world(10, 600)
+	var loc := C.LOC_DELA
+	var uid := C.GOODS_WAX
+	var a := S2.place_standing_bid(st, "player", loc, uid, 100, 1, 11, 15, 2)
+	var b := S2.place_standing_bid(st, "player", loc, uid, 100, 1, 11, 15, 2)
+	S2.cancel_standing_bid(st, a.bid_id, loc)
+	var c := S2.place_standing_bid(st, "player", loc, uid, 100, 1, 11, 15, 2)
+	_assert(c.counter_slot == a.counter_slot and c.counter_slot != b.counter_slot, "撤单只复用空柜位")
+	BG.step_days(st, 1)
+	_assert(S2.count_open_standing_bids_at(st, loc) == 2 and WSData.get_player_money() == 400, "截止日收市前不提前解冻")
+	BG.step_days(st, 1)
+	_assert(S2.count_open_standing_bids_at(st, loc) == 0 and WSData.get_player_money() == 600 and BG.verify_invariants(st).ok, "过期仅退一次")

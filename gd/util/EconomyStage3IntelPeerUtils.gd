@@ -420,10 +420,12 @@ static func get_returning_updates(_state: Dictionary, _source_id: String, _today
 
 static func register_peer_trader(_state: Dictionary, _peer: Dictionary) -> Dictionary:
 	var _pid: String = str(_peer.get("peer_id", ""))
-	if _pid == "":
+	if _pid == "" or _pid == "player":
 		return {}
 	var _s3: Dictionary = _ensure_s3(_state)
 	var _peers: Dictionary = _ensure_sub_dict(_s3, "peers")
+	if _peers.has(_pid):
+		return _peers[_pid].duplicate(true)
 	var _rec: Dictionary = {
 		"peer_id": _pid,
 		"name": str(_peer.get("name", _pid)),
@@ -510,6 +512,21 @@ static func peer_buy_spot_from_seller(
 	}
 
 
+# 同行钱包和货物独立于后台 actors，与市场的净交换单列，不能混入玩家账。
+static func _receive_goods(state: Dictionary, buyer: Dictionary, uid: String, qty: int, price: int, player_qty: int) -> void:
+	buyer.cash -= qty * price
+	EconomyMarketBgUtils._add_stock(buyer, uid, qty)
+	if qty > player_qty:
+		var s3 := _ensure_s3(state)
+		var sold := _ensure_sub_dict(s3, "peer_net_sold")
+		sold[uid] = int(sold.get(uid, 0)) + qty - player_qty
+		s3.peer_income = int(s3.get("peer_income", 0)) + (qty - player_qty) * price
+	if player_qty > 0:
+		state.player_net_cash_out -= player_qty * price
+		var net: Dictionary = state.stats.player_net_sold
+		net[uid] = int(net.get(uid, 0)) + player_qty
+
+
 # 局面 2：织户不等玩家、直接先卖给本地市场（真扣库存、增现金、绝不为玩家专留）
 static func peer_sell_direct_to_market(
 	_state: Dictionary, _seller_peer_id: String, _loc: String, _goods_uid: String, _qty: int, _unit_price: int, _day: int
@@ -521,6 +538,10 @@ static func peer_sell_direct_to_market(
 	if _avail < _qty:
 		return {"ok": false, "reason": "out_of_stock"}
 	var _rev: int = _qty * _unit_price
+	var buyer: Dictionary = _state.actors.get(C.NODE_PRIMARY_ACTOR.get(_loc, ""), {})
+	if buyer.is_empty() or buyer.cash < _rev:
+		return {"ok": false, "reason": "buyer_unavailable"}
+	_receive_goods(_state, buyer, _goods_uid, _qty, _unit_price, 0)
 	_seller["stock"][_goods_uid] = int(_seller["stock"].get(_goods_uid, 0)) - _qty
 	_seller["cash"] = int(_seller["cash"]) + _rev
 	_append_peer_history(_seller, _day, "sold_direct_market", _goods_uid, _qty, "filled", _loc)
@@ -545,23 +566,32 @@ static func create_joint_contract(
 	var _s3: Dictionary = _ensure_s3(_state)
 	var _contracts: Array = _ensure_sub_array(_s3, "contracts")
 	var _parts: Array = []
-	# 预留各参与同行的承诺库存
-	for _p in _participants:
-		if not (_p is Dictionary):
-			continue
-		var _pid: String = str(_p.get("id", ""))
-		var _pqty: int = maxi(int(_p.get("pledged_qty", 0)), 0)
-		if _pid != "player":
-			var _peer: Dictionary = get_peer_trader(_state, _pid)
-			if _peer.is_empty() or _peer_sellable_stock(_peer, _goods_uid) < _pqty:
-				return {"ok": false, "reason": "peer_stock_short", "peer_id": _pid}
-			_peer["reserved_stock"][_goods_uid] = int(_peer["reserved_stock"].get(_goods_uid, 0)) + _pqty
-		_parts.append({
-			"id": _pid,
-			"pledged_qty": _pqty,
-			"delivered_qty": 0,
-			"paid_cash": 0,
-		})
+	if not C.NODE_PRIMARY_ACTOR.has(_loc) or not _goods_uid in C.CORE_GOODS or _deadline_day < int(_state.get("last_sim_day", 0)):
+		return {"ok": false, "reason": "invalid_contract"}
+	for old in _contracts:
+		if old is Dictionary and old.get("contract_id") == _contract_id:
+			return {"ok": false, "reason": "duplicate_contract"}
+	# 全部通过再占货。玩家在交付时核对真实背包。
+	var seen := {}
+	var total := 0
+	for part in _participants:
+		if not part is Dictionary:
+			return {"ok": false, "reason": "invalid_participant"}
+		var pid := str(part.get("id", ""))
+		var qty := int(part.get("pledged_qty", 0))
+		if pid.is_empty() or seen.has(pid) or qty <= 0 or qty > _target_qty - total:
+			return {"ok": false, "reason": "invalid_participant"}
+		seen[pid] = true
+		total += qty
+		if pid != "player" and _peer_sellable_stock(get_peer_trader(_state, pid), _goods_uid) < qty:
+			return {"ok": false, "reason": "peer_stock_short", "peer_id": pid}
+		_parts.append({"id": pid, "pledged_qty": qty, "delivered_qty": 0, "paid_cash": 0})
+	if total != _target_qty:
+		return {"ok": false, "reason": "quantity_mismatch"}
+	for part in _parts:
+		if part.id != "player":
+			var reserved: Dictionary = get_peer_trader(_state, part.id).reserved_stock
+			reserved[_goods_uid] = int(reserved.get(_goods_uid, 0)) + part.pledged_qty
 	var _rec: Dictionary = {
 		"contract_id": _contract_id,
 		"loc": _loc,
@@ -594,87 +624,88 @@ static func settle_joint_contract(
 	if _c.is_empty() or str(_c.get("status", "")) != "open":
 		return {"ok": false, "reason": "contract_not_open"}
 
-	var _uid: String = str(_c["goods_uid"])
-	var _target: int = int(_c["target_qty"])
-	var _up: int = int(_c["unit_price"])
-	var _aon: bool = bool(_c["all_or_nothing"])
-	var _parts: Array = _c["participants"]
-
-	var _total_deliv: int = 0
-	for _p in _parts:
-		var _pid: String = str(_p["id"])
-		var _dq: int = mini(maxi(int(_deliveries.get(_pid, 0)), 0), int(_p["pledged_qty"]))
-		_p["delivered_qty"] = _dq
-		_total_deliv += _dq
-
-	# 整批合同未凑齐 → 全部解除预留，记录爽约者，绝不卡死世界
-	if _aon and _total_deliv < _target:
-		var _no_shows: Array = []
-		for _p2 in _parts:
-			var _pid2: String = str(_p2["id"])
-			var _pqty2: int = int(_p2["pledged_qty"])
-			var _dq2: int = int(_p2["delivered_qty"])
-			if _dq2 < _pqty2:
-				_no_shows.append(_pid2)
-			if _pid2 != "player":
-				var _peer2: Dictionary = get_peer_trader(_state, _pid2)
-				if not _peer2.is_empty():
-					var _cur_res: int = int(_peer2["reserved_stock"].get(_uid, 0))
-					var _left_res: int = maxi(_cur_res - _pqty2, 0)
-					if _left_res <= 0:
-						_peer2["reserved_stock"].erase(_uid)
-					else:
-						_peer2["reserved_stock"][_uid] = _left_res
-					var _ev_name: String = "partner_no_show" if _no_shows.has("player") else "contract_unfilled"
-					_append_peer_history(_peer2, _day, _ev_name, _uid, _pqty2, "released", "player")
-					if _no_shows.has("player"):
-						_peer2["relation"] = int(_peer2.get("relation", 0)) - 1
-		_c["status"] = "released_unfilled"
-		return {
-			"ok": true,
-			"settled": false,
-			"status": "released_unfilled",
-			"total_delivered": _total_deliv,
-			"no_shows": _no_shows,
-			"payouts": {},
-		}
-
-	# 成交通道（整批凑齐 或 分批合同逐人结清）
-	var _payouts: Dictionary = {}
-	for _p3 in _parts:
-		var _pid3: String = str(_p3["id"])
-		var _pqty3: int = int(_p3["pledged_qty"])
-		var _dq3: int = int(_p3["delivered_qty"])
-		var _pay: int = _dq3 * _up
-		_p3["paid_cash"] = _pay
-		_payouts[_pid3] = _pay
-		if _pid3 == "player":
-			if _pay > 0:
-				WSData.update_money(_pay, true)
+	var uid: String = _c.goods_uid
+	var price: int = _c.unit_price
+	var buyer: Dictionary = _state.actors.get(C.NODE_PRIMARY_ACTOR.get(_c.loc, ""), {})
+	var expired: bool = _day > _c.deadline_day
+	var available := {}
+	var missing := []
+	var total := 0
+	# 先核对全部实物和买方余额，再一次性交割。旧档重复参与人也不能重复领款。
+	var invalid := false
+	for part in _c.participants:
+		var pid: String = part.id
+		if available.has(pid):
+			invalid = true
+		var qty := clampi(int(_deliveries.get(pid, 0)), 0, part.pledged_qty)
+		if pid == "player":
+			qty = mini(qty, EconomyMarketBgUtils._count_bag_goods(uid))
 		else:
-			var _peer3: Dictionary = get_peer_trader(_state, _pid3)
-			if not _peer3.is_empty():
-				var _cur_r3: int = int(_peer3["reserved_stock"].get(_uid, 0))
-				var _left_r3: int = maxi(_cur_r3 - _pqty3, 0)
-				if _left_r3 <= 0:
-					_peer3["reserved_stock"].erase(_uid)
-				else:
-					_peer3["reserved_stock"][_uid] = _left_r3
-				if _dq3 > 0:
-					_peer3["stock"][_uid] = maxi(int(_peer3["stock"].get(_uid, 0)) - _dq3, 0)
-					_peer3["cash"] = int(_peer3["cash"]) + _pay
-					_append_peer_history(_peer3, _day, "joint_delivery", _uid, _dq3, "settled", "player")
-					_peer3["relation"] = int(_peer3.get("relation", 0)) + 1
-				else:
-					_append_peer_history(_peer3, _day, "partial_missed", _uid, _pqty3, "zero_fill", "player")
-	_c["status"] = "settled_full" if _total_deliv >= _target else "settled_partial"
-	return {
-		"ok": true,
-		"settled": true,
-		"status": str(_c["status"]),
-		"total_delivered": _total_deliv,
-		"payouts": _payouts,
-	}
+			var peer := get_peer_trader(_state, pid)
+			var reserved := int(peer.get("reserved_stock", {}).get(uid, 0))
+			var stock := int(peer.get("stock", {}).get(uid, 0))
+			qty = mini(qty, mini(reserved, maxi(0, stock - maxi(0, reserved - part.pledged_qty))))
+		available[pid] = qty
+		total += qty
+		if qty < part.pledged_qty:
+			missing.append(pid)
+	var reason := ""
+	if invalid or total > _c.target_qty:
+		reason = "invalid_contract"
+	elif expired:
+		reason = "expired"
+	elif total == 0 or (_c.all_or_nothing and total < _c.target_qty):
+		reason = "unfilled"
+	elif buyer.is_empty() or price <= 0 or total > int(buyer.cash) / price:
+		reason = "buyer_unavailable"
+	var player_qty := int(available.get("player", 0))
+	if reason.is_empty() and not EconomyMarketBgUtils._remove_goods_from_bag(uid, player_qty):
+		reason = "bag_unavailable"
+	var settled := reason.is_empty()
+	var payouts := {}
+	_c.status = "released_unfilled"
+	if settled:
+		_c.status = "settled_full" if total == _c.target_qty else "settled_partial"
+		_receive_goods(_state, buyer, uid, total, price, player_qty)
+	for part in _c.participants:
+		var pid: String = part.id
+		var qty := int(available[pid]) if settled else 0
+		part.delivered_qty = qty
+		part.paid_cash = qty * price
+		if settled:
+			payouts[pid] = part.paid_cash
+		if pid == "player":
+			continue
+		var peer := get_peer_trader(_state, pid)
+		if peer.is_empty():
+			continue
+		var left := int(peer.reserved_stock.get(uid, 0)) - int(part.pledged_qty)
+		if left > 0:
+			peer.reserved_stock[uid] = left
+		else:
+			peer.reserved_stock.erase(uid)
+		if qty > 0:
+			peer.stock[uid] -= qty
+			peer.cash += part.paid_cash
+			_append_peer_history(peer, _day, "joint_delivery", uid, qty, "settled", "player")
+			peer.relation += 1
+		elif settled:
+			_append_peer_history(peer, _day, "partial_missed", uid, part.pledged_qty, "zero_fill", "player")
+		elif reason in ["unfilled", "expired"] and missing.has("player"):
+			_append_peer_history(peer, _day, "partner_no_show", uid, part.pledged_qty, "released", "player")
+			peer.relation -= 1
+		else:
+			_append_peer_history(peer, _day, "contract_unfilled", uid, part.pledged_qty, "released", "player")
+	if settled and player_qty > 0:
+		WSData.update_money(player_qty * price, true)
+	return {"ok": true, "settled": settled, "status": _c.status, "reason": reason,
+		"total_delivered": total if settled else 0, "no_shows": missing, "payouts": payouts}
+
+
+static func release_expired_contracts(state: Dictionary, day: int) -> void:
+	for contract in _get_s3(state).get("contracts", []):
+		if contract is Dictionary and contract.get("status") == "open" and day > int(contract.get("deadline_day", day)):
+			settle_joint_contract(state, contract.contract_id, {}, day)
 
 
 # 同价局 vs 价差局行为可解释性评估（无任务箭头、无首通奖励，纯按收益与运费/门槛决定合单或抢先单卖）

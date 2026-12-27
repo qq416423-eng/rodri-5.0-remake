@@ -387,7 +387,7 @@ static func verify_gdscript_rust_price_parity(_rows: PackedInt64Array, _low: int
 	var _gd: PackedInt64Array = compute_prices_gdscript(_rows, _low, _high, _step)
 	var _has_rust: bool = GlobalLocationData.world_math != null and GlobalLocationData.world_math.has_method("world_prices")
 	if not _has_rust:
-		return {"has_rust": false, "match": true, "count": _gd.size(), "gd": _gd, "rust": PackedInt64Array()}
+		return {"has_rust": false, "match": false, "count": _gd.size(), "gd": _gd, "rust": PackedInt64Array()}
 	var _rs: PackedInt64Array = GlobalLocationData.world_math.world_prices(_rows, _low, _high, _step)
 	var _eq: bool = _gd.size() == _rs.size()
 	if _eq:
@@ -785,11 +785,18 @@ static func place_standing_bid(
 	_slot_cap: int = MAX_STANDING_SLOTS_PER_LOC
 ) -> Dictionary:
 	var _today: int = int(_state.get("last_sim_day", 0))
-	if _bidder_id == "" or _loc == "" or _goods_uid == "" or _unit_price <= 0 or _qty <= 0 or _expire_day < _today:
+	if _bidder_id == "" or not _state.get("nodes", {}).has(_loc) or not _goods_uid in C.CORE_GOODS or _unit_price <= 0 or _qty <= 0 or _expire_day < _today:
 		return {"ok": false, "reason": "invalid_args"}
 	var _used_slots: int = count_open_standing_bids_at(_state, _loc)
 	if _used_slots >= _slot_cap:
 		return {"ok": false, "reason": "counter_full", "used_slots": _used_slots, "slot_cap": _slot_cap}
+	var slot := 1
+	var occupied := {}
+	for bid in _state.get(STAGE2_KEY, {}).get("standing_bids", []):
+		if bid is Dictionary and bid.get("status") == "open" and bid.get("loc") == _loc:
+			occupied[bid.get("counter_slot", 0)] = true
+	while occupied.has(slot):
+		slot += 1
 	var _max_escrow: int = _unit_price * _qty
 	if _get_bidder_cash(_state, _bidder_id) < _max_escrow:
 		return {"ok": false, "reason": "insufficient_cash", "need": _max_escrow, "have": _get_bidder_cash(_state, _bidder_id)}
@@ -810,7 +817,7 @@ static func place_standing_bid(
 		"qty": _qty,
 		"filled_qty": 0,
 		"escrow_cash": _max_escrow,
-		"counter_slot": _used_slots + 1,
+		"counter_slot": slot,
 		"created_day": _today,
 		"expire_day": _expire_day,
 		"next_payday": _next_payday,
@@ -871,6 +878,8 @@ static func modify_standing_bid(
 		_b["unit_price"] = _new_unit_price
 		_b["qty"] = _new_qty
 		_b["escrow_cash"] = _need_escrow
+		if _rem_qty == 0:
+			_b["status"] = "settled"
 		return {
 			"ok": true,
 			"bid_id": _bid_id,
@@ -913,6 +922,8 @@ static func settle_standing_bids_at_close(
 	if not _actors.has(_seller_id):
 		return {"ok": false, "reason": "no_seller"}
 	var _seller: Dictionary = _actors[_seller_id]
+	if _seller.get("loc") != _loc:
+		return {"ok": false, "reason": "wrong_location"}
 	var _left: int = mini(maxi(_avail_qty, 0), get_sellable_stock(_state, _seller_id, _goods_uid))
 	var _contract_filled: int = 0
 	var _fills: Array = []
@@ -923,10 +934,11 @@ static func settle_standing_bids_at_close(
 			break
 		if not (_c is Dictionary):
 			continue
-		var _cqty: int = mini(_left, maxi(int(_c.get("qty", 0)), 0))
+		var filled := int(_c.get("filled_qty", 0))
+		var _cqty: int = mini(_left, maxi(int(_c.get("qty", 0)) - filled, 0))
 		var _cp: int = maxi(int(_c.get("unit_price", 0)), 0)
 		var _cbidder: String = str(_c.get("bidder_id", ""))
-		if _cqty <= 0 or _cbidder == "":
+		if _cqty <= 0 or _cp <= 0 or _cbidder == "" or _cbidder == _seller_id:
 			continue
 		if _deduct_bidder_cash(_state, _cbidder, _cqty * _cp):
 			_seller["cash"] = int(_seller["cash"]) + _cqty * _cp
@@ -934,6 +946,7 @@ static func settle_standing_bids_at_close(
 			_add_pickup_ready(_s2, _loc, _cbidder, _goods_uid, _cqty)
 			_left -= _cqty
 			_contract_filled += _cqty
+			_c["filled_qty"] = filled + _cqty
 
 	# 2) 收集本地该货有效留价单，按净到手降序、同价按 seq_id 升序、再按 bid_id 升序
 	var _eligible: Array = []
@@ -944,7 +957,7 @@ static func settle_standing_bids_at_close(
 			continue
 		if str(_b.get("loc", "")) != _loc or str(_b.get("goods_uid", "")) != _goods_uid:
 			continue
-		if int(_b.get("expire_day", -1)) < _today:
+		if _b.get("bidder_id") == _seller_id or int(_b.get("expire_day", -1)) < _today:
 			continue
 		if int(_b.get("filled_qty", 0)) < int(_b.get("qty", 0)):
 			_eligible.append(_b)
@@ -1039,6 +1052,25 @@ static func pickup_standing_bid_goods(_state: Dictionary, _bidder_id: String, _l
 	var _qty: int = maxi(int(_gmap.get(_goods_uid, 0)), 0)
 	if _qty <= 0:
 		return {"ok": false, "qty": 0, "paid": 0}
+	# 先确认接收方可写并完成转移，之后才能清掉柜台记录。
+	if _bidder_id == "player":
+		var current: String = GlobalTempData.get_current_location_code()
+		if current != _loc:
+			return {"ok": false, "reason": "wrong_location", "qty": 0, "paid": 0}
+		if not (WSData.player_data.get("goods") is Array):
+			return {"ok": false, "reason": "bag_unavailable", "qty": 0, "paid": 0}
+		var before := EconomyMarketBgUtils._count_bag_goods(_goods_uid)
+		var original: Array = WSData.get_player_goods()
+		EconomyMarketBgUtils._add_goods_to_bag(_goods_uid, _qty)
+		if EconomyMarketBgUtils._count_bag_goods(_goods_uid) != before + _qty:
+			WSData.save_my_goods(original)
+			return {"ok": false, "reason": "bag_write_failed", "qty": 0, "paid": 0}
+		var _ps: Dictionary = _state["stats"]["player_net_sold"]
+		_ps[_goods_uid] = int(_ps.get(_goods_uid, 0)) - _qty
+	elif _state.get("actors", {}).has(_bidder_id):
+		EconomyMarketBgUtils._add_stock(_state["actors"][_bidder_id], _goods_uid, _qty)
+	else:
+		return {"ok": false, "reason": "missing_bidder", "qty": 0, "paid": 0}
 	_gmap.erase(_goods_uid)
 	if _gmap.is_empty():
 		_pr[_loc].erase(_bidder_id)
@@ -1047,12 +1079,6 @@ static func pickup_standing_bid_goods(_state: Dictionary, _bidder_id: String, _l
 	if _pr.is_empty():
 		_s2.erase("pickup_ready")
 
-	if _bidder_id == "player":
-		var _ps: Dictionary = _state["stats"]["player_net_sold"]
-		_ps[_goods_uid] = int(_ps.get(_goods_uid, 0)) - _qty
-		EconomyMarketBgUtils._add_goods_to_bag(_goods_uid, _qty)
-	elif _state.get("actors", {}).has(_bidder_id):
-		EconomyMarketBgUtils._add_stock(_state["actors"][_bidder_id], _goods_uid, _qty)
 	return {"ok": true, "qty": _qty, "paid": 0}
 
 
@@ -1077,7 +1103,7 @@ static func settle_expired_standing_bids(_state: Dictionary, _day: int) -> void:
 	for _b in _s2.get("standing_bids", []):
 		if not (_b is Dictionary) or str(_b.get("status", "")) != "open":
 			continue
-		if int(_b.get("expire_day", 999999)) <= _day:
+		if int(_b.get("expire_day", 999999)) < _day:
 			var _rem: int = maxi(int(_b.get("escrow_cash", 0)), 0)
 			_b["escrow_cash"] = 0
 			_b["status"] = "expired"

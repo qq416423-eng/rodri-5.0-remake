@@ -71,6 +71,7 @@ var current_location_code: = ""
 var sell_etype_list = []
 # 经营支柱 第二阶段：开店报价快照（报价期价格变化先提示核对，避免静默按新价扣款）
 var _stage2_quote_snapshot: Dictionary = {}
+var _pending_trade: Callable
 
 
 
@@ -117,6 +118,7 @@ func _custom_ready() -> void :
     market_button_node.name_node.visible = true
     market_button_node.name_node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     market_button_node.custom_pressed.connect(_on_market_button_custom_pressed)
+    store_funds_insufficient_confirm_box_node.cancel.connect(_cancel_pending_trade)
     market_interface_node.close_sign.connect(_on_market_interface_close_sign)
     market_interface_node.price_modifier_changed.connect(_on_market_interface_price_modifier_changed)
 
@@ -1179,25 +1181,7 @@ func _on_save_button_custom_pressed() -> void :
     match goods_exchange_type_enum:
         CommonConstants.GOODS_EXCHANGE_TYPE.LOCATION:
 
-            if location_type_enum == LocationConstants.CITY_LOCATION_TYPE_ENUM.GROCERY and has_stage2_quote_changed():
-                _capture_stage2_quote_snapshot()
-                for _q_uid: String in EconomyMarketBgConstants.CORE_GOODS:
-                    _maybe_refresh_commodity_price(_q_uid)
-                _maybe_compute_price_and_update_node()
-                store_funds_insufficient_confirm_box_node.open()
-                store_funds_insufficient_confirm_box_node.update_content(
-                    "当前市集报价已更新，请核对最新价格后再确认成交"
-                )
-                GlobalLoadPage.load_close()
-                return
-            if change_money < expected_change_money:
-                store_funds_insufficient_confirm_box_node.open()
-                store_funds_insufficient_confirm_box_node.update_content(
-                    StringUtils.replace(
-                        "店铺余额不足, 本应支付 {0} 德里, 然而仅剩 {1} 德里可支付", 
-                        [expected_change_money, change_money]
-                    )
-                )
+            if _review_trade(_confirm_save_maybe_close):
                 GlobalLoadPage.load_close()
                 return
         CommonConstants.GOODS_EXCHANGE_TYPE.TROPHY:
@@ -1273,6 +1257,11 @@ func _on_confirm_box_cancel():
     _close()
 
 func _on_confirm_box_confirm():
+    if not _review_trade(_on_confirm_box_confirm_save):
+        _on_confirm_box_confirm_save()
+
+
+func _on_confirm_box_confirm_save() -> void:
     var _success: = _save()
     if not _success:
         return
@@ -1320,8 +1309,40 @@ func _on_left_goods_list_interface_change_goods_category_show_sign() -> void :
     soldier_equipment_interface_node.cancel_choose_equipment()
 
 
+# 保存、退店和切换分类都在写入前复核。报价和余额不足合并为一次明确确认。
+func _review_trade(resume: Callable) -> bool:
+    if goods_exchange_type_enum != CommonConstants.GOODS_EXCHANGE_TYPE.LOCATION:
+        return false
+    var message := ""
+    if location_type_enum == LocationConstants.CITY_LOCATION_TYPE_ENUM.GROCERY and has_stage2_quote_changed():
+        _capture_stage2_quote_snapshot()
+        _maybe_refresh_commodity_price(null)
+        _maybe_compute_price_and_update_node()
+        message = "市集报价已更新，成交后钱包变动 %+d 德里。" % change_money
+    if change_money < expected_change_money:
+        message += "店铺余额不足，应付 %d 德里，只能支付 %d 德里。" % [expected_change_money, change_money]
+    if message.is_empty():
+        return false
+    _pending_trade = resume
+    store_funds_insufficient_confirm_box_node.update_content(message)
+    store_funds_insufficient_confirm_box_node.open()
+    return true
+
+
+func _cancel_pending_trade() -> void:
+    _pending_trade = Callable()
+
+
 func _on_store_funds_insufficient_confirm_box_confirm() -> void :
-    _confirm_save_maybe_close()
+    var resume := _pending_trade
+    _pending_trade = Callable()
+    if not resume.is_valid():
+        return
+    # ConfirmBox 在发出信号后才隐藏，二次变价需等它关闭再弹出。
+    if has_stage2_quote_changed():
+        _review_trade.call_deferred(resume)
+        return
+    resume.call()
 
 func _on_remain_loot_confirm_box_confirm() -> void :
     _confirm_save_maybe_close()
@@ -1343,6 +1364,11 @@ func _on_change_category_confirm_box_cancel() -> void :
     pass
 
 func _on_change_category_confirm_box_confirm() -> void :
+    if not _review_trade(_on_change_category_confirm_box_confirm_save):
+        _on_change_category_confirm_box_confirm_save()
+
+
+func _on_change_category_confirm_box_confirm_save() -> void:
     var _success: = _save()
     if not _success:
         return
@@ -1377,6 +1403,7 @@ func _on_market_interface_close_sign() -> void :
 func _on_market_interface_price_modifier_changed() -> void :
     _maybe_refresh_commodity_price(null)
     _maybe_compute_price_and_update_node()
+    _capture_stage2_quote_snapshot()
 
 
 # 经营支柱 第九轮: 货铺的入口、开关和互斥整页都搬到了据点界面
@@ -1384,23 +1411,25 @@ func _on_market_interface_price_modifier_changed() -> void :
 # 杂货铺界面不再带货铺按钮、货铺面板和互斥整页的四个函数。
 
 
+func _quote_multiplier(uid: String) -> float:
+    return EconomyMarketBgUtils.get_price_bridge_ratio(current_location_code, uid) * EconomyPriceUtils.get_temp_price_modifier_ratio(current_location_code, uid)
+
+
 func _capture_stage2_quote_snapshot() -> void:
     _stage2_quote_snapshot.clear()
-    if goods_exchange_type_enum != CommonConstants.GOODS_EXCHANGE_TYPE.LOCATION             or location_type_enum != LocationConstants.CITY_LOCATION_TYPE_ENUM.GROCERY             or StringUtils.is_empty(current_location_code):
+    if goods_exchange_type_enum != CommonConstants.GOODS_EXCHANGE_TYPE.LOCATION:
         return
-    for _uid: String in EconomyMarketBgConstants.CORE_GOODS:
-        _stage2_quote_snapshot[_uid] = snappedf(
-            EconomyMarketBgUtils.get_price_bridge_ratio(current_location_code, _uid), 0.0001
-        )
+    if location_type_enum != LocationConstants.CITY_LOCATION_TYPE_ENUM.GROCERY or current_location_code.is_empty():
+        return
+    for uid: String in EconomyMarketBgConstants.CORE_GOODS:
+        _stage2_quote_snapshot[uid] = _quote_multiplier(uid)
+    if GlobalTempData.grocery_price_info is Dictionary:
+        for uid: String in GlobalTempData.grocery_price_info:
+            _stage2_quote_snapshot[uid] = _quote_multiplier(uid)
 
 
 func has_stage2_quote_changed() -> bool:
-    if _stage2_quote_snapshot.is_empty() or StringUtils.is_empty(current_location_code):
-        return false
-    for _uid: String in _stage2_quote_snapshot.keys():
-        var _now: float = snappedf(
-            EconomyMarketBgUtils.get_price_bridge_ratio(current_location_code, _uid), 0.0001
-        )
-        if not is_equal_approx(_now, float(_stage2_quote_snapshot[_uid])):
+    for uid: String in _stage2_quote_snapshot:
+        if not is_equal_approx(_quote_multiplier(uid), _stage2_quote_snapshot[uid]):
             return true
     return false

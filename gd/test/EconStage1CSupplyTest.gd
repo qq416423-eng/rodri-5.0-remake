@@ -63,8 +63,15 @@ func _test_1c1_hero_squad_real_entry_and_idempotency() -> void:
 		str(_prev["action"]) == "can_buy_local_food" and int(_seller["cash"]) == _sc0 and int(_seller["stock"][C.GOODS_BREAD]) == _sb0 \
 		and int(P1B.get_1b_readonly(_state)["hero_squads"]["squad_1c_01"]["budget_remaining"]) == 150)
 
+	EconomyStage2MarketUtils.reserve_actor_stock(_state, C.ACTOR_DELA_HH, C.GOODS_BREAD, 3)
+	var blocked := P1B.settle_hero_squad_local_food_purchase(_state, _squad_json.uid, C.LOC_DELA, _squad_json, "reserved")
+	_check("预留面包不可采购", not blocked.ok and _seller.stock[C.GOODS_BREAD] == 3)
+	EconomyStage2MarketUtils.release_actor_stock(_state, C.ACTOR_DELA_HH, C.GOODS_BREAD, 3)
+
 	# 3) 真实抵达德拉正式采购：150->50，卖家+100/-1面包，分队+15粮，同键幂等不双扣，绝不碰玩家背包，全程守恒
 	var _buy1: Dictionary = P1B.settle_hero_squad_local_food_purchase(_state, "squad_1c_01", C.LOC_DELA, _squad_json, "MWCity0003@12")
+	P1B.provision_hero_squad_from_player(_state, _squad_json, _player_json)
+	_check("同队重入不重拨且保留余款", _player_json.money == 350 and _player_json.food_stock_value == 70.0 and P1B.get_1b_readonly(_state).hero_squads[_squad_json.uid].budget_remaining == 50)
 	var _buy1_dup: Dictionary = P1B.settle_hero_squad_local_food_purchase(_state, "squad_1c_01", C.LOC_DELA, _squad_json, "MWCity0003@12")
 	var _buy2_over: Dictionary = P1B.settle_hero_squad_local_food_purchase(_state, "squad_1c_01", C.LOC_DELA, _squad_json, "MWCity0003@13")
 	_check("1C-1 实抵有粮城正式购粮（150->50，卖家+100/-1面包，同键幂等，第二次超预算拦截，绝不扣玩家背包，守恒）",

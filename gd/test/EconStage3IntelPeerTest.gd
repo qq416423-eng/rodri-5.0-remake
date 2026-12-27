@@ -25,6 +25,7 @@ func _ready() -> void:
 	_test_dialogue_menu_grouping_and_preserved_options()
 	_test_five_peer_competition_and_contract_scenarios()
 	_test_same_price_vs_spread_and_compact()
+	_test_contract_safety()
 
 	print("=== EconStage3IntelPeerTest END: PASS=%d FAIL=%d ===" % [_pass, _fail])
 	get_tree().quit(0 if _fail == 0 else 1)
@@ -377,3 +378,54 @@ func _test_same_price_vs_spread_and_compact() -> void:
 		_bytes < 25600 and bool(_inv.get("ok", false)) and _open_after.size() == 1,
 		"存盘压实保留未结契约与定金且全图守恒（体积=%dB < 25600B）" % _bytes
 	)
+
+func _test_contract_safety() -> void:
+	var st := _fresh_state()
+	var uid := C.GOODS_LINEN
+	var loc := C.LOC_KRISTALA
+	var buyer: Dictionary = st.actors[C.NODE_PRIMARY_ACTOR[loc]]
+	buyer.cash = 328
+	st.invariant_initial_cash = EconomyMarketBgUtils.get_total_cash(st)
+	var before: int = buyer.stock.get(uid, 0)
+	S3.register_peer_trader(st, {"peer_id":"p", "cash":0, "stock":{uid:1}})
+	var peer := S3.get_peer_trader(st, "p")
+	var part := {"id":"p", "pledged_qty":1}
+	var parts := [part, {"id":"player", "pledged_qty":1}]
+	var bad := S3.create_joint_contract(st, "bad", loc, uid, 2, 164, true, [part, {"id":"missing","pledged_qty":1}], 12)
+	_check(not bad.ok and peer.reserved_stock.is_empty(), "后户缺货不锁前户")
+	peer.reserved_stock.clear()
+	WSData.save_my_goods([])
+	var cash := WSData.get_player_money()
+	S3.create_joint_contract(st, "a", loc, uid, 2, 164, true, parts, 12)
+	var a := S3.settle_joint_contract(st, "a", {"p":1,"player":1}, 12)
+	_check(not a.get("settled", false) and peer.reserved_stock.is_empty() and buyer.cash == 328 and WSData.get_player_money() == cash, "空包虚报交付不能收钱，整单解锁")
+	S3.create_joint_contract(st, "b", loc, uid, 2, 164, false, parts, 12)
+	var b := S3.settle_joint_contract(st, "b", {"p":1,"player":1}, 12)
+	_check(b.get("total_delivered") == 1 and buyer.cash == 164 and buyer.stock[uid] == before + 1 and peer.cash == 164 and peer.stock[uid] == 0 and WSData.get_player_money() == cash, "分交仅付实货，买家收一匹余164")
+	_check(not S3.settle_joint_contract(st, "b", {"p":1}, 12).ok and EconomyMarketBgUtils.verify_invariants(st).ok, "合单不可重复支付，市场守恒")
+	WSData.save_my_goods([{"item":{"uid":uid},"count":1}])
+	var solo := [parts[1]]
+	S3.create_joint_contract(st, "late", loc, uid, 1, 164, true, solo, 12)
+	var late := S3.settle_joint_contract(st, "late", {"player":1}, 13)
+	_check(not late.get("settled", false) and WSData.get_player_money() == cash, "过期交付不收款")
+	S3.create_joint_contract(st, "poor", loc, uid, 1, 165, true, solo, 12)
+	var poor := S3.settle_joint_contract(st, "poor", {"player":1}, 12)
+	_check(not poor.get("settled", false) and WSData.get_player_money() == cash and EconomyMarketBgUtils._count_bag_goods(uid) == 1, "买方缺款不扣货")
+	S3.create_joint_contract(st, "ok", loc, uid, 1, 164, true, solo, 12)
+	S3.settle_joint_contract(st, "ok", {"player":1}, 12)
+	_check(buyer.cash == 0 and buyer.stock[uid] == before + 2 and WSData.get_player_money() == cash + 164 and EconomyMarketBgUtils._count_bag_goods(uid) == 0 and EconomyMarketBgUtils.verify_invariants(st).ok, "实交玩家扣货收款，买家扣款收货")
+
+	# 独立存档：先验证重复参与和重放，再跨截止日。
+	var saved := _fresh_state()
+	S3.register_peer_trader(saved, {"peer_id":"p", "stock":{uid:2}})
+	var duplicate := S3.create_joint_contract(saved, "dup", loc, uid, 2, 164, true, [part, part], 12)
+	_check(not duplicate.ok and S3.get_peer_trader(saved, "p").reserved_stock.is_empty(), "拒绝重复参与人")
+	var opened := S3.create_joint_contract(saved, "save", loc, uid, 2, 164, true, parts, 12)
+	var replay := S3.create_joint_contract(saved, "save", loc, uid, 2, 164, true, parts, 12)
+	_check(opened.ok and not replay.ok, "同号合单不可重建")
+	EconomyMarketBgUtils.compact_state_for_save(saved, 11)
+	var restored: Dictionary = bytes_to_var(var_to_bytes(saved))
+	EconomyMarketBgUtils.step_days(restored, 1)
+	_check(S3.get_peer_trader(restored, "p").reserved_stock.get(uid) == 1, "读档后截止日仍保留预留")
+	EconomyMarketBgUtils.step_days(restored, 1)
+	_check(S3.get_peer_trader(restored, "p").reserved_stock.is_empty() and EconomyMarketBgUtils.verify_invariants(restored).ok, "跨截止日自动解锁且守恒")

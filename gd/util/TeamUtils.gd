@@ -73,7 +73,8 @@ static func generate_villager_team_json(
             "value": _resource_json.excess_goods, 
             "location_code": _origin_location_code
         }, 
-        "origin_location_code": _origin_location_code, 
+        "market_sightings": DialogueCustomUtils.observe_market(_origin_location_code),
+        "origin_location_code": _origin_location_code,
         "target_location_code": _target_location_code, 
         "goods": [], 
         "team": _team, 
@@ -120,7 +121,8 @@ static func generate_merchant_convoy_team_json(
             "value": _resource_json.excess_goods, 
             "location_code": _origin_location_code
         }, 
-        "origin_location_code": _origin_location_code, 
+        "market_sightings": DialogueCustomUtils.observe_market(_origin_location_code),
+        "origin_location_code": _origin_location_code,
         "target_location_code": _target_location_code, 
 
         "exchange_treasure": [

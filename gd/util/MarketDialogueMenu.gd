@@ -103,7 +103,12 @@ func _questions() -> Dictionary:
             if reply.has("custom_func"):
                 reply.custom_func.params = [selected]
             step = step.get("next", {})
-    var scope_hint := "来源城现货实价" if str(entry.get("market_source", "")) == "convoy" else "本村及近城行情方向"
+    var scope_hint := "沿途见闻价" if str(entry.get("market_source", "")) == "convoy" else "沿途行情方向"
+    var seen = DialogueCustomUtils._sightings()
+    if seen is Dictionary and seen.has(selected):
+        scope_hint = DialogueCustomUtils._seen_prefix(seen[selected]) + LocationUtils.get_location_name_by_location_code(seen[selected].code)
+    elif entry.market_source == "convoy":
+        scope_hint = "来源城行情"
     options[0].oname = "直接打听（免费传闻）"
     options[1].oname = "付费打听（核实 · %d~%d德里 · %s）" % [
         EconomyIntelConstants.PAID_FEE_MIN, EconomyIntelConstants.PAID_FEE_MAX, scope_hint

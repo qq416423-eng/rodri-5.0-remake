@@ -500,12 +500,12 @@ static func evaluate_caravan_trip(_state: Dictionary, _carrier_id: String, _toda
 				continue
 
 			# 商号可用货源：先用自带存货，再从始发城真实买货（绝不凭空生货）
-			var _own_have: int = int(_carrier.get("stock", {}).get(_uid, 0))
+			var _own_have: int = EconomyStage2MarketUtils.get_sellable_stock(_state, _carrier_id, _uid)
 			var _buy_price: int = EconomyMarketBgUtils.get_node_unit_price(_state, _origin_loc, _uid)
 			var _seller_avail: int = 0
 			if not _origin_seller.is_empty():
 				var _keep_buf: int = int(_opts.get("origin_keep_buffer", 2 if _uid == C.GOODS_BREAD else 1))
-				_seller_avail = maxi(int(_origin_seller.get("stock", {}).get(_uid, 0)) - _keep_buf, 0)
+				_seller_avail = maxi(EconomyStage2MarketUtils.get_sellable_stock(_state, _origin_seller_id, _uid) - _keep_buf, 0)
 
 			var _max_qty: int = int(_opts.get("max_qty", int(_opts.get("qty", CARAVAN_MAX_QTY_DEFAULT))))
 			var _cash_for_goods: int = maxi(_spendable_cash - _crew_wage, 0)
@@ -604,7 +604,7 @@ static func create_caravan_trip_and_load(_state: Dictionary, _carrier_id: String
 		var _need_units: int = maxi(int(ceil(_req_food / P1A.FOOD_POINTS_PER_BREAD)), 1)
 		var _food_price: int = EconomyMarketBgUtils.get_node_unit_price(_state, _origin_loc, C.GOODS_BREAD)
 		var _hh: Dictionary = _actors[_origin_hh_id]
-		if int(_hh["stock"].get(C.GOODS_BREAD, 0)) < _need_units or P1A.get_actor_spendable_cash(_carrier, 0) < _need_units * _food_price + _buy_qty * _buy_price:
+		if EconomyStage2MarketUtils.get_sellable_stock(_state, _origin_hh_id, C.GOODS_BREAD) < _need_units or P1A.get_actor_spendable_cash(_carrier, 0) < _need_units * _food_price + _buy_qty * _buy_price:
 			P1A._release_wage_reservation(_carrier, _crew_wage)
 			return {"ok": false, "plan": _plan, "reason": "insufficient_food_or_cash"}
 		_food_cost = _need_units * _food_price
@@ -619,7 +619,7 @@ static func create_caravan_trip_and_load(_state: Dictionary, _carrier_id: String
 	if _buy_qty > 0:
 		var _seller: Dictionary = _actors[_origin_hh_id]
 		var _cost: int = _buy_qty * _buy_price
-		if int(_seller["stock"].get(_uid, 0)) < _buy_qty or P1A.get_actor_spendable_cash(_carrier, 0) < _cost:
+		if EconomyStage2MarketUtils.get_sellable_stock(_state, _origin_hh_id, _uid) < _buy_qty or P1A.get_actor_spendable_cash(_carrier, 0) < _cost:
 			# 回滚行粮与预留工钱
 			if _food_units_taken > 0:
 				_carrier["cash"] = int(_carrier["cash"]) + _food_cost
@@ -1469,7 +1469,7 @@ static func on_subvillage_arrive_dest(_location_code: String, _team_json: Dictio
 	var _dest_hh_id: String = str(C.NODE_PRIMARY_ACTOR.get(_dest, ""))
 	if _rcap > 0 and _esc > 0 and _actors.has(_dest_hh_id):
 		var _seller: Dictionary = _actors[_dest_hh_id]
-		var _avail: int = maxi(int(_seller["stock"].get(_ruid, 0)) - 2, 0)
+		var _avail: int = maxi(EconomyStage2MarketUtils.get_sellable_stock(_state, _dest_hh_id, _ruid) - 2, 0)
 		var _rp: int = EconomyMarketBgUtils.get_node_unit_price(_state, _dest, _ruid)
 		var _rbuy: int = mini(mini(_rcap, _avail), _esc / maxi(_rp, 1))
 		if _rbuy > 0:
@@ -1990,6 +1990,10 @@ static func provision_hero_squad_from_player(
 	var _tuid: String = str(_team_json.get("uid", ""))
 	if _tuid == "":
 		return {"ok": false, "reason": "missing_team_uid"}
+	# 换队长或读档重入时沿用本队的实拨余额、已购记录和随队粮。
+	if _p1b["hero_squads"].has(_tuid):
+		return {"ok": true, "idempotent_noop": true, "budget_allocated": 0, "food_allocated": 0.0,
+			"entry": _p1b["hero_squads"][_tuid]}
 	var _p_money: int = maxi(int(_player_json.get("money", 0)), 0)
 	var _actual_budget: int = mini(maxi(_budget_cap, 0), _p_money)
 	if _actual_budget > 0:
@@ -2021,9 +2025,9 @@ static func preview_hero_squad_out_of_contact(_state: Dictionary, _team_uid: Str
 	if _mode == "local_buy":
 		var _mnode: String = resolve_market_node_for_location(_loc_code)
 		if _mnode != "" and C.NODE_PRIMARY_ACTOR.has(_mnode):
-			var _seller: Dictionary = _state.get("actors", {}).get(str(C.NODE_PRIMARY_ACTOR[_mnode]), {})
+			var _seller_id := str(C.NODE_PRIMARY_ACTOR[_mnode])
 			var _price: int = EconomyMarketBgUtils.get_node_unit_price(_state, _mnode, C.GOODS_BREAD)
-			if int(_seller.get("stock", {}).get(C.GOODS_BREAD, 0)) >= 1 and int(_hs.get("budget_remaining", 0)) >= _price:
+			if EconomyStage2MarketUtils.get_sellable_stock(_state, _seller_id, C.GOODS_BREAD) >= 1 and int(_hs.get("budget_remaining", 0)) >= _price:
 				return {"action": "can_buy_local_food", "unit_price": _price, "market_node": _mnode, "disband": false, "touched_player_bag": false}
 		return {"action": "wait_or_return_no_budget_or_food", "disband": false, "touched_player_bag": false}
 	return {"action": "return_to_player", "disband": false, "touched_player_bag": false}
@@ -2049,7 +2053,7 @@ static func settle_hero_squad_local_food_purchase(
 	if not _state["actors"].has(_seller_id):
 		return {"ok": false, "action": "missing_seller", "touched_player_bag": false, "disband": false}
 	var _seller: Dictionary = _state["actors"][_seller_id]
-	if int(_seller["stock"].get(C.GOODS_BREAD, 0)) < 1:
+	if EconomyStage2MarketUtils.get_sellable_stock(_state, _seller_id, C.GOODS_BREAD) < 1:
 		return {"ok": false, "action": "wait_or_return_no_budget_or_food", "reason": "no_bread_stock", "touched_player_bag": false, "disband": false}
 	var _price: int = EconomyMarketBgUtils.get_node_unit_price(_state, _mnode, C.GOODS_BREAD)
 	var _rem: int = int(_hs.get("budget_remaining", 0))

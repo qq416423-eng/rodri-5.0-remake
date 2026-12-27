@@ -3475,7 +3475,7 @@ const APPOINTED_SQUAD_INITIAL_FOOD: = 100
 
 static func _merge_squad_money_goods_to_player(_squad_json: Dictionary, _main_json: Dictionary) -> void :
     var _is_1c_real: bool = bool(_squad_json.get("p1c_real_supply", false))
-    if _is_1c_real and EconomyMarketBgUtils.has_active_state():
+    if _is_1c_real and WSData.economy_data.get(EconomyMarketBgConstants.DATA_KEY) is Dictionary:
         EconomyMarketPilot1BUtils.settle_hero_squad_recall_or_disband(
             WSData.economy_data[EconomyMarketBgConstants.DATA_KEY],
             str(_squad_json.get("uid", "")), _main_json, "recall"
@@ -3508,9 +3508,10 @@ static func _merge_squad_money_goods_to_player(_squad_json: Dictionary, _main_js
         _main_json["goods"] = _main_goods
         _squad_json["goods"] = []
 
-    var _squad_food: int = int(_squad_json.get("food_stock_value", 0)) - APPOINTED_SQUAD_INITIAL_FOOD
+    # 实拨粮食属于主队，只有旧制分队需要扣除初始赠粮。
+    var _squad_food: float = float(_squad_json.get("food_stock_value", 0)) - (0 if _is_1c_real else APPOINTED_SQUAD_INITIAL_FOOD)
     if _squad_food > 0:
-        _main_json["food_stock_value"] = int(_main_json.get("food_stock_value", 0)) + _squad_food
+        _main_json["food_stock_value"] = float(_main_json.get("food_stock_value", 0)) + _squad_food
         _squad_json["food_stock_value"] = 0
 
 
@@ -6665,11 +6666,30 @@ static func _econ_intel_ask_state(_kind: String, goods: String = "") -> Dictiona
     var _team_uid: String = _econ_intel_ask_team_uid()
     if StringUtils.is_empty(_team_uid):
         return {}
-    var _map: Dictionary = _econ_intel_ask_map()
+    var _today: int = int(WSData.system_counter)
+    var sightings = _sightings()
+    if sightings is Dictionary:
+        # 核实费属于这次见闻。跨日或读档重复询问不重新抽价、扣费。
+        if goods.is_empty():
+            var candidates := market_candidates(_kind)
+            if candidates.is_empty():
+                return {}
+            goods = candidates[0].uid
+        if not sightings.has(goods):
+            return {}
+        var seen: Dictionary = sightings[goods]
+        if seen.get("answer") is Dictionary and seen.answer.get("kind") == _kind:
+            return seen.answer
+        var answer := _econ_intel_ask_build(_kind, _today, goods)
+        if not answer.is_empty():
+            answer.observed_day = seen.observed_day
+            answer.voice = randi_range(0, 2)
+            seen.answer = answer
+        return answer
     # 旧存档按队伍缓存。相同商品沿用旧报价，其余商品各自保留核实状态。
+    var _map: Dictionary = _econ_intel_ask_map()
     var key := _team_uid if goods.is_empty() else _team_uid + "|" + goods
     var _old = _map.get(key, _map.get(_team_uid))
-    var _today: int = int(WSData.system_counter)
     if (_old is Dictionary) and (goods.is_empty() or _old.get("goods_uid") == goods) and str(_old.get("kind", "")) == _kind \
             and int(_old.get("day", -1)) == _today \
             and not StringUtils.is_empty(str(_old.get("goods_uid", ""))):
@@ -6716,7 +6736,7 @@ static func _econ_intel_ask_build_villager(_today: int, goods: String = "") -> D
     var _is_local: bool = _location_code == _village_code
     if not _is_local and not LocationUtils.has_resolved_location_name(_location_code):
         return {}
-    var _real_ratio: float = EconomyPriceUtils.get_location_price_ratio(_location_code, _goods_uid)
+    var _real_ratio: float = _pick.ratio if _pick.has("ratio") else EconomyPriceUtils.get_location_price_ratio(_location_code, _goods_uid)
     var _real_hint: String = _econ_intel_ask_dir_hint(_is_local, _real_ratio)
     # 报假价：真实比例乘 0.7~1.3，再按这个假比例判方向。
     # 村民只说方向不说数字：假比例要是碰巧和真比例落在同一个字上，玩家就碰不到假话，
@@ -6770,12 +6790,13 @@ static func _econ_intel_ask_build_convoy(_today: int, goods: String = "") -> Dic
     if StringUtils.is_empty(_goods_uid):
         return {}
     # 真说法：比例高过 1.0 说卖价，否则说买价（和第三轮同一个判法）
-    var _real_is_sell: bool = EconomyPriceUtils.get_location_price_ratio(_origin_code, _goods_uid) > 1.0
-    var _real_price: int = _econ_intel_convoy_unit_price(_origin_code, _goods_uid, _real_is_sell)
+    _origin_code = _pick.code
+    var _real_is_sell: bool = (_pick.ratio if _pick.has("ratio") else EconomyPriceUtils.get_location_price_ratio(_origin_code, _goods_uid)) > 1.0
+    var _real_price: int = _seen_price(_pick, _real_is_sell)
     # 假说法：买 / 卖方向随机编（不按真实方向），价再乘 0.7~1.3
     var _fake_is_sell: bool = (randi() % 2) == 0
     var _fake_price: int = int(round(
-        float(_econ_intel_convoy_unit_price(_origin_code, _goods_uid, _fake_is_sell))
+        float(_seen_price(_pick, _fake_is_sell))
         * randf_range(
             EconomyIntelConstants.FAKE_PRICE_MIN_RATIO, EconomyIntelConstants.FAKE_PRICE_MAX_RATIO
         )
@@ -6807,6 +6828,9 @@ static func _econ_intel_ask_fee_text(_kind: String, goods: String = "") -> Strin
         return _econ_intel_ask_no_tip_text(_kind)
     if bool(_state.get("paid", false)):
         return EconomyIntelConstants.MSG_ASK_ALREADY_PAID
+    if int(_state.get("fee", 0)) > 0:
+        var quoted := int(_state.fee)
+        return (EconomyIntelConstants.MSG_ASK_FEE if WSData.get_player_money() >= quoted else EconomyIntelConstants.MSG_ASK_NO_MONEY).format([quoted])
     var _fee: int = randi_range(EconomyIntelConstants.PAID_FEE_MIN, EconomyIntelConstants.PAID_FEE_MAX)
     var _near_city: String = EconomyTrade2Utils.find_nearest_city_code()
     var _mult: float = EconomyTrade2Utils.get_intel_fee_multiplier(_near_city)
@@ -6866,7 +6890,7 @@ static func _econ_intel_convoy_origin_code() -> String:
     return str(_info.get("origin_location_code", ""))
 
 
-# 来源城有杂货铺、背包里有货、队伍 uid 拿得到，才显示「直接打听 / 付费打听」。
+# 商队有来源、队伍编号和可问的货物才开放打听。
 # 打听菜单也提供当地货架上玩家尚未携带的商品。
 static func can_ask_convoy_market() -> bool:
     if StringUtils.is_empty(_econ_intel_ask_team_uid()):
@@ -6876,7 +6900,7 @@ static func can_ask_convoy_market() -> bool:
         return false
     if not EconomyPriceUtils.has_grocery(_origin_code):
         return false
-    return not _econ_intel_bag_commodity_uid_list().is_empty()
+    return not market_candidates("convoy").is_empty()
 
 
 # 商队当天的候选货：来源城货架上真有、玩家背包里也有的货（第四轮起从里面随机抽一个）
@@ -6934,7 +6958,7 @@ static func _econ_intel_ask_convoy_text(_state: Dictionary) -> String:
     var _fee: int = 0
     if bool(_state.get("paid", false)):
         _fee = int(_state.get("fee", 0))
-    _econ_intel_save_convoy_intel(_location_code, _goods_uid, _price, _is_sell, _fee)
+    _econ_intel_save_convoy_intel(_location_code, _goods_uid, _price, _is_sell, _fee, int(_state.get("observed_day", WSData.system_counter)))
     var _text: String = EconomyIntelConstants.MSG_CONVOY_BUY
     if _is_sell:
         _text = EconomyIntelConstants.MSG_CONVOY_SELL
@@ -6943,7 +6967,7 @@ static func _econ_intel_ask_convoy_text(_state: Dictionary) -> String:
             _text = "在{0}，{1}一件能卖 {2} 德里。" if _is_sell else "在{0}进{1}，一件要 {2} 德里。"
         2:
             _text = "上回卸货，{0}的商贩开价 {2} 德里收{1}。" if _is_sell else "想补{1}？{0}的铺子标价 {2} 德里。"
-    return _text.format([
+    return _seen_prefix(_state) + _text.format([
         LocationUtils.get_location_name_by_location_code(_location_code),
         EconomyPriceUtils.get_goods_name(_goods_uid),
         _price,
@@ -6954,7 +6978,7 @@ static func _econ_intel_ask_convoy_text(_state: Dictionary) -> String:
 # 问商队不再把城标成已知：城头价牌挂的是真价，标了就能拿价牌去对真假。
 # 钱已经在 _econ_intel_ask_pay() 里扣过、记过账了，这里只记条目不重复记账
 static func _econ_intel_save_convoy_intel(
-    _location_code: String, _goods_uid: String, _price: int, _is_sell: bool, _fee: int
+    _location_code: String, _goods_uid: String, _price: int, _is_sell: bool, _fee: int, observed_day: int
 ) -> void :
     EconomyIntelUtils.add_intel({
         "kind": EconomyIntelUtils.KIND_SELL if _is_sell else EconomyIntelUtils.KIND_BUY,
@@ -6962,7 +6986,7 @@ static func _econ_intel_save_convoy_intel(
         "commodity_uid": _goods_uid,
         "price": _price,
         "hint": "",
-        "day": int(WSData.system_counter),
+        "day": observed_day,
         "source": EconomyIntelUtils.SOURCE_CONVOY,
         "fee": _fee,
     })
@@ -6986,7 +7010,7 @@ static func _econ_intel_villager_village_code() -> String:
     return str(_info.get("origin_location_code", ""))
 
 
-# 能问到所属城、背包里有货，才显示「直接打听 / 付费打听」。
+# 村民有所属城和可问的货物才开放打听。
 # 本村和附近城市都没有可询问的商品时不扣钱。
 static func can_ask_villager_market() -> bool:
     if StringUtils.is_empty(_econ_intel_ask_team_uid()):
@@ -6994,7 +7018,7 @@ static func can_ask_villager_market() -> bool:
     var _village_code: String = _econ_intel_villager_village_code()
     if StringUtils.is_empty(_econ_intel_village_owner_code(_village_code)):
         return false
-    return not _econ_intel_bag_commodity_uid_list().is_empty()
+    return not market_candidates("villager").is_empty()
 
 
 # 比例对应的方向：高过 DIR_HIGH_RATIO 说「贵」，低过 DIR_LOW_RATIO 说「贱」，中间说「平」
@@ -7074,7 +7098,7 @@ static func _econ_intel_ask_villager_text(_state: Dictionary) -> String:
     var _hint: String = str(
         _state.get("real_hint" if _use_real else "fake_hint", EconomyIntelConstants.HINT_FLAT)
     )
-    _econ_intel_save_villager_intel(_location_code, _goods_uid, _hint)
+    _econ_intel_save_villager_intel(_location_code, _goods_uid, _hint, int(_state.get("observed_day", WSData.system_counter)))
     var _village_name: String = LocationUtils.get_location_name_by_location_code(_village_code)
     var voice := int(_state.get("voice", 0))
     if voice > 0:
@@ -7085,14 +7109,14 @@ static func _econ_intel_ask_villager_text(_state: Dictionary) -> String:
             trend = "卖得贵，手里有货可以去瞧瞧"
         elif _hint == EconomyIntelConstants.HINT_LOW:
             trend = "卖得便宜，正好去补货"
-        return line.format([where, EconomyPriceUtils.get_goods_name(_goods_uid), trend])
+        return _seen_prefix(_state) + line.format([where, EconomyPriceUtils.get_goods_name(_goods_uid), trend])
     if _is_local:
-        return EconomyIntelConstants.MSG_VILLAGER_LOCAL.format([
+        return _seen_prefix(_state) + EconomyIntelConstants.MSG_VILLAGER_LOCAL.format([
             _village_name,
             EconomyPriceUtils.get_goods_name(_goods_uid),
             _hint,
         ])
-    return EconomyIntelConstants.MSG_VILLAGER_NEAR.format([
+    return _seen_prefix(_state) + EconomyIntelConstants.MSG_VILLAGER_NEAR.format([
         _village_name,
         LocationUtils.get_location_name_by_location_code(_location_code),
         EconomyPriceUtils.get_goods_name(_goods_uid),
@@ -7176,7 +7200,7 @@ static func _econ_intel_is_grocery_city(_location_code: String) -> bool:
 # 记一条村民说的方向
 # 没有精确价，不 mark_market_known：村民说的方向不算「知道这座城的行情」
 static func _econ_intel_save_villager_intel(
-    _location_code: String, _goods_uid: String, _hint: String
+    _location_code: String, _goods_uid: String, _hint: String, observed_day: int
 ) -> void :
     EconomyIntelUtils.add_intel({
         "kind": EconomyIntelUtils.KIND_DIR,
@@ -7184,7 +7208,7 @@ static func _econ_intel_save_villager_intel(
         "commodity_uid": _goods_uid,
         "price": -1,
         "hint": _hint,
-        "day": int(WSData.system_counter),
+        "day": observed_day,
         "source": EconomyIntelUtils.SOURCE_VILLAGER,
         "fee": 0,
     })
@@ -7326,7 +7350,51 @@ static func econ_dispatch_raid_closed() -> bool:
     return not econ_dispatch_raid_open()
 
 # 先列随身货，再补充当地货架实有的商品。商队只谈来源地，村民只谈本村和附近城镇。
+# 仅在真实出发和到站时采样。每种货保留最近一次见闻，随队存取。
+static func observe_market(code: String) -> Dictionary:
+    var result := {}
+    for row in WSLocationData.get_city_data(code).get("goods_grocery", []):
+        if not row is Dictionary or not row.get("item") is Dictionary or int(row.get("count", 0)) <= 0:
+            continue
+        var uid := str(row.item.get("uid", ""))
+        if uid.is_empty() or result.has(uid) or EconomyIntelConstants.INTEL_EXCLUDED_GOODS_UID_LIST.has(uid):
+            continue
+        if GoodsUtils.is_commodity(uid) and EconomyPriceUtils.get_goods_base_price(uid) > 0:
+            result[uid] = {"uid": uid, "code": code, "observed_day": int(WSData.system_counter),
+                "ratio": EconomyPriceUtils.get_location_price_ratio(code, uid),
+                "sell_ratio": EconomyPriceUtils.get_location_price_ratio(code, uid, 1)}
+    return result
+
+
+static func _sightings():
+    var info = GlobalTempData.b_team_dialogue_info
+    return info.get("market_sightings") if info is Dictionary else null
+
+
+static func _seen_price(item: Dictionary, selling: bool) -> int:
+    if not item.has("ratio"):
+        return _econ_intel_convoy_unit_price(item.code, item.uid, selling)
+    if selling:
+        return EconomyPriceUtils.get_sell_unit_price(item.uid, item.sell_ratio)
+    return EconomyPriceUtils.get_buy_unit_price(item.uid, item.ratio)
+
+
+static func _seen_prefix(item: Dictionary) -> String:
+    if not item.has("observed_day"):
+        return ""
+    var day := int(item.observed_day)
+    return "第%d天见闻%s：" % [day, "（旧闻）" if int(WSData.system_counter) - day > EconomyStage3IntelPeerUtils.FRESH_DAYS else ""]
+
+
 static func market_candidates(source: String) -> Array:
+    var sightings = _sightings()
+    if sightings is Dictionary:
+        var known := []
+        for item in sightings.values():
+            if item is Dictionary and LocationUtils.has_resolved_location_name(item.code):
+                known.append(item)
+        return known
+    # 旧存档尚无随队记录，沿用原候选规则直到下次到站。
     var result: Array
     var places: Array
     if source == EconomyIntelConstants.ASK_KIND_CONVOY:
@@ -7375,14 +7443,14 @@ static func market_route_summary_text(source: String) -> String:
         var _loc: String = str(_item.get("code", ""))
         var _lname: String = LocationUtils.get_location_name_by_location_code(_loc)
         var _gname: String = EconomyPriceUtils.get_goods_name(_uid)
-        var _ratio: float = EconomyPriceUtils.get_location_price_ratio(_loc, _uid)
+        var _ratio: float = _item.ratio if _item.has("ratio") else EconomyPriceUtils.get_location_price_ratio(_loc, _uid)
         if source == EconomyIntelConstants.ASK_KIND_CONVOY:
             var _is_sell: bool = _ratio > 1.0
-            var _p: int = _econ_intel_convoy_unit_price(_loc, _uid, _is_sell)
-            _lines.append("%s：%s约%d德里（%s）" % [_lname, _gname, _p, "好卖" if _is_sell else "可进"])
+            var _p: int = _seen_price(_item, _is_sell)
+            _lines.append(_seen_prefix(_item) + "%s：%s约%d德里（%s）" % [_lname, _gname, _p, "好卖" if _is_sell else "可进"])
         else:
             var _hint: String = _econ_intel_ask_dir_hint(_loc == _econ_intel_villager_village_code(), _ratio)
-            _lines.append("%s：%s行情偏%s" % [_lname, _gname, _hint])
+            _lines.append(_seen_prefix(_item) + "%s：%s行情偏%s" % [_lname, _gname, _hint])
     return "；".join(_lines) + "。"
 
 
@@ -7395,8 +7463,8 @@ static func market_shortage_summary_text(source: String) -> String:
     for _item in _cands:
         var _uid: String = str(_item.get("uid", ""))
         var _loc: String = str(_item.get("code", ""))
-        var _ratio: float = EconomyPriceUtils.get_location_price_ratio(_loc, _uid)
-        _scored.append({"ratio": _ratio, "uid": _uid, "code": _loc})
+        var _ratio: float = _item.ratio if _item.has("ratio") else EconomyPriceUtils.get_location_price_ratio(_loc, _uid)
+        _scored.append({"prefix": _seen_prefix(_item), "ratio": _ratio, "uid": _uid, "code": _loc})
     _scored.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
         return float(a["ratio"]) > float(b["ratio"])
     )
@@ -7406,7 +7474,7 @@ static func market_shortage_summary_text(source: String) -> String:
         var _lname: String = LocationUtils.get_location_name_by_location_code(str(_s["code"]))
         var _gname: String = EconomyPriceUtils.get_goods_name(str(_s["uid"]))
         if float(_s["ratio"]) >= 1.05:
-            _lines.append("%s最近紧缺%s" % [_lname, _gname])
+            _lines.append(_s.prefix + "%s最近紧缺%s" % [_lname, _gname])
         else:
-            _lines.append("%s的%s还算平稳" % [_lname, _gname])
+            _lines.append(_s.prefix + "%s的%s还算平稳" % [_lname, _gname])
     return "；".join(_lines) + "。"

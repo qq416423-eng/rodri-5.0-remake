@@ -389,6 +389,7 @@ static func _step1_settle_arrivals_loans_and_expiries(_state: Dictionary, _day: 
 
 	# 第二阶段：到期留价收购自动解冻（幂等）
 	EconomyStage2MarketUtils.settle_expired_standing_bids(_state, _day)
+	EconomyStage3IntelPeerUtils.release_expired_contracts(_state, _day)
 
 	# 清理过期或已完成机会
 	var _offers: Array = _state["offers"]
@@ -1016,7 +1017,7 @@ static func _evaluate_best_trade_route(_state: Dictionary, _carrier_id: String, 
 		var _seller: Dictionary = _actors[_src_actor_id]
 		var _keep: int = int(_src["keep"])
 		for _uid: String in _src["goods"]:
-			var _avail: int = maxi(_get_stock(_seller, _uid) - _keep, 0)
+			var _avail: int = maxi(EconomyStage2MarketUtils.get_sellable_stock(_state, _src_actor_id, _uid) - _keep, 0)
 			if _avail <= 0:
 				continue
 			var _buy_price: int = get_node_unit_price(_state, _src_loc, _uid)
@@ -1342,7 +1343,7 @@ static func _exec_clearance(_state: Dictionary, _offer: Dictionary) -> Dictionar
 	var _qty: int = maxi(int(_offer.get("qty", 0)), 0)
 	var _cost: int = maxi(int(_offer.get("total_cost", 0)), 1)
 
-	if _qty <= 0 or _get_stock(_seller, _uid) < _qty:
+	if _qty <= 0 or EconomyStage2MarketUtils.get_sellable_stock(_state, _seller_id, _uid) < _qty:
 		return {"ok": false, "reason": "no_stock", "summary": "卖家这批清仓货已经被抢空了。"}
 	if WSData.get_player_money() < _cost:
 		return {"ok": false, "reason": "no_money", "summary": "现金不足，需要 %d 德里。" % _cost}
@@ -1518,6 +1519,11 @@ static func on_world_convoy_arrival(_location_code: String, _team_json: Dictiona
 	# 先排除任命英雄分队，绝不把英雄分队当普通村民/商队结算
 	if str(_team_json.get("appointed_leader_uid", "")) != "":
 		return
+	if _team_json.has("market_sightings") or _team_json.has("origin_location_code"):
+		var sightings := DialogueCustomUtils.observe_market(_location_code)
+		if not (_team_json.get("market_sightings") is Dictionary):
+			_team_json["market_sightings"] = {}
+		_team_json.market_sightings.merge(sightings, true)
 	# 经营支柱 第一阶段 1A：光村试点村民队
 	if EconomyMarketPilot1AUtils.is_pilot_team_json(_team_json):
 		var _state_p: Dictionary = WSData.economy_data[C.DATA_KEY]
@@ -1750,7 +1756,8 @@ static func verify_invariants(_state: Dictionary) -> Dictionary:
 	var _initial_cash: int = int(_state.get("invariant_initial_cash", 0))
 	var _player_net_out: int = int(_state.get("player_net_cash_out", 0))
 	var _now_cash: int = get_total_cash(_state)
-	var _cash_diff: int = (_now_cash - _player_net_out) - _initial_cash
+	var peers := EconomyStage3IntelPeerUtils._get_s3(_state)
+	var _cash_diff: int = (_now_cash - _player_net_out) + int(peers.get("peer_income", 0)) - _initial_cash
 
 	var _stats: Dictionary = _state.get("stats", {})
 	var _init_goods: Dictionary = _stats.get("initial_goods", _make_zero_stock())
@@ -1764,6 +1771,7 @@ static func verify_invariants(_state: Dictionary) -> Dictionary:
 	for _uid: String in C.CORE_GOODS:
 		var _expected: int = int(_init_goods.get(_uid, 0)) + int(_produced.get(_uid, 0)) \
 			- int(_consumed.get(_uid, 0)) + int(_player_sold.get(_uid, 0))
+		_expected += int(peers.get("peer_net_sold", {}).get(_uid, 0))
 		var _diff: int = int(_now_goods.get(_uid, 0)) - _expected
 		_goods_diff[_uid] = _diff
 		if _diff != 0:
@@ -2125,7 +2133,7 @@ static func compact_state_for_save(_state: Dictionary, _today: int = -1) -> void
 	EconomyMarketPilot1AUtils.compact_1a_state(_state)
 	EconomyMarketPilot1BUtils.compact_1b_state(_state, _day)
 	EconomyStage2MarketUtils.compact_stage2_state(_state, _day)
-	preload("res://gd/util/EconomyStage3IntelPeerUtils.gd").compact_stage3_state(_state, _day)
+	EconomyStage3IntelPeerUtils.compact_stage3_state(_state, _day)
 	var _p1a_c = _state.get("pilot_1a")
 	if _p1a_c is Dictionary:
 		_prune_zero_ints(_p1a_c.get("stats_lost", {}))

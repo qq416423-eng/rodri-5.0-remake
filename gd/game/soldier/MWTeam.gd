@@ -985,7 +985,7 @@ func _do_appointed_team_return_to_player(_hero_uid: String, _is_recall: bool) ->
     # 战败/召回统一结算战利品，避免分队消失后战利品永久卡在英雄身上
     DialogueCustomUtils._settle_appointed_team_loot(_hero_json, _player_node)
     # 经营支柱 第一阶段 1C：分队战败/解散时退回未用预算并清理登记（旧档无记录自动忽略）
-    if bool(json.get("p1c_real_supply", false)) and EconomyMarketBgUtils.has_active_state() and _player_node != null:
+    if bool(json.get("p1c_real_supply", false)) and WSData.economy_data.get(EconomyMarketBgConstants.DATA_KEY) is Dictionary and _player_node != null:
         EconomyMarketPilot1BUtils.settle_hero_squad_recall_or_disband(
             WSData.economy_data[EconomyMarketBgConstants.DATA_KEY],
             str(json.get("uid", "")), _player_node.json, "defeated"
@@ -1260,7 +1260,8 @@ func get_dialogue_info() -> Dictionary:
         "nop": team_info.count, 
         "combat_power": team_info.combat_power, 
 
-        "origin_location_code": _origin_location_code, 
+        "market_sightings": json.get("market_sightings"),
+        "origin_location_code": _origin_location_code,
 
         "battle_id": get_current_battle_id(), 
 

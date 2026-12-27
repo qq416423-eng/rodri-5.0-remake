@@ -441,7 +441,7 @@ func _test_convoy() -> void :
     _check("没有来源城：商队不显示", not DialogueCustomUtils.can_ask_convoy_market())
     _set_team("test_convoy_team", _origin)
     _put_goods_in_bag(TEST_GOODS, 0)
-    _check("背包没货：商队不显示", not DialogueCustomUtils.can_ask_convoy_market())
+    _check("背包没货也可以问商队货架上的商品", DialogueCustomUtils.can_ask_convoy_market())
     _check("背包没货：商队回话是兜底话",
         DialogueCustomUtils.convoy_market_direct_text() == EconomyIntelConstants.MSG_CONVOY_NO_TIP)
 
@@ -537,7 +537,7 @@ func _test_villager() -> void :
 
     GlobalLocationData.set_location_node(VILLAGE_CODE, _village)
     _put_goods_in_bag(TEST_GOODS, 0)
-    _check("背包没货：村民不显示", not DialogueCustomUtils.can_ask_villager_market())
+    _check("背包没货也可以问村民货架上的商品", DialogueCustomUtils.can_ask_villager_market())
     _put_goods_in_bag(TEST_GOODS, 3)
     _set_team("", VILLAGE_CODE)
     _check("没有队伍 uid：村民不显示", not DialogueCustomUtils.can_ask_villager_market())
@@ -1148,6 +1148,30 @@ func _second_reply_func_name(_option: Dictionary) -> String:
 
 func _test_selected_goods() -> void:
     var city := _find_convoy_origin()
+    _reset_state(10000, DAY)
+    _set_team("snapshot", city)
+    var seen := DialogueCustomUtils.observe_market(city)
+    _check("出发时记录实际货架", not seen.is_empty())
+    if not seen.is_empty():
+        GlobalTempData.b_team_dialogue_info.market_sightings = seen
+        var uid: String = seen.keys()[0]
+        var price := DialogueCustomUtils._seen_price(seen[uid], seen[uid].ratio > 1.0)
+        var shelf: Array = WSLocationData.get_city_data(city).goods_grocery
+        WSLocationData.get_city_data(city).goods_grocery = []
+        WSData.system_counter += 2
+        var state := DialogueCustomUtils._econ_intel_ask_state("convoy", uid)
+        _check("异地清空货架不改在途商队见闻", state.get("observed_day") == int(DAY) and state.get("real_price") == price)
+        _check("未见商品没有报价", DialogueCustomUtils._econ_intel_ask_state("convoy", "unknown").is_empty())
+        var quote := DialogueCustomUtils.convoy_market_paid_fee_text(uid)
+        _check("核实前报价不重抽", quote == DialogueCustomUtils.convoy_market_paid_fee_text(uid))
+        DialogueCustomUtils.convoy_market_paid_pay(uid)
+        var paid_balance := WSData.get_player_money()
+        WSData.system_counter += 1
+        GlobalTempData.b_team_dialogue_info.market_sightings = bytes_to_var(var_to_bytes(seen))
+        DialogueCustomUtils.convoy_market_paid_fee_text(uid)
+        DialogueCustomUtils.convoy_market_paid_pay(uid)
+        _check("同一见闻跨日读档后不重复收费", paid_balance < 10000 and WSData.get_player_money() == paid_balance)
+        WSLocationData.get_city_data(city).goods_grocery = shelf
     for source in ["convoy", "villager"]:
         _reset_state(10000, DAY)
         _put_goods_in_bag(TEST_GOODS, 1)
