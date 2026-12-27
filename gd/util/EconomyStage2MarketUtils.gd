@@ -12,7 +12,6 @@ const C = preload("res://gd/constant/EconomyMarketBgConstants.gd")
 
 const STAGE2_KEY: String = "stage2"
 const MAX_STANDING_SLOTS_PER_LOC: int = 2
-const CARRIER_DAILY_RATION_WAGE: int = 12
 const STALE_QUOTE_UNIT_DISCOUNT_PER_DAY: int = 4
 const STALE_QUOTE_MAX_DISCOUNT: int = 24
 const PLAYER_BUY_BP_PER_UNIT: int = 100
@@ -402,15 +401,13 @@ static func snapshot_prev_prices_before_step4(_state: Dictionary) -> void:
 		if not _nodes.has(_loc):
 			continue
 		var _bp_map: Dictionary = _nodes[_loc].get("price_bp", {})
-		var _row: Dictionary = {}
-		for _uid: String in C.CORE_GOODS:
-			_row[_uid] = int(_bp_map.get(_uid, C.BP_ONE))
-		_step4_prev_bp_snap[_loc] = _row
+		_step4_prev_bp_snap[_loc] = _bp_map.duplicate()
 
 
 static func update_price_reasons_after_step4(_state: Dictionary, _day: int) -> void:
 	var _nodes: Dictionary = _state.get("nodes", {})
 	var _new_px: Dictionary = {}
+	var events: Dictionary = _get_rt(_state).get("ev", {})
 	for _loc: String in C.ALL_NODES:
 		if not _nodes.has(_loc):
 			continue
@@ -420,13 +417,15 @@ static func update_price_reasons_after_step4(_state: Dictionary, _day: int) -> v
 		var _def_map: Dictionary = _node.get("deferred_need", {})
 		var _cash: int = EconomyMarketBgUtils._get_location_consumer_cash(_state, _loc)
 		var _loc_px: Dictionary = {}
+		var old_prices: Dictionary = _step4_prev_bp_snap.get(_loc, {})
+		var arrivals: Dictionary = events.get(_loc, {})
 		for _uid: String in C.CORE_GOODS:
 			var _cur: int = int(_bp_map.get(_uid, C.BP_ONE))
-			var _old: int = int(_step4_prev_bp_snap.get(_loc, {}).get(_uid, _cur))
+			var _old: int = int(old_prices.get(_uid, _cur))
 			var _delta: int = _cur - _old
 			var _sup: int = int(_last_sup.get(_uid, 0))
 			var _def: int = int(_def_map.get(_uid, 0))
-			var _arr_note: String = get_arrival_event_note(_state, _loc, _uid, _day)
+			var _arr_note := get_arrival_event_note(_state, _loc, _uid, _day) if arrivals.has(_uid) else ""
 			var _rcode: int = REASON_STABLE
 			if _delta > 0:
 				if _def > 0:
@@ -530,10 +529,7 @@ static func apply_player_grocery_trade_damped(
 # ------------------------------------------------------------------ 3. 跨区全成本决策与消息滞后
 
 static func _goods_index(_uid: String) -> int:
-	for _i in range(C.CORE_GOODS.size()):
-		if C.CORE_GOODS[_i] == _uid:
-			return _i
-	return -1
+	return C.CORE_GOODS.find(_uid)
 
 
 static func record_carrier_observed_quote(
@@ -542,24 +538,40 @@ static func record_carrier_observed_quote(
 	var _gidx: int = _goods_index(_uid)
 	if _gidx < 0:
 		return
-	var _rt: Dictionary = _ensure_rt(_state)
-	var _cq: Dictionary = _ensure_sub_dict(_rt, "cq")
-	if not (_cq.get(_carrier_id) is Dictionary):
-		_cq[_carrier_id] = {}
-	var _cmap: Dictionary = _cq[_carrier_id]
-	if not (_cmap.get(_loc) is Array) or (_cmap[_loc] as Array).size() < C.CORE_GOODS.size() + 1:
-		var _arr: Array = [_day]
-		for _k in range(C.CORE_GOODS.size()):
-			_arr.append(0)
-		_cmap[_loc] = _arr
-	var _row: Array = _cmap[_loc]
-	if _day < int(_row[0]):
-		return
-	# 同一次到站共用日期。跨日只看过一件货时，不能把其他旧报价也刷成今天。
-	if _day > int(_row[0]):
-		_row.fill(0)
-		_row[0] = _day
-	_row[_gidx + 1] = _unit_price
+	var quotes := _ensure_sub_dict(_ensure_rt(_state), "cq")
+	var row := _observation_row(quotes, _carrier_id, _loc, _day)
+	if not row.is_empty():
+		row[_gidx + 1] = _unit_price
+
+
+# 一次记录整城报价。单品见闻使用相同的日期和淘汰规则。
+static func record_local_market(state: Dictionary, day: int) -> void:
+	var quotes := _ensure_sub_dict(_ensure_rt(state), "cq")
+	for id in C.CARRIER_ACTORS:
+		var loc := str(state.actors.get(id, {}).get("loc", ""))
+		if not state.nodes.has(loc):
+			continue
+		var row := _observation_row(quotes, id, loc, day)
+		if row.is_empty():
+			continue
+		for i in C.CORE_GOODS.size():
+			row[i + 1] = EconomyMarketBgUtils.get_node_unit_price(state, loc, C.CORE_GOODS[i])
+
+
+static func _observation_row(quotes: Dictionary, id: String, loc: String, day: int) -> Array:
+	var _cmap := _ensure_sub_dict(quotes, id)
+	var row = _cmap.get(loc)
+	if row is Array and row.size() == C.CORE_GOODS.size() + 1:
+		if day < int(row[0]):
+			return []
+		if day == int(row[0]):
+			return row
+	# 跨日只看到一件货时，其他旧价不得刷新到今天。
+	row = []
+	row.resize(C.CORE_GOODS.size() + 1)
+	row.fill(0)
+	row[0] = day
+	_cmap[loc] = row
 	# 每个商队最多保留最近到访的 2 个地点见闻，防止存档膨胀
 	while _cmap.size() > 2:
 		var _oldest_loc: String = ""
@@ -574,6 +586,45 @@ static func record_carrier_observed_quote(
 			_cmap.erase(_oldest_loc)
 		else:
 			break
+	return row
+
+
+# 开市前封存上一轮结市价和可付件数。只保留一张全区价单，不能从当天库存反推外地买盘。
+static func publish_closing_quotes(state: Dictionary, day: int) -> void:
+	var bulletin := PackedInt32Array([day])
+	for loc in C.ALL_NODES:
+		for uid in C.CORE_GOODS:
+			var bid := EconomyMarketBgUtils.wholesale_bid(state, loc, uid)
+			bulletin.append(bid.price)
+			bulletin.append(bid.qty)
+	_ensure_rt(state)["close"] = bulletin
+
+
+static func route_quote(state: Dictionary, carrier: String, origin: String, dest: String, uid: String, today: int) -> Dictionary:
+	var quotes = _get_rt(state).get("close")
+	var index := C.ALL_NODES.find(dest)
+	var g := C.CORE_GOODS.find(uid)
+	var offset := 1 + 2 * (index * C.CORE_GOODS.size() + g)
+	if index < 0 or g < 0 or not (quotes is PackedInt32Array or quotes is Array) or quotes.size() <= offset + 1:
+		return {}
+	var age := today - int(quotes[0])
+	if age <= 0 or age > 7 or int(quotes[offset + 1]) <= 0:
+		return {}
+	# 扣除已公开在途货批，避免多家反复追逐同一笔历史缺口。
+	var remaining := int(quotes[offset + 1]) - get_node_in_transit_qty(state, dest, uid)
+	if remaining <= 0:
+		return {}
+	var price := int(quotes[offset])
+	var days := EconomyMarketBgUtils._get_route_days(origin, dest)
+	# 亲历报价优先于更旧的转述。未经证实的异地消息另计传递时间。
+	var row = _get_rt(state).get("cq", {}).get(carrier, {}).get(dest)
+	if row is Array and row.size() > g + 1 and int(row[g + 1]) > 0 and today - int(row[0]) <= age + days:
+		price = int(row[g + 1])
+		age = maxi(today - int(row[0]), 1)
+	else:
+		age += maxi(days - 1, 0)
+	var discount := mini(age * STALE_QUOTE_UNIT_DISCOUNT_PER_DAY, STALE_QUOTE_MAX_DISCOUNT)
+	return {"price": price, "qty": remaining, "discount": discount, "age": age}
 
 
 # 不得读取尚未传回的异地实时买单：异地价格优先读商队已知旧报价或按路程滞后折算
@@ -609,8 +660,8 @@ static func get_carrier_known_price_info(
 	return {"price": _lag_price, "age_days": maxi(_route_days, 1), "is_live": false}
 
 
-# 跨区选择：比较留在本地、去甲城、去乙城的预期净收入与占用天数（含采购/装运/粮饷/维修/回程货/风险/消息过期）
-static func evaluate_cross_region_decision(_state: Dictionary, _carrier_id: String, _carrier: Dictionary, _today: int) -> Dictionary:
+# 跨区选择：比较留在本地、去甲城、去乙城的预期净收入与占用天数（后台单程托运含采购、装运、维修、风险和消息过期）
+static func evaluate_cross_region_decision(_state: Dictionary, _carrier_id: String, _carrier: Dictionary, _today: int, include_candidates: bool = true) -> Dictionary:
 	var _actors: Dictionary = _state.get("actors", {})
 	var _min_margin: int = int(_carrier.get("min_margin", 10))
 	var _served: Array = C.CARRIER_SERVED_NODES.get(_carrier_id, C.ALL_NODES)
@@ -625,6 +676,8 @@ static func evaluate_cross_region_decision(_state: Dictionary, _carrier_id: Stri
 		if _held > 0 and EconomyMarketBgUtils._has_willing_buyer_at(_state, _cur_loc, _uid_l):
 			_local_net += _held * 8
 
+	var _funds := EconomyMarketPilot1AUtils.get_actor_spendable_cash(_carrier)
+	var _budget := maxi(_funds - int(_carrier.get("safety_cash", C.CARRIER_SAFETY_CASH)), 0)
 	var _candidates: Array = []
 	var _best_plan: Dictionary = {}
 	var _best_score: int = -999999
@@ -642,42 +695,45 @@ static func evaluate_cross_region_decision(_state: Dictionary, _carrier_id: Stri
 			if _avail <= 0:
 				continue
 			var _buy_price: int = EconomyMarketBgUtils.get_node_unit_price(_state, _src_loc, _uid)
-			var _batch_qty: int = mini(_avail, _cap)
 			for _dest_loc in _served:
 				var _dloc: String = str(_dest_loc)
 				if _dloc == _src_loc:
 					continue
+				var _qinfo := route_quote(_state, _carrier_id, _src_loc, _dloc, _uid, _today)
+				if _qinfo.is_empty():
+					continue
 				if EconomyMarketPilot1BUtils.is_carrier_route_in_cooldown(_state, _carrier_id, _src_loc, _dloc, _today):
 					continue
 				var _days: int = EconomyMarketBgUtils._get_route_days(_src_loc, _dloc)
-				var _qinfo: Dictionary = get_carrier_known_price_info(_state, _carrier_id, _cur_loc, _dloc, _uid, _today)
-				var _est_sell_price: int = int(_qinfo.get("price", 0))
-				var _age_days: int = int(_qinfo.get("age_days", 1))
-				var _stale_disc: int = mini(_age_days * STALE_QUOTE_UNIT_DISCOUNT_PER_DAY, STALE_QUOTE_MAX_DISCOUNT)
-				var _eff_sell_price: int = maxi(_est_sell_price - _stale_disc, 1)
-
-				var _porter_unit: int = EconomyMarketBgUtils._get_porter_unit_fee(_days)
-				var _ration_wage_total: int = _days * CARRIER_DAILY_RATION_WAGE
-				var _repair_wear_total: int = (8 if _days <= 2 else 12) * _batch_qty
-				var _risk_penalty: int = _estimate_route_risk_penalty(_state, _dloc)
-				var _return_net: int = _estimate_return_cargo_net(_state, _carrier_id, _cur_loc, _dloc, _src_loc, _today)
-
-				var _expected_net: int = (_eff_sell_price - _buy_price - _porter_unit) * _batch_qty \
-					+ _return_net - _ration_wage_total - _repair_wear_total - _risk_penalty
+				var _stale_disc := int(_qinfo.discount)
+				var _eff_sell_price := maxi(int(_qinfo.price) - _stale_disc, 1)
+				var _porter_unit := EconomyMarketBgUtils._get_porter_unit_fee(_days)
+				var _outlay := _buy_price + _porter_unit
+				var _affordable := _budget / _outlay
+				if _affordable == 0:
+					_affordable = mini(2, maxi(_funds - 80, 0) / _outlay)
+				var _batch_qty := mini(mini(_avail, _cap), mini(int(_qinfo.qty), _affordable))
+				if _batch_qty <= 0:
+					continue
+				# 后台为单程托运，不预支未成交的返程收益。每趟分摊实际车轴修理费。
+				var _repair_wear_total := C.CART_REPAIR_FEE * C.CART_WEAR_PER_TRIP / 48
+				var _risk_penalty := _estimate_route_risk_penalty(_state, _dloc)
+				var _expected_net := (_eff_sell_price - _outlay) * _batch_qty - _repair_wear_total - _risk_penalty
 				var _unit_margin: int = _expected_net / maxi(_batch_qty, 1)
 				var _net_per_day: int = _expected_net / maxi(_days, 1)
 
-				_candidates.append({
-					"from_loc": _src_loc,
-					"to_loc": _dloc,
-					"goods_uid": _uid,
-					"days": _days,
-					"expected_net": _expected_net,
-					"net_per_day": _net_per_day,
-					"return_cargo_net": _return_net,
-					"stale_discount": _stale_disc,
-					"risk_penalty": _risk_penalty,
-				})
+				if include_candidates:
+					_candidates.append({
+						"from_loc": _src_loc,
+						"to_loc": _dloc,
+						"goods_uid": _uid,
+						"days": _days,
+						"expected_net": _expected_net,
+						"net_per_day": _net_per_day,
+						"return_cargo_net": 0,
+						"stale_discount": _stale_disc,
+						"risk_penalty": _risk_penalty,
+					})
 
 				if _unit_margin < _min_margin or _expected_net <= _local_net:
 					continue
@@ -694,11 +750,11 @@ static func evaluate_cross_region_decision(_state: Dictionary, _carrier_id: Stri
 						"buy_price": _buy_price,
 						"sell_price": _eff_sell_price,
 						"days": _days,
-						"avail_qty": _avail,
+						"avail_qty": _batch_qty,
 						"margin": _unit_margin,
 						"expected_net": _expected_net,
 						"net_per_day": _net_per_day,
-						"return_cargo_net": _return_net,
+						"return_cargo_net": 0,
 						"stale_discount": _stale_disc,
 						"risk_penalty": _risk_penalty,
 					}
@@ -720,24 +776,6 @@ static func _estimate_route_risk_penalty(_state: Dictionary, _dest_loc: String) 
 	if _raids <= 0:
 		return 0
 	return mini(_raids * 6, 30)
-
-
-static func _estimate_return_cargo_net(
-	_state: Dictionary, _carrier_id: String, _cur_loc: String, _from_loc: String, _to_loc: String, _today: int
-) -> int:
-	var _primary_id: String = str(C.NODE_PRIMARY_ACTOR.get(_from_loc, ""))
-	if _primary_id == "" or not _state.get("actors", {}).has(_primary_id):
-		return 0
-	var _best_ret: int = 0
-	for _uid: String in C.CORE_GOODS:
-		if get_sellable_stock(_state, _primary_id, _uid) < 2:
-			continue
-		var _buy_p: int = int(get_carrier_known_price_info(_state, _carrier_id, _cur_loc, _from_loc, _uid, _today).get("price", 9999))
-		var _sell_p: int = int(get_carrier_known_price_info(_state, _carrier_id, _cur_loc, _to_loc, _uid, _today).get("price", 0))
-		var _net: int = _sell_p - _buy_p - 20
-		if _net > _best_ret:
-			_best_ret = _net
-	return mini(_best_ret, 60)
 
 
 # ------------------------------------------------------------------ 4. 换边收购 / 留价收购（第二阶段选用案例）

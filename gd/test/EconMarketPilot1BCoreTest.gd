@@ -105,6 +105,7 @@ func _test_caravan_profit_loss_and_route_switch() -> void:
 	# 趟 1：盈利往返（德拉商队去克里斯塔拉卖布）
 	var _c0: int = int(_state["actors"][C.ACTOR_DELA_CARRIER]["cash"])
 	var _hh0: int = int(_state["actors"][C.ACTOR_DELA_HH]["cash"])
+	EconomyStage2MarketUtils.publish_closing_quotes(_state, 9)
 	var _d1: Dictionary = P1B.create_caravan_trip_and_load(_state, C.ACTOR_DELA_CARRIER, 10, {
 		"origin_loc": C.LOC_DELA, "only_goods_uid": C.GOODS_LINEN, "pre_provisioned_food_points": 25.0,
 	})
@@ -131,6 +132,8 @@ func _test_caravan_profit_loss_and_route_switch() -> void:
 	_state["actors"][C.ACTOR_KRISTALA_HH]["stock"][C.GOODS_LINEN] = 1
 	_state["actors"][C.ACTOR_KRISTALA_DEPOT]["stock"][C.GOODS_LINEN] = 0
 	_state["stats"]["initial_goods"] = EconomyMarketBgUtils.get_total_goods(_state)
+	_state["nodes"][C.LOC_KRISTALA]["deferred_need"][C.GOODS_LINEN] = 2
+	EconomyStage2MarketUtils.publish_closing_quotes(_state, 14)
 	var _d2: Dictionary = P1B.create_caravan_trip_and_load(_state, C.ACTOR_DELA_CARRIER, 15, {
 		"origin_loc": C.LOC_DELA, "only_goods_uid": C.GOODS_LINEN,
 		"candidate_dests": [C.LOC_KRISTALA], "pre_provisioned_food_points": 25.0,
@@ -152,6 +155,10 @@ func _test_caravan_profit_loss_and_route_switch() -> void:
 		and bool(EconomyMarketBgUtils.verify_invariants(_state)["ok"]), str(_r2))
 
 	# 趟 3：下一趟评估必须真正改线（避开刚亏损冷却的克里斯塔拉，转去维林多尔！）
+	_state["nodes"][C.LOC_DELA]["price_bp"][C.GOODS_LINEN] = 7500
+	_state["nodes"][C.LOC_VERINDOR]["deferred_need"][C.GOODS_LINEN] = 2
+	_state["nodes"][C.LOC_VERINDOR]["price_bp"][C.GOODS_LINEN] = 12000
+	EconomyStage2MarketUtils.publish_closing_quotes(_state, 19)
 	var _eval3: Dictionary = P1B.evaluate_caravan_trip(_state, C.ACTOR_DELA_CARRIER, 20, {
 		"origin_loc": C.LOC_DELA, "only_goods_uid": C.GOODS_LINEN,
 	})
@@ -174,6 +181,7 @@ func _test_caravan_calendar_guard_raid_and_kill_switch() -> void:
 	_state["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 12200
 	_state["stats"]["initial_goods"] = EconomyMarketBgUtils.get_total_goods(_state)
 
+	EconomyStage2MarketUtils.publish_closing_quotes(_state, 19)
 	var _d: Dictionary = P1B.create_caravan_trip_and_load(_state, C.ACTOR_DELA_CARRIER, 20, {
 		"origin_loc": C.LOC_DELA, "only_goods_uid": C.GOODS_LINEN, "pre_provisioned_food_points": 25.0,
 	})
@@ -204,10 +212,12 @@ func _test_caravan_calendar_guard_raid_and_kill_switch() -> void:
 		and bool(EconomyMarketBgUtils.verify_invariants(_state)["ok"]), str(_r_raid))
 
 	# 停用开关：阻止新单，在途单仍能结清
+	EconomyStage2MarketUtils.publish_closing_quotes(_state, 22)
 	var _d_act: Dictionary = P1B.create_caravan_trip_and_load(_state, C.ACTOR_BLUE_BANNER, 23, {
 		"origin_loc": C.LOC_KRISTALA, "pre_provisioned_food_points": 25.0, "allow_speculative": true,
 	})
 	P1B.set_enabled(_state, false)
+	EconomyStage2MarketUtils.publish_closing_quotes(_state, 23)
 	var _blocked: Dictionary = P1B.evaluate_caravan_trip(_state, C.ACTOR_DELA_CARRIER, 24)
 	_check("停用 1B 阻止新商队发车", not bool(_blocked["should_depart"]) and str(_blocked["reason"]) == "caravans_1b_disabled")
 	if bool(_d_act.get("ok", false)):
@@ -296,6 +306,7 @@ func _test_heavy_player_buyout_and_disruption_recovery() -> void:
 
 	# 4B: 断路阶段（第 10~17 天封锁 德拉<->克里斯塔拉）→ 商队必须避开断路改道或暂缓
 	P1B.set_route_disruption(_state, C.LOC_DELA, C.LOC_KRISTALA, 17, "bridge_washed_out")
+	EconomyStage2MarketUtils.publish_closing_quotes(_state, 13)
 	var _eval_blocked: Dictionary = P1B.evaluate_caravan_trip(_state, C.ACTOR_DELA_CARRIER, 14, {
 		"origin_loc": C.LOC_DELA, "only_goods_uid": C.GOODS_LINEN,
 	})
@@ -305,6 +316,7 @@ func _test_heavy_player_buyout_and_disruption_recovery() -> void:
 
 	# 4C: 第 18 天断路恢复 → 德拉商队重新评估并真正发车给克里斯塔拉补货，全程零白送钱粮严守恒！
 	P1B.clear_route_disruption(_state, C.LOC_DELA, C.LOC_KRISTALA)
+	EconomyStage2MarketUtils.publish_closing_quotes(_state, 17)
 	var _d_rec: Dictionary = P1B.create_caravan_trip_and_load(_state, C.ACTOR_DELA_CARRIER, 18, {
 		"origin_loc": C.LOC_DELA, "only_goods_uid": C.GOODS_LINEN, "pre_provisioned_food_points": 25.0,
 	})
@@ -483,6 +495,7 @@ func _test_1b_section7_fixed_accounting() -> void:
 	_st_loss["nodes"][C.LOC_DELA]["price_bp"][C.GOODS_LINEN] = _bp_100
 	_st_loss["invariant_initial_cash"] = EconomyMarketBgUtils.get_total_cash(_st_loss)
 	_st_loss["stats"]["initial_goods"] = EconomyMarketBgUtils.get_total_goods(_st_loss)
+	EconomyStage2MarketUtils.publish_closing_quotes(_st_loss, 9)
 	var _d_loss: Dictionary = P1B.create_caravan_trip_and_load(_st_loss, C.ACTOR_DELA_CARRIER, 10, {
 		"dest_loc": C.LOC_KRISTALA, "goods_uid": C.GOODS_LINEN, "qty": 2, "crew_wage": 40, "skip_travel_food": true, "allow_speculative": true,
 	})
@@ -535,10 +548,13 @@ func _test_1b_step5_no_overlap_and_cooldown() -> void:
 	print("--- [9] _step5 Guard Against Active 1B Physical Return & Cooldown ---")
 	var _state: Dictionary = _fresh_1b_state(10)
 	var _carrier_id: String = C.ACTOR_DELA_CARRIER
+	_state["nodes"][C.LOC_DELA]["price_bp"][C.GOODS_LINEN] = 8000
+	_state["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 12000
 	_state["actors"][C.ACTOR_DELA_HH]["stock"][C.GOODS_LINEN] = 12
 	_state["actors"][C.ACTOR_KRISTALA_HH]["cash"] = 3000
 	_state["actors"][C.ACTOR_KRISTALA_HH]["stock"][C.GOODS_LINEN] = 0
 	_state["nodes"][C.LOC_KRISTALA]["deferred_need"][C.GOODS_LINEN] = 2
+	EconomyStage2MarketUtils.publish_closing_quotes(_state, 9)
 	var _disp: Dictionary = P1B.create_caravan_trip_and_load(_state, _carrier_id, 10, {
 		"dest_loc": C.LOC_KRISTALA, "goods_uid": C.GOODS_LINEN, "qty": 2, "crew_wage": 40, "skip_travel_food": true,
 	})
@@ -573,6 +589,8 @@ func _test_1b_same_start_six_cases() -> void:
 	_s1["actors"][C.ACTOR_KRISTALA_HH]["stock"][C.GOODS_LINEN] = 0
 	_s1["nodes"][C.LOC_KRISTALA]["deferred_need"][C.GOODS_LINEN] = 2
 	_s1["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 12200
+	_s1["nodes"][C.LOC_DELA]["price_bp"][C.GOODS_LINEN] = 7600
+	EconomyStage2MarketUtils.publish_closing_quotes(_s1, 9)
 	var _e1: Dictionary = P1B.evaluate_caravan_trip(_s1, C.ACTOR_DELA_CARRIER, 10)
 	# 2) 同行抢先（克里斯塔拉布库存已被塞满）-> 不再往克里斯塔拉发车
 	var _s2: Dictionary = _fresh_1b_state(10)
@@ -580,17 +598,20 @@ func _test_1b_same_start_six_cases() -> void:
 	_s2["actors"][C.ACTOR_KRISTALA_HH]["stock"][C.GOODS_LINEN] = 20
 	_s2["actors"][C.ACTOR_KRISTALA_DEPOT]["stock"][C.GOODS_LINEN] = 20
 	_s2["nodes"][C.LOC_KRISTALA]["deferred_need"][C.GOODS_LINEN] = 0
+	EconomyStage2MarketUtils.publish_closing_quotes(_s2, 9)
 	var _e2: Dictionary = P1B.evaluate_caravan_trip(_s2, C.ACTOR_DELA_CARRIER, 10)
 	# 3) 玩家扫货（德拉布库存被买空）-> 不能再发布车
 	var _s3: Dictionary = _fresh_1b_state(10)
 	_s3["actors"][C.ACTOR_DELA_HH]["stock"][C.GOODS_LINEN] = 0
 	_s3["actors"][C.ACTOR_DELA_CARRIER]["stock"][C.GOODS_LINEN] = 0
+	EconomyStage2MarketUtils.publish_closing_quotes(_s3, 9)
 	var _e3: Dictionary = P1B.evaluate_caravan_trip(_s3, C.ACTOR_DELA_CARRIER, 10)
 	# 4) 路断 -> 避开德拉→克里斯塔拉
 	var _s4: Dictionary = _fresh_1b_state(10)
 	_s4["actors"][C.ACTOR_DELA_HH]["stock"][C.GOODS_LINEN] = 10
 	_s4["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 12200
 	P1B.set_route_disruption(_s4, C.LOC_DELA, C.LOC_KRISTALA, 20, "bandit_blockade")
+	EconomyStage2MarketUtils.publish_closing_quotes(_s4, 11)
 	var _e4: Dictionary = P1B.evaluate_caravan_trip(_s4, C.ACTOR_DELA_CARRIER, 12)
 	# 5) 道路恢复且冷却到期，但全图各城已无缺口（没有客人）-> 冷却到期仅重评，绝不无条件复跑或判盈！
 	var _s5: Dictionary = _fresh_1b_state(10)
@@ -603,18 +624,22 @@ func _test_1b_same_start_six_cases() -> void:
 			for _g2 in _s5["nodes"][_nl]["deferred_need"].keys():
 				_s5["nodes"][_nl]["deferred_need"][_g2] = 0
 	P1B.set_route_disruption(_s5, C.LOC_DELA, C.LOC_KRISTALA, 15, "bandit_blockade")
+	EconomyStage2MarketUtils.publish_closing_quotes(_s5, 15)
 	var _e5: Dictionary = P1B.evaluate_caravan_trip(_s5, C.ACTOR_DELA_CARRIER, 16)
-	# 6) 另一条路真有订单（泰伦高价缺布）-> 改线发往泰伦；同时验证本金不足停运后绝不刷新本金
+	# 6) 另一条路真有订单（维林多尔高价缺布）-> 改线发往维林多尔；同时验证本金不足停运后绝不刷新本金
 	var _s6: Dictionary = _fresh_1b_state(10)
 	_s6["actors"][C.ACTOR_DELA_HH]["stock"][C.GOODS_LINEN] = 10
 	P1B.set_route_disruption(_s6, C.LOC_DELA, C.LOC_KRISTALA, 25, "bandit_blockade")
-	_s6["actors"][C.ACTOR_TELEN_HH]["cash"] = 3000
-	_s6["actors"][C.ACTOR_TELEN_HH]["stock"][C.GOODS_LINEN] = 0
-	_s6["nodes"][C.LOC_TELEN]["deferred_need"][C.GOODS_LINEN] = 2
-	_s6["nodes"][C.LOC_TELEN]["price_bp"][C.GOODS_LINEN] = 12400
+	_s6["actors"][C.ACTOR_VERINDOR_HH]["cash"] = 3000
+	_s6["actors"][C.ACTOR_VERINDOR_HH]["stock"][C.GOODS_LINEN] = 0
+	_s6["nodes"][C.LOC_VERINDOR]["deferred_need"][C.GOODS_LINEN] = 2
+	_s6["nodes"][C.LOC_VERINDOR]["price_bp"][C.GOODS_LINEN] = 12000
+	_s6["nodes"][C.LOC_DELA]["price_bp"][C.GOODS_LINEN] = 7600
+	EconomyStage2MarketUtils.publish_closing_quotes(_s6, 11)
 	var _e6: Dictionary = P1B.evaluate_caravan_trip(_s6, C.ACTOR_DELA_CARRIER, 12)
 	# 本金不足停运不刷新本金
 	_s6["actors"][C.ACTOR_DELA_CARRIER]["cash"] = 20
+	EconomyStage2MarketUtils.publish_closing_quotes(_s6, 12)
 	var _e_halt: Dictionary = P1B.evaluate_caravan_trip(_s6, C.ACTOR_DELA_CARRIER, 13)
 	EconomyMarketBgUtils._simulate_single_day(_s6, 14)
 	_check("同开局 6 组对照：充足发车 / 抢先避让 / 扫货停发布 / 断路绕行 / 路通无客不复跑 / 另路有单改线且停运不白给本金",

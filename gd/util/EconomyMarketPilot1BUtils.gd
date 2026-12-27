@@ -440,6 +440,8 @@ static func is_route_disrupted(_state: Dictionary, _from_loc: String, _to_loc: S
 	if _p1b.is_empty():
 		return false
 	var _dis: Dictionary = _p1b.get("route_disruptions", {})
+	if _dis.is_empty():
+		return false
 	var _k1: String = "%s->%s" % [_from_loc, _to_loc]
 	var _k2: String = "%s->%s" % [_to_loc, _from_loc]
 	if _dis.has(_k1) and int(_dis[_k1].get("until_day", -1)) >= _today:
@@ -484,6 +486,10 @@ static func evaluate_caravan_trip(_state: Dictionary, _carrier_id: String, _toda
 
 	var _best: Dictionary = {}
 	var _best_score: int = -999999
+	var _supply_blocked := false
+	var _pre_food := 0.0 if bool(_opts.get("skip_travel_food", false)) else float(_opts.get("pre_provisioned_food_points", -1.0))
+	var _bread := EconomyStage2MarketUtils.get_sellable_stock(_state, _origin_seller_id, C.GOODS_BREAD)
+	var _bread_price := EconomyMarketBgUtils.get_node_unit_price(_state, _origin_loc, C.GOODS_BREAD)
 	var _skipped_routes: Array = []
 
 	for _raw_dest in _candidates_dest:
@@ -495,6 +501,14 @@ static func evaluate_caravan_trip(_state: Dictionary, _carrier_id: String, _toda
 			continue
 		var _route_days: int = maxi(EconomyMarketBgUtils._get_route_days(_origin_loc, _dest), 1)
 		var _req_food: float = float(_nop) * P1A.FOOD_PER_PERSON_PER_DAY * float(_route_days * 2 + 1)
+
+		# 城里按份配给，拆整块面包的余粮留在当地。避免短途车每趟按整块收钱。
+		var pool := float(_origin_seller.get("ration_pool", 0.0))
+		var _food_units := maxi(ceili((_req_food - pool) / P1A.FOOD_POINTS_PER_BREAD), 0) if _pre_food < 0.0 else 0
+		var _food_cost := ceili(_bread_price * _req_food / P1A.FOOD_POINTS_PER_BREAD) if _pre_food < 0.0 else 0
+		if _bread < _food_units or _spendable_cash < _food_cost + _crew_wage:
+			_supply_blocked = true
+			continue
 
 		for _uid: String in C.CORE_GOODS:
 			var _only_g: String = str(_opts.get("only_goods_uid", _opts.get("goods_uid", "")))
@@ -516,32 +530,35 @@ static func evaluate_caravan_trip(_state: Dictionary, _carrier_id: String, _toda
 				_seller_avail = maxi(EconomyStage2MarketUtils.get_sellable_stock(_state, _origin_seller_id, _uid) - _keep_buf, 0)
 
 			var _max_qty: int = int(_opts.get("max_qty", int(_opts.get("qty", CARAVAN_MAX_QTY_DEFAULT))))
-			var _cash_for_goods: int = maxi(_spendable_cash - _crew_wage, 0)
+			if _uid == C.GOODS_BREAD:
+				_seller_avail = maxi(_seller_avail - _food_units, 0)
+			var _cash_for_goods: int = _spendable_cash - _crew_wage - _food_cost
 			var _can_buy: int = mini(_seller_avail, _cash_for_goods / maxi(_buy_price, 1))
 			var _qty: int = mini(_own_have + _can_buy, _max_qty)
 			if _qty <= 0:
 				continue
 
-			# 查目的城当前已知买价与买方意愿（含历史亏损减权）
-			var _sell_price: int = EconomyMarketBgUtils.get_node_unit_price(_state, _dest, _uid)
-			var _dest_demand: int = _estimate_dest_demand(_state, _dest, _uid, _sell_price)
-			if _dest_demand <= 0 and not bool(_opts.get("allow_speculative", false)):
+			var _quote := EconomyStage2MarketUtils.route_quote(_state, _carrier_id, _origin_loc, _dest, _uid, _today)
+			var _speculative := bool(_opts.get("allow_speculative", false))
+			if _quote.is_empty():
+				if not _speculative:
+					continue
+				_quote = {"price": C.REF_PRICE[_uid], "discount": 0, "age": -1, "qty": _qty}
+			var _sell_price := int(_quote.price)
+			_qty = mini(_qty, int(_opts.get("qty", _qty)) if _speculative else int(_quote.qty))
+			if _qty <= 0:
 				continue
-			if _opts.has("qty") and bool(_opts.get("allow_speculative", false)):
-				_qty = mini(_qty, maxi(int(_opts["qty"]), 1))
-			else:
-				_qty = mini(_qty, maxi(_dest_demand, 1))
-			var _use_own: int = mini(_own_have, _qty)
-			var _buy_now: int = maxi(_qty - _use_own, 0)
-
-			var _loss_penalty: int = int(_rl.get("consecutive_losses", 0)) * 50
-			var _est_gross: int = _qty * _sell_price
-			var _marginal_cost: int = _buy_now * _buy_price + _crew_wage
-			var _est_profit: int = _est_gross - _marginal_cost - _loss_penalty
-			if _est_profit <= 0:
+			var _use_own := mini(_own_have, _qty)
+			var _buy_now := _qty - _use_own
+			# 自有货占用同样的货值。路线利润与归队结算同口径，风险只影响决策。
+			var _est_profit := (_sell_price - _buy_price) * _qty - _crew_wage - _food_cost
+			var _risk := EconomyStage2MarketUtils._estimate_route_risk_penalty(_state, _dest)
+			var _score := _est_profit - int(_quote.discount) * _qty - _risk - int(_rl.get("consecutive_losses", 0)) * 25
+			if _score <= 0 and not _speculative:
 				continue
-			if _est_profit > _best_score:
-				_best_score = _est_profit
+			_score = _score * 100 / (_route_days * 2)
+			if _score > _best_score:
+				_best_score = _score
 				_best = {
 					"should_depart": true,
 					"action": "route_switch" if (str(_ledger.get("last_route", "")) != "" and str(_ledger.get("last_route", "")) != _rkey) else "dispatch",
@@ -560,6 +577,7 @@ static func evaluate_caravan_trip(_state: Dictionary, _carrier_id: String, _toda
 					"one_way_days": _route_days,
 					"required_food_points": _req_food,
 					"est_profit": _est_profit,
+					"food_cost": _food_cost, "food_units": _food_units, "quote_age": _quote.age,
 					"skipped_routes": _skipped_routes,
 				}
 
@@ -567,7 +585,7 @@ static func evaluate_caravan_trip(_state: Dictionary, _carrier_id: String, _toda
 		return {
 			"should_depart": false,
 			"action": "pause",
-			"reason": "no_profitable_route",
+			"reason": "insufficient_food_or_cash" if _supply_blocked else "no_profitable_route",
 			"skipped_routes": _skipped_routes,
 		}
 	return _best
@@ -600,45 +618,26 @@ static func create_caravan_trip_and_load(_state: Dictionary, _carrier_id: String
 
 	# 2) 筹备行粮（与商品分离）
 	var _pre_food: float = 0.0 if bool(_opts.get("skip_travel_food", false)) else float(_opts.get("pre_provisioned_food_points", -1.0))
-	var _food_units_taken: int = 0
-	var _food_cost: int = 0
-	var _food_points_loaded: float = 0.0
-	var _food_pre: bool = false
-	var _origin_hh_id: String = str(C.NODE_PRIMARY_ACTOR.get(_origin_loc, C.ACTOR_DELA_HH))
-	if _pre_food >= 0.0:
-		_food_pre = true
-		_food_points_loaded = _pre_food
-	else:
-		var _need_units: int = maxi(int(ceil(_req_food / P1A.FOOD_POINTS_PER_BREAD)), 1)
-		var _food_price: int = EconomyMarketBgUtils.get_node_unit_price(_state, _origin_loc, C.GOODS_BREAD)
-		var _hh: Dictionary = _actors[_origin_hh_id]
-		if EconomyStage2MarketUtils.get_sellable_stock(_state, _origin_hh_id, C.GOODS_BREAD) < _need_units or P1A.get_actor_spendable_cash(_carrier, 0) < _need_units * _food_price + _buy_qty * _buy_price:
-			P1A._release_wage_reservation(_carrier, _crew_wage)
-			return {"ok": false, "plan": _plan, "reason": "insufficient_food_or_cash"}
-		_food_cost = _need_units * _food_price
-		_carrier["cash"] = int(_carrier["cash"]) - _food_cost
-		_hh["cash"] = int(_hh["cash"]) + _food_cost
-		_hh["stock"][C.GOODS_BREAD] = int(_hh["stock"][C.GOODS_BREAD]) - _need_units
-		_food_units_taken = _need_units
-		_food_points_loaded = float(_need_units) * P1A.FOOD_POINTS_PER_BREAD
+	var _food_cost := int(_plan.food_cost)
+	var _food_pre := _pre_food >= 0.0
+	var _food_points_loaded := _pre_food if _food_pre else _req_food
+	var _origin_hh_id: String = C.NODE_PRIMARY_ACTOR[_origin_loc]
+	var _seller: Dictionary = _actors[_origin_hh_id]
+	var _goods_cost := _buy_qty * _buy_price
+	var units := int(_plan.food_units)
+	var bread := EconomyStage2MarketUtils.get_sellable_stock(_state, _origin_hh_id, C.GOODS_BREAD)
+	var available := EconomyStage2MarketUtils.get_sellable_stock(_state, _origin_hh_id, _uid)
+	if bread < units or available < _buy_qty + (units if _uid == C.GOODS_BREAD else 0) or P1A.get_actor_spendable_cash(_carrier) < _food_cost + _goods_cost:
+		P1A._release_wage_reservation(_carrier, _crew_wage)
+		return {"ok": false, "plan": _plan, "reason": "insufficient_food_or_cash"}
 
-	# 3) 从始发城真掏钱买货 + 扣自带货（绝不凭空生货）
-	var _goods_cost: int = 0
-	if _buy_qty > 0:
-		var _seller: Dictionary = _actors[_origin_hh_id]
-		var _cost: int = _buy_qty * _buy_price
-		if EconomyStage2MarketUtils.get_sellable_stock(_state, _origin_hh_id, _uid) < _buy_qty or P1A.get_actor_spendable_cash(_carrier, 0) < _cost:
-			# 回滚行粮与预留工钱
-			if _food_units_taken > 0:
-				_carrier["cash"] = int(_carrier["cash"]) + _food_cost
-				_seller["cash"] = int(_seller["cash"]) - _food_cost
-				_seller["stock"][C.GOODS_BREAD] = int(_seller["stock"][C.GOODS_BREAD]) + _food_units_taken
-			P1A._release_wage_reservation(_carrier, _crew_wage)
-			return {"ok": false, "plan": _plan, "reason": "origin_goods_buy_failed"}
-		_carrier["cash"] = int(_carrier["cash"]) - _cost
-		_seller["cash"] = int(_seller["cash"]) + _cost
-		_seller["stock"][_uid] = int(_seller["stock"][_uid]) - _buy_qty
-		_goods_cost = _cost
+	# 3) 现购货与口粮一次扣款。整块在拆分时出商品账，行粮点数不再重复结转整块。
+	_carrier.cash -= _food_cost + _goods_cost
+	_seller.cash += _food_cost + _goods_cost
+	if not _food_pre:
+		EconomyMarketBgUtils._consume_stock(_state, _seller, C.GOODS_BREAD, units)
+		_seller["ration_pool"] = maxf(float(_seller.get("ration_pool", 0.0)) + units * P1A.FOOD_POINTS_PER_BREAD - _req_food, 0.0)
+	EconomyMarketBgUtils._move_stock_out_only(_seller, _uid, _buy_qty)
 	if _use_own > 0:
 		_carrier["stock"][_uid] = maxi(int(_carrier["stock"].get(_uid, 0)) - _use_own, 0)
 
@@ -700,7 +699,8 @@ static func create_caravan_trip_and_load(_state: Dictionary, _carrier_id: String
 		"crew_wage_paid": false,
 		"depart_nop": _nop,
 		"returned_nop": -1,
-		"travel_food_units": _food_units_taken,
+		"travel_food_units": 0,
+		"portioned_food": not _food_pre,
 		"travel_food_pre": _food_pre,
 		"travel_food_points_start": _food_points_loaded,
 		"travel_food_points_end": _food_points_loaded,
@@ -897,7 +897,7 @@ static func on_caravan_arrive_dest(_location_code: String, _team_json: Dictionar
 	var _dest: String = str(_trip["dest_loc"])
 	var _uid: String = str(_trip["goods_uid"])
 	var _out_qty: int = int(_trip["outbound_qty"])
-	var _sell_price: int = EconomyMarketBgUtils.get_node_unit_price(_state, _dest, _uid)
+	var _sell_price := int(EconomyMarketBgUtils.wholesale_bid(_state, _dest, _uid).price)
 	var _sold: int = 0
 	var _gross: int = 0
 
@@ -925,6 +925,8 @@ static func on_caravan_arrive_dest(_location_code: String, _team_json: Dictionar
 		_gross += _cost
 		_left -= _take
 
+	if str(_trip.get("trip_type", "")) == TRIP_TYPE_SELF_OPERATED:
+		EconomyStage2MarketUtils.record_carrier_observed_quote(_state, str(_trip.carrier_id), _dest, _uid, _sell_price, _today)
 	_trip["sold_qty"] = _sold
 	_trip["unsold_qty"] = _left
 	_trip["sell_unit_price"] = _sell_price
@@ -949,7 +951,7 @@ static func on_caravan_arrive_dest(_location_code: String, _team_json: Dictionar
 			if _avail <= 0:
 				continue
 			var _rp: int = EconomyMarketBgUtils.get_node_unit_price(_state, _dest, _ruid)
-			var _hp: int = EconomyMarketBgUtils.get_node_unit_price(_state, _origin, _ruid)
+			var _hp := int(EconomyStage2MarketUtils.get_carrier_known_price_info(_state, str(_trip.carrier_id), _dest, _origin, _ruid, _today).price)
 			if _hp - _rp > _best_ret_margin and _esc >= _rp:
 				_best_ret_margin = _hp - _rp
 				_best_ret_uid = _ruid
@@ -1044,7 +1046,9 @@ static func on_caravan_return_home(_location_code: String, _team_node_or_json, _
 		if _opts.has("remaining_food_points"):
 			_fend = clampf(float(_opts["remaining_food_points"]), 0.0, _fstart)
 		_trip["travel_food_points_end"] = _fend
-		if _fu > 0:
+		if _trip.get("portioned_food", false):
+			_origin_hh["ration_pool"] = float(_origin_hh.get("ration_pool", 0.0)) + _fend
+		elif _fu > 0:
 			var _whole_back: int = mini(int(floor(_fend / P1A.FOOD_POINTS_PER_BREAD)), _fu)
 			if _whole_back > 0:
 				_origin_hh["stock"][C.GOODS_BREAD] = int(_origin_hh["stock"].get(C.GOODS_BREAD, 0)) + _whole_back
@@ -2359,16 +2363,6 @@ static func _has_active_caravan_trip(_p1b: Dictionary, _carrier_id: String) -> b
 		if str(_t.get("carrier_id", "")) == _carrier_id and str(_t.get("status", "")) in ["outbound", "returning", "pending_audit"]:
 			return true
 	return false
-
-
-static func _estimate_dest_demand(_state: Dictionary, _dest_loc: String, _uid: String, _unit_price: int) -> int:
-	var _total: int = 0
-	var _actors: Dictionary = _state["actors"]
-	for _bid in EconomyMarketBgUtils._get_local_buyers_for(_dest_loc, _uid):
-		var _bid_s: String = str(_bid)
-		if _actors.has(_bid_s):
-			_total += EconomyMarketBgUtils._compute_buyer_willing_qty(_state, _bid_s, _actors[_bid_s], _dest_loc, _uid, _unit_price, 6)
-	return _total
 
 
 static func _update_1b_transit_after_dest(_state: Dictionary, _trip_id: String, _uid: String, _unsold: int, _dest: String, _origin: String, _today: int) -> void:

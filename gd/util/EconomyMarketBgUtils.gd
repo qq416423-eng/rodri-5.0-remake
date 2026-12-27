@@ -318,9 +318,11 @@ static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
 	for _loc: String in C.ALL_NODES:
 		_nodes[_loc]["daily_traded"] = _make_zero_stock()
 
+	EconomyStage2MarketUtils.publish_closing_quotes(_state, _day - 1)
 	_step1_settle_arrivals_loans_and_expiries(_state, _day)
 	_step2_consumption_and_wear(_state, _day)
 	_step3_production_and_wages(_state, _day)
+	_settle_local_competition(_state, _day)
 	_step4_local_clearing_and_pricing(_state, _day)
 	_step5_autonomous_merchants(_state, _day)
 	_step6_update_offers_and_rumors(_state, _day)
@@ -577,6 +579,12 @@ static func _step3_production_and_wages(_state: Dictionary, _day: int) -> void:
 	if _day % 3 == 2 and int(_wv["cash"]) > 950:
 		_transfer_cash(_wv, _actors[C.ACTOR_KRISTALA_DEPOT], C.WING_TOOL_REPAIR_FEE)
 
+	# 克城蜡坊按库存开工，余货可以卖给修篷同行，最多存两批。
+	var workshop: Dictionary = _actors[C.ACTOR_KRISTALA_HH]
+	if _day % 4 == 0 and _get_stock(workshop, C.GOODS_WAX) < 4:
+		_produce_stock(_state, workshop, C.GOODS_WAX, 3)
+		_reduce_need_after_buy(workshop, _nodes[C.LOC_KRISTALA], C.GOODS_WAX, 3)
+
 	# 3.3 其余 7 城腹地村庄聚合产出（严格按各城原版特产谱系产出，压库自动停产）
 	var _hinterland_cities: Array[String] = [
 		C.LOC_ALTALIS, C.LOC_VERINDOR, C.LOC_DELA, C.LOC_TELEN, C.LOC_RANDAL, C.LOC_GIRSHA, C.LOC_IDORA
@@ -587,13 +595,31 @@ static func _step3_production_and_wages(_state: Dictionary, _day: int) -> void:
 		var _hh: Dictionary = _actors[C.NODE_PRIMARY_ACTOR[_city]]
 		var _p1: String = str(_prof["primary"])
 		var _p2: String = str(_prof["secondary"])
-		if (_day + _idx) % 2 == 0 and _get_stock(_hh, _p1) < 12:
-			_produce_stock(_state, _hh, _p1, 2 if _get_stock(_hh, _p1) < 7 else 1)
-		if (_day + _idx) % 3 == 0 and _get_stock(_hh, _p2) < 10:
-			_produce_stock(_state, _hh, _p2, 1)
+		# 特产压库后让出工日。当地腹地缓慢补做久缺的民生品，不凭空增加现金。
+		var phase := _day + _idx
+		var node: Dictionary = _nodes[_city]
+		if phase % 2 == 0:
+			var surplus := _get_stock(_hh, _p1) >= 9
+			if not surplus:
+				_produce_stock(_state, _hh, _p1, 2 if _get_stock(_hh, _p1) < 8 else 1)
+			else:
+				_reassign_work(_state, _hh, node, phase)
+		if phase % 3 == 0 and _get_stock(_hh, _p2) < 8:
+			_produce_stock(_state, _hh, _p2, 2 if _get_stock(_hh, _p2) < 5 else 1)
+		if phase % 2 == 1:
+			_reassign_work(_state, _hh, node, phase)
 		# 城市间定期行会/驿路互通费用（防止单一城市无限吸干全大陆货币，严格守恒）
 		if (_day + _idx) % 4 == 0 and int(_hh["cash"]) > 1500:
-			var _target_hh: String = C.ACTOR_KRISTALA_DEPOT if _idx % 2 == 0 else C.ACTOR_KRISTALA_HH
+			# 交给邻城承接驿路劳务，优先雇佣缺现金的邻居。避免全大陆路费只流向克城。
+			var _target_hh: String = C.ACTOR_KRISTALA_HH
+			var lowest := 1200
+			for nearby in C.CITY_NEIGHBORS[_city]:
+				if nearby not in C.CITY_LOCATIONS:
+					continue
+				var worker: String = C.NODE_PRIMARY_ACTOR[nearby]
+				if int(_actors[worker].cash) < lowest:
+					_target_hh = worker
+					lowest = int(_actors[worker].cash)
 			_transfer_cash(_hh, _actors[_target_hh], C.REGIONAL_UPKEEP_FEE)
 
 	# 3.4 4 家商号伙计与车夫工钱（盈利后流回总部城市市民钱包）
@@ -603,6 +629,28 @@ static func _step3_production_and_wages(_state: Dictionary, _day: int) -> void:
 			if int(_carrier["cash"]) > 900:
 				var _home_hh: String = _get_city_hh_for_loc(str(C.CARRIER_HOME_CITY[_cid]))
 				_transfer_cash(_carrier, _actors[_home_hh], C.DEPOT_JOB_WORKER_WAGE)
+
+
+# 一次只转产一种，先解决累积时间最长的短缺。按城错峰处理同分，不替商队补齐目标库存。
+static func _reassign_work(state: Dictionary, household: Dictionary, node: Dictionary, phase: int) -> void:
+	var needs: Dictionary = household.get("need_acc", {})
+	if needs.is_empty():
+		return
+	var best := ""
+	var score := 0
+	for i in C.CORE_GOODS.size():
+		var uid: String = C.CORE_GOODS[(i + phase) % C.CORE_GOODS.size()]
+		var missed := int(needs.get(uid, 0))
+		if missed < 4 or _get_stock(household, uid) > 0:
+			continue
+		var weight := missed * 1000 + int(node.price_bp[uid]) - C.BP_ONE
+		if weight > score:
+			best = uid
+			score = weight
+	if best != "":
+		var qty := 3 if best == C.GOODS_BREAD else 2
+		_produce_stock(state, household, best, qty)
+		_reduce_need_after_buy(household, node, best, qty)
 
 
 # ------------------------------------------------------------------ Step 4: 本地出清与全大陆价格发现
@@ -623,9 +671,9 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 			var _avail: int = EconomyStage2MarketUtils.get_sellable_stock(_state, _carrier_id, _uid)
 			if _avail <= 0:
 				continue
-			var _ask_price: int = get_node_unit_price(_state, _loc, _uid)
+			var _ask_price := int(wholesale_bid(_state, _loc, _uid).price)
 			if _liquidating:
-				_ask_price = maxi(int(_ask_price * 86 / 100), 1)
+				_ask_price = maxi(int(get_node_unit_price(_state, _loc, _uid) * 86 / 100), 1)
 			var _buyers: Array = _get_local_buyers_for(_loc, _uid)
 			for _buyer_id in _buyers:
 				_avail = EconomyStage2MarketUtils.get_sellable_stock(_state, _carrier_id, _uid)
@@ -659,18 +707,21 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 	var _supply_map: Dictionary = {}
 	for _loc_init: String in C.ALL_NODES:
 		_supply_map[_loc_init] = _make_zero_stock()
-	for _aid: String in _actors.keys():
+	var holds: Dictionary = _state.get(EconomyStage2MarketUtils.STAGE2_KEY, {}).get("reserved_stock", {})
+	for _aid: String in _actors:
 		var _a: Dictionary = _actors[_aid]
 		var _aloc: String = str(_a.get("loc", ""))
 		if not _supply_map.has(_aloc):
 			continue
 		var _bucket: Dictionary = _supply_map[_aloc]
+		var stock: Dictionary = _a.get("stock", {})
+		var reserved: Dictionary = holds.get(_aid, {})
 		for _uid: String in C.CORE_GOODS:
-			_bucket[_uid] = int(_bucket[_uid]) + EconomyStage2MarketUtils.get_sellable_stock(_state, _aid, _uid)
+			_bucket[_uid] += maxi(int(stock.get(_uid, 0)) - int(reserved.get(_uid, 0)), 0)
 
 	if GlobalLocationData.world_math != null and _price_batch(_state, _supply_map):
 		EconomyStage2MarketUtils.update_price_reasons_after_step4(_state, _day)
-		_record_carrier_local_quotes(_state, _day)
+		EconomyStage2MarketUtils.record_local_market(_state, _day)
 		return
 	for _loc: String in C.ALL_NODES:
 		var _node: Dictionary = _nodes[_loc]
@@ -705,7 +756,7 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 			var _step_delta: int = clampi(_target_bp - _cur_bp, -C.PRICE_BP_MAX_DAILY_STEP, C.PRICE_BP_MAX_DAILY_STEP)
 			_node_bp[_uid] = clampi(_cur_bp + _step_delta, C.PRICE_BP_MIN, C.PRICE_BP_MAX)
 	EconomyStage2MarketUtils.update_price_reasons_after_step4(_state, _day)
-	_record_carrier_local_quotes(_state, _day)
+	EconomyStage2MarketUtils.record_local_market(_state, _day)
 
 
 # Immutable base prices and target stocks depend only on game constants.
@@ -746,21 +797,6 @@ static func _price_batch(state: Dictionary, supply: Dictionary) -> bool:
 			bp[uid] = prices[i]
 			i += 1
 	return true
-
-
-static func _record_carrier_local_quotes(_state: Dictionary, _day: int) -> void:
-	var _actors: Dictionary = _state.get("actors", {})
-	var _nodes: Dictionary = _state.get("nodes", {})
-	for _cid: String in C.CARRIER_ACTORS:
-		if not _actors.has(_cid):
-			continue
-		var _cloc: String = str(_actors[_cid].get("loc", ""))
-		if not _nodes.has(_cloc):
-			continue
-		for _uid: String in C.CORE_GOODS:
-			EconomyStage2MarketUtils.record_carrier_observed_quote(
-				_state, _cid, _cloc, _uid, get_node_unit_price(_state, _cloc, _uid), _day
-			)
 
 
 static func _get_node_target_map(_loc: String) -> Dictionary:
@@ -842,7 +878,7 @@ static func get_buyer_demand(
 			_safety_cash = 0
 			_willing_bp = C.PRICE_BP_MAX
 		else:
-			_willing_bp = 11000 + mini(_deferred * 350, 1500)
+			_willing_bp = mini(11000 + _deferred * 700, C.PRICE_BP_MAX)
 			if _cash < _safety_cash + 220:
 				_willing_bp -= 900
 
@@ -851,7 +887,24 @@ static func get_buyer_demand(
 	var _payable := 0
 	if _unit_price <= _willing_price:
 		_payable = EconomyStage2MarketUtils.compute_effective_payable_demand(_want, _unit_price, _spendable)
-	return {"need": _want, "spendable": _spendable, "payable": _payable}
+	return {"need": _want, "spendable": _spendable, "payable": _payable, "limit": _willing_price}
+
+
+# 买方还价只用于批发交割，零售仍按货架价。多位买家按能共同接受的报价凑批。
+static func wholesale_bid(state: Dictionary, loc: String, uid: String) -> Dictionary:
+	var ask := get_node_unit_price(state, loc, uid)
+	var price := ask
+	var qty := 0
+	for buyer_id in _get_local_buyers_for(loc, uid):
+		var demand := get_buyer_demand(state, buyer_id, state.actors[buyer_id], loc, uid, ask)
+		var bid := mini(ask, int(demand.limit))
+		if bid * 100 < ask * 85:
+			continue
+		var units := int(demand.payable) if bid == ask else mini(int(demand.need), int(demand.spendable) / maxi(bid, 1))
+		if units > 0:
+			price = mini(price, bid)
+			qty += units
+	return {"price": price, "qty": qty}
 
 
 # ------------------------------------------------------------------ Step 5: 4 家商号全大陆自主经营
@@ -905,7 +958,7 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 				continue
 			var _carry_qty: int = EconomyStage2MarketUtils.get_sellable_stock(_state, _carrier_id, _carry_uid)
 			var _cur_loc: String = str(_carrier.get("loc", C.LOC_KRISTALA))
-			var _best_dest: String = _pick_best_sell_destination(_state, _carrier_id, _cur_loc, _carry_uid)
+			var _best_dest: String = _pick_best_sell_destination(_state, _carrier_id, _cur_loc, _carry_uid, _day)
 			if _best_dest != "" and _best_dest != _cur_loc:
 				var _days: int = _get_route_days(_cur_loc, _best_dest)
 				var _porter_fee: int = _carry_qty * _get_porter_unit_fee(_days)
@@ -913,8 +966,8 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 					_dispatch_transit(_state, _carrier_id, _carrier, _cur_loc, _best_dest, _carry_uid, _carry_qty, _days, _porter_fee, _day)
 					continue
 
-		var _plan: Dictionary = _evaluate_best_trade_route(_state, _carrier_id, _carrier)
-		if _plan.is_empty():
+		var _plan := EconomyStage2MarketUtils.evaluate_cross_region_decision(_state, _carrier_id, _carrier, _day, false)
+		if _plan.action != "dispatch":
 			_carrier["status"] = "paused"
 			_carrier["idle_days"] = int(_carrier.get("idle_days", 0)) + 1
 			_modes["pause"] = int(_modes.get("pause", 0)) + 1
@@ -1006,61 +1059,6 @@ static func _dispatch_transit(
 	})
 
 
-static func _evaluate_best_trade_route(_state: Dictionary, _carrier_id: String, _carrier: Dictionary) -> Dictionary:
-	var _actors: Dictionary = _state["actors"]
-	var _min_margin: int = int(_carrier.get("min_margin", 10))
-	var _served: Array = C.CARRIER_SERVED_NODES.get(_carrier_id, C.ALL_NODES)
-	var _home_city: String = str(C.CARRIER_HOME_CITY.get(_carrier_id, C.LOC_KRISTALA))
-	var _best: Dictionary = {}
-	var _best_score: int = -999999
-
-	for _src: Dictionary in C.ROUTE_SOURCES:
-		var _src_loc: String = str(_src["loc"])
-		if not (_src_loc in _served):
-			continue
-		var _src_actor_id: String = str(_src["actor"])
-		var _seller: Dictionary = _actors[_src_actor_id]
-		var _keep: int = int(_src["keep"])
-		for _uid: String in _src["goods"]:
-			var _avail: int = maxi(EconomyStage2MarketUtils.get_sellable_stock(_state, _src_actor_id, _uid) - _keep, 0)
-			if _avail <= 0:
-				continue
-			var _buy_price: int = get_node_unit_price(_state, _src_loc, _uid)
-			for _dest_loc in _served:
-				var _dloc: String = str(_dest_loc)
-				if _dloc == _src_loc:
-					continue
-				if EconomyMarketPilot1BUtils.is_carrier_route_in_cooldown(_state, _carrier_id, _src_loc, _dloc, int(_state.get("last_sim_day", 0))):
-					continue
-				if not _has_willing_buyer_at(_state, _dloc, _uid):
-					continue
-				var _days: int = _get_route_days(_src_loc, _dloc)
-				var _sell_price: int = get_node_unit_price(_state, _dloc, _uid)
-				var _porter: int = _get_porter_unit_fee(_days)
-				var _wear_est: int = 8 if _days <= 2 else 12
-				var _margin: int = _sell_price - _buy_price - _porter - _wear_est
-				if _margin < _min_margin:
-					continue
-				var _urgency_bonus: int = mini(int(_state["nodes"][_dloc]["deferred_need"].get(_uid, 0)) * 8, 40)
-				var _home_bonus: int = 6 if _dloc == _home_city else 0
-				var _roi: int = int(_margin * 100 / maxi(_buy_price, 1))
-				var _score: int = _roi * mini(_avail, 4) + _urgency_bonus + _home_bonus
-				if _score > _best_score:
-					_best_score = _score
-					_best = {
-						"from_actor": _src_actor_id,
-						"from_loc": _src_loc,
-						"to_loc": _dloc,
-						"goods_uid": _uid,
-						"buy_price": _buy_price,
-						"sell_price": _sell_price,
-						"days": _days,
-						"avail_qty": _avail,
-						"margin": _margin,
-					}
-	return _best
-
-
 # ------------------------------------------------------------------ Step 6: 自然机会（全大陆）与传闻
 
 static func _step6_update_offers_and_rumors(_state: Dictionary, _day: int) -> void:
@@ -1072,7 +1070,7 @@ static func _step6_update_offers_and_rumors(_state: Dictionary, _day: int) -> vo
 	var _blue: Dictionary = _actors[C.ACTOR_BLUE_BANNER]
 	var _depot_short: bool = int(_depot.get("backlog", 0)) >= 2 and _get_stock(_depot, C.GOODS_LINEN) < 2
 	var _blue_stressed: bool = str(_blue.get("status", "")) in ["tight_cash", "repairing", "paused", "liquidating"]
-	if _depot_short and _blue_stressed and not _has_offer_kind_at(_state, "kristala_canopy_split", C.LOC_KRISTALA):
+	if _depot_short and (_blue_stressed or int(_depot.backlog) >= 4) and not _has_offer_kind_at(_state, "kristala_canopy_split", C.LOC_KRISTALA):
 		var _lp: int = get_node_unit_price(_state, C.LOC_KRISTALA, C.GOODS_LINEN)
 		var _wp: int = get_node_unit_price(_state, C.LOC_KRISTALA, C.GOODS_WAX)
 		_append_offer(_state, {
@@ -1083,13 +1081,14 @@ static func _step6_update_offers_and_rumors(_state: Dictionary, _day: int) -> vo
 			"loc": C.LOC_KRISTALA,
 			"buyer_actor": C.ACTOR_KRISTALA_DEPOT,
 			"partner_actor": C.ACTOR_BLUE_BANNER,
+			"unit_fees": {C.GOODS_LINEN: _lp + 8, C.GOODS_WAX: _wp + 8},
 			"need": {C.GOODS_LINEN: 2, C.GOODS_WAX: 1},
 			"total_payout": _lp * 2 + _wp + 24,
 			"created_day": _day,
 			"expire_day": _day + C.OFFER_TTL_DAYS,
 		})
 		_push_rumor(_state, _day, "depot_shortage", C.LOC_KRISTALA,
-			"克里斯塔拉城外大车场缺亚麻布和蜡块修篷，蓝旗商号眼下周转偏紧。")
+			"克里斯塔拉大车场催收修篷料，阿岚在找人凑货。到得晚，同行可能先交。")
 
 	# 机会 B：任意商号周转卡壳/清仓/停运 → 生成 v3.1 三选一替代出路卡（折价接盘 / 转介邻城 / 垫资周转）
 	for _cid: String in C.CARRIER_ACTORS:
@@ -1264,8 +1263,113 @@ static func get_offers_for_location(_location_code: String) -> Array:
 		if bool(_o.get("done", false)) or int(_o.get("expire_day", 0)) <= _today:
 			continue
 		if str(_o.get("loc", "")) == _node_code:
-			_res.append(_o.duplicate(true))
+			var card: Dictionary = _o.duplicate(true)
+			if _can_share(card):
+				var terms := _local_trade_terms(_state, card, _today)
+				if not terms.is_empty():
+					card["joint"] = terms
+					_res.push_front(card)
+					continue
+			_res.append(card)
 	return _res
+
+
+# 只开放尚未承诺给玩家的收购。转介单、旧式单据维持原来的交割条件。
+static func _can_share(offer: Dictionary) -> bool:
+	var kind := str(offer.get("kind", ""))
+	return offer.get("type") == "split_deal" and (kind == "kristala_canopy_split" or kind.begins_with("city_short_"))
+
+
+static func _local_sellers(state: Dictionary, offer: Dictionary) -> Array:
+	var sellers := []
+	for id in C.CARRIER_ACTORS:
+		var actor: Dictionary = state.actors[id]
+		if actor.loc == offer.loc and not _has_in_transit(state, id):
+			sellers.append(id)
+	if offer.buyer_actor == C.ACTOR_KRISTALA_DEPOT:
+		sellers.append(C.ACTOR_KRISTALA_HH)
+	return sellers
+
+
+static func _available_for_order(state: Dictionary, id: String, uid: String) -> int:
+	var keep := 1 if id == C.ACTOR_KRISTALA_HH else 0
+	return maxi(EconomyStage2MarketUtils.get_sellable_stock(state, id, uid) - keep, 0)
+
+
+# 同一张买单允许玩家独交或与当前在场的同行当面拼货。显示报价不锁货、不重复建钱包。
+static func _local_trade_terms(state: Dictionary, offer: Dictionary, day: int) -> Dictionary:
+	var best := {}
+	var best_score := -1
+	var total := int(offer.total_payout)
+	if EconomyMarketPilot1AUtils.get_actor_spendable_cash(state.actors[offer.buyer_actor]) < total:
+		return {}
+	var candidates := _local_sellers(state, offer)
+	if offer.get("partner_actor") == C.ACTOR_BLUE_BANNER and not candidates.has(C.ACTOR_BLUE_BANNER):
+		candidates.append(C.ACTOR_BLUE_BANNER)
+	for id in candidates:
+		var invitation := EconomyStage3IntelPeerUtils.get_next_peer_invitation(state, id, day)
+		var familiar: bool = invitation.offer_type == "priority_joint_next"
+		for uid: String in offer.need:
+			var unit := get_node_unit_price(state, offer.loc, uid)
+			var supplier: String = id
+			if state.actors[id].loc != offer.loc or _has_in_transit(state, id) or _available_for_order(state, id, uid) < 1:
+				# 阿岚可以用蓝旗在总部的本金向本地工匠现购；不动路上的货，也不透支工钱。
+				if id != offer.get("partner_actor") or id != C.ACTOR_BLUE_BANNER:
+					continue
+				supplier = C.ACTOR_KRISTALA_HH
+				if _available_for_order(state, supplier, uid) < 1 or EconomyMarketPilot1AUtils.get_actor_spendable_cash(state.actors[id]) < unit:
+					continue
+			var share := int(offer.get("unit_fees", {}).get(uid, total / 2))
+			if offer.kind == "kristala_canopy_split" and not offer.has("unit_fees"):
+				share = unit + 8
+			if familiar:
+				share -= 4
+			var choice := EconomyStage3IntelPeerUtils.evaluate_peer_cooperation_choice(1, 2, share, unit, 0, 0)
+			if choice.decision != "cooperate_joint" or share >= total:
+				continue
+			var score := (100 if familiar else 0) + (10 if id == offer.get("partner_actor") else 0)
+			if score > best_score:
+				best_score = score
+				best = {"actor": id, "supplier": supplier, "unit": unit, "uid": uid, "share": share, "payout": total - share,
+					"name": EconomyStage3IntelPeerUtils.local_trader_name(id),
+					"last_day": int(invitation.reference_event.day) if familiar else -1,
+					"key": "join/%s/%s/%d/%s/%d" % [id, uid, share, supplier, unit]}
+	return best
+
+
+# 日结时先让凑齐整单的到货商号比较市价。买方、卖方和库存都是世界账中的真实对象。
+static func _settle_local_competition(state: Dictionary, day: int) -> void:
+	for offer in state.offers:
+		if not _can_share(offer) or offer.get("done", false) or int(offer.created_day) >= day:
+			continue
+		var buyer: Dictionary = state.actors[offer.buyer_actor]
+		var total := int(offer.total_payout)
+		if EconomyMarketPilot1AUtils.get_actor_spendable_cash(buyer) < total:
+			continue
+		for id in _local_sellers(state, offer):
+			var market_value := 0
+			var ready := true
+			for uid: String in offer.need:
+				var count := int(offer.need[uid])
+				if _available_for_order(state, id, uid) < count:
+					ready = false
+					break
+				market_value += get_node_unit_price(state, offer.loc, uid) * count
+			if not ready or market_value > total:
+				continue
+			var seller: Dictionary = state.actors[id]
+			if not _transfer_cash(buyer, seller, total):
+				continue
+			var node: Dictionary = state.nodes[offer.loc]
+			for uid: String in offer.need:
+				var count := int(offer.need[uid])
+				_move_stock(seller, buyer, uid, count)
+				_reduce_need_after_buy(buyer, node, uid, count)
+				_record_node_traded(node, uid, count)
+			offer["done"] = true
+			_push_rumor(state, day, "filled_" + id, offer.loc, "%s赶在收市前交了「%s」，买家已付清货款。" % [
+				EconomyStage3IntelPeerUtils.local_trader_name(id), offer.title])
+			break
 
 
 # 原子成交入口：
@@ -1290,6 +1394,11 @@ static func execute_offer(_offer_id: String, _choice_key: String = "") -> Dictio
 
 	var _otype: String = str(_offer.get("type", ""))
 	if _otype == "split_deal":
+		if _choice_key.begins_with("join/"):
+			var terms := _local_trade_terms(_state, _offer, _today) if _can_share(_offer) else {}
+			if terms.is_empty() or terms.key != _choice_key:
+				return {"ok": false, "reason": "changed", "summary": "同行的货或报价变了，请重新看单。"}
+			return _exec_split_deal(_state, _offer, terms)
 		return _exec_split_deal(_state, _offer)
 	if _otype == "clearance":
 		return _exec_clearance(_state, _offer)
@@ -1298,17 +1407,21 @@ static func execute_offer(_offer_id: String, _choice_key: String = "") -> Dictio
 	return {"ok": false, "reason": "unknown_type", "summary": "无法处理的商情类型。"}
 
 
-static func _exec_split_deal(_state: Dictionary, _offer: Dictionary) -> Dictionary:
+static func _exec_split_deal(_state: Dictionary, _offer: Dictionary, terms: Dictionary = {}) -> Dictionary:
 	var _actors: Dictionary = _state["actors"]
 	var _buyer_id: String = str(_offer.get("buyer_actor", ""))
 	if not _actors.has(_buyer_id):
 		return {"ok": false, "reason": "no_buyer", "summary": "买家已经离开。"}
 	var _buyer: Dictionary = _actors[_buyer_id]
-	var _need: Dictionary = _offer.get("need", {})
-	var _payout: int = maxi(int(_offer.get("total_payout", 0)), 1)
+	var _need: Dictionary = _offer.get("need", {}).duplicate()
+	var total := maxi(int(_offer.get("total_payout", 0)), 1)
+	var _payout := total
+	if not terms.is_empty():
+		_need[terms.uid] -= 1
+		_payout -= int(terms.share)
 
 	# 1) 原子前检：买方现金够不够？玩家背包货够不够？
-	if EconomyMarketPilot1AUtils.get_actor_spendable_cash(_buyer) < _payout:
+	if EconomyMarketPilot1AUtils.get_actor_spendable_cash(_buyer) < total:
 		return {"ok": false, "reason": "buyer_cash", "summary": "对方眼下现金不够，暂时吃不下这批货。"}
 	for _uid: String in _need.keys():
 		var _req: int = int(_need[_uid])
@@ -1329,14 +1442,27 @@ static func _exec_split_deal(_state: Dictionary, _offer: Dictionary) -> Dictiona
 			_ps[_uid] = int(_ps.get(_uid, 0)) + _req
 			_reduce_need_after_buy(_buyer, _state["nodes"][str(_offer["loc"])], _uid, _req)
 
-	_buyer["cash"] = int(_buyer["cash"]) - _payout
+	var message := "交货成功，实收 %d 德里，%s关系 +1。" % [_payout, _get_loc_name(str(_offer["loc"]))]
+	if not terms.is_empty():
+		var seller: Dictionary = _state.actors[terms.actor]
+		var supplier: Dictionary = _state.actors[terms.supplier]
+		if terms.supplier != terms.actor:
+			_transfer_cash(seller, supplier, terms.unit)
+		_move_stock(supplier, _buyer, terms.uid, 1)
+		_reduce_need_after_buy(_buyer, _state.nodes[_offer.loc], terms.uid, 1)
+		seller.cash += int(terms.share)
+		EconomyStage3IntelPeerUtils.remember_local_delivery(seller, int(WSData.get_system_counter()), terms.uid)
+		message = "合交成功，你得 %d 德里，%s分得 %d。下次合交对方让利 4 德里。" % [_payout, terms.name, terms.share]
+	for uid: String in _offer.need:
+		_record_node_traded(_state.nodes[_offer.loc], uid, int(_offer.need[uid]))
+	_buyer["cash"] = int(_buyer["cash"]) - total
 	_state["player_net_cash_out"] = int(_state.get("player_net_cash_out", 0)) - _payout
 	WSData.update_money(_payout, true)
 	EconomyUtils.record_income(_payout, EconomyConstants.CATEGORY_OTHER_INCOME)
 	LocationUtils.plus_player_relation_value(str(_offer["loc"]), 1.0)
 	_offer["done"] = true
 	_state["stats"]["player_deals"] = int(_state["stats"].get("player_deals", 0)) + 1
-	return {"ok": true, "payout": _payout, "summary": "交货成功，实收 %d 德里，%s关系 +1。" % [_payout, _get_loc_name(str(_offer["loc"]))]}
+	return {"ok": true, "payout": _payout, "summary": message}
 
 
 static func _exec_clearance(_state: Dictionary, _offer: Dictionary) -> Dictionary:
@@ -2022,7 +2148,7 @@ static func _pick_largest_stock_uid(_state: Dictionary, _actor_id: String) -> St
 	return _best_uid
 
 
-static func _pick_best_sell_destination(_state: Dictionary, _carrier_id: String, _from_loc: String, _uid: String) -> String:
+static func _pick_best_sell_destination(_state: Dictionary, _carrier_id: String, _from_loc: String, _uid: String, _day: int) -> String:
 	var _served: Array = C.CARRIER_SERVED_NODES.get(_carrier_id, C.ALL_NODES)
 	var _best_loc: String = ""
 	var _best_net: int = -999999
@@ -2030,10 +2156,13 @@ static func _pick_best_sell_destination(_state: Dictionary, _carrier_id: String,
 		var _ls: String = str(_loc)
 		if _ls == _from_loc:
 			continue
-		if not _has_willing_buyer_at(_state, _ls, _uid):
+		if EconomyMarketPilot1BUtils.is_carrier_route_in_cooldown(_state, _carrier_id, _from_loc, _ls, _day):
+			continue
+		var quote := EconomyStage2MarketUtils.route_quote(_state, _carrier_id, _from_loc, _ls, _uid, _day)
+		if quote.is_empty():
 			continue
 		var _days: int = _get_route_days(_from_loc, _ls)
-		var _net: int = get_node_unit_price(_state, _ls, _uid) - _get_porter_unit_fee(_days)
+		var _net := int(quote.price) - int(quote.discount) - _get_porter_unit_fee(_days)
 		if _net > _best_net:
 			_best_net = _net
 			_best_loc = _ls

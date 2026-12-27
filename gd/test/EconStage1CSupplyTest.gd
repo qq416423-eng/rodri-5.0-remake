@@ -201,11 +201,13 @@ func _test_1c3_carrier_3cases_villager_self_and_role_policy() -> void:
 	_s_a["actors"][C.ACTOR_KRISTALA_HH]["cash"] = 3000
 	_s_a["actors"][C.ACTOR_KRISTALA_HH]["stock"][C.GOODS_LINEN] = 0
 	_s_a["nodes"][C.LOC_KRISTALA]["deferred_need"][C.GOODS_LINEN] = 2
-	_s_a["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 12400
+	_s_a["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 12000
+	EconomyStage2MarketUtils.publish_closing_quotes(_s_a, 9)
 	var _res_no_food: Dictionary = P1B.create_caravan_trip_and_load(_s_a, C.ACTOR_DELA_CARRIER, 10, {"dest_loc": C.LOC_KRISTALA, "goods_uid": C.GOODS_LINEN})
 
 	var _s_b: Dictionary = _fresh_state(10)
 	_s_b["actors"][C.ACTOR_DELA_CARRIER]["cash"] = 20 # 只减本金
+	EconomyStage2MarketUtils.publish_closing_quotes(_s_b, 9)
 	var _res_no_cash: Dictionary = P1B.evaluate_caravan_trip(_s_b, C.ACTOR_DELA_CARRIER, 10)
 
 	var _s_c: Dictionary = _fresh_state(10)
@@ -217,8 +219,9 @@ func _test_1c3_carrier_3cases_villager_self_and_role_policy() -> void:
 	_s_c["nodes"][C.LOC_KRISTALA]["deferred_need"][C.GOODS_LINEN] = 2
 	_s_c["nodes"][C.LOC_TELEN]["deferred_need"][C.GOODS_LINEN] = 2
 	_s_c["nodes"][C.LOC_DELA]["price_bp"][C.GOODS_LINEN] = 8800
-	_s_c["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 12400
-	_s_c["nodes"][C.LOC_TELEN]["price_bp"][C.GOODS_LINEN] = 11200
+	_s_c["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 12000
+	_s_c["nodes"][C.LOC_TELEN]["price_bp"][C.GOODS_LINEN] = 12000
+	EconomyStage2MarketUtils.publish_closing_quotes(_s_c, 9)
 	var _short_eval: Dictionary = P1B.evaluate_caravan_trip(_s_c, C.ACTOR_DELA_CARRIER, 10, {"dest_loc": C.LOC_KRISTALA, "goods_uid": C.GOODS_LINEN})
 	var _long_eval: Dictionary = P1B.evaluate_caravan_trip(_s_c, C.ACTOR_DELA_CARRIER, 10, {"dest_loc": C.LOC_TELEN, "goods_uid": C.GOODS_LINEN})
 	_check("1C-3 商队 3 组对照：只减粮阻断 / 只减本金停运 / 只改远路提高行粮需求",

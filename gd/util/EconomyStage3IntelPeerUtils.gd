@@ -732,9 +732,23 @@ static func evaluate_peer_cooperation_choice(
 	}
 
 
+# 已有商号和城内工匠直接使用原账户。每人仅保留最近一次当面履约。
+static func local_trader_name(id: String) -> String:
+	if id == C.ACTOR_BLUE_BANNER:
+		return "蓝旗阿岚"
+	return str(C.CARRIER_NAME.get(id, "城内工匠"))
+
+
+static func remember_local_delivery(actor: Dictionary, day: int, uid: String) -> void:
+	actor["last_joint"] = {"day": day, "event": "joint_delivery", "goods_uid": uid, "qty": 1}
+
+
 # 下一次邀请必须能追溯到上次发生的真实事实（无固定宿敌；旧档无历史则中性常规报价）
 static func get_next_peer_invitation(_state: Dictionary, _peer_id: String, _today: int) -> Dictionary:
 	var _peer: Dictionary = get_peer_trader(_state, _peer_id)
+	var memory = _state.get("actors", {}).get(_peer_id, {}).get("last_joint")
+	if memory is Dictionary and memory.has("day"):
+		_peer = {"name": local_trader_name(_peer_id), "history": [memory]}
 	if _peer.is_empty():
 		return {"has_history": false, "offer_type": "none", "text": "", "reference_event": {}}
 	var _hist: Array = _peer.get("history", [])

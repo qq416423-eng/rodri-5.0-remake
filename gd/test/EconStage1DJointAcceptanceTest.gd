@@ -187,6 +187,7 @@ func _test_1d3_eight_joint_fault_matrix() -> void:
 	_s1["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 12200
 	_s1["invariant_initial_cash"] = EconomyMarketBgUtils.get_total_cash(_s1)
 	_s1["stats"]["initial_goods"] = EconomyMarketBgUtils.get_total_goods(_s1)
+	EconomyStage2MarketUtils.publish_closing_quotes(_s1, 9)
 	var _dc: Dictionary = P1B.create_caravan_trip_and_load(_s1, C.ACTOR_DELA_CARRIER, 10, {"dest_loc": C.LOC_KRISTALA, "goods_uid": C.GOODS_LINEN, "skip_travel_food": true})
 	var _wv: Dictionary = P1B.create_subvillage_delegation(_s1, "MWVillage0012", 10, {"pre_provisioned_food_points": 15.0})
 	var _tc: Dictionary = {"uid": str(_dc["team_uid"]), "team_role": MWTeamConstants.TEAM_ROLE_ENUM.MERCHANT_CONVOY, P1B.TEAM_CARAVAN_TRIP_KEY: str(_dc["trip_id"]), P1B.TEAM_CARAVAN_CARRIER_KEY: C.ACTOR_DELA_CARRIER}
@@ -205,6 +206,7 @@ func _test_1d3_eight_joint_fault_matrix() -> void:
 	_s2["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 12200
 	_s2["invariant_initial_cash"] = EconomyMarketBgUtils.get_total_cash(_s2)
 	_s2["stats"]["initial_goods"] = EconomyMarketBgUtils.get_total_goods(_s2)
+	EconomyStage2MarketUtils.publish_closing_quotes(_s2, 9)
 	var _d2: Dictionary = P1B.create_caravan_trip_and_load(_s2, C.ACTOR_DELA_CARRIER, 10, {"dest_loc": C.LOC_KRISTALA, "goods_uid": C.GOODS_LINEN, "skip_travel_food": true})
 	var _t2: Dictionary = {"uid": str(_d2["team_uid"]), "team_role": MWTeamConstants.TEAM_ROLE_ENUM.MERCHANT_CONVOY, P1B.TEAM_CARAVAN_TRIP_KEY: str(_d2["trip_id"]), P1B.TEAM_CARAVAN_CARRIER_KEY: C.ACTOR_DELA_CARRIER}
 	EconomyMarketBgUtils._step1_settle_arrivals_loans_and_expiries(_s2, 25)
@@ -217,11 +219,12 @@ func _test_1d3_eight_joint_fault_matrix() -> void:
 	var _s3: Dictionary = _fresh_state(10)
 	_s3["actors"][C.ACTOR_DELA_HH]["stock"][C.GOODS_LINEN] = 10
 	P1B.set_route_disruption(_s3, C.LOC_DELA, C.LOC_KRISTALA, 25, "block")
-	_s3["actors"][C.ACTOR_TELEN_HH]["cash"] = 3000
-	_s3["actors"][C.ACTOR_TELEN_HH]["stock"][C.GOODS_LINEN] = 0
-	_s3["nodes"][C.LOC_TELEN]["deferred_need"][C.GOODS_LINEN] = 2
-	_s3["nodes"][C.LOC_TELEN]["price_bp"][C.GOODS_LINEN] = 11200
-	_s3["nodes"][C.LOC_DELA]["price_bp"][C.GOODS_LINEN] = 8800
+	_s3["actors"][C.ACTOR_VERINDOR_HH]["cash"] = 3000
+	_s3["actors"][C.ACTOR_VERINDOR_HH]["stock"][C.GOODS_LINEN] = 0
+	_s3["nodes"][C.LOC_VERINDOR]["deferred_need"][C.GOODS_LINEN] = 2
+	_s3["nodes"][C.LOC_VERINDOR]["price_bp"][C.GOODS_LINEN] = 12000
+	_s3["nodes"][C.LOC_DELA]["price_bp"][C.GOODS_LINEN] = 7800
+	EconomyStage2MarketUtils.publish_closing_quotes(_s3, 11)
 	var _e3: Dictionary = P1B.evaluate_caravan_trip(_s3, C.ACTOR_DELA_CARRIER, 12)
 	_check("故障3：主路断供触发改道（避开克里斯塔拉）", bool(_e3["should_depart"]) and str(_e3["dest_loc"]) != C.LOC_KRISTALA)
 
@@ -233,6 +236,7 @@ func _test_1d3_eight_joint_fault_matrix() -> void:
 	_s4["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 12200
 	_s4["invariant_initial_cash"] = EconomyMarketBgUtils.get_total_cash(_s4)
 	_s4["stats"]["initial_goods"] = EconomyMarketBgUtils.get_total_goods(_s4)
+	EconomyStage2MarketUtils.publish_closing_quotes(_s4, 9)
 	var _d4: Dictionary = P1B.create_caravan_trip_and_load(_s4, C.ACTOR_DELA_CARRIER, 10, {"dest_loc": C.LOC_KRISTALA, "goods_uid": C.GOODS_LINEN, "skip_travel_food": true})
 	var _t4: Dictionary = {"uid": str(_d4["team_uid"]), "team_role": MWTeamConstants.TEAM_ROLE_ENUM.MERCHANT_CONVOY, P1B.TEAM_CARAVAN_TRIP_KEY: str(_d4["trip_id"]), P1B.TEAM_CARAVAN_CARRIER_KEY: C.ACTOR_DELA_CARRIER}
 	P1B.on_caravan_raided(_t4, {"day": 12, "confirmed_destroyed": true}, _s4)
@@ -247,6 +251,7 @@ func _test_1d3_eight_joint_fault_matrix() -> void:
 	_s5["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 12200
 	_s5["invariant_initial_cash"] = EconomyMarketBgUtils.get_total_cash(_s5)
 	_s5["stats"]["initial_goods"] = EconomyMarketBgUtils.get_total_goods(_s5)
+	EconomyStage2MarketUtils.publish_closing_quotes(_s5, 9)
 	var _d5: Dictionary = P1B.create_caravan_trip_and_load(_s5, C.ACTOR_DELA_CARRIER, 10, {"dest_loc": C.LOC_KRISTALA, "goods_uid": C.GOODS_LINEN, "crew_wage": 40, "skip_travel_food": true})
 	var _t5: Dictionary = {"uid": str(_d5["team_uid"]), "team_role": MWTeamConstants.TEAM_ROLE_ENUM.MERCHANT_CONVOY, P1B.TEAM_CARAVAN_TRIP_KEY: str(_d5["trip_id"]), P1B.TEAM_CARAVAN_CARRIER_KEY: C.ACTOR_DELA_CARRIER}
 	P1B.on_caravan_arrive_dest(C.LOC_KRISTALA, _t5, _s5, {"day": 13, "skip_return_buy": true})
@@ -283,9 +288,11 @@ func _test_1d3_eight_joint_fault_matrix() -> void:
 	_s8["nodes"][C.LOC_KRISTALA]["price_bp"][C.GOODS_LINEN] = 12200
 	_s8["invariant_initial_cash"] = EconomyMarketBgUtils.get_total_cash(_s8)
 	_s8["stats"]["initial_goods"] = EconomyMarketBgUtils.get_total_goods(_s8)
+	EconomyStage2MarketUtils.publish_closing_quotes(_s8, 9)
 	var _d8: Dictionary = P1B.create_caravan_trip_and_load(_s8, C.ACTOR_DELA_CARRIER, 10, {"dest_loc": C.LOC_KRISTALA, "goods_uid": C.GOODS_LINEN, "skip_travel_food": true})
 	var _t8: Dictionary = {"uid": str(_d8["team_uid"]), "team_role": MWTeamConstants.TEAM_ROLE_ENUM.MERCHANT_CONVOY, P1B.TEAM_CARAVAN_TRIP_KEY: str(_d8["trip_id"]), P1B.TEAM_CARAVAN_CARRIER_KEY: C.ACTOR_DELA_CARRIER}
 	P1B.set_enabled(_s8, false)
+	EconomyStage2MarketUtils.publish_closing_quotes(_s8, 10)
 	var _blk8: Dictionary = P1B.evaluate_caravan_trip(_s8, C.ACTOR_BLUE_BANNER, 11)
 	var _a8: Dictionary = P1B.on_caravan_arrive_dest(C.LOC_KRISTALA, _t8, _s8, {"day": 13, "skip_return_buy": true})
 	var _r8: Dictionary = P1B.on_caravan_return_home(C.LOC_DELA, _t8, _s8, {"day": 16})

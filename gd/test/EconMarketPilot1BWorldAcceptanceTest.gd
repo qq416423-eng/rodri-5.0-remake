@@ -106,6 +106,7 @@ func _test_real_world_caravan_roundtrip() -> void:
 	_state["stats"]["initial_goods"] = EconomyMarketBgUtils.get_total_goods(_state)
 
 	var _car_cash0: int = int(_state["actors"][C.ACTOR_DELA_CARRIER]["cash"])
+	EconomyStage2MarketUtils.publish_closing_quotes(_state, int(WSData.get_system_counter()) - 1)
 	var _disp: Dictionary = P1B.try_dispatch_caravan_from_city(_dela_city, {
 		"only_goods_uid": C.GOODS_LINEN,
 		"candidate_dests": [C.LOC_KRISTALA],

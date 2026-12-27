@@ -895,14 +895,29 @@ func _build_market_offer_card(_offer: Dictionary) -> Control:
             var _lbl: String = str(EconomyMarketBgConstants.GOODS_LABEL.get(_uid, _uid))
             _parts.append("%s×%d" % [_lbl, int(_need[_uid])])
         _vbox.add_child(_build_card_row("交货：%s" % " + ".join(_parts)))
-        _vbox.add_child(_build_card_row("买方实付：%d 德里" % int(_offer.get("total_payout", 0))))
+        _vbox.add_child(_build_card_row("独自交齐得 %d 德里" % int(_offer.get("total_payout", 0))))
         _vbox.add_child(_build_card_row("剩余期限：%d 天" % _days_left))
         var _sp: Control = Control.new()
         _sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
         _vbox.add_child(_sp)
         var _btn: Button = EconomyUiKit.make_button("交货收款", Vector2(140, 38))
         _btn.pressed.connect(_on_market_offer_action.bind(_oid, "deliver"))
-        _vbox.add_child(_btn)
+        var joint: Dictionary = _offer.get("joint", {})
+        if not joint.is_empty():
+            var item := str(EconomyMarketBgConstants.GOODS_LABEL[joint.uid])
+            var prefix := "第%d天合作过 · 让利4" % int(joint.last_day) if joint.last_day >= 0 else "同行也能抢先交单"
+            _vbox.add_child(_build_card_row(prefix))
+            _vbox.add_child(_build_card_row("%s出1%s，分%d" % [joint.name, item, joint.share]))
+            var buttons := HBoxContainer.new()
+            buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+            var join := EconomyUiKit.make_button("合交得 %d" % int(joint.payout), Vector2(112, 38))
+            join.pressed.connect(_on_market_offer_action.bind(_oid, joint.key))
+            _btn.custom_minimum_size.x = 112
+            buttons.add_child(_btn)
+            buttons.add_child(join)
+            _vbox.add_child(buttons)
+        else:
+            _vbox.add_child(_btn)
     elif _otype == "clearance":
         var _uid: String = str(_offer.get("goods_uid", ""))
         var _lbl: String = str(EconomyMarketBgConstants.GOODS_LABEL.get(_uid, _uid))
