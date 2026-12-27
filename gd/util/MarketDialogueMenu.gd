@@ -62,7 +62,23 @@ func navigate(option: Dictionary) -> Dictionary:
             if option.market_action == "page":
                 page = (page + 1) % ceili(float(goods.size()) / PAGE_SIZE)
             return _goods_page()
+        "route":
+            return _summary_page("这一路的行情", DialogueCustomUtils.market_route_summary_text(entry.market_source))
+        "shortage":
+            return _summary_page("最近紧缺的货", DialogueCustomUtils.market_shortage_summary_text(entry.market_source))
     return _questions()
+
+
+func _summary_page(title: String, body: String) -> Dictionary:
+    return {
+        "option_content": title + "
+" + body,
+        "option_list": [
+            _button("问指定货", "list"),
+            _button("返回上一层", "questions"),
+            _button("返回", "back"),
+        ],
+    }
 
 
 func _goods_page() -> Dictionary:
@@ -87,10 +103,15 @@ func _questions() -> Dictionary:
             if reply.has("custom_func"):
                 reply.custom_func.params = [selected]
             step = step.get("next", {})
-    options[0].oname = "直接打听（传闻）"
-    options[1].oname = "付费打听（核实）"
-    var title := label + " · 想怎么打听？"
+    var scope_hint := "来源城现货实价" if str(entry.get("market_source", "")) == "convoy" else "本村及近城行情方向"
+    options[0].oname = "直接打听（免费传闻）"
+    options[1].oname = "付费打听（核实 · %d~%d德里 · %s）" % [
+        EconomyIntelConstants.PAID_FEE_MIN, EconomyIntelConstants.PAID_FEE_MAX, scope_hint
+    ]
+    var title := label + " · 打听行情（先看范围再决定是否付费）"
     if goods.size() > 1:
-        options.append(_button("换件货问问", "list"))
+        options.append(_button("问指定货（换件货）", "list"))
+    options.append(_button("问这一路", "route"))
+    options.append(_button("问最近缺什么", "shortage"))
     options.append(_button("返回", "back"))
     return {"option_content": title, "option_list": options}

@@ -309,3 +309,23 @@ static func _make_message(_content: String, _color, _type) -> Dictionary:
         "color": _color,
         "type": _type,
     }
+
+
+# 第三阶段：过期情报仍可追问，但明确标注新鲜度与是否过期
+static func is_intel_expired(_entry: Dictionary, _today: int = -1) -> bool:
+    if _entry.is_empty():
+        return false
+    var _now: int = int(WSData.get_system_counter()) if _today < 0 else _today
+    var _obs_day: int = int(_entry.get("observed_day", _entry.get("day", _now)))
+    return (_now - _obs_day) > FRESH_DAYS
+
+
+static func format_intel_freshness(_entry: Dictionary, _today: int = -1) -> String:
+    var _now: int = int(WSData.get_system_counter()) if _today < 0 else _today
+    var _obs_day: int = int(_entry.get("observed_day", _entry.get("day", _now)))
+    var _age: int = maxi(_now - _obs_day, 0)
+    if _age > FRESH_DAYS:
+        return "已过期（%d天前旧闻）" % _age
+    if _age == 0:
+        return "当日见闻"
+    return "%d天前见闻" % _age

@@ -7360,3 +7360,53 @@ static func market_candidates(source: String) -> Array:
                 seen[uid] = true
                 result.append({"uid": uid, "code": code})
     return result
+
+
+# 第三阶段：打听行情 -> 问这一路（商队用经过城/实际见价/余货，村民用本村与近城）
+static func market_route_summary_text(source: String) -> String:
+    var _cands: Array = market_candidates(source)
+    if _cands.is_empty():
+        return "这一路暂时没打听到确切行情。"
+    var _lines: Array = []
+    var _limit: int = mini(_cands.size(), 3)
+    for _i in range(_limit):
+        var _item: Dictionary = _cands[_i]
+        var _uid: String = str(_item.get("uid", ""))
+        var _loc: String = str(_item.get("code", ""))
+        var _lname: String = LocationUtils.get_location_name_by_location_code(_loc)
+        var _gname: String = EconomyPriceUtils.get_goods_name(_uid)
+        var _ratio: float = EconomyPriceUtils.get_location_price_ratio(_loc, _uid)
+        if source == EconomyIntelConstants.ASK_KIND_CONVOY:
+            var _is_sell: bool = _ratio > 1.0
+            var _p: int = _econ_intel_convoy_unit_price(_loc, _uid, _is_sell)
+            _lines.append("%s：%s约%d德里（%s）" % [_lname, _gname, _p, "好卖" if _is_sell else "可进"])
+        else:
+            var _hint: String = _econ_intel_ask_dir_hint(_loc == _econ_intel_villager_village_code(), _ratio)
+            _lines.append("%s：%s行情偏%s" % [_lname, _gname, _hint])
+    return "；".join(_lines) + "。"
+
+
+# 第三阶段：打听行情 -> 问最近缺什么（按价位溢价挑选 1~3 条最紧俏货品）
+static func market_shortage_summary_text(source: String) -> String:
+    var _cands: Array = market_candidates(source)
+    if _cands.is_empty():
+        return "最近没听说哪样货特别紧缺。"
+    var _scored: Array = []
+    for _item in _cands:
+        var _uid: String = str(_item.get("uid", ""))
+        var _loc: String = str(_item.get("code", ""))
+        var _ratio: float = EconomyPriceUtils.get_location_price_ratio(_loc, _uid)
+        _scored.append({"ratio": _ratio, "uid": _uid, "code": _loc})
+    _scored.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+        return float(a["ratio"]) > float(b["ratio"])
+    )
+    var _lines: Array = []
+    for _i in range(mini(_scored.size(), 2)):
+        var _s: Dictionary = _scored[_i]
+        var _lname: String = LocationUtils.get_location_name_by_location_code(str(_s["code"]))
+        var _gname: String = EconomyPriceUtils.get_goods_name(str(_s["uid"]))
+        if float(_s["ratio"]) >= 1.05:
+            _lines.append("%s最近紧缺%s" % [_lname, _gname])
+        else:
+            _lines.append("%s的%s还算平稳" % [_lname, _gname])
+    return "；".join(_lines) + "。"

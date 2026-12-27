@@ -2125,6 +2125,7 @@ static func compact_state_for_save(_state: Dictionary, _today: int = -1) -> void
 	EconomyMarketPilot1AUtils.compact_1a_state(_state)
 	EconomyMarketPilot1BUtils.compact_1b_state(_state, _day)
 	EconomyStage2MarketUtils.compact_stage2_state(_state, _day)
+	preload("res://gd/util/EconomyStage3IntelPeerUtils.gd").compact_stage3_state(_state, _day)
 	var _p1a_c = _state.get("pilot_1a")
 	if _p1a_c is Dictionary:
 		_prune_zero_ints(_p1a_c.get("stats_lost", {}))
