@@ -348,6 +348,7 @@ static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
 	EconomyStage4MercenaryUtils.on_daily_tick(_state, _day)
 	EconomyStage5IndustryProjectsUtils.on_daily_tick(_state, _day)
 	Stage6Utils.on_daily_tick(_state, _day)
+	StoryUtils.on_daily_tick(_state, _day)
 
 
 # ------------------------------------------------------------------ Step 1: 在途到货、到期垫资奉还、过期机会清理

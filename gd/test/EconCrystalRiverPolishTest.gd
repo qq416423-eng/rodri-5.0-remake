@@ -352,14 +352,33 @@ func _test_5_hall_weaver_tavern_alan_and_elara_lantern_gate() -> void:
 	for _op in _tpl_before.get("next", {}).get("option_list", []):
 		if str(_op.get("oname", "")) == "聊聊灯会剩烛与最后一桌":
 			_has_opt_before = true
-	Story.resolve_story_5_lantern(_st, {"choice": "three_neighbors", "leftover_delivered_to_kristala_tavern": true, "tavern_candles_qty": 2})
+	_st.actors[C.ACTOR_LIGHT_VILLAGE].stock[C.GOODS_LINEN] = 5
+	_st.actors[C.ACTOR_DELA_HH].stock[C.GOODS_TIMBER] = 2
+	_rebaseline(_st)
+	var opened := S5.fund_live_canopy(_st)
+	_check("只在实际集日后出现托运烛的入口", opened.ok and not Story.send_market_lanterns(_st, C.LOC_DELA).ok)
+	EconomyMarketBgUtils.step_days(_st, 9)
+	EconomyMarketBgUtils._add_goods_to_bag(Story.LANTERN_CANDLE_UID, 2)
+	var board: EconomyBountyBoardInterface = BOUNTY_SCENE.instantiate()
+	add_child(board)
+	board.init(C.LOC_DELA)
+	board.press_tab(EconomyBountyBoardInterface.TAB_PARTNER)
+	await get_tree().process_frame
+	var send := _find_btn(board, "Partner_s5_tavern_lantern")
+	if send != null:
+		send.pressed.emit()
+	_check("交实烛付运费，上路时酒馆还没有台词", send != null
+		and EconomyMarketBgUtils._count_bag_goods(Story.LANTERN_CANDLE_UID) == 0
+		and not Story.evaluate_tavern_elara_lantern_scene(_st).available)
+	EconomyMarketBgUtils.step_days(_st, 5)
+	board.queue_free()
 	var _tpl_after: Dictionary = _elara_gd.get_current_dialogue_template()
 	var _has_opt_after: bool = false
 	for _op2 in _tpl_after.get("next", {}).get("option_list", []):
 		if str(_op2.get("oname", "")) == "聊聊灯会剩烛与最后一桌":
 			_has_opt_after = true
 	_check("克里斯塔拉老板娘未收剩烛时不出现灯会选项，真收烛后出现且不破坏原选项",
-		not _has_opt_before and _has_opt_after and (_tpl_after["next"]["option_list"] as Array).size() > (_tpl_before["next"]["option_list"] as Array).size())
+		not _has_opt_before and _has_opt_after and EconomyMarketBgUtils.verify_invariants(_st).ok and (_tpl_after["next"]["option_list"] as Array).size() > (_tpl_before["next"]["option_list"] as Array).size())
 	_elara_gd.free()
 
 

@@ -1485,9 +1485,16 @@ func _append_stage5_chain_card(row: Container, state: Dictionary) -> void:
             var last: Dictionary = canopy.last_market
             if not last.is_empty():
                 lines.append("第 %d 日%s，成交面包 %d 份，实收 %d 德里。" % [last.day, "下雨" if last.rain else "晴", last.sold, last.cash])
+        var story := StoryUtils.get_story_readonly(state)
+        var lamp_cart: Dictionary = story.get("lantern_shipment", {})
+        if not lamp_cart.is_empty():
+            lines.append("两支烛已送到克里斯塔拉酒馆。" if lamp_cart.delivered else "两支烛已随车出发，预计第 %d 日到酒馆。" % lamp_cart.arrival_day)
         var card := _partner_card(row, "德拉四户拼棚", lines, ICON_TAG_SPECIAL)
         if canopy.is_empty():
             _partner_button(card, "召集四户议价", "s5_live_canopy", location_code)
+        elif location_code == MarketNames.LOC_DELA and lamp_cart.is_empty() and not canopy.get("last_market", {}).is_empty() and not story.get("lantern", {}).get("tavern_candles_delivered", false):
+            var fee := StoryUtils.get_lantern_carriage_fee(state)
+            _partner_button(card, "托车送两支蜡烛给酒馆", "s5_tavern_lantern", location_code, fee)
         return
 
     if location_code != MarketNames.LOC_WING_VILLAGE:
@@ -1589,6 +1596,8 @@ func _partner_button(card: VBoxContainer, caption: String, action: String, key: 
 func _partner_offer(row: Container, book: Dictionary, offer: Dictionary) -> void:
     var priority: bool = book.get("branches", {}).has(offer.dest)
     var terms := "分号开市先卖" if priority else "同行先卖，可能压货"
+    if int(offer.get("other_inbound", 0)) > 0:
+        terms += " · 同货在途 %d" % int(offer.other_inbound)
     var freight := "熟客运费" if offer.fee < EconomyMarketBgUtils._get_porter_unit_fee(offer.days) else "运费"
     var icon_tex: Texture2D = StoryUtils.get_goods_icon(str(offer.uid))
     if icon_tex == null:
@@ -1725,6 +1734,8 @@ func _handle_stage56_partner_action(state: Dictionary, action: String, key: Stri
         "s5_live_canopy":
             var res := Stage5Utils.fund_live_canopy(state)
             msg = str(res.get("message", ""))
+        "s5_tavern_lantern":
+            msg = str(StoryUtils.send_market_lanterns(state, location_code).message)
         "s5_village_start":
             var res := Stage5Utils.start_live_village_venture(state, key)
             if res.ok:

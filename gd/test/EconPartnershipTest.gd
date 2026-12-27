@@ -23,6 +23,7 @@ func _ready() -> void:
 	await _board()
 	_stall()
 	_run_season()
+	_compare_route_plans()
 	print("ECON_PARTNERSHIP pass=", passed, " fail=", failed)
 	get_tree().quit(1 if failed else 0)
 
@@ -152,3 +153,40 @@ func _run_season() -> void:
 			P.start(state, offers.back().key)
 		_check(B.verify_invariants(state).ok and WSData.get_player_money() + state.player_net_cash_out == 10000, "逐日守恒 %d" % day)
 	_check(diverted > 0 and partial > 0 and state.partnership.trips > 20, "真实部分成交、改道和连续经营")
+
+func _compare_route_plans() -> void:
+	for plan in ["first", "expand", "redirect"]:
+		var state := B.reset_state(0)
+		WSData.player_data.money = 10000
+		var destinations := {}
+		var stalled := 0
+		var reroutes := 0
+		for day in range(1, 121):
+			WSData.system_counter = day
+			B.on_day_pass()
+			var book: Dictionary = state.get("partnership", {})
+			var trip: Dictionary = book.get("active", {})
+			if trip.get("phase") == "sold":
+				var can_open: bool = trip.gross >= P.BRANCH_COST and not book.branches.has(trip.dest)
+				P.decide(state, "branch" if can_open else "claim", trip.key)
+			elif trip.get("phase") == "stalled":
+				if not trip.get("counted_stall", false):
+					stalled += 1
+					trip.counted_stall = true
+				var redirect := P.redirect_offer(state) if plan == "redirect" else {}
+				if not redirect.is_empty() and P.decide(state, "redirect", redirect.key):
+					reroutes += 1
+				else:
+					P.decide(state, "give", trip.key)
+			var chosen := P.offers(state, plan == "expand")
+			if chosen.is_empty() and plan == "expand":
+				chosen = P.offers(state)
+			if not chosen.is_empty():
+				var option: Dictionary = chosen.back() if plan == "redirect" else chosen.front()
+				if P.start(state, option.key, plan == "expand" and not book.get("branches", {}).has(option.dest)):
+					destinations[option.dest] = int(destinations.get(option.dest, 0)) + 1
+		var book: Dictionary = state.get("partnership", {})
+		print("ROUTE_PLAN ", plan, " trips=", book.get("trips", 0), " net=", book.get("net", 0), " stalls=", stalled,
+			" redirects=", reroutes, " dest=", destinations)
+		_check(book.get("trips", 0) > 20 and destinations.size() >= 3 and B.verify_invariants(state).ok
+			and WSData.get_player_money() + state.player_net_cash_out == 10000, "120日商路对照 " + plan)

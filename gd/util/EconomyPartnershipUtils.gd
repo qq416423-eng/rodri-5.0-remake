@@ -7,6 +7,7 @@ const Stage6Utils = preload("res://gd/util/EconomyStage6StateFinanceWarUtils.gd"
 const BRANCH_COST := 90
 const WORK_ORDERS := 3
 const WAIT_DAYS := 2
+const ROUTE_HISTORY_DAYS := 12
 
 
 static func _freight(state: Dictionary, book: Dictionary, carrier: String, days: int) -> int:
@@ -22,6 +23,10 @@ static func offers(state: Dictionary, new_cities_only := false) -> Array:
 	var day := int(state.last_sim_day)
 	var limit := 3 if book.get("branches", {}).size() >= 2 else 2
 	var choices := []
+	var repeat_pressure := {}
+	for record in book.get("recent_legs", []):
+		if day - int(record.day) <= ROUTE_HISTORY_DAYS:
+			repeat_pressure[record.dest] = int(repeat_pressure.get(record.dest, 0)) + 1
 	for src in C.ROUTE_SOURCES:
 		for uid in src.goods:
 			var spare: int = EconomyStage2MarketUtils.get_sellable_stock(state, src.actor, uid) - int(src.keep)
@@ -53,11 +58,17 @@ static func offers(state: Dictionary, new_cities_only := false) -> Array:
 					if margin <= 0:
 						continue
 					var qty := mini(mini(spare, limit), int(quote.qty))
+					var inbound := EconomyStage2MarketUtils.get_node_in_transit_qty(state, dest, uid)
+					var demand_left := maxi(0, int(quote.qty) - inbound)
+					var expected := maxi(0, margin - int(quote.discount))
+					if demand_left < qty:
+						expected = expected * (demand_left + 1) / (qty + 1)
 					choices.append({"carrier": carrier, "origin": src.loc, "dest": dest, "uid": uid,
 						"buy": buy, "fee": fee, "days": days, "bridge_saved_days": maxi(base_days - days, 0),
 						"tariff_per_unit": tariff_unit, "exempt_by_pact": bool(te.get("exempt_by_pact", false)),
 						"price": quote.price, "age": quote.age,
-						"qty": qty, "margin": margin, "score": margin - int(quote.discount)})
+						"qty": qty, "margin": margin, "score": expected,
+						"other_inbound": inbound, "recent_deliveries": int(repeat_pressure.get(dest, 0))})
 	# 小单按日回报率排序，另一条按预期总利润排序。切换地点、开关面板均不重抽。
 	var result := []
 	for small in [true, false]:
@@ -66,7 +77,9 @@ static func offers(state: Dictionary, new_cities_only := false) -> Array:
 		for option in choices:
 			if not result.is_empty() and option.dest == result[0].dest:
 				continue
-			var rating: float = float(option.score) / (option.days * (option.buy + option.fee)) if small else float(option.margin * option.qty)
+			var rating: float = float(option.score) / (option.days * (option.buy + option.fee)) if small else float(option.score * option.qty)
+			# 连跑一城会更依赖旧行情。仍可选高利润老路，也让玩家看到可行的新买家。
+			rating /= 1.0 + 0.35 * float(option.recent_deliveries)
 			if rating > score:
 				score = rating
 				best = option
@@ -264,6 +277,11 @@ static func decide(state: Dictionary, action: String, key: String, location: Str
 	if invest > 0:
 		hh.cash += invest
 		book.branches[trip.dest] = {"supplied": 0, "next": int(state.last_sim_day) + 1}
+	var recent: Array = book.get("recent_legs", [])
+	recent.append({"dest": trip.dest, "day": int(state.last_sim_day)})
+	while recent.size() > 8:
+		recent.pop_front()
+	book.recent_legs = recent
 	book.trips += 1
 	book.net += payout - trip.cost
 	book.last = "%s%s · %s · 净收支%+d" % [C.LOCATION_LABEL[trip.dest], C.GOODS_LABEL[trip.uid],

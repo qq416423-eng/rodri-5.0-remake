@@ -26,6 +26,7 @@ const Stage5Utils = preload("res://gd/util/EconomyStage5IndustryProjectsUtils.gd
 const Stage6Utils = preload("res://gd/util/EconomyStage6StateFinanceWarUtils.gd")
 
 const STORY_KEY: String = "story"
+const LANTERN_CANDLE_UID := "commodity_0015"
 const MAX_FACTS: int = 24
 const MAX_TOLD: int = 40
 
@@ -676,6 +677,52 @@ static func evaluate_story_4_two_receipts(_state: Dictionary) -> Dictionary:
 # 5. 故事五：《灯会最后一张桌子》（6 支现烛 + 埃拉拉/伊莎贝拉现场重逢）
 # ==================================================================
 
+static func get_lantern_carriage_fee(state: Dictionary) -> int:
+	return 2 * EconomyMarketBgUtils._get_porter_unit_fee(EconomyMarketBgUtils._get_route_days(C.LOC_DELA, C.LOC_KRISTALA, state))
+
+
+static func send_market_lanterns(state: Dictionary, origin: String) -> Dictionary:
+	var canopy: Dictionary = Stage5Utils.get_stage5_readonly(state).get("live_canopy", {})
+	if not is_enabled(state) or origin != C.LOC_DELA or canopy.get("last_market", {}).is_empty():
+		return {"ok": false, "message": "要等德拉雨棚办过一次集日，才能约到收摊的车。"}
+	var story := ensure_story_state(state)
+	if not story.get("lantern_shipment", {}).is_empty() or story.lantern.get("tavern_candles_delivered", false):
+		return {"ok": false, "message": "这桌蜡烛已经有着落。"}
+	var day := int(state.last_sim_day)
+	if EconomyMarketPilot1BUtils.is_route_disrupted(state, origin, C.LOC_KRISTALA, day):
+		return {"ok": false, "message": "商路暂时不通，等下次收摊再问。"}
+	var fee := get_lantern_carriage_fee(state)
+	if EconomyMarketBgUtils._count_bag_goods(LANTERN_CANDLE_UID) < 2 or WSData.get_player_money() < fee:
+		return {"ok": false, "message": "要带两支香薰蜡烛，还需 %d 德里运费。" % fee}
+	if not Stage5Utils._deduct_cash(state, "player", fee):
+		return {"ok": false, "message": "运费不足。"}
+	if not EconomyMarketBgUtils._remove_goods_from_bag(LANTERN_CANDLE_UID, 2):
+		Stage5Utils._credit_cash(state, "player", fee)
+		return {"ok": false, "message": "背包里没有两支可托运的蜡烛。"}
+	Stage5Utils._credit_cash(state, C.ACTOR_DELA_CARRIER, fee)
+	var eta := day + EconomyMarketBgUtils._get_route_days(origin, C.LOC_KRISTALA, state)
+	story.lantern_shipment = {"qty": 2, "arrival_day": eta, "delivered": false}
+	return {"ok": true, "message": "摊主已把两支烛交给车行，预计第 %d 日送到克里斯塔拉酒馆。" % eta}
+
+
+static func on_daily_tick(state: Dictionary, day: int) -> void:
+	var story := get_story_readonly(state)
+	var shipment: Dictionary = story.get("lantern_shipment", {})
+	if shipment.is_empty() or shipment.delivered or not is_enabled(state) or day < int(shipment.arrival_day):
+		return
+	if EconomyMarketPilot1BUtils.is_route_disrupted(state, C.LOC_DELA, C.LOC_KRISTALA, day):
+		return
+	shipment.delivered = true
+	story.lantern["tavern_candles_delivered"] = true
+	story.lantern["tavern_candles_qty"] = int(shipment.qty)
+	story.lantern["tavern_candles_used"] = false
+	story.lantern["delivery_day"] = day
+	record_fact(state, {
+		"kind": "tavern_candles_arrived", "location": C.LOC_KRISTALA, "day": day,
+		"goods_uid": LANTERN_CANDLE_UID, "qty": int(shipment.qty), "source": C.LOC_DELA,
+	})
+
+
 static func resolve_story_5_lantern(_state: Dictionary, _spec: Dictionary) -> Dictionary:
 	var _st: Dictionary = ensure_story_state(_state)
 	var _choice: String = str(_spec.get("choice", "lord_six")) # lord_six | three_neighbors | repair_girl_frame
@@ -935,25 +982,23 @@ static func get_location_live_story(_state: Dictionary, _location_code: String) 
 		if not _s4_story.is_empty():
 			return _s4_story
 
-	# 3. 德拉：若存在已跑完的「四户拼棚」或第二个集日记录，直接播报摊主现场原话
+	# 德拉摊主只讲最近一次真实集日或在途棚布。
 	if _location_code == C.LOC_DELA:
-		var _s5: Dictionary = Stage5Utils.get_stage5_readonly(_state)
-		var _chains: Dictionary = _s5.get("canopy_chains", {})
-		for _cid: String in _chains.keys():
-			var _ch: Dictionary = _chains[_cid]
-			if bool(_ch.get("canopy_built", false)):
-				return {
-					"ok": true,
-					"story_id": "second_market_day",
-					"speaker": "德拉雨棚摊主",
-					"speaker_role": "stall_keeper",
-					"in_person": true,
-					"phase": "canopy_active",
-					"line": "四户拼起的新雨棚还稳稳架在街口，赶上下雨能多留半日客，下个集日不用再重买布了。",
-					"detail": "本趟车行实收运费 104、净赚 12，工匠得工钱 40，五方现钱总账严守 2,500。",
-					"fact_id": "canopy_live_" + _cid,
-					"mutated_settlement": false,
-				}
+		var canopy: Dictionary = Stage5Utils.get_stage5_readonly(_state).get("live_canopy", {})
+		if not canopy.is_empty() and int(canopy.ready_day) >= 0:
+			var market: Dictionary = canopy.last_market
+			var line := "棚已经搭好，过几天出摊。"
+			if not market.is_empty():
+				if int(market.sold) == 0:
+					line = "上回棚下也冷清，%s。" % ("下着雨，一份都没卖" if market.rain else "带去的货没成交")
+				else:
+					line = "上回赶%s，我们实卖了 %d 份面包，收了 %d 德里。" % ["雨集" if market.rain else "晴集", market.sold, market.cash]
+			return {
+				"ok": true, "story_id": "second_market_day", "speaker": "德拉雨棚摊主",
+				"speaker_role": "stall_keeper", "in_person": true, "phase": "canopy_active",
+				"line": line, "detail": "下一次出摊在第 %d 日。" % canopy.next_market,
+				"fact_id": "canopy_market_%d" % int(market.get("day", canopy.ready_day)), "mutated_settlement": false,
+			}
 		var _s6: Dictionary = Stage6Utils.get_stage6_readonly(_state)
 		for _rid: String in _s6.get("restrictions", {}).keys():
 			var _r: Dictionary = _s6["restrictions"][_rid]
@@ -977,28 +1022,24 @@ static func get_location_live_story(_state: Dictionary, _location_code: String) 
 			"speaker_role": "alan",
 			"in_person": true,
 			"phase": "canopy_hint",
-			"line": "两匹布加两包盐才凑 80 运费，车行保本要 92。光村和德拉这趟车，得找几家拼货才划算。",
+			"line": "雨一来，街口就收摊。德拉几家铺子正凑钱，得先看看光村还有没有余布。",
 			"detail": "切到「合伙商路」页可亲自试一趟「四户拼一匹布做雨棚」或替本城立项修路桥。",
 			"fact_id": "dela_hint_canopy",
 			"mutated_settlement": false,
 		}
 
-	# 4. 丽村：木材与不当领主养村现场见闻
 	if _location_code == C.LOC_WING_VILLAGE:
-		var _wv: Dictionary = _state.get("actors", {}).get(C.ACTOR_WING_VILLAGE, {})
-		var _tim: int = int(_wv.get("stock", {}).get(C.GOODS_TIMBER, 0))
-		var _wax: int = int(_wv.get("stock", {}).get(C.GOODS_WAX, 0))
+		var owner: Dictionary = _state.get("actors", {}).get(C.ACTOR_WING_VILLAGE, {})
+		var venture := Stage5Utils.get_live_village_venture(_state, _location_code)
+		var line := "寨口还堆着 %d 份木材、%d 块蜡，先问问城里收不收货。" % [
+			int(owner.get("stock", {}).get(C.GOODS_TIMBER, 0)), int(owner.get("stock", {}).get(C.GOODS_WAX, 0))]
+		if not venture.is_empty():
+			line = str(venture.last_status)
 		return {
-			"ok": true,
-			"story_id": "wing_village_timber",
-			"speaker": "丽村老木匠",
-			"speaker_role": "apprentice",
-			"in_person": true,
-			"phase": "timber_status",
-			"line": "寨口堆着 %d 份木材、%d 块蜡。不当领主也能租工位带活村里，撤保后还能自己连跑两趟才算真养起来。" % [_tim, _wax],
-			"detail": "切到「合伙商路」页可出 60 担保金帮丽村试跑「租工位养村」，并撤保检验能否自主闭环。",
-			"fact_id": "wing_status_%d" % int(_state.get("last_sim_day", 0)),
-			"mutated_settlement": false,
+			"ok": true, "story_id": "wing_village_timber", "speaker": "翼村老木匠",
+			"speaker_role": "apprentice", "in_person": true, "phase": "timber_status",
+			"line": line, "detail": "在布告栏查看在途货队和回款。担保撤回后，连跑两趟有盈余才算自立。",
+			"fact_id": "wing_status_%d" % int(_state.get("last_sim_day", 0)), "mutated_settlement": false,
 		}
 
 	# 5. 其他城镇：基于当地真实市况给一句鲜活现场话
