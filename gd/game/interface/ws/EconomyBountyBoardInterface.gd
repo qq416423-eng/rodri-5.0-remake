@@ -1552,6 +1552,10 @@ func _append_stage4_escort_card(row: Container, state: Dictionary) -> void:
     for esc in active_escorts:
         var dname: String = str(MarketNames.LOCATION_LABEL.get(str(esc.get("dest_loc", "")), str(esc.get("dest_loc", ""))))
         elines.append("进行中：%s · 预留 %d 德里 · 截止第%d天" % [dname, int(esc.get("total_reserved", 0)), int(esc.get("delivery_deadline_day", 0))])
+        if esc.status == "signed":
+            elines.append("第%d天结束前追上从%s出发的车，跟车到站。" % [esc.gather_deadline_day, MarketNames.LOCATION_LABEL.get(esc.origin_loc, esc.origin_loc)])
+        elif esc.status == "active":
+            elines.append("已掉队，请跟上货车。" if not esc.get("in_range", true) else ("已确认同行，到站请靠近。" if esc.checkpoints_verified >= 2 else "已集合，请继续跟车。"))
     for cid: String in corps_map.keys():
         var br: Dictionary = EconomyStage4MercenaryUtils.get_corps_brief(state, cid)
         if not br.is_empty():
@@ -1561,6 +1565,7 @@ func _append_stage4_escort_card(row: Container, state: Dictionary) -> void:
     if active_escorts.is_empty() and not offers.is_empty():
         var first_offer: Dictionary = offers[0]
         elines.append("可接护运：%s" % str(first_offer.get("label", "")))
+        elines.append("沿途集合并随车交接，终点等候无报酬。")
         elines.append("按时送达最高 %d 德里 · 未集合取消得 0" % int(first_offer.get("max_payout", 0)))
     var ecard := _partner_card(row, "佣兵护运  ·  独立团 %d" % corps_map.size(), elines, ICON_UNIT_GUARD)
     if active_escorts.is_empty() and not offers.is_empty():
@@ -1570,6 +1575,8 @@ func _append_stage4_escort_card(row: Container, state: Dictionary) -> void:
         var e0: Dictionary = active_escorts[0]
         if str(e0.get("status", "")) == "signed" and not bool(e0.get("detour_agreed", false)):
             _partner_button(ecard, "协商绕路（延1天/减护费）", "escort_detour", str(e0.get("id", "")))
+        if e0.status in ["signed", "active"]:
+            _partner_button(ecard, "放弃护运（不收报酬）", "escort_cancel", e0.id)
 
 
 func _partner_card(row: Container, heading: String, lines: Array, icon_tex: Texture2D = null) -> VBoxContainer:
@@ -1682,6 +1689,10 @@ func _on_partner_pressed(action: String, key: String) -> void:
         if not ok_esc:
             GlobalMessageInterface.show_center_message("该护运单已变动，请重新查看。", 2.5)
         _refresh_tabs()
+        refresh()
+        return
+    if action == "escort_cancel":
+        EconomyStage4MercenaryUtils.cancel_escort_contract(state, key)
         refresh()
         return
     if action == "escort_detour":

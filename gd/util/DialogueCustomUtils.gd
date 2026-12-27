@@ -6257,7 +6257,7 @@ static func _econ_hire_offer() -> Dictionary:
     var _count: int = int(_info.get("soldier_count", 0))
     if _count <= 0:
         return {}
-    return EconomyHireUtils.get_offer(_soldier_uid, _count)
+    return EconomyHireUtils.tavern_offer(_soldier_uid, _count)
 
 
 # 定钱（选项名上要写，拿不到时给 0）
@@ -6271,6 +6271,10 @@ static func econ_hire_get_meet_text(_address: String = "大人") -> String:
     if _offer.is_empty():
         return EconomyTextConstants.HIRE_MEET_FALLBACK
     var _info: Dictionary = _econ_hire_npc_info()
+    if _offer.has("contract_version"):
+        return "%s，我们有%d名%s。买断%d德里，人归您。\n短雇%d天，定钱%d，每20天%d，满员合计%d德里。\n按天计费，随军饷结算。到期带走装备和等级。" % [
+            _address, int(_offer.count), _info.get("leader_name", ""), _offer.buyout_total,
+            _offer.days, _offer.deposit_total, _offer.rent_per_period, _offer.total_cost]
     return StringUtils.replace(
         EconomyTextConstants.HIRE_MEET_TEXT, 
         [
@@ -6295,7 +6299,7 @@ static func econ_hire_do_short_hire() -> void :
 
     var _soldier_uid: String = str(_info.get("npc_uid", ""))
     var _count: int = int(_info.get("soldier_count", 0))
-    var _result: Dictionary = EconomyHireUtils.hire(_soldier_uid, _count)
+    var _result: Dictionary = EconomyHireUtils.sign_at_tavern(_soldier_uid, _count)
     if not bool(_result.get("ok", false)):
         _econ_hire_last_result = str(_result.get("reason", ""))
         if _econ_hire_last_result == EconomyHireConstants.REASON_NO_MONEY:
@@ -6388,7 +6392,7 @@ static func econ_hire_get_captain_renew_text(_contract_id: String) -> String:
 # 选「买断」：按现等级重算的价钱付掉，人留下
 static func econ_hire_captain_buyout(_contract_id: String) -> void :
     var _result: Dictionary = EconomyHireUtils.buyout(_contract_id)
-    _econ_hire_last_buyout_count = int(_result.get("count", 0))
+    _econ_hire_last_buyout_count = int(_result.get("converted", _result.get("count", 0)))
     _econ_hire_last_buyout_ok = bool(_result.get("ok", false))
     if _econ_hire_last_buyout_ok:
         return

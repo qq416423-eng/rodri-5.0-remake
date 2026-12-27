@@ -88,8 +88,7 @@ func interact_with_charactar_by_npc_info(_npc_info: Dictionary) -> void :
             CommonUtils.cover_json(_npc_info, _right_dialogue_info)
             if not CommonUtils.get_value(_npc_info, "is_hire", false):
 
-                var _soldier_json: Dictionary = SoldierUtils.get_json_by_uid(_npc_info.npc_uid)
-                var _hire_money: int = _soldier_json.price * _npc_info.soldier_count
+                var _hire_money: int = EconomyHireUtils.tavern_offer(_npc_info.npc_uid, _npc_info.soldier_count).buyout_total
                 _right_dialogue_info.hire_money = _hire_money
 
                 _dialogue_template_json = _dialogue_gd_node.get_current_dialogue_template()
@@ -642,11 +641,12 @@ func _on_dialogue_option_interface_choose(_option_json):
             DialogueConstants.EXECUTE_TYPE_ENUM.PLUS_MONEY:
                 if CommonUtils.get_value(_content_json, "use_hire_money", false):
 
+                    if npc_info.get("is_hire", false) or not EconomyHireUtils.pay_tavern_buyout(
+                            b_team_dialogue_info.npc_uid, b_team_dialogue_info.soldier_count, b_team_dialogue_info.hire_money):
+                        GlobalMessageInterface.show_center_message("名额、资金或报价有变，请重新交谈。", 2.0)
+                        return
                     npc_info.is_hire = true
-
                     WSLocationData.remove_npc_info(npc_info)
-
-                    WSData.update_money( - b_team_dialogue_info.hire_money, true)
 
                     WSData.add_soldier(
                         SoldierUtils.generate_simple_json_list(

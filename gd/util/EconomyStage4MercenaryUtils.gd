@@ -85,6 +85,15 @@ const MERC_TO_REGULAR_REF: Dictionary = {
 		"role": "spearman",
 		"name": "沙鲁克雇佣长矛手",
 	},
+	"wild_soldier_0026": {"ref_uid": "regular_soldier_0010", "default_tier": TIER_SPECIALIST, "role": "heavy_cavalry", "name": "枷王裁决者"},
+	"wild_soldier_0027": {"ref_uid": "regular_soldier_0039", "default_tier": TIER_SPECIALIST, "role": "crossbow", "name": "金弩护卫"},
+	"wild_soldier_0028": {"ref_uid": "regular_soldier_0045", "default_tier": TIER_SPECIALIST, "role": "infantry", "name": "烙魂教传教士"},
+	"wild_soldier_0029": {"ref_uid": "regular_soldier_0049", "default_tier": TIER_SPECIALIST, "role": "infantry", "name": "烙魂教大主教"},
+	"wild_soldier_0030": {"ref_uid": "regular_soldier_0015", "default_tier": TIER_SPECIALIST, "role": "infantry", "name": "雄鹰大剑士"},
+	"wild_soldier_0031": {"ref_uid": "regular_soldier_0035", "default_tier": TIER_SPECIALIST, "role": "infantry", "name": "雄鹰佣兵队长"},
+	"wild_soldier_0032": {"ref_uid": "regular_soldier_0027", "default_tier": TIER_SPECIALIST, "role": "crossbow", "name": "卡兰特铁壁弩手"},
+	"wild_soldier_0033": {"ref_uid": "regular_soldier_0009", "default_tier": TIER_SPECIALIST, "role": "crossbow", "name": "卡兰特弩手"},
+	"wild_soldier_0034": {"ref_uid": "regular_soldier_0014", "default_tier": TIER_SPECIALIST, "role": "firearm", "name": "卡兰特火枪手"},
 }
 
 const SOLDIER_FIELD_MEMBER_UID: String = "econ_hire_member_uid"
@@ -174,9 +183,7 @@ static func _next_id(_s4: Dictionary, _prefix: String) -> String:
 
 
 static func _get_active_state() -> Dictionary:
-	if not EconomyMarketBgUtils.has_active_state():
-		return {}
-	return WSData.economy_data[C.DATA_KEY]
+	return WSData.economy_data.get(C.DATA_KEY, {})
 
 
 static func _append_history(_s4: Dictionary, _entry: Dictionary) -> void:
@@ -500,7 +507,8 @@ static func preview_v2_wage_due(_contract: Dictionary, _today: int = -1) -> int:
 				_acc_num += _alive_cnt * get_v2_rate_for_day(_contract, _d)
 	var _accrued_int: int = int(round(float(_acc_num) / float(PERIOD_DAYS))) if _now >= _expire_day else (_acc_num / PERIOD_DAYS)
 	var _paid: int = int(_contract.get(CONTRACT_FIELD_PAID_FEE, 0))
-	return maxi(_accrued_int - _paid, 0)
+	# 历史欠薪已经计入 WSData.unpaid_wages，本期只报新增部分。
+	return maxi(_accrued_int - _paid - int(_contract.get(CONTRACT_FIELD_UNPAID_FEE, 0)), 0)
 
 
 # 记录发饷日实收（已计提 / 实付 / 欠付明确分开，幂等防重复扣）
@@ -519,7 +527,7 @@ static func record_v2_payday_settlement(_contract: Dictionary, _today: int, _pla
 		_unpaid_now = mini(_due, _player_unpaid_after)
 		_paid_now = maxi(_due - _unpaid_now, 0)
 	_contract[CONTRACT_FIELD_PAID_FEE] = int(_contract.get(CONTRACT_FIELD_PAID_FEE, 0)) + _paid_now
-	_contract[CONTRACT_FIELD_UNPAID_FEE] = int(_contract.get(CONTRACT_FIELD_UNPAID_FEE, 0)) + _unpaid_now
+	_contract[CONTRACT_FIELD_UNPAID_FEE] = _unpaid_now
 	_contract[EconomyHireConstants.CONTRACT_LAST_CHARGE_DAY] = _today
 	_contract[EconomyHireConstants.CONTRACT_CHARGED_PERIODS] = int(_contract.get(EconomyHireConstants.CONTRACT_CHARGED_PERIODS, 0)) + 1
 	var _st: Dictionary = _state if not _state.is_empty() else _get_active_state()
@@ -529,6 +537,18 @@ static func record_v2_payday_settlement(_contract: Dictionary, _today: int, _pla
 		_s4["merc_wallets"][_payee] = int(_s4["merc_wallets"].get(_payee, 0)) + _paid_now
 		_st["player_net_cash_out"] = int(_st.get("player_net_cash_out", 0)) + _paid_now
 	return {"paid_now": _paid_now, "unpaid_now": _unpaid_now, "idempotent": false}
+
+
+static func renewal_rate(contract: Dictionary, context: Dictionary = {}) -> int:
+	var uid := str(contract[EconomyHireConstants.CONTRACT_SOLDIER_UID])
+	var rate := int(get_v2_offer(uid, 1, 1, context).rent_per_soldier)
+	var old := get_v2_rate_for_day(contract, int(contract[EconomyHireConstants.CONTRACT_EXPIRE_DAY]))
+	# 极缺条件消失时恢复常规档，不能沿用战时天价。
+	if contract.get(CONTRACT_FIELD_TIER) == TIER_EXTREME and rate < old:
+		return rate
+	if context.get("apply_renew_uplift", true) and rate <= old:
+		return maxi(old + 1, roundi(old * EconomyHireConstants.RENEW_RENT_RATIO))
+	return rate
 
 
 # v2 续约：新价仅作用于新增区间 [old_expire_day, new_expire_day]，绝不改动尚未到期的旧账！
@@ -543,16 +563,8 @@ static func renew_v2_contract(_contract_id: String, _add_periods: int = 1, _cont
 	var _old_expire: int = int(_contract.get(EconomyHireConstants.CONTRACT_EXPIRE_DAY, 0))
 	var _new_expire: int = _old_expire + _add_p * PERIOD_DAYS
 
-	# 重新报价（不加乘旧续约，仅按当前情境或标准续约上浮两成）
-	var _reoffer: Dictionary = get_v2_offer(str(_contract[EconomyHireConstants.CONTRACT_SOLDIER_UID]), _alive, _add_p, _context)
-	var _base_new_rent: int = int(_reoffer["rent_per_soldier"])
-	var _prev_rent: int = get_v2_rate_for_day(_contract, _old_expire)
-	var _new_rent: int = _base_new_rent
-	if bool(_context.get("apply_renew_uplift", true)) and _new_rent <= _prev_rent:
-		_new_rent = int(round(float(_prev_rent) * EconomyHireConstants.RENEW_RENT_RATIO))
-		if _new_rent <= _prev_rent:
-			_new_rent = _prev_rent + 1
-
+	var _prev_rent := get_v2_rate_for_day(_contract, _old_expire)
+	var _new_rent := renewal_rate(_contract, _context)
 	var _segs: Array = _contract.get(CONTRACT_FIELD_RATE_SEGMENTS, [])
 	if _segs.is_empty():
 		_segs.append({
@@ -594,8 +606,7 @@ static func preview_v2_convert_to_regular(_contract_id: String, _today: int = -1
 		return {"ok": false, "reason": EconomyHireConstants.REASON_EMPTY}
 	var _now: int = _today if _today >= 0 else int(WSData.get_system_counter())
 	var _tail_due: int = get_v2_final_tail_due(_contract, _now)
-	var _unpaid_prev: int = int(_contract.get(CONTRACT_FIELD_UNPAID_FEE, 0))
-	var _settle_fees: int = _tail_due + _unpaid_prev
+	var _settle_fees: int = _tail_due
 
 	var _merc_uid: String = str(_contract[EconomyHireConstants.CONTRACT_SOLDIER_UID])
 	var _tier: String = str(_contract.get(CONTRACT_FIELD_TIER, TIER_STANDARD))
@@ -643,6 +654,7 @@ static func convert_v2_to_regular(_contract_id: String, _state_override: Diction
 		return {"ok": false, "reason": EconomyHireConstants.REASON_NO_MONEY, "required": _due}
 
 	var _contract: Dictionary = EconomyHireUtils.get_contract_by_id(_contract_id)
+	WSData.unpaid_wages = maxi(0, WSData.unpaid_wages - int(_contract.get(CONTRACT_FIELD_UNPAID_FEE, 0)))
 	var _payee: String = str(_contract.get(CONTRACT_FIELD_PAYEE_ID, "merc_guild"))
 	var _st: Dictionary = _state_override if not _state_override.is_empty() else _get_active_state()
 	if not _st.is_empty():
@@ -673,7 +685,8 @@ static func terminate_v2_contract(_contract_id: String, _reason: String = "dismi
 		return {"ok": true, "already_settled": true, "removed": 0, "tail_paid": 0}
 
 	var _today: int = int(WSData.get_system_counter())
-	var _tail_due: int = get_v2_final_tail_due(_contract, _today) + int(_contract.get(CONTRACT_FIELD_UNPAID_FEE, 0))
+	var _tail_due: int = get_v2_final_tail_due(_contract, _today)
+	WSData.unpaid_wages = maxi(0, WSData.unpaid_wages - int(_contract.get(CONTRACT_FIELD_UNPAID_FEE, 0)))
 	var _tail_paid: int = 0
 	var _tail_unpaid: int = 0
 	if _tail_due > 0:
@@ -971,6 +984,7 @@ static func cancel_escort_contract(
 
 	_esc["payout_total"] = _payout
 	_esc["refund_total"] = _refund
+	_clear_map_mark(_esc)
 	_esc["settled"] = true
 	_esc["status"] = "cancelled"
 	_esc["settle_reason"] = "cancelled_by_" + _cancelled_by
@@ -1058,6 +1072,7 @@ static func settle_escort_delivery(
 	_esc["handoff_verified"] = _genuinely_escorted
 	_esc["payout_total"] = _payout
 	_esc["refund_total"] = _refund
+	_clear_map_mark(_esc)
 	_esc["settled"] = true
 	_esc["status"] = "settled"
 	_esc["settle_reason"] = "settled_ontime" if (_genuinely_escorted and _on_time) else ("settled_late" if _genuinely_escorted else "forfeited_not_escorted")
@@ -1108,6 +1123,7 @@ static func resolve_escort_dispute(_state: Dictionary, _escort_id: String, _veri
 	_esc["dispute_escrow"] = 0
 	_esc["payout_total"] = _payout
 	_esc["refund_total"] = _refund
+	_clear_map_mark(_esc)
 	_esc["settled"] = true
 	_esc["status"] = "settled"
 	_esc["settle_reason"] = "dispute_resolved"
@@ -1142,6 +1158,93 @@ static func _settle_single_owner_escort_payment(
 			_s4["merc_wallets"][_party] = int(_s4["merc_wallets"].get(_party, 0)) + _actual
 
 
+# 只有绑定货批的实车可以记录同行。导航路径也要在支援距离内，隔水直线相近不算。
+static func _in_support(player: MWTeam, convoy: MWTeam) -> bool:
+	if not is_instance_valid(player) or not is_instance_valid(convoy) or not player.is_inside_tree() or not convoy.is_inside_tree():
+		return false
+	var start := player.global_position
+	var end := convoy.global_position
+	if start.distance_to(end) > ESCORT_SUPPORT_RANGE_PX:
+		return false
+	var nav := player.get_world_2d().navigation_map
+	if not nav.is_valid() or NavigationServer2D.map_get_iteration_id(nav) == 0:
+		return false
+	var path := NavigationServer2D.map_get_path(nav, start, end, true)
+	if path.is_empty() or path[0].distance_to(start) > 32 or path[-1].distance_to(end) > 32:
+		return false
+	var length := start.distance_to(path[0]) + end.distance_to(path[-1])
+	for i in range(1, path.size()):
+		length += path[i - 1].distance_to(path[i])
+	return length <= ESCORT_SUPPORT_RANGE_PX
+
+
+static func _bound_shipment(team: Dictionary) -> String:
+	return str(team.get(P1A.TEAM_DELEGATION_KEY, team.get(P1B.TEAM_CARAVAN_TRIP_KEY, "")))
+
+
+static func _clear_map_mark(job: Dictionary) -> void:
+	var cart: MWTeam = WSData.get_team_node(job.team_uid)
+	if is_instance_valid(cart) and _bound_shipment(cart.json) == job.shipment_id:
+		cart.mark_escort(false)
+
+
+static func _notify(text: String) -> void:
+	GlobalMessageInterface.add_message({"content": text, "color": MessageConstants.MESSAGE_COLOR_ENUM.COMMON,
+		"type": MessageConstants.MESSAGE_TYPE_ENUM.COMMON})
+
+
+static func track_player_escort(player: MWTeam) -> void:
+	var state: Dictionary = WSData.economy_data.get(C.DATA_KEY, {})
+	var s4 := get_stage4_readonly(state)
+	if s4.is_empty() or not s4.enabled:
+		return
+	var day := int(WSData.get_system_counter())
+	for esc in s4.escorts.values():
+		if esc.escort_party != "player" or esc.status not in ["signed", "active"]:
+			continue
+		var cart: MWTeam = WSData.get_team_node(esc.team_uid)
+		if not is_instance_valid(cart) or _bound_shipment(cart.json) != esc.shipment_id:
+			continue
+		cart.mark_escort(true)
+		var pos := cart.global_position
+		var target: Vector2 = GlobalLocationData.get_location_point(esc.dest_loc)
+		if target == Vector2.ZERO:
+			continue
+		var remaining := pos.distance_to(target)
+		var near := _in_support(player, cart)
+		if not esc.gathered:
+			var origin: Vector2 = GlobalLocationData.get_location_point(esc.origin_loc)
+			var route := target.distance_to(origin)
+			# 终点附近不可补签集合，短途按实际路长缩放。
+			if not near or remaining < minf(ESCORT_SUPPORT_RANGE_PX, route * 0.4) or player.global_position.distance_to(target) < minf(120.0, route * 0.3):
+				continue
+			if not record_escort_rendezvous(state, esc.id, player.global_position, pos, day).ok:
+				continue
+			esc.start_distance = remaining
+			esc.start_player = player.global_position
+			esc.required_px = remaining * 0.3
+			esc.traveled = 0.0
+			_notify("已与货车会合，请随车到%s交接。" % C.LOCATION_LABEL.get(esc.dest_loc, esc.dest_loc))
+		elif near:
+			if not esc.has("start_player"):
+				esc.start_player = player.global_position
+				esc.start_distance = remaining
+				esc.required_px = remaining * 0.3
+			# 取两队同步接近终点的路段，原地等候或离队后追上不补记中途里程。
+			if esc.get("in_range", false):
+				var advance := maxf(0, float(esc.last_distance) - remaining)
+				esc.traveled = minf(float(esc.start_distance) - remaining, float(esc.get("traveled", 0)) + advance)
+			if not esc.get("in_range", true):
+				_notify("重新跟上了货车。")
+			if float(esc.get("traveled", 0)) >= float(esc.required_px) and player.global_position.distance_to(esc.start_player) >= float(esc.required_px) and esc.checkpoints_verified < 2:
+				record_escort_checkpoint(state, esc.id, player.global_position, pos)
+				_notify("同行已确认，抵达时请留在货车附近。")
+		elif esc.get("in_range", false):
+			_notify("货车已离开支援范围，请尽快跟上。")
+		esc.in_range = near
+		esc.last_distance = remaining
+
+
 # 真实大地图车队到站 / 遇袭回调联动（只匹配绑定该 team_uid 的护运约）
 static func on_world_convoy_arrival(_state: Dictionary, _location_code: String, _team_json: Dictionary) -> void:
 	var _s4: Dictionary = get_stage4_readonly(_state)
@@ -1150,25 +1253,30 @@ static func on_world_convoy_arrival(_state: Dictionary, _location_code: String, 
 	var _tuid: String = str(_team_json.get("uid", ""))
 	if _tuid == "":
 		return
-	var _today: int = int(_state.get("last_sim_day", 0))
 	for _eid: String in _s4["escorts"].keys():
 		var _esc: Dictionary = _s4["escorts"][_eid]
 		if bool(_esc.get("settled", false)):
 			continue
 		if str(_esc.get("team_uid", "")) == _tuid and str(_esc.get("dest_loc", "")) == _location_code:
-			# 核验玩家主队是否在现场交接（存在真实地图节点时用真实距离；纯逻辑测试由显式调用）
-			var _pnode = WSData.get_player_team_node()
-			var _at_handoff: bool = true
-			if str(_esc.get("escort_party", "player")) == "player" and CommonUtils.is_not_null(_pnode):
-				var _dest_pos: Vector2 = GlobalLocationData.get_location_point(_location_code)
-				if _dest_pos != Vector2.ZERO:
-					_at_handoff = _pnode.global_position.distance_to(_dest_pos) <= ESCORT_SUPPORT_RANGE_PX * 1.5
-			settle_escort_delivery(_state, _eid, {
-				"team_uid": _tuid,
-				"location_code": _location_code,
-				"day": _today,
-				"escort_at_handoff": _at_handoff,
+			if _bound_shipment(_team_json) != _esc.shipment_id:
+				continue
+			var player_job: bool = _esc.escort_party == "player"
+			var handoff := true
+			if player_job:
+				var cart: MWTeam = WSData.get_team_node(_tuid)
+				handoff = _esc.checkpoints_verified >= 2 and _in_support(WSData.get_player_team_node(), cart)
+				if handoff:
+					var distance := float(_esc.start_distance) - cart.global_position.distance_to(GlobalLocationData.get_location_point(_location_code))
+					handoff = float(_esc.traveled) >= distance * 0.6
+			var result := settle_escort_delivery(_state, _eid, {
+				"team_uid": _tuid, "location_code": _location_code,
+				"day": int(WSData.get_system_counter()), "escort_at_handoff": handoff,
 			})
+			if player_job and result.get("ok", false):
+				if _esc.payout_total > 0:
+					_notify("货车已交接，护运收入 %d 德里。" % _esc.payout_total)
+				else:
+					_notify("护运未收款，%s。" % ("途中未确认同行" if _esc.checkpoints_verified < 2 else "跟车路程不足或到站未靠近"))
 
 
 static func on_world_convoy_raided(_state: Dictionary, _team_json: Dictionary, _delivered_owner_count: int = 0) -> void:
@@ -1936,6 +2044,16 @@ static func on_daily_tick(_state: Dictionary, _day: int) -> void:
 	var _s4: Dictionary = get_stage4_readonly(_state)
 	if _s4.is_empty():
 		return
+
+	# 路上失联或货车被删除时不能永久占用预留款与唯一接单位置。
+	for job in _s4.escorts.values():
+		if job.escort_party != "player" or job.status not in ["signed", "active"]:
+			continue
+		var missed: bool = not job.gathered and _day > job.gather_deadline_day
+		var lost: bool = _day > job.delivery_deadline_day + 1 and not P1A._is_team_present_in_world(job.team_uid)
+		if missed or lost:
+			cancel_escort_contract(_state, job.id, "missed" if missed else "lost")
+			_notify("错过护运集合，已退回预留款。" if missed else "货车失联，护运已结束。")
 
 	# 1) 过期争议护运约按已核实部分自动结清，绝不永久锁死预留款
 	for _eid: String in _s4["escorts"].keys():

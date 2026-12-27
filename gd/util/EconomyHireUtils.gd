@@ -99,6 +99,41 @@ static func get_rent_per_soldier(_soldier_uid: String) -> int:
 # 一次短雇的全部数字（对话、测试、追踪都用它，保证一处算、处处一致）
 # 返回：buyout_total / deposit_total / rent_per_soldier / rent_per_period /
 #       periods / days / total_cost / bet_refund
+# 酒馆新签和直接买断共用一份明细。旧约及未配置参照兵种的模组保持原算法。
+static func tavern_offer(uid: String, count: int) -> Dictionary:
+    var state: Dictionary = WSData.economy_data.get(EconomyMarketBgConstants.DATA_KEY, {})
+    if not EconomyStage4MercenaryUtils.MERC_TO_REGULAR_REF.has(uid) or not EconomyStage4MercenaryUtils.is_enabled(state):
+        return get_offer(uid, count)
+    var offer := EconomyStage4MercenaryUtils.get_v2_offer(uid, count)
+    offer.deposit_total = offer.sign_fee_total
+    offer.buyout_total = maxi(offer.conversion_floor, offer.sign_fee_total + offer.ref_base_price * count)
+    return offer
+
+
+static func sign_at_tavern(uid: String, count: int) -> Dictionary:
+    var offer := tavern_offer(uid, count)
+    if not offer.has("contract_version"):
+        return hire(uid, count)
+    return EconomyStage4MercenaryUtils.hire_v2(uid, count, offer.periods, {}, EconomyMarketBgUtils.get_state())
+
+
+static func pay_tavern_buyout(uid: String, count: int, shown: int) -> bool:
+    if count <= 0 or not GlobalSoldierInfo.soldier_dic.has(uid):
+        return false
+    var offer := tavern_offer(uid, count)
+    var space := get_troop_remain()
+    if shown != offer.buyout_total or (space >= 0 and count > space) or not WSData.update_money(-shown, true):
+        return false
+    if offer.has("contract_version"):
+        var state := EconomyMarketBgUtils.get_state()
+        var wallets: Dictionary = EconomyStage4MercenaryUtils.ensure_stage4_state(state).merc_wallets
+        var payee := "merc_guild_" + uid
+        wallets[payee] = int(wallets.get(payee, 0)) + shown
+        state.player_net_cash_out += shown
+    EconomyUtils.record_spend(shown, EconomyConstants.CATEGORY_OTHER_SPEND)
+    return true
+
+
 static func get_offer(_soldier_uid: String, _count: int) -> Dictionary:
     var _buyout_per_soldier: int = get_buyout_price_per_soldier(_soldier_uid)
     var _deposit_per_soldier: int = get_deposit_per_soldier(_soldier_uid)
@@ -128,8 +163,10 @@ static func get_contract_cost_per_period(_contract: Dictionary) -> int:
     if _contract.is_empty():
         return 0
     var _contract_id: String = str(_contract.get(EconomyHireConstants.CONTRACT_ID, ""))
-    return count_contract_soldiers(_contract_id) \
-            * int(_contract.get(EconomyHireConstants.CONTRACT_RENT_PER_SOLDIER, 0))
+    if EconomyStage4MercenaryUtils.is_v2_contract(_contract):
+        var last_day := int(_contract[EconomyHireConstants.CONTRACT_EXPIRE_DAY])
+        return count_contract_soldiers(_contract_id) * EconomyStage4MercenaryUtils.get_v2_rate_for_day(_contract, last_day)
+    return count_contract_soldiers(_contract_id) * int(_contract.get(EconomyHireConstants.CONTRACT_RENT_PER_SOLDIER, 0))
 
 
 # 续约后每周期要付多少（租金加两成）。只用来给对话显示数字，真正改价在 hire() 里。
@@ -138,6 +175,8 @@ static func get_renew_rent_per_period(_contract: Dictionary) -> int:
         return 0
     var _contract_id: String = str(_contract.get(EconomyHireConstants.CONTRACT_ID, ""))
     var _rent: int = int(_contract.get(EconomyHireConstants.CONTRACT_RENT_PER_SOLDIER, 0))
+    if EconomyStage4MercenaryUtils.is_v2_contract(_contract):
+        return count_contract_soldiers(_contract_id) * EconomyStage4MercenaryUtils.renewal_rate(_contract)
     var _new_rent: int = int(round(float(_rent) * EconomyHireConstants.RENEW_RENT_RATIO))
     return count_contract_soldiers(_contract_id) * _new_rent
 
@@ -486,6 +525,7 @@ static func on_day_pass() -> void :
     var _today: int = int(WSData.get_system_counter())
     var _wage_paid_today: bool = _is_wage_paid_today()
     var _expired_id_list: Array = []
+    var remaining_debt: int = WSData.get_unpaid_wages()
 
     for _contract in _hires:
         if not (_contract is Dictionary):
@@ -497,7 +537,8 @@ static func on_day_pass() -> void :
         if EconomyStage4MercenaryUtils.is_v2_contract(_contract):
             EconomyStage4MercenaryUtils.accrue_v2_contract_to_day(_contract, _today)
             if _wage_paid_today and _today > _start_day and _today <= _expire_day:
-                EconomyStage4MercenaryUtils.record_v2_payday_settlement(_contract, _today, WSData.get_unpaid_wages())
+                var settlement := EconomyStage4MercenaryUtils.record_v2_payday_settlement(_contract, _today, remaining_debt)
+                remaining_debt = maxi(0, remaining_debt - int(settlement.unpaid_now))
             if _today >= _expire_day:
                 _expired_id_list.append(_contract_id)
             else:

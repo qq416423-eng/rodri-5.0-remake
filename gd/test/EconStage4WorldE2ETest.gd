@@ -72,6 +72,7 @@ func _ready() -> void:
 	print("=== EconStage4WorldE2ETest START ===")
 	await _test_1_bounty_board_escort_ui_and_convoy_arrival()
 	await _test_2_wages_detail_ui_mixed_regular_and_v2_mercs()
+	_test_tavern_payroll()
 	_test_3_five_scenario_comparison()
 	print("ECON_STAGE4_WORLD_E2E pass=%d fail=%d" % [_pass_count, _fail_count])
 	get_tree().quit(0 if _fail_count == 0 else 1)
@@ -117,8 +118,7 @@ func _test_1_bounty_board_escort_ui_and_convoy_arrival() -> void:
 	var _esc: Dictionary = _s4["escorts"][_eid]
 	_check("点击「协商绕路」生效并解锁多余预留", bool(_esc.get("detour_agreed", false)))
 
-	# 模拟主队真实集合同行，并触发正式地图到站回调 EconomyMarketBgUtils.on_world_convoy_arrival
-	var _rdv: Dictionary = S4.record_escort_rendezvous(_st, _eid, Vector2(0, 0), Vector2(30, 0), 10, true)
+	# 对照组只在终点提交到站，不伪造集合。正例由 EconEscortMapTest 跟随实车。
 	var _m_before_arr: int = WSData.get_player_money()
 	var _team_json: Dictionary = {
 		"uid": str(_del_res["delegation"]["team_uid"]),
@@ -130,10 +130,10 @@ func _test_1_bounty_board_escort_ui_and_convoy_arrival() -> void:
 	var _m_after_arr1: int = WSData.get_player_money()
 	EconomyMarketBgUtils.on_world_convoy_arrival(C.LOC_DELA, _team_json)
 	var _m_after_arr2: int = WSData.get_player_money()
-	_check("真实地图到站回调结算护运报酬且二次回调幂等守恒",
-		_m_after_arr1 > _m_before_arr and _m_after_arr2 == _m_after_arr1
+	_check("仅终点到站不发钱，重复交接幂等守恒",
+		_m_after_arr1 == _m_before_arr and _esc.refund_total == _esc.total_reserved and _m_after_arr2 == _m_after_arr1
 		and bool(_esc.get("settled", false)) and bool(EconomyMarketBgUtils.verify_invariants(_st)["ok"]),
-		"m0=%d m1=%d m2=%d rdv=%s esc=%s" % [_m_before_arr, _m_after_arr1, _m_after_arr2, str(_rdv), str(_esc)])
+		"m0=%d m1=%d m2=%d esc=%s" % [_m_before_arr, _m_after_arr1, _m_after_arr2, str(_esc)])
 
 	_board.queue_free()
 	await get_tree().process_frame
@@ -143,7 +143,7 @@ func _test_2_wages_detail_ui_mixed_regular_and_v2_mercs() -> void:
 	var _st: Dictionary = _reset_world(5, 30000)
 	var _reg: Dictionary = SoldierUtils.generate_repair_simple_json("regular_soldier_0004")
 	WSData.add_soldier([_reg])
-	S4.hire_v2("wild_soldier_0010", 4, 3, {"today": 5}, _st)
+	_sign_guards()
 	WSData.system_counter = 20.0
 	WSData.refresh_field_wages()
 
@@ -198,3 +198,59 @@ func _test_3_five_scenario_comparison() -> void:
 		str(_d1["action"]) == "grace_hold_position" and str(_d2["action"]) == "orderly_handoff_withdraw"
 		and not bool(_d2["flipped_faction"]) and str(_done["corps_status"]) == "idle"
 		and bool(EconomyMarketBgUtils.verify_invariants(_st)["ok"]))
+
+func _sign_guards() -> void:
+	GlobalTempData.b_team_dialogue_info = {"npc_uid": "wild_soldier_0010", "soldier_count": 4, "leader_name": "雇佣护卫"}
+	DialogueCustomUtils.econ_hire_do_short_hire()
+
+
+func _test_tavern_payroll() -> void:
+	var state := _reset_world(5, 10000)
+	for config in [LocationConfig.DEFAULT_GENERATE_MERCENARY_CONFIG, LocationConfig.DEFAULT_NEAR_RESETO_GENERATE_MERCENARY_CONFIG,
+			LocationConfig.MARKA_NEAR_KREVUR_GENERATE_MERCENARY_CONFIG, LocationConfig.SHALUK_GENERATE_MERCENARY_CONFIG]:
+		for item in config:
+			var price := EconomyHireUtils.tavern_offer(item.uid, 1)
+			_check("酒馆新约覆盖 " + item.uid, price.get("contract_version", 0) == 2 and price.total_cost > price.regular_compare_total)
+	var upfront := int(EconomyHireUtils.tavern_offer("wild_soldier_0010", 4).buyout_total)
+	_check("四人直接买断同价入账", upfront == 2304 and EconomyHireUtils.pay_tavern_buyout("wild_soldier_0010", 4, upfront)
+		and WSData.get_player_money() == 10000 - upfront and EconomyMarketBgUtils.verify_invariants(state).ok)
+	state = _reset_world(5, 10000)
+	_sign_guards()
+	var contract: Dictionary = EconomyHireUtils.get_hires()[0]
+	_check("酒馆实扣1728并签新约", S4.is_v2_contract(contract) and WSData.get_player_money() == 8272)
+	var quote := EconomyHireUtils.tavern_offer("wild_soldier_0010", 4)
+	_check("买断与短雇报价同源", quote.total_cost == 2028 and quote.buyout_total >= quote.conversion_floor
+		and not EconomyHireUtils.pay_tavern_buyout("wild_soldier_0010", 4, 812))
+	for day in [20, 40, 60, 65]:
+		WSData.system_counter = day
+		WSData.maybe_pay_wage()
+		EconomyHireUtils.on_day_pass()
+		EconomyHireUtils.on_day_pass()
+		if day == 20:
+			var save := var_to_bytes({"player_data": WSData.player_data, "economy_data": WSData.economy_data, "system_counter": WSData.system_counter, "last_wage_date_counter": WSData.last_wage_date_counter})
+			WSData.clear_data()
+			WSData.load_save_data(bytes_to_var(save))
+			WSData.wages_info_interval = {"field_wages": 0, "garrison_wages": {}}
+			state = EconomyMarketBgUtils.get_state()
+	_check("跨档发薪到期结清一次", WSData.get_player_money() == 7972 and EconomyHireUtils.get_hires().is_empty()
+		and WSData.player_data.team.size() == 1 and WSData.player_data.team[0].uid == CreateCharacterConstants.PLAYER_HERO_CODE
+		and EconomyMarketBgUtils.verify_invariants(state).ok, str(WSData.get_player_money()))
+	state = _reset_world(5, 1728 * 2 + 20)
+	_sign_guards()
+	_sign_guards()
+	WSData.system_counter = 20
+	WSData.maybe_pay_wage()
+	EconomyHireUtils.on_day_pass()
+	_check("两份合同欠薪只列入历史欠款", WSData.unpaid_wages == 130 and EconomyHireUtils.get_temp_wages_interval() == 0)
+	WSData.player_data.money = 1000
+	WSData.system_counter = 40
+	WSData.maybe_pay_wage()
+	EconomyHireUtils.on_day_pass()
+	_check("补发不重复扣费", WSData.get_player_money() == 670 and WSData.unpaid_wages == 0
+		and S4.get_stage4_readonly(state).merc_wallets["merc_guild_wild_soldier_0010"] == 3806)
+	var id: String = EconomyHireUtils.get_hires()[0].id
+	DialogueCustomUtils.econ_hire_captain_renew(id)
+	_check("续签只改变新增20天", S4.get_v2_rate_for_day(EconomyHireUtils.get_contract_by_id(id), 66) == 30)
+	var due := int(S4.preview_v2_convert_to_regular(id).total_due_now)
+	DialogueCustomUtils.econ_hire_captain_buyout(id)
+	_check("转正按显示价只结清本合同", WSData.get_player_money() == 670 - due and EconomyHireUtils.get_hires().size() == 1 and EconomyMarketBgUtils.verify_invariants(state).ok)

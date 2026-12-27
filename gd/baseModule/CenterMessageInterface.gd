@@ -7,6 +7,8 @@ class_name CenterMessageInterface extends NinePatchRect
 signal show_timeout()
 
 func show_center_message(_str, _seconds):
+    center_message_timer_node.stop()
+    animation_player_node.stop()
     CommonUtils.set_text(content_node, _str)
     cshow()
     if _seconds > 0:
@@ -18,6 +20,12 @@ func cshow():
 
 func chide():
     self.hide()
+
+
+# disappear 的末帧回调可能延迟到下一条消息已经显示后。
+func hide2() -> void:
+    if is_zero_approx(modulate.a):
+        chide()
 
 
 func _on_center_message_timer_timeout():

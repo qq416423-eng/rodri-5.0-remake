@@ -134,6 +134,9 @@ func _physics_process(delta):
         if flee_speed_boost_counter == 0:
             flee_speed_boost_mult = 1.0
 
+    if is_player and counter % 12 == 0 and self == WSData.get_player_team_node():
+        EconomyStage4MercenaryUtils.track_player_escort(self)
+
     # 分团系统：每30帧检测附近是否有敌对任命队伍（巡逻态也能触发）
     if not is_player and counter % 30 == 0:
         _check_appointed_team_nearby()
@@ -2105,13 +2108,22 @@ func _handle_operation(_injured_simple_json_list: Array, _skill_operation_ratio:
         if CommonUtils.prob_true(_skill_operation_ratio):
             _injured_simple_json.living_status = BSSoldierConstants.LIVING_STATUS_ENUM.ACTIVE
 
+var escort_marked := false
+
+func mark_escort(active: bool) -> void:
+    if escort_marked == active:
+        return
+    escort_marked = active
+    _update_team_name(get_team_name())
+
+
 func _update_team_name(_name):
     CommonUtils.update_texture3(
         role_type_icon_node, 
 
         TeamUtils.get_team_role_type_icon(get_team_role())
     )
-    CommonUtils.set_text(name_node, _name)
+    CommonUtils.set_text(name_node, "【护运】" + str(_name) if escort_marked else _name)
 
 func _update_count(_active_nop: int, _total: int) -> void :
     if _active_nop == _total:

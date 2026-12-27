@@ -642,7 +642,7 @@ func _test_dialogue() -> void :
         "is_hire": false,
     }
 
-    var _offer: Dictionary = EconomyHireUtils.get_offer(MERCENARY_UID, MERCENARY_COUNT)
+    var _offer: Dictionary = EconomyHireUtils.tavern_offer(MERCENARY_UID, MERCENARY_COUNT)
     _check("定钱算得出来", DialogueCustomUtils.econ_hire_get_deposit() == int(_offer.get("deposit_total", 0)))
 
     var _meet_text: String = DialogueCustomUtils.econ_hire_get_meet_text("大人")
