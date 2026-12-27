@@ -712,6 +712,85 @@ static func evaluate_bridge_economics(
 # 3. 完整可扩展商路链「四户拼一匹布做雨棚」+「第二个集日」（00B/12）
 # ==================================================================
 
+# 德拉四户使用城内已有的家户共账，按四等份议价。布料由光村走后台商路送来。
+static func fund_live_canopy(state: Dictionary) -> Dictionary:
+	var s5 := ensure_stage5_state(state)
+	if not s5.get("live_canopy", {}).is_empty():
+		return {"ok": false, "message": "四户已有一座棚在筹建或使用。"}
+	var day := int(state.last_sim_day)
+	var linen_price := EconomyMarketBgUtils.get_node_unit_price(state, C.LOC_LIGHT_VILLAGE, C.GOODS_LINEN)
+	var timber_price := EconomyMarketBgUtils.get_node_unit_price(state, C.LOC_DELA, C.GOODS_TIMBER)
+	var days := EconomyMarketBgUtils._get_route_days(C.LOC_LIGHT_VILLAGE, C.LOC_DELA, state)
+	var freight := EconomyMarketBgUtils._get_porter_unit_fee(days)
+	var wages := 40
+	var budget := linen_price + timber_price + freight + wages
+	var linen := EconomyStage2MarketUtils.get_sellable_stock(state, C.ACTOR_LIGHT_VILLAGE, C.GOODS_LINEN)
+	var carrier: Dictionary = state.actors[C.ACTOR_DELA_CARRIER]
+	var local_wood := carrier.loc == C.LOC_DELA and EconomyStage2MarketUtils.get_sellable_stock(state, C.ACTOR_DELA_CARRIER, C.GOODS_TIMBER) >= 1
+	var wood_owner := C.ACTOR_DELA_CARRIER if local_wood else C.ACTOR_DELA_HH
+	if not local_wood:
+		budget -= timber_price
+	var timber := EconomyStage2MarketUtils.get_sellable_stock(state, wood_owner, C.GOODS_TIMBER)
+	if EconomyMarketPilot1BUtils.is_route_disrupted(state, C.LOC_LIGHT_VILLAGE, C.LOC_DELA, day):
+		return {"ok": false, "message": "光村来的道路中断，四户暂缓出资。"}
+	var bread_price := EconomyMarketBgUtils.get_node_unit_price(state, C.LOC_DELA, C.GOODS_BREAD)
+	if linen < 3 or timber < 1:
+		return {"ok": false, "message": "光村缺余布，或德拉没有余木可做木架。"}
+	if _get_actor_spendable_cash(state, C.ACTOR_DELA_HH) - C.HH_DELA_SAFETY_CASH < budget + bread_price:
+		return {"ok": false, "message": "四户拿不出棚款和下一集的买货钱。"}
+	var seller: Dictionary = state.actors[C.ACTOR_LIGHT_VILLAGE]
+	_deduct_cash(state, C.ACTOR_DELA_HH, budget)
+	_credit_cash(state, C.ACTOR_LIGHT_VILLAGE, linen_price)
+	_credit_cash(state, C.ACTOR_DELA_CARRIER, freight + (timber_price if local_wood else 0))
+	seller.stock[C.GOODS_LINEN] -= 1
+	state.actors[wood_owner].stock[C.GOODS_TIMBER] -= 1
+	s5.escrow_goods[C.GOODS_LINEN] = int(s5.escrow_goods.get(C.GOODS_LINEN, 0)) + 1
+	s5.escrow_goods[C.GOODS_TIMBER] = int(s5.escrow_goods.get(C.GOODS_TIMBER, 0)) + 1
+	s5.escrow_wallets["dela_canopy_wages"] = wages
+	s5.live_canopy = {"arrival_day": day + days, "ready_day": -1, "cost": budget,
+		"next_market": -1, "last_market": {}, "market_count": 0, "total_sales": 0}
+	return {"ok": true, "message": "四户已实付和预留 %d 德里。布从光村发出，预计 %d 日到德拉。" % [budget, day + days]}
+
+
+static func _tick_live_canopy(state: Dictionary, s5: Dictionary, day: int) -> void:
+	var canopy: Dictionary = s5.get("live_canopy", {})
+	if canopy.is_empty():
+		return
+	if canopy.ready_day < 0:
+		if day < canopy.arrival_day or EconomyMarketPilot1BUtils.is_route_disrupted(state, C.LOC_LIGHT_VILLAGE, C.LOC_DELA, day):
+			return
+		for uid in [C.GOODS_LINEN, C.GOODS_TIMBER]:
+			s5.escrow_goods[uid] -= 1
+			state.stats.consumed[uid] += 1
+		var wages := int(s5.escrow_wallets.get("dela_canopy_wages", 0))
+		s5.escrow_wallets.erase("dela_canopy_wages")
+		_credit_cash(state, "dela_canopy_craftsman", wages)
+		canopy.ready_day = day
+		canopy.next_market = day + 3
+		return
+	if day < canopy.next_market:
+		return
+	canopy.next_market = day + 3
+	var rain: bool = WSData.get_player_weather() != MWorldConstants.WEATHER_TYPE_ENUM.CLEAR
+	var buyer: Dictionary = state.actors[C.ACTOR_DELA_HH]
+	var carrier: Dictionary = state.actors[C.ACTOR_DELA_CARRIER]
+	var price := EconomyMarketBgUtils.get_node_unit_price(state, C.LOC_DELA, C.GOODS_BREAD)
+	var sold := 0
+	# 实际家户需求先由原有商铺撮合，这里只接待仍等候的客人。
+	if carrier.loc == C.LOC_DELA:
+		var available := EconomyStage2MarketUtils.get_sellable_stock(state, C.ACTOR_DELA_CARRIER, C.GOODS_BREAD)
+		sold = EconomyMarketBgUtils._compute_buyer_willing_qty(state, C.ACTOR_DELA_HH, buyer, C.LOC_DELA, C.GOODS_BREAD, price, mini(2 if rain else 1, available))
+		if sold > 0 and EconomyMarketBgUtils._transfer_cash(buyer, carrier, sold * price):
+			EconomyMarketBgUtils._move_stock(carrier, buyer, C.GOODS_BREAD, sold)
+			EconomyMarketBgUtils._reduce_need_after_buy(buyer, state.nodes[C.LOC_DELA], C.GOODS_BREAD, sold)
+			EconomyMarketBgUtils._record_node_traded(state.nodes[C.LOC_DELA], C.GOODS_BREAD, sold)
+		else:
+			sold = 0
+	canopy.market_count += 1
+	canopy.total_sales += sold * price
+	canopy.last_market = {"day": day, "rain": rain, "sold": sold, "cash": sold * price}
+
+
 static func create_stall_canopy_chain(_state: Dictionary, _opts: Dictionary = {}) -> Dictionary:
 	if not is_enabled(_state):
 		return {"ok": false, "reason": "stage5_disabled"}
@@ -1005,6 +1084,98 @@ static func withdraw_village_guarantee(_state: Dictionary, _venture_id: String) 
 	return {"ok": true, "refunded": _ref}
 
 
+static func get_live_village_venture(state: Dictionary, village_code: String) -> Dictionary:
+	for venture in get_stage5_readonly(state).get("village_ventures", {}).values():
+		if venture.village_code == village_code and venture.get("live", false):
+			return venture
+	return {}
+
+
+static func start_live_village_venture(state: Dictionary, village_code: String) -> Dictionary:
+	if village_code != C.LOC_WING_VILLAGE or not EconomyMarketPilot1BUtils.is_enabled(state):
+		return {"ok": false, "reason": "village_not_supported"}
+	if not get_live_village_venture(state, village_code).is_empty():
+		return {"ok": false, "reason": "already_operating"}
+	# 旧档中未领回的担保接入实车经营，旧算例趟数不计。
+	for venture in get_stage5_readonly(state).get("village_ventures", {}).values():
+		if venture.village_code == village_code:
+			_enable_live_venture(venture)
+			return {"ok": true, "venture": venture}
+	var result := start_village_self_sustaining_venture(state, {"village_code": village_code, "player_guarantee": 60})
+	if result.ok:
+		_enable_live_venture(result.venture)
+	return result
+
+
+static func _enable_live_venture(venture: Dictionary) -> void:
+	venture.live = true
+	venture.autonomous_trips_after_withdrawal = 0
+	venture.self_sustaining_verified = false
+	venture.last_status = "等村民备齐货物和行粮"
+
+
+static func try_live_village_dispatch(state: Dictionary, village: MWLocationVillage, venture: Dictionary, day: int) -> void:
+	if int(venture.get("last_attempt", -1)) >= day:
+		return
+	var sv := EconomyMarketPilot1BUtils.ensure_subvillage_entry(state, village.get_location_code())
+	if not sv.active_delegations.is_empty():
+		venture.last_status = "村队在途或待核销"
+		return
+	venture.last_attempt = day
+	var owner: Dictionary = state.actors[C.ACTOR_WING_VILLAGE]
+	var wage := int(venture.shift_wage)
+	var dest := ""
+	var goods := ""
+	var best := 0
+	for market in C.CITY_NEIGHBORS[C.LOC_WING_VILLAGE]:
+		if EconomyMarketPilot1BUtils.is_route_disrupted(state, C.LOC_WING_VILLAGE, market, day):
+			continue
+		for uid in [C.GOODS_TIMBER, C.GOODS_WAX]:
+			var surplus := EconomyStage2MarketUtils.get_sellable_stock(state, C.ACTOR_WING_VILLAGE, uid) - 2
+			if surplus < 1 or not EconomyMarketBgUtils._has_willing_buyer_at(state, market, uid, C.ACTOR_WING_VILLAGE):
+				continue
+			var margin := EconomyMarketBgUtils.get_node_unit_price(state, market, uid) - wage
+			if margin > best:
+				best = margin
+				dest = market
+				goods = uid
+	if dest.is_empty():
+		venture.last_status = "等买讯或积攒可卖余货"
+		return
+	var topup := maxi(wage - _get_actor_spendable_cash(state, C.ACTOR_WING_VILLAGE), 0)
+	if topup > int(venture.player_guarantee_escrow):
+		venture.last_status = "凑不齐赶车人工钱"
+		return
+	owner.cash += topup
+	var result := EconomyMarketPilot1BUtils.try_dispatch_subvillage(village, {
+		"outbound_goods": goods, "venture_dest": dest, "driver_wage": wage,
+		"venture_id": venture.id, "venture_independent": venture.guarantee_withdrawn,
+	})
+	if result.ok:
+		var s5 := get_stage5_readonly(state)
+		venture.player_guarantee_escrow -= topup
+		if topup > 0:
+			s5.escrow_wallets[venture.id] -= topup
+		venture.last_status = "已载%s出发，去%s" % [C.GOODS_LABEL[goods], C.LOCATION_LABEL[dest]]
+	else:
+		owner.cash -= topup
+		venture.last_status = "等行粮、新买讯或可出发的村队"
+
+
+static func record_live_village_trip(state: Dictionary, delegation: Dictionary, cash_back: int, lost: bool) -> void:
+	var venture: Dictionary = get_stage5_readonly(state).get("village_ventures", {}).get(delegation.get("venture_id", ""), {})
+	if venture.is_empty():
+		return
+	var wage := int(venture.shift_wage)
+	var return_cost := int(delegation.get("return_purchase_cost", 0))
+	var successful: bool = not lost and cash_back + return_cost > wage and delegation.sold_qty > 0 and _get_actor_spendable_cash(state, C.ACTOR_WING_VILLAGE) >= wage
+	venture.last_status = "货队遇袭，货款未回" if lost else "售出 %d，实收 %d，工钱 %d%s" % [delegation.sold_qty, cash_back, wage, "，捎回口粮" if return_cost > 0 else ""]
+	if delegation.get("venture_independent", false):
+		var streak := int(venture.autonomous_trips_after_withdrawal) + 1 if successful else 0
+		venture.autonomous_trips_after_withdrawal = mini(streak, 2)
+		venture.self_sustaining_verified = streak >= 2
+
+
 static func run_autonomous_venture_trip(_state: Dictionary, _venture_id: String, _trip_revenue: int, _trip_input_cost: int) -> Dictionary:
 	var _s5: Dictionary = get_stage5_readonly(_state)
 	if not _s5.get("village_ventures", {}).has(_venture_id):
@@ -1191,8 +1362,9 @@ static func is_fief_migrated_to_unified_market(_fief_code: String) -> bool:
 
 static func on_daily_tick(_state: Dictionary, _day: int) -> void:
 	var _s5: Dictionary = get_stage5_readonly(_state)
-	if _s5.is_empty():
+	if _s5.is_empty() or not _s5.enabled:
 		return
+	_tick_live_canopy(_state, _s5, _day)
 	# 1) 推进施工中的地方工程（确定性无随机数）
 	for _pid: String in _s5["projects"].keys():
 		var _p: Dictionary = _s5["projects"][_pid]

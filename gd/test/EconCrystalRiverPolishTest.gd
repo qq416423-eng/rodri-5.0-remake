@@ -253,22 +253,22 @@ func _test_4_bounty_board_interactive_stage5_and_stage6() -> void:
 	_check("点击完成「提议→试探→真金实料动工→督工投用」且全程三账守恒",
 		_proj_ok and bool(EconomyMarketBgUtils.verify_invariants(_st)["ok"]))
 
-	# 4.2 第五阶段四户拼棚点击流：发起 → 四户拼雨棚 → 看雨天第二个集日
-	var _b_cstart := _find_btn(_board, "Partner_s5_canopy_start")
+	# 4.2 从正常入口发起拼棚。先过运输日，再过集日。
+	_st.actors[C.ACTOR_LIGHT_VILLAGE].stock[C.GOODS_LINEN] = 5
+	_st.actors[C.ACTOR_DELA_CARRIER].stock[C.GOODS_TIMBER] = 1
+	_rebaseline(_st)
+	var _b_cstart := _find_btn(_board, "Partner_s5_live_canopy")
 	if _b_cstart != null:
 		_b_cstart.pressed.emit()
 		await get_tree().process_frame
-	var _b_cpool := _find_btn(_board, "Partner_s5_canopy_pool")
-	if _b_cpool != null:
-		_b_cpool.pressed.emit()
-		await get_tree().process_frame
-	var _b_mrain := _find_btn(_board, "Partner_s5_market_rain")
-	if _b_mrain != null:
-		_b_mrain.pressed.emit()
-		await get_tree().process_frame
-	var _dela_labels: String = " | ".join(_collect_labels(_board))
-	_check("点击完成「四户拼雨棚→第二个集日雨天」并显示摊主真实台词",
-		_dela_labels.contains("2500") and _dela_labels.contains("雨天摊位靠棚留到下午"))
+	var canopy: Dictionary = S5.get_stage5_readonly(_st).get("live_canopy", {})
+	_check("点击拼棚锁下真实工钱与物资，同日无集日按钮",
+		not canopy.is_empty() and canopy.get("ready_day") == -1 and _find_btn(_board, "Partner_s5_market_rain") == null
+		and EconomyMarketBgUtils.verify_invariants(_st).ok)
+	if not canopy.is_empty():
+		EconomyMarketBgUtils.step_days(_st, int(canopy.arrival_day) - int(_st.last_sim_day) + 3)
+	_check("后台到货并出摊，布款不重付，钱货守恒", canopy.get("market_count", 0) == 1
+		and EconomyMarketBgUtils.verify_invariants(_st).ok, str(canopy))
 
 	# 4.3 第六阶段财政与通商点击流：立城库账 → 垫资 200 → 签 120 限期通商 → 回收 200 垫款
 	var _b_open := _find_btn(_board, "Partner_s6_open_fiscal")
@@ -295,21 +295,19 @@ func _test_4_bounty_board_interactive_stage5_and_stage6() -> void:
 		and bool(EconomyMarketBgUtils.verify_invariants(_st)["ok"])
 		and _board.panel_node.size.x <= 1040.0 and _board.panel_node.size.y <= 680.0)
 
-	# 4.4 丽村「不当领主租工位养村」点击流：出60担保 → 撤保 → 验两趟自主闭环
+	# 4.4 正常入口开工位和撤保。只有实车回款能记一趟。
 	_board.init(C.LOC_WING_VILLAGE)
 	_board.press_tab(EconomyBountyBoardInterface.TAB_PARTNER)
 	await get_tree().process_frame
-	for _act: String in ["Partner_s5_village_start", "Partner_s5_village_withdraw", "Partner_s5_village_trip", "Partner_s5_village_trip"]:
+	for _act: String in ["Partner_s5_village_start", "Partner_s5_village_withdraw"]:
 		var _vb := _find_btn(_board, _act)
 		if _vb != null:
 			_vb.pressed.emit()
 			await get_tree().process_frame
-	var _v_done: bool = false
-	for _vid: String in S5.get_stage5_readonly(_st).get("village_ventures", {}).keys():
-		if bool(S5.get_stage5_readonly(_st)["village_ventures"][_vid].get("self_sustaining_verified", false)):
-			_v_done = true
-	_check("丽村合伙页点击完成「60担保→撤保→连续两趟自主闭环」且三账守恒",
-		_v_done and bool(EconomyMarketBgUtils.verify_invariants(_st)["ok"]))
+	var venture := S5.get_live_village_venture(_st, C.LOC_WING_VILLAGE)
+	_check("撤保证后同日不能点击增加趟数",
+		venture.get("guarantee_withdrawn", false) and venture.autonomous_trips_after_withdrawal == 0
+		and _find_btn(_board, "Partner_s5_village_trip") == null and EconomyMarketBgUtils.verify_invariants(_st).ok)
 	_board.queue_free()
 	await get_tree().process_frame
 

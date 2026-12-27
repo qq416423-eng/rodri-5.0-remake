@@ -19,6 +19,13 @@ func _on_economic_system_one_turn_sign():
             EconomyMarketPilot1AUtils.try_dispatch_from_village(self)
         return
 
+    if get_location_code() == EconomyMarketBgConstants.LOC_WING_VILLAGE and EconomyMarketBgUtils.has_active_state():
+        var state := EconomyMarketBgUtils.get_state()
+        var venture := EconomyStage5IndustryProjectsUtils.get_live_village_venture(state, get_location_code())
+        if not venture.is_empty() and EconomyStage5IndustryProjectsUtils.is_enabled(state) and EconomyMarketPilot1BUtils.is_enabled(state):
+            EconomyStage5IndustryProjectsUtils.try_live_village_dispatch(state, self, venture, int(WSData.get_system_counter()))
+            return
+
     if city_data.excess_goods > 200:
         var _prob = CommonUtils.get_section_value(
             [0.01 * LocationConfig.LOCATION_VILLAGE_TRADE_TEAM_FACTOR, 0.1 * LocationConfig.LOCATION_VILLAGE_TRADE_TEAM_FACTOR], 

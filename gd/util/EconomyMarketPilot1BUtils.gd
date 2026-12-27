@@ -1387,14 +1387,14 @@ static func create_subvillage_delegation(_state: Dictionary, _vcode: String, _to
 	if not _sv["active_delegations"].is_empty() and not bool(_opts.get("allow_concurrent", false)):
 		return {"ok": false, "reason": "active_subvillage_delegation"}
 
-	var _dest_loc: String = str(_sv["dest_loc"])
+	var _dest_loc: String = str(_opts.get("venture_dest", _sv["dest_loc"]))
 
 	var _owner: Dictionary = _get_subvillage_owner_wallet(_state, _sv, _cfg)
 	var _out_uid: String = str(_opts.get("outbound_goods", _sv["outbound_goods"]))
 	var _buf: int = maxi(int(_opts.get("home_buffer", _cfg["home_buffer"])), 0)
 	var _source_id := "" if bool(_sv.get("separate_owner", false)) else str(_cfg["source_actor"])
 	var _surplus: int = maxi(_available_village_stock(_state, _owner, _source_id, _out_uid) - _buf, 0)
-	if _surplus <= 0:
+	if _surplus <= 0 and not _opts.has("venture_id"):
 		# 尝试副产商品（例如翼村蜡块不够改发木材）
 		var _alt_uid: String = str(_cfg.get("alt_outbound_goods", ""))
 		if _alt_uid != "":
@@ -1485,6 +1485,9 @@ static func create_subvillage_delegation(_state: Dictionary, _vcode: String, _to
 		"dest_settled": false,
 		"home_settled": false,
 	}
+	if _opts.has("venture_id"):
+		_del["venture_id"] = _opts.venture_id
+		_del["venture_independent"] = _opts.venture_independent
 	_sv["active_delegations"][_del_id] = _del
 	_p1b["pop_stats"]["village_out"] = int(_p1b["pop_stats"].get("village_out", 0)) + _nop
 	return {"ok": true, "delegation_id": _del_id, "team_uid": _team_uid, "delegation": _del, "nop": _nop, "food_points_loaded": _food_points}
@@ -1534,6 +1537,7 @@ static func on_subvillage_raided(_team_json: Dictionary, _info: Dictionary = {},
 	var _pop: Dictionary = _p1b["pop_stats"]
 	_pop["village_out"] = maxi(int(_pop.get("village_out", 0)) - int(_del["depart_nop"]), 0)
 	_pop["village_casualties"] = int(_pop.get("village_casualties", 0)) + int(_del["depart_nop"])
+	EconomyStage5IndustryProjectsUtils.record_live_village_trip(_state, _del, 0, true)
 	_sv["active_delegations"].erase(_id)
 	return {"ok": true, "status": "raided"}
 
@@ -1619,6 +1623,7 @@ static func on_subvillage_arrive_dest(_location_code: String, _team_json: Dictio
 			_seller["cash"] = int(_seller["cash"]) + _rbuy * _rp
 			_seller["stock"][_ruid] = int(_seller["stock"][_ruid]) - _rbuy
 			_del["return_bought_qty"] = _rbuy
+			_del["return_purchase_cost"] = _rbuy * _rp
 			_state["in_transit"].append({
 				"id": _next_id(_state, "tr_p1b_vret"),
 				"mode": TRANSIT_MODE_1B,
@@ -1733,6 +1738,7 @@ static func on_subvillage_return_home(_location_code: String, _team_node_or_json
 			"cash_back": _cash_back,
 			"wage_paid": _wage,
 		})
+	EconomyStage5IndustryProjectsUtils.record_live_village_trip(_state, _del, _cash_back, false)
 	_sv["active_delegations"].erase(_del_id)
 	return {"ok": true, "delegation": _del, "cash_back": _cash_back, "returned_nop": _surv}
 

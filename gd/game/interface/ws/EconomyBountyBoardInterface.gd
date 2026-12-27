@@ -56,7 +56,6 @@ var tab_bounty_button: Button = null
 var tab_order_button: Button = null
 var _new_cities_only := false
 var _story_detail_open: bool = false
-var _stage5_market_day_quote: String = ""
 var tab_partner_button: Button
 var tab_market_button: Button = null
 var license_root_node: VBoxContainer = null
@@ -93,7 +92,6 @@ func init(_location_code: String) -> void :
     location_code = _location_code
     _new_cities_only = false
     _story_detail_open = false
-    _stage5_market_day_quote = ""
     # 每次打开都从悬赏页开始（订单页只给城市开）
     current_tab = TAB_BOUNTY
     _pending_abandon_id = ""
@@ -1475,64 +1473,40 @@ func _append_stage5_chain_card(row: Container, state: Dictionary) -> void:
     if not Stage5Utils.is_enabled(state):
         return
     var s5: Dictionary = Stage5Utils.get_stage5_readonly(state)
-    var is_canopy_loc: bool = location_code in [MarketNames.LOC_DELA, MarketNames.LOC_LIGHT_VILLAGE]
-    var is_village_loc: bool = location_code == MarketNames.LOC_WING_VILLAGE
-
-    if is_canopy_loc:
-        var chains: Dictionary = s5.get("canopy_chains", {})
-        var active_chain: Dictionary = {}
-        for cid: String in chains.keys():
-            active_chain = chains[cid]
-        var clines: Array = []
-        var cres: String = str(active_chain.get("resolution", "stalled"))
-        var is_open_chain: bool = cres.is_empty() or cres == "stalled"
-        if active_chain.is_empty():
-            clines.append("2匹布+2包盐运费仅80，车行保本要92，这趟车发不出去。")
-            clines.append("可补12、租仓多回1包盐，或找四户各出50拼一匹布做雨棚。")
-        elif is_open_chain:
-            clines.append("待定商路：运费 80 / 保本 92，选一条现实出路：")
-            clines.append("· 拼棚：布160+工40=200，车行净+12，总账严守2,500")
+    if location_code in [MarketNames.LOC_DELA, MarketNames.LOC_LIGHT_VILLAGE]:
+        var canopy: Dictionary = s5.get("live_canopy", {})
+        var lines: Array = []
+        if canopy.is_empty():
+            lines.append("德拉四户商量合用雨棚。要从光村买布，在德拉备木架，再筹运费和工钱。")
+        elif int(canopy.ready_day) < 0:
+            lines.append("已筹 %d 德里，等光村的布到德拉。预计第 %d 日，遇断路顺延。" % [canopy.cost, canopy.arrival_day])
         else:
-            var bal: Dictionary = active_chain.get("cash", {})
-            var sum_bal: int = int(bal.get("light_village", 0)) + int(bal.get("dela_coop", 0)) + int(bal.get("carrier", 0)) + int(bal.get("stalls_pool", 0)) + int(bal.get("craftsman", 0))
-            clines.append("已结算：%s（五方总账=%d）" % [_canopy_resolution_label(cres), sum_bal])
-            if not _stage5_market_day_quote.is_empty():
-                clines.append("集日实况：" + _stage5_market_day_quote)
-        var ccard := _partner_card(row, "四户拼棚  ·  活商路", clines, ICON_TAG_SPECIAL)
-        if active_chain.is_empty():
-            _partner_button(ccard, "发起四户拼棚算账", "s5_canopy_start", location_code)
-        elif is_open_chain:
-            var cid0: String = str(active_chain["id"])
-            _partner_button(ccard, "四户各出50拼雨棚(+12)", "s5_canopy_pool", cid0)
-            _partner_button(ccard, "租仓多回一包盐(+4)", "s5_canopy_wh", cid0)
-            _partner_button(ccard, "玩家补12保发车(0)", "s5_canopy_sub", cid0, 12)
-        elif bool(active_chain.get("canopy_built", false)):
-            var cid1: String = str(active_chain["id"])
-            _partner_button(ccard, "看第二个集日（雨天）", "s5_market_rain", cid1)
-            _partner_button(ccard, "看第二个集日（晴天）", "s5_market_sun", cid1)
+            lines.append("雨棚已搭好。下次出摊在第 %d 日。" % canopy.next_market)
+            var last: Dictionary = canopy.last_market
+            if not last.is_empty():
+                lines.append("第 %d 日%s，成交面包 %d 份，实收 %d 德里。" % [last.day, "下雨" if last.rain else "晴", last.sold, last.cash])
+        var card := _partner_card(row, "德拉四户拼棚", lines, ICON_TAG_SPECIAL)
+        if canopy.is_empty():
+            _partner_button(card, "召集四户议价", "s5_live_canopy", location_code)
         return
 
-    if is_village_loc:
-        var ventures: Dictionary = s5.get("village_ventures", {})
-        var vcur: Dictionary = {}
-        for vid: String in ventures.keys():
-            if str(ventures[vid].get("village_code", "")) == location_code:
-                vcur = ventures[vid]
-        var vlines: Array = []
-        if vcur.is_empty():
-            vlines.append("不当领主也能用租工位、买料、付薪带活丽村。")
-            vlines.append("村庄保公仓与税收；撤保后连跑两趟自主闭环即成功。")
-        else:
-            var vstat: String = "已验证自立" if bool(vcur.get("self_sustaining_verified", false)) else ("已撤保试跑" if bool(vcur.get("guarantee_withdrawn", false)) else "玩家担保中")
-            vlines.append("状态：%s · 撤保后自主 %d/2 趟" % [vstat, int(vcur.get("autonomous_trips_after_withdrawal", 0))])
-            vlines.append("村营运资金：%d 德里（工钱门槛 %d）" % [int(vcur.get("npc_working_cash", 0)), int(vcur.get("shift_wage", 25))])
-        var vcard := _partner_card(row, "租工位养村  ·  丽村", vlines, ICON_FLAG)
-        if vcur.is_empty():
-            _partner_button(vcard, "出60担保租工位试运转", "s5_village_start", location_code, 60)
-        elif not bool(vcur.get("guarantee_withdrawn", false)):
-            _partner_button(vcard, "撤回60担保验自主闭环", "s5_village_withdraw", str(vcur["id"]))
-        elif not bool(vcur.get("self_sustaining_verified", false)):
-            _partner_button(vcard, "验下一趟 NPC 自主跑货", "s5_village_trip", str(vcur["id"]))
+    if location_code != MarketNames.LOC_WING_VILLAGE:
+        return
+    var venture := Stage5Utils.get_live_village_venture(state, location_code)
+    var lines: Array = []
+    if venture.is_empty():
+        lines.append("担保赶车人工钱，翼村会自己找买家，带木材或蜡块出村。")
+    else:
+        var owner: Dictionary = state.actors[MarketNames.ACTOR_WING_VILLAGE]
+        lines.append("村庄可动用 %d 德里，担保剩余 %d。" % [EconomyMarketPilot1AUtils.get_actor_spendable_cash(owner), venture.player_guarantee_escrow])
+        lines.append(str(venture.last_status))
+        if venture.guarantee_withdrawn:
+            lines.append("撤保后连续有盈余 %d/2 趟%s。" % [venture.autonomous_trips_after_withdrawal, "，当前已自立" if venture.self_sustaining_verified else ""])
+    var card := _partner_card(row, "租工位养村 · 翼村", lines, ICON_FLAG)
+    if venture.is_empty():
+        _partner_button(card, "出60担保工钱", "s5_village_start", location_code, 60)
+    elif not venture.guarantee_withdrawn:
+        _partner_button(card, "撤回剩余担保", "s5_village_withdraw", venture.id)
 
 
 func _append_stage4_escort_card(row: Container, state: Dictionary) -> void:
@@ -1753,43 +1727,19 @@ func _handle_stage56_partner_action(state: Dictionary, action: String, key: Stri
         "s5_order_cancel":
             var res := Stage5Utils.pause_or_cancel_production_order(state, key, true)
             msg = "织布单已撤，布料和工钱已退给光村。" if bool(res.get("ok", false)) else "无法撤单。"
-        "s5_canopy_start":
-            Stage5Utils.create_stall_canopy_chain(state)
-            msg = "已算清本趟 2 布 2 盐车账，请选择解决方式。"
-        "s5_canopy_pool":
-            var res := Stage5Utils.resolve_stall_canopy_chain(state, key, "four_stalls_pool_canopy")
-            msg = "四户各出 50 拼成新雨棚！车行净赚 +12，五方总账严守 2,500。" if bool(res.get("ok", false)) else "拼棚条件未满足。"
-        "s5_canopy_wh":
-            var res := Stage5Utils.resolve_stall_canopy_chain(state, key, "rent_warehouse_extra_salt")
-            msg = "租仓多回一包盐，运费 96，车行净赚 +4。" if bool(res.get("ok", false)) else "仓库已租出，无法采用。"
-        "s5_canopy_sub":
-            var res := Stage5Utils.resolve_stall_canopy_chain(state, key, "player_subsidize_12")
-            msg = "你补了 12 德里保这趟车发出，车行保本 0。" if bool(res.get("ok", false)) else "现钱不足。"
-        "s5_market_rain":
-            var res := Stage5Utils.simulate_second_market_day(state, key, "rainy_with_customers", {"city_customer_budget": 200})
-            _stage5_market_day_quote = str(res.get("feedback_line", ""))
-            msg = _stage5_market_day_quote
-        "s5_market_sun":
-            var res := Stage5Utils.simulate_second_market_day(state, key, "sunny", {"city_customer_budget": 200})
-            _stage5_market_day_quote = str(res.get("feedback_line", ""))
-            msg = _stage5_market_day_quote
+        "s5_live_canopy":
+            var res := Stage5Utils.fund_live_canopy(state)
+            msg = str(res.get("message", ""))
         "s5_village_start":
-            var res := Stage5Utils.start_village_self_sustaining_venture(state, {
-                "village_code": key, "goods_uid": MarketNames.GOODS_TIMBER, "player_guarantee": 60, "npc_seed_cash": 100, "shift_wage": 25,
-            })
-            if bool(res.get("ok", false)):
-                GlobalSoundManager.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
-                msg = "已出 60 德里担保帮丽村租工位开跑，村庄保留公仓与税收。"
+            var res := Stage5Utils.start_live_village_venture(state, key)
+            if res.ok:
+                msg = "翼村已安排工位。村民会自己出车，担保只用于填补工钱缺口。"
             else:
-                msg = "现钱不足 60 德里。"
+                msg = "暂时开不了工位，请检查担保款。"
         "s5_village_withdraw":
             var res := Stage5Utils.withdraw_village_guarantee(state, key)
-            if bool(res.get("ok", false)):
-                GlobalSoundManager.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
-                msg = "已撤回 60 德里担保，接下来看丽村能否自己连跑两趟。"
-        "s5_village_trip":
-            var res := Stage5Utils.run_autonomous_venture_trip(state, key, 95, 55)
-            msg = "丽村已连续自主闭环 2 趟，不用领主也能自己养活这门生意！" if bool(res.get("self_sustaining_verified", false)) else "丽村自主跑通第 1 趟，再跑 1 趟即可验证彻底自立。"
+            if res.ok:
+                msg = "已收回 %d 德里。从下一趟出发开始核算自主经营。" % res.refunded
         "s6_open_fiscal":
             var loc_name: String = str(MarketNames.LOCATION_LABEL.get(key, key))
             var res := Stage6Utils.register_polity_fiscal(state, {
