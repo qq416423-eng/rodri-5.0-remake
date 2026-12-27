@@ -355,11 +355,11 @@ static func remit_city_to_national_treasury(_state: Dictionary, _city_polity_id:
 		return {"ok": false, "reason": "city_available_cash_insufficient", "available": _city_avail}
 	_city["treasury_cash"] = int(_city["treasury_cash"]) - _amt
 	_city["available_cash"] = maxi(int(_city["treasury_cash"]) - int(_city["committed_spend"]), 0)
-	_city["total_remitted_out"] = int(_city["total_remitted_out"]) + _amt
+	_city["total_remitted_out"] = int(_city.get("total_remitted_out", 0)) + _amt
 
 	_nat["treasury_cash"] = int(_nat["treasury_cash"]) + _amt
 	_nat["available_cash"] = maxi(int(_nat["treasury_cash"]) - int(_nat["committed_spend"]), 0)
-	_nat["total_remitted_in"] = int(_nat["total_remitted_in"]) + _amt
+	_nat["total_remitted_in"] = int(_nat.get("total_remitted_in", 0)) + _amt
 	# 关键约束：绝不累加 total_tax_collected！
 	return {
 		"ok": true,
@@ -440,17 +440,17 @@ static func resolve_battle_outcome_on_budget(_state: Dictionary, _polity_id: Str
 		return {"ok": false, "reason": "polity_not_found"}
 	var _p: Dictionary = _s6["polities"][_polity_id]
 	var _cash_before: int = int(_p["treasury_cash"])
-	_p["unpaid_indemnity"] = int(_p["unpaid_indemnity"]) + maxi(_battle_casualty_indemnity, 0)
-	_p["unpaid_rations"] = int(_p["unpaid_rations"]) + maxi(_battle_rations_used, 0)
+	_p["unpaid_indemnity"] = int(_p.get("unpaid_indemnity", 0)) + maxi(_battle_casualty_indemnity, 0)
+	_p["unpaid_rations"] = int(_p.get("unpaid_rations", 0)) + maxi(_battle_rations_used, 0)
 	return {
 		"ok": true,
 		"won_battle": _won_battle,
 		"treasury_before": _cash_before,
 		"treasury_after": int(_p["treasury_cash"]),
 		"victory_auto_filled_deficit": false,
-		"unpaid_indemnity": int(_p["unpaid_indemnity"]),
-		"unpaid_rations": int(_p["unpaid_rations"]),
-		"net_fiscal_position": int(_p["treasury_cash"]) - int(_p["unpaid_wages"]) - int(_p["unpaid_indemnity"]) - int(_p["unpaid_rations"]),
+		"unpaid_indemnity": int(_p.get("unpaid_indemnity", 0)),
+		"unpaid_rations": int(_p.get("unpaid_rations", 0)),
+		"net_fiscal_position": int(_p["treasury_cash"]) - int(_p["unpaid_wages"]) - int(_p.get("unpaid_indemnity", 0)) - int(_p.get("unpaid_rations", 0)),
 	}
 
 
@@ -1369,6 +1369,19 @@ static func compact_stage6_state(_state: Dictionary, _today: int = -1) -> void:
 	var _s6: Dictionary = get_stage6_readonly(_state)
 	if _s6.is_empty():
 		return
+	# 默认元数据按需存储。实际欠款、约定日期、非默认收款方及所有余额始终保留。
+	for city in _s6.get("polities", {}).values():
+		for field in ["total_remitted_out", "total_remitted_in", "unpaid_indemnity", "unpaid_rations"]:
+			if int(city.get(field, 0)) == 0:
+				city.erase(field)
+		if city.get("tax_source") == "trade_profit_and_fief":
+			city.erase("tax_source")
+		if city.get("payee_id") == city.polity_id:
+			city.erase("payee_id")
+		if not city.get("wealth_disaster_triggered", false):
+			city.erase("wealth_disaster_triggered")
+		if int(city.get("arrear_deadline_day", 0)) == 0:
+			city.erase("arrear_deadline_day")
 	var _h: Array = _s6.get("history", [])
 	while _h.size() > MAX_HISTORY_6:
 		_h.pop_front()

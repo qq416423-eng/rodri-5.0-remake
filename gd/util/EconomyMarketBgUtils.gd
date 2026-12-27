@@ -340,6 +340,7 @@ static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
 	_step4_local_clearing_and_pricing(_state, _day)
 	if _state.has("partnership"):
 		Partnership.on_market(_state, _day, false)
+	EconomyStage5IndustryProjectsUtils.settle_workshops(_state, _day)
 	_step5_autonomous_merchants(_state, _day)
 	_step6_update_offers_and_rumors(_state, _day)
 	EconomyMarketPilot1BUtils.update_village_market_messages(_state, _day)
@@ -727,6 +728,7 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 					_move_stock(_carrier, _buyer, _uid, _buy_qty)
 					_record_node_traded(_node, _uid, _buy_qty)
 					_reduce_need_after_buy(_buyer, _node, _uid, _buy_qty)
+					Stage6Utils.collect_settled_market_levy(_state, _loc, _carrier_id, _total_cost, _day)
 					if _state.has("partnership"):
 						var shipment: Dictionary = _state.partnership.get("active", {})
 						if shipment.get("dest") == _loc and shipment.uid == _uid and shipment.eta == _day:
@@ -743,6 +745,7 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 			if _transfer_cash(_depot, _khh, _p):
 				_move_stock(_khh, _depot, _uid, 1)
 				_record_node_traded(_nodes[C.LOC_KRISTALA], _uid, 1)
+				Stage6Utils.collect_settled_market_levy(_state, C.LOC_KRISTALA, C.ACTOR_KRISTALA_HH, _p, _day)
 
 	# 4.3 一次 O(actors) 遍历聚合 10 节点可售库存（扣除留用/已付未提/寄售）→ 全大陆供需价格发现
 	EconomyStage2MarketUtils.snapshot_prev_prices_before_step4(_state)
@@ -1034,7 +1037,7 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 		var _unit_tariff: int = maxi(int(_plan.get("tariff_per_unit", 0)), 0)
 		var _unit_outlay: int = _buy_price + _unit_porter + _unit_tariff
 		var _avail_qty: int = int(_plan["avail_qty"])
-		var _cap: int = int(_carrier.get("capacity", C.CARRIER_CAPACITY))
+		var _cap: int = carrier_load_limit(_carrier)
 
 		var _cash_now: int = EconomyMarketPilot1AUtils.get_actor_spendable_cash(_carrier)
 		var _budget_full: int = maxi(_cash_now - _safety, 0)
@@ -1059,6 +1062,7 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 			_modes["pause"] = int(_modes.get("pause", 0)) + 1
 			continue
 		_move_stock(_seller, _carrier, _uid, _qty)
+		Stage6Utils.collect_settled_market_levy(_state, _from_loc, _from_actor_id, _goods_cost, _day)
 		var _route_key: String = "%s->%s:%s" % [_from_loc, _to_loc, _uid]
 		var _prev_route: String = str(_carrier.get("last_route", ""))
 		if _prev_route != "" and _prev_route != _route_key:
@@ -1073,6 +1077,10 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 			_modes["full_dispatch"] = int(_modes.get("full_dispatch", 0)) + 1
 
 		_dispatch_transit(_state, _carrier_id, _carrier, _from_loc, _to_loc, _uid, _qty, _days, _porter_total, _day, _plan)
+
+
+static func carrier_load_limit(carrier: Dictionary) -> int:
+	return int(carrier.get("capacity", C.CARRIER_CAPACITY)) + (2 if carrier.get("draft_shift", false) else 0)
 
 
 static func _dispatch_transit(
@@ -1096,7 +1104,12 @@ static func _dispatch_transit(
 		_state["escrow_cash"] = int(_state.get("escrow_cash", 0)) + _half_unload
 
 	_move_stock_out_only(_carrier, _uid, _qty)
-	_carrier["cart_wear"] = mini(int(_carrier.get("cart_wear", 0)) + C.CART_WEAR_PER_TRIP, 100)
+	# 租畜和随车帮工仅在真正发车时消耗一班，预览和停运不扣。
+	_carrier.erase("draft_shift")
+	var wear := C.CART_WEAR_PER_TRIP
+	if _carrier.erase("crew_shift"):
+		wear = maxi(wear - 2, 0)
+	_carrier["cart_wear"] = mini(int(_carrier.get("cart_wear", 0)) + wear, 100)
 	_carrier["trips_done"] = int(_carrier.get("trips_done", 0)) + 1
 	_carrier["idle_days"] = 0
 
@@ -1422,6 +1435,7 @@ static func _settle_local_competition(state: Dictionary, day: int) -> void:
 				_move_stock(seller, buyer, uid, count)
 				_reduce_need_after_buy(buyer, node, uid, count)
 				_record_node_traded(node, uid, count)
+			Stage6Utils.collect_settled_market_levy(state, offer.loc, id, total, day)
 			offer["done"] = true
 			_push_rumor(state, day, "filled_" + id, offer.loc, "%s赶在收市前交了「%s」，买家已付清货款。" % [
 				EconomyStage3IntelPeerUtils.local_trader_name(id), offer.title])
@@ -1544,6 +1558,7 @@ static func _exec_clearance(_state: Dictionary, _offer: Dictionary) -> Dictionar
 	_seller["cash"] = int(_seller["cash"]) + _cost
 	_state["player_net_cash_out"] = int(_state.get("player_net_cash_out", 0)) + _cost
 	_move_stock_out_only(_seller, _uid, _qty)
+	Stage6Utils.collect_settled_market_levy(_state, _offer.loc, _seller_id, _cost, int(WSData.get_system_counter()))
 	var _ps: Dictionary = _state["stats"]["player_net_sold"]
 	_ps[_uid] = int(_ps.get(_uid, 0)) - _qty
 	_add_goods_to_bag(_uid, _qty)

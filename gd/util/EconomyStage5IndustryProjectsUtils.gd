@@ -311,14 +311,14 @@ static func start_production_order(_state: Dictionary, _spec: Dictionary) -> Dic
 	var _is_core_fuel: bool = _fuel_uid in C.CORE_GOODS
 	if _in_qty > 0:
 		if _is_core_in:
-			if not _state.get("actors", {}).has(_owner_id) or int(_state["actors"][_owner_id]["stock"].get(_in_uid, 0)) < _in_qty:
+			if not _state.get("actors", {}).has(_owner_id) or EconomyStage2MarketUtils.get_sellable_stock(_state, _owner_id, _in_uid) < _in_qty:
 				release_worker_task(_state, _worker_id, _oid)
 				return {"ok": false, "reason": "missing_material", "missing_goods": _in_uid}
 		elif int(_spec.get("available_non_core_input", _in_qty)) < _in_qty:
 			release_worker_task(_state, _worker_id, _oid)
 			return {"ok": false, "reason": "missing_material", "missing_goods": _in_uid}
 	if _fuel_qty > 0 and _is_core_fuel:
-		if not _state.get("actors", {}).has(_owner_id) or int(_state["actors"][_owner_id]["stock"].get(_fuel_uid, 0)) < _fuel_qty:
+		if not _state.get("actors", {}).has(_owner_id) or EconomyStage2MarketUtils.get_sellable_stock(_state, _owner_id, _fuel_uid) < _fuel_qty + (_in_qty if _fuel_uid == _in_uid else 0):
 			release_worker_task(_state, _worker_id, _oid)
 			return {"ok": false, "reason": "missing_fuel", "missing_goods": _fuel_uid}
 
@@ -389,6 +389,12 @@ static func pause_or_cancel_production_order(_state: Dictionary, _order_id: Stri
 		if _q > 0 and _u in C.CORE_GOODS and _state.get("actors", {}).has(_owner_id):
 			_s5["escrow_goods"][_u] = maxi(int(_s5["escrow_goods"].get(_u, 0)) - _q, 0)
 			_state["actors"][_owner_id]["stock"][_u] = int(_state["actors"][_owner_id]["stock"].get(_u, 0)) + _q
+	if _ord.has("workshop_loc"):
+		var shop := workshop_info(_state, _ord.workshop_loc)
+		shop.erase("order")
+		shop.active = false
+		if SPECIAL_INPUT.has(_ord.industry):
+			shop.raw_paid = true
 	_ord["status"] = "cancelled"
 	return {"ok": true, "status": "cancelled", "goods_destroyed": false, "refunded_wage": _wesc}
 
@@ -422,6 +428,11 @@ static func complete_production_order(_state: Dictionary, _order_id: String, _wo
 	if _ord.get("decision") == "cut_canopy_cloth":
 		_s5["ready_canopy_cloth"] = int(_s5.get("ready_canopy_cloth", 0)) + _out_q
 
+	if _ord.has("workshop_loc"):
+		var shop := workshop_info(_state, _ord.workshop_loc)
+		shop.erase("order")
+		shop.ready = _out_u
+
 	# 发放托管工钱给真实工匠钱包
 	var _wesc: int = int(_ord.get("wage_escrow", 0))
 	var _payee: String = _worker_payee_id if _worker_payee_id != "" else ("artisan_" + str(_ord["worker_id"]))
@@ -432,7 +443,9 @@ static func complete_production_order(_state: Dictionary, _order_id: String, _wo
 
 	release_worker_task(_state, str(_ord["worker_id"]), _order_id)
 	_ord["status"] = "completed"
-	_append_history(_s5, {"type": "prod", "id": _order_id, "ind": _ord["industry"], "out": _out_u, "qty": _out_q})
+	# 常单由本城工坊保留最近记录，不重复挤占通用历史。
+	if not _ord.has("workshop_loc"):
+		_append_history(_s5, {"type": "prod", "id": _order_id, "ind": _ord["industry"], "out": _out_u, "qty": _out_q})
 	return {"ok": true, "order_id": _order_id, "output_goods": _out_u, "output_qty": _out_q, "wage_paid": _wesc, "payee": _payee}
 
 
@@ -1415,6 +1428,185 @@ static func is_fief_migrated_to_unified_market(_fief_code: String) -> bool:
 # 5. 每日确定性更新、守恒汇总与存盘无损压实
 # ==================================================================
 
+# 每城只撮合一个常设工位。家户出钱出料，买方离开或缺钱则留货等下一位。
+# 役畜、雇工等按一班服务结算，不转移人物所有权。
+const WORKSHOP_PRODUCTS := {
+	"mining_smelting": "修车铁件", "forestry": "车用木器", "farming": "两份行粮",
+	"livestock": "役畜租班", "military_supply": "军需包", "brewing": "酒桶",
+	"luxury": "精制器皿", "trade_pool": "拼车布货", "talent": "带徒工时",
+	"livelihood_medicine": "出诊", "captives_migrants": "自愿雇工班次",
+}
+const SPECIAL_INPUT := {"mining_smelting": "commodity_0001", "livelihood_medicine": "commodity_0023"}
+const WORKSHOP_INTERVAL := 14
+
+
+static func workshop_info(state: Dictionary, loc: String) -> Dictionary:
+	return get_stage5_readonly(state).get("workshops", {}).get(loc, {})
+
+
+static func set_workshop(state: Dictionary, loc: String, industry: String) -> bool:
+	if not is_enabled(state) or loc not in C.CITY_LOCATIONS:
+		return false
+	var s5 := ensure_stage5_state(state)
+	if not s5.has("workshops"):
+		s5.workshops = {}
+	var shop := workshop_info(state, loc)
+	if industry == "":
+		# 停止续单仍结清在制品和库存，不能通过重开跳过冷却。
+		if shop.is_empty():
+			return false
+		shop.active = false
+		return true
+	if not WORKSHOP_PRODUCTS.has(industry) or shop.get("active", false) or shop.has("order") or shop.has("ready"):
+		return false
+	if shop.has("raw_paid") and shop.industry != industry:
+		return false
+	shop.industry = industry
+	shop.active = true
+	shop.note = "等有预算的买家"
+	s5.workshops[loc] = shop
+	return true
+
+
+static func _workshop_buyer(state: Dictionary, loc: String, industry: String, price: int, day: int) -> String:
+	if industry == "military_supply":
+		var fiscal := EconomyStage6StateFinanceWarUtils.get_stage6_readonly(state)
+		var treasury := "pol_" + loc
+		if fiscal.get("enabled", false) and fiscal.get("active_frontiers", {}).has(loc) and EconomyStage6StateFinanceWarUtils._get_actor_spendable_cash(state, treasury) >= price + 60:
+			return treasury
+		return ""
+	for id in C.CARRIER_ACTORS:
+		var actor: Dictionary = state.actors[id]
+		if actor.loc != loc or actor.get("status") != "active" or EconomyMarketBgUtils._has_in_transit(state, id):
+			continue
+		if EconomyMarketPilot1BUtils.should_block_bg_carrier_dispatch(state, id, day) or not EconomyStage6StateFinanceWarUtils.is_unit_available_for_civilian_schedule(state, id):
+			continue
+		if int(actor.get("last_workshop_day", -100)) + WORKSHOP_INTERVAL > day:
+			continue
+		if industry == "livestock" and actor.get("draft_shift", false):
+			continue
+		if industry in ["talent", "captives_migrants"] and actor.get("crew_shift", false):
+			continue
+		if industry in ["forestry", "mining_smelting"] and int(actor.get("cart_wear", 0)) < 20:
+			continue
+		if _get_actor_spendable_cash(state, id) >= price + int(actor.get("safety_cash", C.CARRIER_SAFETY_CASH)):
+			return id
+	return ""
+
+
+static func _workshop_price(state: Dictionary, loc: String, industry: String) -> int:
+	var cfg: Dictionary = INDUSTRY_CATALOG[industry]
+	var price := int(cfg.wage) + 12
+	for uid in [cfg.input_goods, cfg.fuel_goods]:
+		if uid in C.CORE_GOODS:
+			price += EconomyMarketBgUtils.get_node_unit_price(state, loc, uid)
+	if SPECIAL_INPUT.has(industry):
+		price += EconomyPriceUtils.get_goods_base_price(SPECIAL_INPUT[industry])
+	return price
+
+
+# 铁矿和草药不在五种后台货中，必须由玩家在当地交实物，随开工结算一次。
+static func supply_workshop(state: Dictionary, loc: String, industry: String, day: int) -> bool:
+	var shop := workshop_info(state, loc)
+	if not is_enabled(state) or not SPECIAL_INPUT.has(industry) or shop.get("industry") != industry:
+		return false
+	return _start_workshop_batch(state, loc, shop, day)
+
+
+static func _start_workshop_batch(state: Dictionary, loc: String, shop: Dictionary, day: int) -> bool:
+	if not shop.active or shop.has("order") or shop.has("ready") or day < int(shop.get("next_day", 0)):
+		return false
+	var industry: String = shop.industry
+	var cfg: Dictionary = INDUSTRY_CATALOG[industry]
+	var owner: String = C.NODE_PRIMARY_ACTOR[loc]
+	var price := _workshop_price(state, loc, industry)
+	var buyer := _workshop_buyer(state, loc, industry, price, day)
+	if buyer.is_empty():
+		shop.note = "等有预算的买家"
+		return false
+	if cfg.input_goods in C.CORE_GOODS and EconomyStage2MarketUtils.get_sellable_stock(state, owner, cfg.input_goods) <= 2:
+		shop.note = "原料不足，保留两份自用"
+		return false
+	var raw: String = "" if shop.has("raw_paid") else SPECIAL_INPUT.get(industry, "")
+	var cost := EconomyPriceUtils.get_goods_base_price(raw) if raw != "" else 0
+	if _get_actor_spendable_cash(state, owner) < cost + int(cfg.wage) + C.HH_SAFETY_CASH:
+		shop.note = "家户周转不足"
+		return false
+	if raw != "" and EconomyMarketBgUtils._count_bag_goods(raw) < 1:
+		shop.note = "背包缺少原料"
+		return false
+	var result := start_production_order(state, {"industry": industry, "owner_id": owner, "buyer_id": buyer,
+		"worker_id": "bench_" + loc, "today": day, "decision": "market_batch",
+		"output_goods": "batch_" + industry, "available_non_core_input": 1})
+	if not result.ok:
+		shop.note = "缺燃料或工位被占"
+		return false
+	if raw != "":
+		if not EconomyMarketBgUtils._remove_goods_from_bag(raw, 1):
+			pause_or_cancel_production_order(state, result.order.id, true)
+			return false
+		_deduct_cash(state, owner, cost)
+		_credit_cash(state, "player", cost)
+		EconomyIntelUtils.record_leave(raw, 1)
+	shop.erase("raw_paid")
+	# 交货时重新确定买方，不保留无效的预约买家。
+	for key in ["buyer_id", "loss_bearer", "decision"]:
+		result.order.erase(key)
+	result.order.workshop_loc = loc
+	shop.order = result.order.id
+	shop.price = price
+	shop.note = "在制，第%d天完工" % result.order.finish_day
+	return true
+
+
+# 商队卸货后、再次发车前结算。日末才查买家会错过当天转运的车队。
+static func settle_workshops(state: Dictionary, day: int) -> void:
+	var s5 := get_stage5_readonly(state)
+	if not s5.get("enabled", false) or not s5.has("workshops") or int(s5.get("workshop_day", -1)) >= day:
+		return
+	s5.workshop_day = day
+	for loc in s5.get("workshops", {}):
+		var shop: Dictionary = s5.workshops[loc]
+		var industry: String = shop.industry
+		if shop.has("order"):
+			var order: Dictionary = s5.orders.get(shop.order, {})
+			if order.is_empty():
+				shop.erase("order")
+				continue
+			if day < int(order.finish_day) or not complete_production_order(state, shop.order).ok:
+				continue
+		if not shop.has("ready"):
+			if not SPECIAL_INPUT.has(industry) or shop.has("raw_paid"):
+				_start_workshop_batch(state, loc, shop, day)
+			continue
+		var price: int = shop.price
+		var buyer := _workshop_buyer(state, loc, industry, price, day)
+		if buyer.is_empty() or not EconomyStage6StateFinanceWarUtils._deduct_cash(state, buyer, price):
+			shop.note = "已完工，待买家付款"
+			continue
+		var owner: String = C.NODE_PRIMARY_ACTOR[loc]
+		_credit_cash(state, owner, price)
+		if state.actors.has(buyer):
+			var carrier: Dictionary = state.actors[buyer]
+			carrier.last_workshop_day = day
+			if industry in ["forestry", "mining_smelting"]:
+				carrier.cart_wear = maxi(int(carrier.cart_wear) - 20, 0)
+			elif industry == "livestock":
+				carrier.draft_shift = true
+			elif industry in ["talent", "captives_migrants"]:
+				carrier.crew_shift = true
+			elif industry in ["farming", "trade_pool"]:
+				var uid := C.GOODS_BREAD if industry == "farming" else C.GOODS_LINEN
+				var qty := 2 if industry == "farming" else 1
+				EconomyMarketBgUtils._produce_stock(state, carrier, uid, qty)
+			EconomyStage6StateFinanceWarUtils.collect_settled_market_levy(state, loc, owner, price, day)
+		shop.erase("ready")
+		shop.erase("price")
+		shop.next_day = day + WORKSHOP_INTERVAL
+		shop.sales = int(shop.get("sales", 0)) + 1
+		shop.note = "第%d天成交 %d 德里" % [day, price]
+
+
 static func on_daily_tick(_state: Dictionary, _day: int) -> void:
 	var _s5: Dictionary = get_stage5_readonly(_state)
 	if _s5.is_empty() or not _s5.enabled:
@@ -1464,6 +1656,7 @@ static func on_daily_tick(_state: Dictionary, _day: int) -> void:
 		var _ord: Dictionary = _s5["orders"][_oid]
 		if str(_ord.get("status", "")) == "in_progress" and _day >= int(_ord.get("finish_day", 0)):
 			complete_production_order(_state, _oid)
+	settle_workshops(_state, _day)
 
 
 # ------------------------------------------------------------------ 活世界系统联动查询（零开销快路径）

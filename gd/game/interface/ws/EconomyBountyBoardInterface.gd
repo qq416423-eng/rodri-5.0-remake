@@ -1415,6 +1415,45 @@ func _append_stage5_industry_card(row: Container, state: Dictionary) -> void:
         if int(s5.get("ready_canopy_cloth", 0)) == 0:
             _partner_button(card, "为四户裁棚布 · 光村付工钱", "s5_order_start", location_code)
 
+    if location_code in MarketNames.CITY_LOCATIONS:
+        _append_workshop(row, state)
+
+
+var _workshop_index := 0
+
+
+func _append_workshop(row: Container, state: Dictionary) -> void:
+    var shop := Stage5Utils.workshop_info(state, location_code)
+    var options := Stage5Utils.WORKSHOP_PRODUCTS.keys()
+    var busy: bool = shop.get("active", false) or shop.has("ready") or shop.has("order") or shop.has("raw_paid")
+    var industry: String = shop.industry if busy else options[_workshop_index % options.size()]
+    var cfg: Dictionary = Stage5Utils.INDUSTRY_CATALOG[industry]
+    var raw: String = Stage5Utils.SPECIAL_INPUT.get(industry, "")
+    var material: String = EconomyPriceUtils.get_goods_name(raw) if raw != "" else MarketNames.GOODS_LABEL.get(cfg.input_goods, "师傅工时")
+    if cfg.fuel_goods != "":
+        material += "＋木材"
+    var lines := ["%s · 工期%d天 · 家户付薪%d" % [material, cfg.work_days, cfg.wage],
+        "前线城库有余款才采购" if industry == "military_supply" else "到城商队采购，缺钱或离城则压货"]
+    if industry == "livestock":
+        lines.append("下一趟发车可多装两件")
+    elif industry in ["talent", "captives_migrants"]:
+        lines.append("下一趟发车少磨损两点")
+    elif industry in ["forestry", "mining_smelting"]:
+        lines.append("车损达到20才采购，修复20点")
+    if busy:
+        lines.append(shop.note)
+        lines.append("累计成交 %d 单 · 最快每14天一单" % int(shop.get("sales", 0)))
+    var box := _partner_card(row, "本城工坊 · " + Stage5Utils.WORKSHOP_PRODUCTS[industry], lines, ICON_BUILD_WAREHOUSE)
+    if not busy:
+        _partner_button(box, "换一种工艺", "s5_cycle", industry)
+        _partner_button(box, "撮合本城常单", "s5_open", industry)
+    elif shop.get("active", false):
+        if raw != "" and not shop.has("order") and not shop.has("ready") and not shop.has("raw_paid"):
+            _partner_button(box, "卖一份原料 · %d德里" % EconomyPriceUtils.get_goods_base_price(raw), "s5_supply", industry)
+        _partner_button(box, "停止续单 · 已开工照常结算", "s5_stop", industry)
+    elif shop.has("raw_paid"):
+        _partner_button(box, "用已购材料复工", "s5_open", industry)
+
 
 func _project_status_label(_status: String) -> String:
     match _status:
@@ -1700,6 +1739,19 @@ func _on_partner_pressed(action: String, key: String) -> void:
 func _handle_stage56_partner_action(state: Dictionary, action: String, key: String) -> void:
     var msg: String = ""
     match action:
+        "s5_cycle":
+            _workshop_index = (_workshop_index + 1) % Stage5Utils.WORKSHOP_PRODUCTS.size()
+        "s5_open":
+            if Stage5Utils.set_workshop(state, location_code, key):
+                msg = "已登记，交料后开工。" if Stage5Utils.SPECIAL_INPUT.has(key) else "已登记，家户会按买讯开工。"
+        "s5_stop":
+            if Stage5Utils.workshop_info(state, location_code).get("industry") == key:
+                Stage5Utils.set_workshop(state, location_code, "")
+        "s5_supply":
+            if Stage5Utils.supply_workshop(state, location_code, key, int(WSData.get_system_counter())):
+                msg = "原料已交，货款已付。"
+            else:
+                msg = "尚未成交，请核对买家、原料和续单日期。"
         "s5_propose":
             var res := Stage5Utils.propose_local_project(state, {
                 "project_type": key, "location_code": location_code, "has_waterway": false,

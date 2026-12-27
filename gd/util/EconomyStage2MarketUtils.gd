@@ -673,7 +673,7 @@ static func evaluate_cross_region_decision(_state: Dictionary, _carrier_id: Stri
 	var _served: Array = C.CARRIER_SERVED_NODES.get(_carrier_id, C.ALL_NODES)
 	var _cur_loc: String = str(_carrier.get("loc", C.LOC_KRISTALA))
 	var _home_city: String = str(C.CARRIER_HOME_CITY.get(_carrier_id, C.LOC_KRISTALA))
-	var _cap: int = maxi(int(_carrier.get("capacity", C.CARRIER_CAPACITY)), 1)
+	var _cap: int = maxi(EconomyMarketBgUtils.carrier_load_limit(_carrier), 1)
 
 	# 方案 0：留在本地的预期净收入（若有现货且本地有买方）
 	var _local_net: int = 0
