@@ -1477,10 +1477,13 @@ static func _workshop_buyer(state: Dictionary, loc: String, industry: String, pr
 		return ""
 	for id in C.CARRIER_ACTORS:
 		var actor: Dictionary = state.actors[id]
-		if actor.loc != loc or actor.get("status") != "active" or EconomyMarketBgUtils._has_in_transit(state, id):
+		if actor.loc != loc or actor.get("status") != "active" or not EconomyMarketBgUtils.carrier_available(state, id):
 			continue
-		if EconomyMarketPilot1BUtils.should_block_bg_carrier_dispatch(state, id, day) or not EconomyStage6StateFinanceWarUtils.is_unit_available_for_civilian_schedule(state, id):
-			continue
+		# 开工和交付都要按现有货量复核。租畜只在下次发车时有效，不能提前超装常规货舱。
+		if industry in ["farming", "trade_pool"]:
+			var required := 2 if industry == "farming" else 1
+			if EconomyMarketBgUtils._get_total_actor_stock(actor) + required > int(actor.get("capacity", C.CARRIER_CAPACITY)):
+				continue
 		if int(actor.get("last_workshop_day", -100)) + WORKSHOP_INTERVAL > day:
 			continue
 		if industry == "livestock" and actor.get("draft_shift", false):

@@ -463,10 +463,11 @@ static func evaluate_caravan_trip(_state: Dictionary, _carrier_id: String, _toda
 	if not _actors.has(_carrier_id):
 		return {"should_depart": false, "action": "skip", "reason": "missing_carrier"}
 
-	var _allow_concurrent: bool = bool(_opts.get("allow_concurrent", false))
-	if not _allow_concurrent and _has_active_caravan_trip(_p1b, _carrier_id):
+	if _has_active_caravan_trip(_p1b, _carrier_id):
 		return {"should_depart": false, "action": "wait", "reason": "active_caravan_trip"}
 
+	if not EconomyMarketBgUtils.carrier_available(_state, _carrier_id):
+		return {"should_depart": false, "action": "wait", "reason": "carrier_busy"}
 	var _carrier: Dictionary = _actors[_carrier_id]
 	var _origin_loc: String = str(_opts.get("origin_loc", _carrier.get("loc", C.CARRIER_HOME_CITY.get(_carrier_id, C.LOC_DELA))))
 	if not _state["nodes"].has(_origin_loc):
@@ -740,7 +741,7 @@ static func create_freight_consignment_trip(
 	var _actors: Dictionary = _state["actors"]
 	if not _actors.has(_carrier_id) or not _actors.has(_consignor_actor_id) or _qty <= 0:
 		return {"ok": false, "reason": "invalid_args"}
-	if _has_active_caravan_trip(_p1b, _carrier_id):
+	if not EconomyMarketBgUtils.carrier_available(_state, _carrier_id):
 		return {"ok": false, "reason": "carrier_busy"}
 	var _carrier: Dictionary = _actors[_carrier_id]
 	var _consignor: Dictionary = _actors[_consignor_actor_id]

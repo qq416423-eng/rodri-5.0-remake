@@ -237,7 +237,7 @@ static func get_node_goods_ledger(_state: Dictionary, _loc: String, _uid: String
 	var _reserved: int = get_node_pickup_ready_qty(_state, _loc, _uid)
 	for _aid: String in _actors.keys():
 		var _a: Dictionary = _actors[_aid]
-		if str(_a.get("loc", "")) != _loc:
+		if str(_a.get("loc", "")) != _loc or (_aid in C.CARRIER_ACTORS and not EconomyMarketBgUtils.carrier_available(_state, _aid)):
 			continue
 		var _raw: int = maxi(int(_a.get("stock", {}).get(_uid, 0)), 0)
 		var _ares: int = get_actor_reserved_stock(_state, _aid, _uid)
@@ -555,7 +555,7 @@ static func record_local_market(state: Dictionary, day: int) -> void:
 	var quotes := _ensure_sub_dict(_ensure_rt(state), "cq")
 	for id in C.CARRIER_ACTORS:
 		var loc := str(state.actors.get(id, {}).get("loc", ""))
-		if not state.nodes.has(loc):
+		if not state.nodes.has(loc) or not EconomyMarketBgUtils.carrier_available(state, id):
 			continue
 		var row := _observation_row(quotes, id, loc, day)
 		if row.is_empty():
@@ -637,7 +637,7 @@ static func route_quote(state: Dictionary, carrier: String, origin: String, dest
 static func get_carrier_known_price_info(
 	_state: Dictionary, _carrier_id: String, _cur_loc: String, _target_loc: String, _uid: String, _today: int
 ) -> Dictionary:
-	if _target_loc == _cur_loc:
+	if _target_loc == _cur_loc and EconomyMarketBgUtils.carrier_available(_state, _carrier_id):
 		return {
 			"price": EconomyMarketBgUtils.get_node_unit_price(_state, _target_loc, _uid),
 			"age_days": 0,
@@ -990,7 +990,7 @@ static func settle_standing_bids_at_close(
 	if not _actors.has(_seller_id):
 		return {"ok": false, "reason": "no_seller"}
 	var _seller: Dictionary = _actors[_seller_id]
-	if _seller.get("loc") != _loc:
+	if _seller.get("loc") != _loc or (_seller_id in C.CARRIER_ACTORS and not EconomyMarketBgUtils.carrier_available(_state, _seller_id)):
 		return {"ok": false, "reason": "wrong_location"}
 	var _left: int = mini(maxi(_avail_qty, 0), get_sellable_stock(_state, _seller_id, _goods_uid))
 	var _contract_filled: int = 0

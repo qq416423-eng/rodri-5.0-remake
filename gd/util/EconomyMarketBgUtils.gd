@@ -699,7 +699,11 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 	var _nodes: Dictionary = _state["nodes"]
 
 	# 4.1 商号在所在节点向真实有钱买方出货
+	var absent := {}
 	for _carrier_id: String in C.CARRIER_ACTORS:
+		if not carrier_available(_state, _carrier_id):
+			absent[_carrier_id] = true
+			continue
 		var _carrier: Dictionary = _actors[_carrier_id]
 		var _loc: String = str(_carrier.get("loc", ""))
 		if not _nodes.has(_loc):
@@ -756,7 +760,7 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 	for _aid: String in _actors:
 		var _a: Dictionary = _actors[_aid]
 		var _aloc: String = str(_a.get("loc", ""))
-		if not _supply_map.has(_aloc):
+		if absent.has(_aid) or not _supply_map.has(_aloc):
 			continue
 		var _bucket: Dictionary = _supply_map[_aloc]
 		var stock: Dictionary = _a.get("stock", {})
@@ -1163,7 +1167,7 @@ static func _step6_update_offers_and_rumors(_state: Dictionary, _day: int) -> vo
 	for _cid: String in C.CARRIER_ACTORS:
 		var _c: Dictionary = _actors[_cid]
 		var _st: String = str(_c.get("status", ""))
-		if not (_st in ["tight_cash", "liquidating", "paused", "repairing"]):
+		if not (_st in ["tight_cash", "liquidating", "paused", "repairing"]) or not carrier_available(_state, _cid):
 			continue
 		var _cloc: String = str(_c.get("loc", C.LOC_KRISTALA))
 		if _has_offer_kind_at(_state, "carrier_crunch_%s" % _cid, _cloc):
@@ -1332,6 +1336,8 @@ static func get_offers_for_location(_location_code: String) -> Array:
 		if bool(_o.get("done", false)) or int(_o.get("expire_day", 0)) <= _today:
 			continue
 		if str(_o.get("loc", "")) == _node_code:
+			if _o.get("type") == "carrier_crunch" and not _carrier_offer_here(_state, _o):
+				continue
 			var card: Dictionary = _o.duplicate(true)
 			if _can_share(card):
 				var terms := _local_trade_terms(_state, card, _today)
@@ -1353,7 +1359,7 @@ static func _local_sellers(state: Dictionary, offer: Dictionary) -> Array:
 	var sellers := []
 	for id in C.CARRIER_ACTORS:
 		var actor: Dictionary = state.actors[id]
-		if actor.loc == offer.loc and not _has_in_transit(state, id):
+		if actor.loc == offer.loc and carrier_available(state, id):
 			sellers.append(id)
 	if offer.buyer_actor == C.ACTOR_KRISTALA_DEPOT:
 		sellers.append(C.ACTOR_KRISTALA_HH)
@@ -1381,7 +1387,7 @@ static func _local_trade_terms(state: Dictionary, offer: Dictionary, day: int) -
 		for uid: String in offer.need:
 			var unit := get_node_unit_price(state, offer.loc, uid)
 			var supplier: String = id
-			if state.actors[id].loc != offer.loc or _has_in_transit(state, id) or _available_for_order(state, id, uid) < 1:
+			if state.actors[id].loc != offer.loc or (id in C.CARRIER_ACTORS and not carrier_available(state, id)) or _available_for_order(state, id, uid) < 1:
 				# 阿岚可以用蓝旗在总部的本金向本地工匠现购；不动路上的货，也不透支工钱。
 				if id != offer.get("partner_actor") or id != C.ACTOR_BLUE_BANNER:
 					continue
@@ -1569,10 +1575,15 @@ static func _exec_clearance(_state: Dictionary, _offer: Dictionary) -> Dictionar
 	return {"ok": true, "cost": _cost, "summary": "花 %d 德里扫下 %d 件%s入包，可去高价城脱手。" % [_cost, _qty, str(C.GOODS_LABEL.get(_uid, _uid))]}
 
 
+static func _carrier_offer_here(state: Dictionary, offer: Dictionary) -> bool:
+	var id := str(offer.get("carrier_actor", ""))
+	return id in C.CARRIER_ACTORS and state.actors.get(id, {}).get("loc") == offer.get("loc") and carrier_available(state, id)
+
+
 static func _exec_carrier_crunch(_state: Dictionary, _offer: Dictionary, _choice: String, _today: int) -> Dictionary:
 	var _actors: Dictionary = _state["actors"]
 	var _cid: String = str(_offer.get("carrier_actor", ""))
-	if not _actors.has(_cid):
+	if not _carrier_offer_here(_state, _offer):
 		return {"ok": false, "reason": "no_carrier", "summary": "商号已离开。"}
 	var _carrier: Dictionary = _actors[_cid]
 	var _loc: String = str(_offer.get("loc", C.LOC_KRISTALA))
@@ -2225,6 +2236,13 @@ static func _get_location_consumer_cash(_state: Dictionary, _loc: String) -> int
 	if _pid != "" and _actors.has(_pid):
 		return int(_actors[_pid]["cash"])
 	return 1000
+
+
+# 发车后 loc 仍是出发地。空车返程可能没有在途货批，须同时核对实车任务和征用记录。
+static func carrier_available(state: Dictionary, id: String) -> bool:
+	return not _has_in_transit(state, id) \
+		and Stage6Utils.is_unit_available_for_civilian_schedule(state, id) \
+		and not EconomyMarketPilot1BUtils._has_active_caravan_trip(EconomyMarketPilot1BUtils.get_1b_readonly(state), id)
 
 
 static func _has_in_transit(_state: Dictionary, _carrier_id: String) -> bool:
