@@ -641,17 +641,15 @@ func _create_squad_at(
     _position: Vector2, _soldier_count: int = SQUAD_SOLDIER_COUNT,
     _soldier_uid: String = SOLDIER_UID
 ) -> void :
-    if _squad_node != null and is_instance_valid(_squad_node):
-        # 删节点前先清 WSData 里的队伍数据（原版 MWTeam.delete 的顺序）
-        if _squad_uid != "":
-            WSData.delete_team_data(_squad_uid)
-        _squad_node.queue_free()
-    _squad_node = null
-
-    # 走真实的任命 + 分兵接口（把英雄从玩家队伍里分出来）
-    var _hero_json: Dictionary = SoldierUtils.get_json_by_hero_uid(SQUAD_HERO_UID)
-    if bool(_hero_json.get("is_appointed_leader", false)):
+    # 同一测试场景内读档不会重建地图节点，主队重新指向已加载的字典。
+    _mworld.player_team_node.json = WSData.player_data
+    if is_instance_valid(_squad_node):
         DialogueCustomUtils.return_appointed_hero_to_player(SQUAD_HERO_UID)
+    _squad_node = null
+    # 强制删队用例之后先通过正式找回入口恢复英雄，不能凭空任命未在队的英雄。
+    if not WSData.has_hero_in_team(SQUAD_HERO_UID):
+        DialogueCustomUtils.recover_lost_appointed_heroes()
+    _check("再次任命前英雄已在主队", WSData.has_hero_in_team(SQUAD_HERO_UID))
     # 士兵不够就补（前面的分段会把兵留在分队里）
     var _have: int = 0
     for _member in WSData.player_data.team:

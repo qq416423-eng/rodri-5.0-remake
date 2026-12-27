@@ -131,6 +131,11 @@ func _test_1c2_lord_six_cases_and_generic_isolation() -> void:
 		and int(_ls3["reserved_recruit_cash"]) == 0 and bool(EconomyMarketBgUtils.verify_invariants(_state)["ok"]),
 		"c1=%s c2=%s fin=%s inv=%s" % [str(_c1["reason"]), str(_c2["reason"]), str(_fin), str(EconomyMarketBgUtils.verify_invariants(_state))])
 
+	var replay_state := _state.duplicate(true)
+	var replay_team := _t_lord.duplicate(true)
+	P1B.finalize_lord_replenish_actual(replay_state, _l3, replay_team, _resv.duplicate(true), 2)
+	_check("重复补兵结算不重复发钱、退款、拨粮或计人", replay_state == _state and replay_team == _t_lord)
+
 	# Case 4: 城库与个人预算不同（城库2000 vs 领主军费50 -> 领主不能挪用城库买粮；城无面包时绝不强提；有粮有钱留下可追凭据）
 	var _dela_hh: Dictionary = _state["actors"][C.ACTOR_DELA_HH]
 	_dela_hh["cash"] = 2000

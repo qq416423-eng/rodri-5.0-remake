@@ -391,6 +391,11 @@ func _test_contract_safety() -> void:
 	var peer := S3.get_peer_trader(st, "p")
 	var part := {"id":"p", "pledged_qty":1}
 	var parts := [part, {"id":"player", "pledged_qty":1}]
+	var locked := st.duplicate(true)
+	var locked_buyer: Dictionary = locked.actors[C.NODE_PRIMARY_ACTOR[loc]]
+	locked_buyer.reserved_cash = 200
+	var direct := S3.peer_sell_direct_to_market(locked, "p", loc, uid, 1, 164, 12)
+	_check(not direct.ok and locked_buyer.cash == 328, "同行直售不能花掉买家预留的工钱")
 	var bad := S3.create_joint_contract(st, "bad", loc, uid, 2, 164, true, [part, {"id":"missing","pledged_qty":1}], 12)
 	_check(not bad.ok and peer.reserved_stock.is_empty(), "后户缺货不锁前户")
 	peer.reserved_stock.clear()
@@ -411,6 +416,12 @@ func _test_contract_safety() -> void:
 	S3.create_joint_contract(st, "poor", loc, uid, 1, 165, true, solo, 12)
 	var poor := S3.settle_joint_contract(st, "poor", {"player":1}, 12)
 	_check(not poor.get("settled", false) and WSData.get_player_money() == cash and EconomyMarketBgUtils._count_bag_goods(uid) == 1, "买方缺款不扣货")
+	locked = st.duplicate(true)
+	locked_buyer = locked.actors[C.NODE_PRIMARY_ACTOR[loc]]
+	locked_buyer.reserved_cash = 1
+	S3.create_joint_contract(locked, "locked", loc, uid, 1, 164, true, solo, 12)
+	var unpaid := S3.settle_joint_contract(locked, "locked", {"player":1}, 12)
+	_check(not unpaid.get("settled", false) and WSData.get_player_money() == cash and EconomyMarketBgUtils._count_bag_goods(uid) == 1, "合单不能挪用买家预留的最后一元工钱")
 	S3.create_joint_contract(st, "ok", loc, uid, 1, 164, true, solo, 12)
 	S3.settle_joint_contract(st, "ok", {"player":1}, 12)
 	_check(buyer.cash == 0 and buyer.stock[uid] == before + 2 and WSData.get_player_money() == cash + 164 and EconomyMarketBgUtils._count_bag_goods(uid) == 0 and EconomyMarketBgUtils.verify_invariants(st).ok, "实交玩家扣货收款，买家扣款收货")

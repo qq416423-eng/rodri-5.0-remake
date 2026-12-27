@@ -272,7 +272,7 @@ static func evaluate_departure_decision(_state: Dictionary, _today: int, _opts: 
 
 	var _consignor: Dictionary = _actors[_consignor_id]
 	var _home_buffer: int = int(_opts.get("home_linen_buffer", _pilot.get("home_linen_buffer", DEFAULT_HOME_LINEN_BUFFER)))
-	var _linen_stock: int = int(_consignor.get("stock", {}).get(OUTBOUND_GOODS, 0))
+	var _linen_stock: int = EconomyStage2MarketUtils.get_sellable_stock(_state, _consignor_id, OUTBOUND_GOODS)
 	var _surplus_linen: int = maxi(_linen_stock - _home_buffer, 0)
 	if _surplus_linen <= 0:
 		return _record_decision(_pilot, {
@@ -404,7 +404,7 @@ static func evaluate_departure_decision(_state: Dictionary, _today: int, _opts: 
 				"available_food": _pre_food, "required_food": _required_food_points,
 			})
 	else:
-		var _bread_stock: int = int(_consignor.get("stock", {}).get(FOOD_GOODS, 0))
+		var _bread_stock: int = EconomyStage2MarketUtils.get_sellable_stock(_state, _consignor_id, FOOD_GOODS)
 		var _pool_food: float = float(_pilot.get("village_food_pool", 0.0))
 		var _total_avail_food: float = _pool_food + float(_bread_stock) * FOOD_POINTS_PER_BREAD
 		if _total_avail_food + 0.001 < _required_food_points:
@@ -496,7 +496,7 @@ static func create_delegation_and_load(_state: Dictionary, _today: int, _opts: D
 
 	# Step B: 核验并一次性扣除真实可售亚麻布（防止玩家先买走后还能超装）
 	var _actual_linen: int = int(_consignor.get("stock", {}).get(OUTBOUND_GOODS, 0))
-	if _actual_linen < _qty or _qty <= 0:
+	if EconomyStage2MarketUtils.get_sellable_stock(_state, _consignor_id, OUTBOUND_GOODS) < _qty or _qty <= 0:
 		_release_wage_reservation(_consignor, _wage)
 		return {"ok": false, "decision": _dec, "reason": "linen_stock_changed"}
 
@@ -522,7 +522,7 @@ static func create_delegation_and_load(_state: Dictionary, _today: int, _opts: D
 		else:
 			var _deficit: float = _req_food - _pool_now
 			var _need_units: int = int(ceil(_deficit / FOOD_POINTS_PER_BREAD))
-			if _bread_now < _need_units:
+			if EconomyStage2MarketUtils.get_sellable_stock(_state, _consignor_id, FOOD_GOODS) < _need_units:
 				_release_wage_reservation(_consignor, _wage)
 				return {"ok": false, "decision": _dec, "reason": "bread_stock_changed"}
 			_food_pool_taken = _pool_now
@@ -710,7 +710,7 @@ static func on_team_arrive_location(_location_code: String, _team_json: Dictiona
 	var _del: Dictionary = _dels[_del_id]
 	# 身份强校验：队 uid 必须一致（防止错车串账）
 	var _team_uid: String = str(_team_json.get("uid", ""))
-	if str(_del.get("team_uid", "")) != "" and _team_uid != "" and str(_del["team_uid"]) != _team_uid:
+	if str(_del.get("team_uid", "")) != "" and str(_del["team_uid"]) != _team_uid:
 		return {"ok": false, "reason": "team_uid_mismatch"}
 	# 必须真正到达目的城
 	if _location_code != str(_del.get("dest_loc", DEST_LOC)):
@@ -769,7 +769,7 @@ static func on_team_arrive_location(_location_code: String, _team_json: Dictiona
 	var _salt_seller_id: String = _pick_dela_salt_seller(_state, _del, _dest_loc)
 	if _salt_seller_id != "" and _actors.has(_salt_seller_id):
 		var _seller: Dictionary = _actors[_salt_seller_id]
-		_salt_avail_seen = _get_actor_sellable_salt(_seller, _salt_seller_id)
+		_salt_avail_seen = _get_actor_sellable_salt(_state, _seller, _salt_seller_id)
 		_salt_price = _resolve_salt_seller_price(_state, _seller, _dest_loc, _salt_price)
 		if _salt_cap > 0 and _salt_avail_seen > 0 and _salt_price > 0 and _salt_price <= _max_salt_price and _escrow_now >= _salt_price:
 			var _can_afford: int = _escrow_now / _salt_price
@@ -855,10 +855,12 @@ static func on_team_return_home(_location_code: String, _team_node_or_json, _sta
 
 	var _del: Dictionary = _dels[_del_id]
 	var _team_uid: String = str(_team_json.get("uid", ""))
-	if str(_del.get("team_uid", "")) != "" and _team_uid != "" and str(_del["team_uid"]) != _team_uid:
+	if str(_del.get("team_uid", "")) != "" and str(_del["team_uid"]) != _team_uid:
 		return {"ok": false, "reason": "team_uid_mismatch"}
 	if _location_code != str(_del.get("origin_loc", ORIGIN_LOC)):
 		return {"ok": false, "reason": "wrong_home_location"}
+	if str(_del.get("status", "")) in ["pending_audit", "raided", "resolved_loss"]:
+		return {"ok": false, "reason": "inactive_delegation"}
 	# 严格幂等：已回村结清后再次回调或二次读档绝不重发钱粮与工钱
 	if bool(_del.get("home_settled", false)) or str(_del.get("status", "")) == "returned":
 		return {"ok": true, "idempotent_noop": true, "delegation": _del}
@@ -1035,7 +1037,7 @@ static func try_driver_household_buy_bread(_state: Dictionary, _today: int, _opt
 		return {"ok": false, "bought": 0, "reason": "not_hungry"}
 	var _seller_stock: int = int(_seller.get("stock", {}).get(FOOD_GOODS, 0))
 	var _seller_keep: int = int(_opts.get("seller_bread_keep", 0))
-	var _avail: int = maxi(_seller_stock - _seller_keep, 0)
+	var _avail: int = maxi(EconomyStage2MarketUtils.get_sellable_stock(_state, _seller_id, FOOD_GOODS) - maxi(_seller_keep, 0), 0)
 	if _avail <= 0:
 		return {"ok": false, "bought": 0, "reason": "no_bread_stock"}
 	var _price: int = int(_opts.get("bread_price", EconomyMarketBgUtils.get_node_unit_price(_state, ORIGIN_LOC, FOOD_GOODS)))
@@ -1069,6 +1071,8 @@ static func on_team_raided(_team_json: Dictionary, _raider_info: Dictionary = {}
 	if not _dels.has(_del_id):
 		return {"ok": false, "reason": "delegation_not_found"}
 	var _del: Dictionary = _dels[_del_id]
+	if str(_del.get("team_uid", "")) != "" and str(_del["team_uid"]) != str(_team_json.get("uid", "")):
+		return {"ok": false, "reason": "team_uid_mismatch"}
 	var _cur_st: String = str(_del.get("status", ""))
 	if _cur_st in ["returned", "raided", "resolved_loss"]:
 		return {"ok": true, "idempotent_noop": true, "delegation": _del}
@@ -1077,6 +1081,13 @@ static func on_team_raided(_team_json: Dictionary, _raider_info: Dictionary = {}
 	var _recipient_actor: String = str(_raider_info.get("recipient_actor", ""))
 	var _confirmed_destroyed: bool = bool(_raider_info.get("confirmed_destroyed", false))
 	var _actors: Dictionary = _state["actors"]
+
+	if _cur_st == "pending_audit":
+		if _recipient_actor != "" and _actors.has(_recipient_actor):
+			return reaudit_delegation(_state, _del_id, "transfer_to_recipient", _raider_info)
+		if _confirmed_destroyed:
+			return reaudit_delegation(_state, _del_id, "confirm_loss", _raider_info)
+		return {"ok": true, "idempotent_noop": true, "status": _cur_st}
 
 	# 情况 1：有明确实际接收者（只移交实际接收者，绝不复制！）
 	if _recipient_actor != "" and _actors.has(_recipient_actor):
@@ -1120,6 +1131,8 @@ static func on_team_starved(_team_json: Dictionary, _state_override: Dictionary 
 	if not _dels.has(_del_id):
 		return {"ok": false, "reason": "delegation_not_found"}
 	var _del: Dictionary = _dels[_del_id]
+	if str(_del.get("team_uid", "")) != "" and str(_del["team_uid"]) != str(_team_json.get("uid", "")):
+		return {"ok": false, "reason": "team_uid_mismatch"}
 	if bool(_del.get("home_settled", false)) or str(_del.get("status", "")) in ["returned", "raided", "pending_audit"]:
 		return {"ok": true, "idempotent_noop": true}
 	var _today: int = int(WSData.get_system_counter()) if _state_override.is_empty() else int(_state.get("last_sim_day", 0))
@@ -1138,6 +1151,8 @@ static func on_team_deleted(_team_json: Dictionary, _state_override: Dictionary 
 	if not _dels.has(_del_id):
 		return {"ok": true, "idempotent_noop": true}
 	var _del: Dictionary = _dels[_del_id]
+	if str(_del.get("team_uid", "")) != "" and str(_del["team_uid"]) != str(_team_json.get("uid", "")):
+		return {"ok": false, "reason": "team_uid_mismatch"}
 	if bool(_del.get("home_settled", false)) or str(_del.get("status", "")) in ["returned", "raided", "pending_audit"]:
 		return {"ok": true, "idempotent_noop": true}
 	var _today: int = int(WSData.get_system_counter()) if _state_override.is_empty() else int(_state.get("last_sim_day", 0))
@@ -1173,6 +1188,8 @@ static func reaudit_delegation(_state: Dictionary, _del_id: String, _resolution:
 	if not _dels.has(_del_id):
 		return {"ok": false, "reason": "not_found"}
 	var _del: Dictionary = _dels[_del_id]
+	if str(_del.get("status", "")) != "pending_audit":
+		return {"ok": false, "reason": "not_pending_audit"}
 	var _today: int = int(_opts.get("day", int(_state.get("last_sim_day", 0))))
 	var _actors: Dictionary = _state["actors"]
 	var _consignor_id: String = str(_del.get("owner_actor", C.ACTOR_LIGHT_VILLAGE))
@@ -1182,7 +1199,23 @@ static func reaudit_delegation(_state: Dictionary, _del_id: String, _resolution:
 	if _resolution == "recheck":
 		var _tuid: String = str(_del.get("team_uid", ""))
 		if _tuid != "" and _is_team_present_in_world(_tuid):
-			_del["status"] = "returning" if bool(_del.get("dest_settled", false)) else "outbound"
+			# 失联时原货批已撤销，按托管实数恢复，兼容仅保存汇总数量的旧档。
+			var _returning := bool(_del.get("dest_settled", false))
+			var _held: Dictionary = _del.get("audit_goods", {})
+			for _uid: String in C.CORE_GOODS:
+				var _qty := maxi(int(_held.get(_uid, 0)), 0)
+				if _qty <= 0:
+					continue
+				_state["in_transit"].append({
+					"id": _next_id(_state, "tr_p1a"), "mode": TRANSIT_MODE_1A,
+					"delegation_id": _del_id, "team_uid": _tuid, "actor": _consignor_id,
+					"from": DEST_LOC if _returning else ORIGIN_LOC,
+					"to": ORIGIN_LOC if _returning else DEST_LOC,
+					"goods_uid": _uid, "qty": _qty, "direction": "return" if _returning else "outbound",
+					"depart_day": _today, "arrive_day": _today + 2, "porter_escrow": 0
+				})
+				_held[_uid] = 0
+			_del["status"] = "returning" if _returning else "outbound"
 			_del["audit_reason"] = ""
 			_append_custody(_del, _today, "reaudit_found_live", "team_uid=%s" % _tuid)
 			return {"ok": true, "status": _del["status"], "reason": "team_found_alive"}
@@ -1538,8 +1571,8 @@ static func _pick_dela_salt_seller(_state: Dictionary, _del: Dictionary, _dest_l
 	return ""
 
 
-static func _get_actor_sellable_salt(_seller: Dictionary, _seller_id: String) -> int:
-	var _have: int = maxi(int(_seller.get("stock", {}).get(RETURN_GOODS, 0)), 0)
+static func _get_actor_sellable_salt(_state: Dictionary, _seller: Dictionary, _seller_id: String) -> int:
+	var _have: int = EconomyStage2MarketUtils.get_sellable_stock(_state, _seller_id, RETURN_GOODS)
 	if _seller_id == C.ACTOR_DELA_HH:
 		return maxi(_have - 2, 0)
 	return _have

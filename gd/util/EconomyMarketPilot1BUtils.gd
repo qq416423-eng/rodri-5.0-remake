@@ -295,7 +295,8 @@ static func set_enabled(_state: Dictionary, _enabled: bool) -> void:
 # 1B 缺口 1：封堵后台 _step5 与 physical_1b 实车重叠派车（含空车带现金返程期间）
 static func should_block_bg_carrier_dispatch(_state: Dictionary, _carrier_id: String, _day: int) -> bool:
 	var _p1b: Dictionary = get_1b_readonly(_state)
-	if _p1b.is_empty() or not bool(_p1b.get("enabled", true)):
+	# 停发新车后，旧车在途或空车返程期间仍占用商号。
+	if _p1b.is_empty():
 		return false
 	if _has_active_caravan_trip(_p1b, _carrier_id):
 		return true
@@ -736,7 +737,7 @@ static func create_freight_consignment_trip(
 		return {"ok": false, "reason": "carrier_busy"}
 	var _carrier: Dictionary = _actors[_carrier_id]
 	var _consignor: Dictionary = _actors[_consignor_actor_id]
-	if int(_consignor["stock"].get(_uid, 0)) < _qty:
+	if EconomyStage2MarketUtils.get_sellable_stock(_state, _consignor_actor_id, _uid) < _qty:
 		return {"ok": false, "reason": "insufficient_consignor_stock"}
 	var _fee: int = maxi(_freight_fee, 0)
 	if P1A.get_actor_spendable_cash(_consignor, 0) < _fee:
@@ -876,7 +877,7 @@ static func on_caravan_arrive_dest(_location_code: String, _team_json: Dictionar
 		return {"ok": false, "reason": "trip_not_found"}
 
 	var _trip: Dictionary = _p1b["caravan_trips"][_trip_id]
-	if str(_trip.get("team_uid", "")) != "" and str(_team_json.get("uid", "")) != "" and str(_trip["team_uid"]) != str(_team_json["uid"]):
+	if str(_trip.get("team_uid", "")) != "" and str(_trip["team_uid"]) != str(_team_json.get("uid", "")):
 		return {"ok": false, "reason": "team_uid_mismatch"}
 	if _location_code != str(_trip["dest_loc"]):
 		return {"ok": false, "reason": "wrong_dest_loc"}
@@ -937,7 +938,7 @@ static func on_caravan_arrive_dest(_location_code: String, _team_json: Dictionar
 		for _ruid: String in C.CORE_GOODS:
 			if _ruid == _uid:
 				continue
-			var _avail: int = maxi(int(_dest_hh["stock"].get(_ruid, 0)) - 3, 0)
+			var _avail: int = maxi(EconomyStage2MarketUtils.get_sellable_stock(_state, _dest_hh_id, _ruid) - 3, 0)
 			if _avail <= 0:
 				continue
 			var _rp: int = EconomyMarketBgUtils.get_node_unit_price(_state, _dest, _ruid)
@@ -947,7 +948,7 @@ static func on_caravan_arrive_dest(_location_code: String, _team_json: Dictionar
 				_best_ret_uid = _ruid
 				_best_ret_price = _rp
 		if _best_ret_uid != "":
-			var _ravail: int = maxi(int(_dest_hh["stock"].get(_best_ret_uid, 0)) - 3, 0)
+			var _ravail: int = maxi(EconomyStage2MarketUtils.get_sellable_stock(_state, _dest_hh_id, _best_ret_uid) - 3, 0)
 			var _rqty: int = mini(mini(_ravail, 2), _esc / maxi(_best_ret_price, 1))
 			if _rqty > 0:
 				var _rspend: int = _rqty * _best_ret_price
@@ -992,6 +993,10 @@ static func on_caravan_return_home(_location_code: String, _team_node_or_json, _
 		return {"ok": false, "reason": "trip_not_found"}
 
 	var _trip: Dictionary = _p1b["caravan_trips"][_trip_id]
+	if str(_trip.get("team_uid", "")) != "" and str(_trip["team_uid"]) != str(_team_json.get("uid", "")):
+		return {"ok": false, "reason": "team_uid_mismatch"}
+	if str(_trip.get("status", "")) in ["pending_audit", "raided"]:
+		return {"ok": false, "reason": "inactive_trip"}
 	if _location_code != str(_trip["origin_loc"]):
 		return {"ok": false, "reason": "wrong_origin_loc"}
 	if bool(_trip.get("home_settled", false)) or str(_trip.get("status", "")) == "returned":
@@ -1118,6 +1123,8 @@ static func on_caravan_raided(_team_json: Dictionary, _raider_info: Dictionary =
 	if not _p1b["caravan_trips"].has(_trip_id):
 		return {"ok": false, "reason": "trip_not_found"}
 	var _trip: Dictionary = _p1b["caravan_trips"][_trip_id]
+	if str(_trip.get("team_uid", "")) != "" and str(_trip["team_uid"]) != str(_team_json.get("uid", "")):
+		return {"ok": false, "reason": "team_uid_mismatch"}
 	if str(_trip.get("status", "")) in ["returned", "raided"]:
 		return {"ok": true, "idempotent_noop": true}
 
@@ -1127,18 +1134,22 @@ static func on_caravan_raided(_team_json: Dictionary, _raider_info: Dictionary =
 	var _rec_id: String = str(_raider_info.get("recipient_actor", ""))
 	var _confirmed_destroyed: bool = bool(_raider_info.get("confirmed_destroyed", false)) or str(_raider_info.get("outcome", "")) == "destroyed"
 
-	# 遇袭路线记冷却并产生风险，逼商队改道或暂缓
-	var _rkey: String = str(_trip["route_key"])
-	var _ledger: Dictionary = _get_carrier_ledger(_p1b, _carrier_id)
-	var _rl: Dictionary = _ledger["route_ledger"].get(_rkey, {"consecutive_losses": 0, "cooldown_until_day": -1})
-	_rl["consecutive_losses"] = int(_rl.get("consecutive_losses", 0)) + 1
-	_rl["cooldown_until_day"] = _today + CARAVAN_RAID_COOLDOWN_DAYS
-	_ledger["route_ledger"][_rkey] = _rl
-	_ledger["loss_trips"] = int(_ledger.get("loss_trips", 0)) + 1
+	if str(_trip.get("status", "")) != "pending_audit":
+		# 遇袭路线记冷却并产生风险，逼商队改道或暂缓
+		var _rkey: String = str(_trip["route_key"])
+		var _ledger: Dictionary = _get_carrier_ledger(_p1b, _carrier_id)
+		var _rl: Dictionary = _ledger["route_ledger"].get(_rkey, {"consecutive_losses": 0, "cooldown_until_day": -1})
+		_rl["consecutive_losses"] = int(_rl.get("consecutive_losses", 0)) + 1
+		_rl["cooldown_until_day"] = _today + CARAVAN_RAID_COOLDOWN_DAYS
+		_ledger["route_ledger"][_rkey] = _rl
+		_ledger["loss_trips"] = int(_ledger.get("loss_trips", 0)) + 1
+	elif not _confirmed_destroyed and not _state["actors"].has(_rec_id):
+		return {"ok": true, "idempotent_noop": true, "status": "pending_audit"}
 
 	if _rec_id != "" and _state["actors"].has(_rec_id):
 		var _rec: Dictionary = _state["actors"][_rec_id]
 		_drain_1b_transit_to(_state, _trip_id, _rec)
+		_release_audit_goods(_trip, _rec["stock"])
 		var _esc: int = maxi(int(_trip.get("escrow_proceeds", 0)), 0)
 		if _esc > 0:
 			_rec["cash"] = int(_rec["cash"]) + _esc
@@ -1148,6 +1159,7 @@ static func on_caravan_raided(_team_json: Dictionary, _raider_info: Dictionary =
 
 	if _confirmed_destroyed:
 		_drain_1b_transit_to_loss(_state, _p1b, _trip_id)
+		_release_audit_goods(_trip, _p1b["stats_lost"])
 		var _esc2: int = maxi(int(_trip.get("escrow_proceeds", 0)), 0)
 		if _esc2 > 0:
 			_p1b["stats_lost_cash"] = int(_p1b["stats_lost_cash"]) + _esc2
@@ -1301,8 +1313,11 @@ static func create_subvillage_delegation(_state: Dictionary, _vcode: String, _to
 		var _active_gen: int = 0
 		for _gk in _p1b["subvillages"].keys():
 			var _gsv = _p1b["subvillages"][_gk]
-			if _gsv is Dictionary and bool(_gsv.get("generic_1d", false)) and not (_gsv.get("active_delegations", {}) as Dictionary).is_empty():
-				_active_gen += 1
+			if _gsv is Dictionary and bool(_gsv.get("generic_1d", false)):
+				for _active in _gsv.get("active_delegations", {}).values():
+					if _active.get("status", "") != "pending_audit":
+						_active_gen += 1
+						break
 		if _active_gen >= 1:
 			return {"ok": false, "reason": "generic_subvillage_concurrency_cap"}
 	var _sv: Dictionary = ensure_subvillage_entry(_state, _vcode)
@@ -1315,13 +1330,14 @@ static func create_subvillage_delegation(_state: Dictionary, _vcode: String, _to
 
 	var _owner: Dictionary = _get_subvillage_owner_wallet(_state, _sv, _cfg)
 	var _out_uid: String = str(_opts.get("outbound_goods", _sv["outbound_goods"]))
-	var _buf: int = int(_opts.get("home_buffer", _cfg["home_buffer"]))
-	var _surplus: int = maxi(int(_owner["stock"].get(_out_uid, 0)) - _buf, 0)
+	var _buf: int = maxi(int(_opts.get("home_buffer", _cfg["home_buffer"])), 0)
+	var _source_id := "" if bool(_sv.get("separate_owner", false)) else str(_cfg["source_actor"])
+	var _surplus: int = maxi(_available_village_stock(_state, _owner, _source_id, _out_uid) - _buf, 0)
 	if _surplus <= 0:
 		# 尝试副产商品（例如翼村蜡块不够改发木材）
 		var _alt_uid: String = str(_cfg.get("alt_outbound_goods", ""))
 		if _alt_uid != "":
-			var _alt_surplus: int = maxi(int(_owner["stock"].get(_alt_uid, 0)) - _buf, 0)
+			var _alt_surplus: int = maxi(_available_village_stock(_state, _owner, _source_id, _alt_uid) - _buf, 0)
 			if _alt_surplus > 0:
 				_out_uid = _alt_uid
 				_surplus = _alt_surplus
@@ -1339,12 +1355,15 @@ static func create_subvillage_delegation(_state: Dictionary, _vcode: String, _to
 		return {"ok": false, "reason": "insufficient_wage_cash"}
 
 	var _qty: int = mini(_surplus, int(_opts.get("max_qty", 2)))
+	if _qty <= 0:
+		return {"ok": false, "reason": "invalid_qty"}
 	var _nop: int = maxi(int(_opts.get("nop", P1A.DEFAULT_TRIP_NOP)), 1)
 	var _food_points: float = float(_opts.get("pre_provisioned_food_points", 15.0))
 	var _food_units: int = 0
 	var _food_pre: bool = _opts.has("pre_provisioned_food_points")
 	if not _food_pre:
-		if int(_owner["stock"].get(C.GOODS_BREAD, 0)) < 1:
+		var _bread := _available_village_stock(_state, _owner, _source_id, C.GOODS_BREAD)
+		if _bread < 1 or (_out_uid == C.GOODS_BREAD and _bread <= _qty):
 			return {"ok": false, "reason": "insufficient_travel_food"}
 		_owner["stock"][C.GOODS_BREAD] = int(_owner["stock"][C.GOODS_BREAD]) - 1
 		_food_units = 1
@@ -1405,6 +1424,54 @@ static func create_subvillage_delegation(_state: Dictionary, _vcode: String, _to
 	return {"ok": true, "delegation_id": _del_id, "team_uid": _team_uid, "delegation": _del, "nop": _nop, "food_points_loaded": _food_points}
 
 
+# 异常退场先托管。仅在有实际接收者或确认灭失后核销，普通回村已从 active_delegations 移除。
+static func on_subvillage_raided(_team_json: Dictionary, _info: Dictionary = {}, _state_override: Dictionary = {}) -> Dictionary:
+	if not is_1b_subvillage_team_json(_team_json):
+		return {"ok": false, "reason": "not_1b_subvillage"}
+	var _state := _state_override if not _state_override.is_empty() else _get_active_state()
+	var _p1b := get_1b_readonly(_state)
+	var _vcode := str(_team_json.get(TEAM_SUBVILLAGE_LOC_KEY, ""))
+	var _id := str(_team_json.get(TEAM_SUBVILLAGE_DEL_KEY, ""))
+	var _sv: Dictionary = _p1b.get("subvillages", {}).get(_vcode, {})
+	var _del: Dictionary = _sv.get("active_delegations", {}).get(_id, {})
+	if _del.is_empty():
+		return {"ok": true, "idempotent_noop": true}
+	if str(_del.get("team_uid", "")) != str(_team_json.get("uid", "")):
+		return {"ok": false, "reason": "team_uid_mismatch"}
+	if _del.get("status", "") != "pending_audit":
+		var _held: Dictionary = {}
+		var _transit: Array = _state["in_transit"]
+		for _i in range(_transit.size() - 1, -1, -1):
+			var _tr = _transit[_i]
+			if _tr is Dictionary and is_1b_transit_item(_tr) and str(_tr.get("subvillage_del_id", "")) == _id:
+				var _uid := str(_tr["goods_uid"])
+				_held[_uid] = int(_held.get(_uid, 0)) + maxi(int(_tr["qty"]), 0)
+				_transit.remove_at(_i)
+		_del["audit_goods"] = _held
+		_del["status"] = "pending_audit"
+		_del["audit_reason"] = str(_info.get("reason", "team_deleted_without_home_settlement"))
+	var _recipient: Dictionary = _state["actors"].get(str(_info.get("recipient_actor", "")), {})
+	if _recipient.is_empty() and not bool(_info.get("confirmed_destroyed", false)):
+		return {"ok": true, "status": "pending_audit"}
+	var _cash := maxi(int(_del.get("escrow_proceeds", 0)), 0)
+	if _recipient.is_empty():
+		_release_audit_goods(_del, _p1b["stats_lost"])
+		_p1b["stats_lost_cash"] += _cash
+	else:
+		_release_audit_goods(_del, _recipient["stock"])
+		_recipient["cash"] += _cash
+	var _owner := _get_subvillage_owner_wallet(_state, _sv, resolve_subvillage_config(_vcode))
+	P1A._release_wage_reservation(_owner, int(_del.get("wage_reserved", 0)))
+	if not bool(_del.get("travel_food_pre", false)):
+		var _lost: Dictionary = _p1b["stats_lost"]
+		_lost[C.GOODS_BREAD] = int(_lost.get(C.GOODS_BREAD, 0)) + int(_del.get("travel_food_units", 0))
+	var _pop: Dictionary = _p1b["pop_stats"]
+	_pop["village_out"] = maxi(int(_pop.get("village_out", 0)) - int(_del["depart_nop"]), 0)
+	_pop["village_casualties"] = int(_pop.get("village_casualties", 0)) + int(_del["depart_nop"])
+	_sv["active_delegations"].erase(_id)
+	return {"ok": true, "status": "raided"}
+
+
 static func on_subvillage_arrive_dest(_location_code: String, _team_json: Dictionary, _state_override: Dictionary = {}, _opts: Dictionary = {}) -> Dictionary:
 	if not is_1b_subvillage_team_json(_team_json):
 		return {"ok": false, "reason": "not_1b_subvillage"}
@@ -1419,6 +1486,10 @@ static func on_subvillage_arrive_dest(_location_code: String, _team_json: Dictio
 
 	var _sv: Dictionary = _p1b["subvillages"][_vcode]
 	var _del: Dictionary = _sv["active_delegations"][_del_id]
+	if str(_del.get("team_uid", "")) != "" and str(_del["team_uid"]) != str(_team_json.get("uid", "")):
+		return {"ok": false, "reason": "team_uid_mismatch"}
+	if _del.get("status", "") == "pending_audit":
+		return {"ok": false, "reason": "pending_audit"}
 	if _location_code != str(_del["dest_loc"]) or bool(_del["dest_settled"]):
 		return {"ok": true, "idempotent_noop": true, "delegation": _del}
 
@@ -1515,6 +1586,10 @@ static func on_subvillage_return_home(_location_code: String, _team_node_or_json
 	var _cfg: Dictionary = resolve_subvillage_config(_vcode)
 	var _sv: Dictionary = _p1b["subvillages"][_vcode]
 	var _del: Dictionary = _sv["active_delegations"][_del_id]
+	if str(_del.get("team_uid", "")) != "" and str(_del["team_uid"]) != str(_team_json.get("uid", "")):
+		return {"ok": false, "reason": "team_uid_mismatch"}
+	if _del.get("status", "") == "pending_audit":
+		return {"ok": false, "reason": "pending_audit"}
 	if _location_code != _vcode or bool(_del["home_settled"]):
 		return {"ok": true, "idempotent_noop": true, "delegation": _del}
 
@@ -1916,6 +1991,8 @@ static func reserve_lord_replenish_budget(
 		return _eval
 	var _p1b: Dictionary = ensure_1b_state(_state)
 	var _ls: Dictionary = _p1b["lord_supply"][_lord_uid]
+	if _ls.has("pending_recruit_id"):
+		return {"bypassed": false, "approved_add": 0, "reason": "pending_recruitment"}
 	var _approved: int = int(_eval["approved_add"])
 	if _approved <= 0:
 		_ls["deferred_recruits"] = int(_ls.get("deferred_recruits", 0)) + maxi(_want_add, 0)
@@ -1925,6 +2002,8 @@ static func reserve_lord_replenish_budget(
 	var _cost: int = mini(int(_eval["recruit_cash_cost"]), maxi(int(_ls.get("treasury_cash", 0)), 0))
 	_ls["treasury_cash"] = int(_ls["treasury_cash"]) - _cost
 	_ls["reserved_recruit_cash"] = int(_ls.get("reserved_recruit_cash", 0)) + _cost
+	_ls["pending_recruit_id"] = _next_id(_state, "recruit")
+	_eval["reservation_id"] = _ls["pending_recruit_id"]
 	_eval["reserved_cash"] = _cost
 	_eval["reserved_food"] = float(_eval["food_draw_from_granary"])
 	_eval["current_nop_before"] = _cur_nop
@@ -1941,10 +2020,16 @@ static func finalize_lord_replenish_actual(
 	if not _p1b["lord_supply"].has(_lord_uid):
 		return {"ok": false}
 	var _ls: Dictionary = _p1b["lord_supply"][_lord_uid]
+	# 只结算该领主尚未核销的这一笔，拒绝重放和跨领主错单。
+	if not _ls.has("pending_recruit_id") or _ls.pending_recruit_id != _resv.get("reservation_id", "") or _resv.get("lord_uid", "") != _lord_uid:
+		return {"ok": false, "reason": "inactive_reservation"}
+	if int(_resv.get("reserved_cash", -1)) != int(_ls.get("reserved_recruit_cash", 0)):
+		return {"ok": false, "reason": "reservation_amount_mismatch"}
+	_ls.erase("pending_recruit_id")
 	var _approved: int = maxi(int(_resv.get("approved_add", 0)), 0)
 	var _actual: int = clampi(_actual_added, 0, _approved)
 	var _res_cash: int = maxi(int(_resv.get("reserved_cash", 0)), 0)
-	var _unit_cost: int = maxi(int(_ls.get("recruit_cost", LORD_RECRUIT_COST_PER_SOLDIER)), 1)
+	var _unit_cost: int = _res_cash / maxi(_approved, 1)
 	var _actual_cost: int = mini(_actual * _unit_cost, _res_cash)
 	var _refund_cash: int = maxi(_res_cash - _actual_cost, 0)
 	_ls["reserved_recruit_cash"] = maxi(int(_ls.get("reserved_recruit_cash", 0)) - _res_cash, 0)
@@ -2163,6 +2248,9 @@ static func get_1b_extra_goods(_state: Dictionary) -> Dictionary:
 				_sum[_u4] = int(_sum[_u4]) + int(_ost.get(_u4, 0))
 		for _did: String in _sv.get("active_delegations", {}).keys():
 			var _d: Dictionary = _sv["active_delegations"][_did]
+			var _held: Dictionary = _d.get("audit_goods", {})
+			for _uid in _held:
+				_sum[_uid] = int(_sum.get(_uid, 0)) + int(_held[_uid])
 			if not bool(_d.get("home_settled", false)) and not bool(_d.get("travel_food_pre", false)):
 				_sum[C.GOODS_BREAD] = int(_sum[C.GOODS_BREAD]) + maxi(int(_d.get("travel_food_units", 0)), 0)
 	for _luid: String in _p1b.get("lord_supply", {}).keys():
@@ -2227,6 +2315,15 @@ static func _update_1b_transit_after_dest(_state: Dictionary, _trip_id: String, 
 				_tr["arrive_day"] = _today + 2
 
 
+static func _release_audit_goods(_trip: Dictionary, _stock: Dictionary) -> void:
+	var _held: Dictionary = _trip.get("audit_goods", {})
+	for _uid in _held:
+		var _qty := maxi(int(_held[_uid]), 0)
+		if _qty > 0:
+			_stock[_uid] = int(_stock.get(_uid, 0)) + _qty
+			_held[_uid] = 0
+
+
 static func _drain_1b_transit_to(_state: Dictionary, _trip_id: String, _target_actor: Dictionary) -> void:
 	var _transit: Array = _state["in_transit"]
 	for _i in range(_transit.size() - 1, -1, -1):
@@ -2286,6 +2383,12 @@ static func _archive_caravan_trip(_p1b: Dictionary, _trip: Dictionary) -> void:
 		_hist.pop_front()
 	_p1b["caravan_history"] = _hist
 	_p1b["caravan_trips"].erase(str(_trip["id"]))
+
+
+static func _available_village_stock(_state: Dictionary, _owner: Dictionary, _source_id: String, _uid: String) -> int:
+	if _source_id == "":
+		return maxi(int(_owner["stock"].get(_uid, 0)), 0)
+	return EconomyStage2MarketUtils.get_sellable_stock(_state, _source_id, _uid)
 
 
 static func _get_subvillage_owner_wallet(_state: Dictionary, _sv: Dictionary, _cfg: Dictionary) -> Dictionary:

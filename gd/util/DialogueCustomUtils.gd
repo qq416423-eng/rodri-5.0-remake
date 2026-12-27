@@ -2687,17 +2687,19 @@ static func appoint_selected_hero_only() -> void :
 static func appoint_selected_hero_with_soldier(_soldier_uid: String, _count: int = 10) -> void :
     if _temp_selected_hero_uid == "":
         return
-    _do_appoint_hero(_temp_selected_hero_uid)
-    # 分指定数量的士兵给新队伍
-    _do_split_soldier_type(_temp_selected_hero_uid, _soldier_uid, _count)
+    if _do_appoint_hero(_temp_selected_hero_uid):
+        _do_split_soldier_type(_temp_selected_hero_uid, _soldier_uid, _count)
     _temp_selected_hero_uid = ""
 
 
 # 核心任命逻辑（创建英雄分队的公共函数）
-static func _do_appoint_hero(_hero_uid: String) -> void :
+static func _do_appoint_hero(_hero_uid: String) -> bool:
     var _player_node = WSData.get_player_team_node()
-    if _player_node == null:
-        return
+    if _player_node == null or _get_appointed_team_node(_hero_uid) != null:
+        return false
+    # 对话打开后可能已换队、被俘或被其他指令占用。
+    if not get_appointable_hero_list().any(func(entry): return entry.uid == _hero_uid):
+        return false
 
     var _hero_json = SoldierUtils.get_json_by_hero_uid(_hero_uid)
 
@@ -2736,7 +2738,8 @@ static func _do_appoint_hero(_hero_uid: String) -> void :
     _team_json.team_name = SoldierUtils.get_nickname(_hero_json) + "的分队"
     _team_json.money = 100
     _team_json.appointed_leader_uid = _hero_uid
-    # 经营支柱 第一阶段 1C：真实扣玩家钱与粮，不再凭空生成 100金/100粮
+    # MWTeam.init 原本在 create_team 后才生成编号，拨款必须在此之前绑定同一个编号。
+    _team_json.uid = CommonUtils.generate_uuid(CommonConstants.UUID_PREFIX_ENUM.TEAM)
     if EconomyMarketBgUtils.has_active_state():
         EconomyMarketPilot1BUtils.provision_hero_squad_from_player(
             WSData.economy_data[EconomyMarketBgConstants.DATA_KEY],
@@ -2762,6 +2765,7 @@ static func _do_appoint_hero(_hero_uid: String) -> void :
         MessageConstants.MESSAGE_ENUM.VILLAIN_BOSS_APPEAR, 
         [_msg]
     )
+    return true
 
 
 # 分指定类型士兵给已任命的分队
@@ -3143,124 +3147,14 @@ static func _get_region_display_name(_ethnicity: String) -> String:
 
 
 static func has_appointable_hero() -> bool:
-    var _player_node = WSData.get_player_team_node()
-    if _player_node == null:
-        return false
-    var _player_leader_uid: String = _player_node.get_leader_uid()
-    # 按 UI 面板排序（与左边部队界面一致），再从后往前取
-    var _sorted_team: Array = _get_ui_sorted_team(_player_node)
-    var _i: int = _sorted_team.size() - 1
-    while _i >= 0:
-        var _member: Dictionary = _sorted_team[_i]
-        if _member.get("htype") == BSSoldierConstants.H_TYPE_ENUM.HERO:
-            if _member.uid.begins_with("mod_"):
-                _i -= 1
-                continue
-            var _hero_json = SoldierUtils.get_json_by_hero_uid(_member.uid)
-            if _hero_json.get("is_appointed_leader", false):
-                _i -= 1
-                continue
-            if _member.uid != _player_leader_uid:
-                return true
-        _i -= 1
-    return false
+    return not get_appointable_hero_list().is_empty()
 
 
-# 任命英雄为分队长（仅英雄，不分兵，取 UI 面板排序中最后面的英雄）
-static func appoint_hero_only() -> void :
-    var _player_node = WSData.get_player_team_node()
-    if _player_node == null:
-        return
-
-    var _player_leader_uid: String = _player_node.get_leader_uid()
-
-    # 按 UI 面板排序，从后往前取排在最后面的英雄
-    var _hero_uid: String = ""
-    var _sorted_team: Array = _get_ui_sorted_team(_player_node)
-    var _i: int = _sorted_team.size() - 1
-    while _i >= 0:
-        var _member: Dictionary = _sorted_team[_i]
-        if _member.get("htype") == BSSoldierConstants.H_TYPE_ENUM.HERO:
-            if _member.uid == _player_leader_uid:
-                _i -= 1
-                continue
-            if _member.uid.begins_with("mod_"):
-                _i -= 1
-                continue
-            var _hero_json = SoldierUtils.get_json_by_hero_uid(_member.uid)
-            if _hero_json.get("is_appointed_leader", false):
-                _i -= 1
-                continue
-            _hero_uid = _member.uid
-            break
-        _i -= 1
-
-    if _hero_uid == "":
-        return
-
-    var _hero_json = SoldierUtils.get_json_by_hero_uid(_hero_uid)
-
-    # FIX-B: 深拷贝 —— 同上，保留英雄完整 simple_json（hp/装备/技能）再建队
-    var _hero_simple_json: Dictionary = {
-        "uid": _hero_uid,
-        "htype": BSSoldierConstants.H_TYPE_ENUM.HERO,
-    }
-    for _member in _player_node.json.team:
-        if _member is Dictionary and _member.get("uid", "") == _hero_uid:
-            _hero_simple_json = _member.duplicate(true)
-            break
-    _hero_simple_json["htype"] = BSSoldierConstants.H_TYPE_ENUM.HERO
-
-    # 从玩家队伍中移除英雄
-    _remove_hero_from_player_team(_hero_uid)
-
-    # 创建新队伍（只有英雄一人，没有士兵）
-    var _team_list: Array = [
-        _hero_simple_json
-    ]
-
-    var _position: Vector2 = _player_node.global_position + Vector2(
-        CommonUtils.random_num2(-50, 50), 
-        CommonUtils.random_num2(-50, 50)
-    )
-
-    var _team_json: Dictionary = TeamUtils.generate_team_json(
-        MWTeamConstants.TEAM_ROLE_ENUM.VILLAGER, _team_list, _position
-    )
-    _team_json.ignore_food_consume = true
-    _team_json.current_food_morale = 20
-    _team_json.food_stock_value = 100
-    _team_json.leader_uid = _hero_uid
-    _team_json.belong_country = ""
-    _team_json.team_name = SoldierUtils.get_nickname(_hero_json) + "的分队"
-    _team_json.money = 100
-    _team_json.appointed_leader_uid = _hero_uid
-    # 经营支柱 第一阶段 1C：真实扣玩家钱与粮，不再凭空生成 100金/100粮
-    if EconomyMarketBgUtils.has_active_state():
-        EconomyMarketPilot1BUtils.provision_hero_squad_from_player(
-            WSData.economy_data[EconomyMarketBgConstants.DATA_KEY],
-            _team_json, _player_node.json, 150, 30.0, "local_buy"
-        )
-
-    # 巡逻行为
-    _team_json.behavior_data = {
-        "patrol_origin_position": _position, 
-        "patrol_radius": 150, 
-        "move_distance_interval": [30, 80], 
-    }
-
-    GlobalNode.mworld_scene.create_team(_team_json)
-
-    # 标记英雄
-    _hero_json["is_appointed_leader"] = true
-    _hero_json["appointed_team_code"] = _team_json.uid
-
-    # 消息
-    var _msg: String = SoldierUtils.get_nickname(_hero_json) + " 已被任命为分队长"
-    GlobalMessageInterface.add_message(
-        MessageConstants.MESSAGE_ENUM.VILLAIN_BOSS_APPEAR, 
-        [_msg]
-    )
+# 沿用面板从后往前的选择顺序，建队、资格检查和拨款共用同一入口。
+static func appoint_hero_only() -> void:
+    var candidates := get_appointable_hero_list()
+    if not candidates.is_empty():
+        _do_appoint_hero(candidates.back().uid)
 
 
 # 从已任命英雄处：分兵（从玩家队伍分士兵给该英雄的队伍）
@@ -3587,6 +3481,11 @@ static func recover_lost_appointed_heroes() -> void:
         if _active_uids.has(_hero_uid):
             continue
 
+        # 失踪后只有独立记录的未花预算可退，随队钱货和粮食不能凭空补发。
+        var lost_uid := str(_hero_json.get("appointed_team_code", ""))
+        var market = WSData.economy_data.get(EconomyMarketBgConstants.DATA_KEY)
+        if _is_appointed and not lost_uid.is_empty() and market is Dictionary and not WSData.other_team_data.has(lost_uid):
+            EconomyMarketPilot1BUtils.settle_hero_squad_recall_or_disband(market, lost_uid, _player_node.json, "recovered")
         # 丢失的英雄 — 恢复
         _hero_json.erase("is_appointed_leader")
         _hero_json.erase("appointed_team_code")
@@ -3600,7 +3499,9 @@ static func recover_lost_appointed_heroes() -> void:
                 break
 
         if not _already_in_team:
-            _player_node.json.team.append({"uid": _hero_uid, "htype": BSSoldierConstants.H_TYPE_ENUM.HERO})
+            var recovered := {"uid": _hero_uid, "htype": BSSoldierConstants.H_TYPE_ENUM.HERO}
+            SoldierUtils.repair_simple_json(recovered)
+            _player_node.json.team.append(recovered)
 
         _recovered_names.append(SoldierUtils.get_nickname(_hero_json))
 
@@ -3739,7 +3640,8 @@ static func _settle_appointed_team_loot(_hero_json: Dictionary, _player_node) ->
         return 0
     _player_node.json.money = _player_node.json.get("money", 0) + _money
     _hero_json["appointed_team_loot_money"] = 0
-    GlobalMessageInterface.add_message({"content": "从" + SoldierUtils.get_nickname(_hero_json) + "处收缴了" + str(_money) + "德里战利品。"})
+    GlobalMessageInterface.add_message(MessageConstants.MESSAGE_ENUM.VILLAIN_BOSS_APPEAR,
+        ["从" + SoldierUtils.get_nickname(_hero_json) + "处收缴了" + str(_money) + "德里战利品。"])
     return _money
 
 

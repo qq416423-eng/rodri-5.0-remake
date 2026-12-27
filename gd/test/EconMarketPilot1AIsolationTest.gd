@@ -433,6 +433,20 @@ func _test_anomalies_raid_starve_audit_and_kill_switch() -> void:
 		and str(_st_res["audit_reason"]) == "starved_en_route" \
 		and bool(P1A.verify_three_ledgers(_s2)["ok"]), str(_st_res))
 
+	# 车队失联后重现。待查库存应恢复为实际货批，且只能恢复一次。
+	var found := _s2.duplicate(true)
+	WSData.other_team_data[_t2.uid] = _t2
+	P1A.reaudit_delegation(found, _del_id2, "recheck")
+	P1A.reaudit_delegation(found, _del_id2, "recheck")
+	WSData.other_team_data.erase(_t2.uid)
+	var lots := 0
+	for lot in found.in_transit:
+		if lot.get("delegation_id") == _del_id2:
+			lots += lot.qty
+	P1A.on_team_arrive_location(P1A.DEST_LOC, _t2, found, {"day":22})
+	P1A.on_team_return_home(P1A.ORIGIN_LOC, _t2, found, {"day":24})
+	_check("失联再现只恢复两匹布，交割归队后守恒", lots == 2 and P1A.verify_three_ledgers(found).ok, str(lots))
+
 	# 待查期间阻止重复发新单；执行确认损耗解除占用后允许继续发车，且损耗逐项计入守恒
 	var _blocked_dec: Dictionary = P1A.evaluate_departure_decision(_s2, 22, _opts)
 	var _rel_res: Dictionary = P1A.reaudit_delegation(_s2, _del_id2, "confirm_loss", {"day": 22})

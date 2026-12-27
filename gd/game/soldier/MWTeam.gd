@@ -416,6 +416,10 @@ func delete(_need_plus_power_value: = true):
     # 经营支柱 第一阶段 1A：未走完回村结算却退场的试点村民队先留待查/退场记录再删队
     if not is_player and not is_appointed_squad() and EconomyMarketPilot1AUtils.is_pilot_team_json(json):
         EconomyMarketPilot1AUtils.on_team_deleted(json)
+    elif not is_player and EconomyMarketPilot1BUtils.is_1b_subvillage_team_json(json):
+        EconomyMarketPilot1BUtils.on_subvillage_raided(json)
+    elif not is_player and EconomyMarketPilot1BUtils.is_1b_caravan_team_json(json):
+        EconomyMarketPilot1BUtils.on_caravan_raided(json, {"reason": "team_deleted_without_home_settlement"})
 
     WSData.delete_team_data(get_uid())
 
@@ -1935,7 +1939,12 @@ func _npc_food_consume(_mult: float):
 
     var _food_stock_value = team_info.npc_food_consume(_mult)
     if _food_stock_value <= 0 and not is_player:
-        if not is_appointed_squad() and EconomyMarketPilot1AUtils.is_pilot_team_json(json):
+        if is_appointed_squad():
+            # 保留英雄、士兵和供给账户，交由分队的失联行为处理。
+            if bool(json.get("p1c_real_supply", false)):
+                change_status_to_thinking()
+            return
+        if EconomyMarketPilot1AUtils.is_pilot_team_json(json):
             EconomyMarketPilot1AUtils.on_team_starved(json)
         delete(false)
 

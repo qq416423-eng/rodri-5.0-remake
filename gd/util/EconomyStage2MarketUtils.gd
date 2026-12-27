@@ -746,7 +746,7 @@ static func _get_bidder_cash(_state: Dictionary, _bidder_id: String) -> int:
 		return WSData.get_player_money()
 	var _a = _state.get("actors", {}).get(_bidder_id)
 	if _a is Dictionary:
-		return int(_a.get("cash", 0))
+		return EconomyMarketPilot1AUtils.get_actor_spendable_cash(_a)
 	return 0
 
 
@@ -761,7 +761,7 @@ static func _deduct_bidder_cash(_state: Dictionary, _bidder_id: String, _amt: in
 		_state["player_net_cash_out"] = int(_state.get("player_net_cash_out", 0)) + _amt
 		return true
 	var _a = _state.get("actors", {}).get(_bidder_id)
-	if not (_a is Dictionary) or int(_a.get("cash", 0)) < _amt:
+	if not (_a is Dictionary) or EconomyMarketPilot1AUtils.get_actor_spendable_cash(_a) < _amt:
 		return false
 	_a["cash"] = int(_a["cash"]) - _amt
 	return true

@@ -182,9 +182,19 @@ func _test_real_world_lord_replenish_constraint() -> void:
 		return
 
 	_lord_node.in_location_code = C.LOC_DELA
+	# 地图战斗后可能有伤兵。口粮和旧兵军饷按全部存活人数准备，新增人数仍按现役核验。
+	if _lord_node.team_info.count == _lord_node.team_info.total:
+		for member in _lord_node.json.team:
+			if member.htype == BSSoldierConstants.H_TYPE_ENUM.SOLDIER and member.living_status == BSSoldierConstants.LIVING_STATUS_ENUM.ACTIVE:
+				member.living_status = BSSoldierConstants.LIVING_STATUS_ENUM.SERIOUS_INJURY
+				break
+		_lord_node.refresh_nop_info()
 	var _nop_before: int = _lord_node.team_info.count
-	_lord_node.json["food_stock_value"] = float(_nop_before) * 0.15 * 5.0 # 刚好只够旧兵
-	_ls["treasury_cash"] = _nop_before * 4 + 400 # 充足军费（覆盖旧兵 4 天军饷 + 新招），单测粮约束
+	var _living: int = _lord_node.team_info.total
+	_check("补兵场景含伤兵且口粮按全员计", _living > _nop_before and _living == P1A._count_living_nop_from_json(_lord_node.json))
+	print("  [德拉补兵] 现役=%d 存活=%d" % [_nop_before, _living])
+	_lord_node.json["food_stock_value"] = float(_living) * 0.15 * 5.0 # 刚好只够旧兵
+	_ls["treasury_cash"] = _living * 4 + 400 # 充足军费（覆盖旧兵 4 天军饷 + 新招），单测粮约束
 	_ls["granary_bread_units"] = 0
 	_ls["granary_food_points"] = 0.0
 	_state["invariant_initial_cash"] = EconomyMarketBgUtils.get_total_cash(_state)

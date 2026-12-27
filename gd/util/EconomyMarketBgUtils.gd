@@ -409,30 +409,30 @@ static func _step2_consumption_and_wear(_state: Dictionary, _day: int) -> void:
 	var _lv: Dictionary = _actors[C.ACTOR_LIGHT_VILLAGE]
 	var _lv_out_on_trip: bool = EconomyMarketPilot1AUtils.has_departed_villagers_on_trip(_state)
 	if _day % 2 == 0 and not (_lv_out_on_trip and _day % 4 == 2):
-		_consume_or_defer_household(_state, _lv, _nodes[C.LOC_LIGHT_VILLAGE], C.GOODS_BREAD, 1)
+		_consume_or_defer_household(_state, C.ACTOR_LIGHT_VILLAGE, _nodes[C.LOC_LIGHT_VILLAGE], C.GOODS_BREAD, 1)
 	if _day % 6 == 0:
-		_consume_or_defer_household(_state, _lv, _nodes[C.LOC_LIGHT_VILLAGE], C.GOODS_SALT, 1)
+		_consume_or_defer_household(_state, C.ACTOR_LIGHT_VILLAGE, _nodes[C.LOC_LIGHT_VILLAGE], C.GOODS_SALT, 1)
 
 	var _wv: Dictionary = _actors[C.ACTOR_WING_VILLAGE]
 	if _day % 2 == 0:
-		_consume_or_defer_household(_state, _wv, _nodes[C.LOC_WING_VILLAGE], C.GOODS_BREAD, 1)
+		_consume_or_defer_household(_state, C.ACTOR_WING_VILLAGE, _nodes[C.LOC_WING_VILLAGE], C.GOODS_BREAD, 1)
 	if _day % 5 == 0:
-		_consume_or_defer_household(_state, _wv, _nodes[C.LOC_WING_VILLAGE], C.GOODS_LINEN, 1)
+		_consume_or_defer_household(_state, C.ACTOR_WING_VILLAGE, _nodes[C.LOC_WING_VILLAGE], C.GOODS_LINEN, 1)
 	if _day % 6 == 3:
-		_consume_or_defer_household(_state, _wv, _nodes[C.LOC_WING_VILLAGE], C.GOODS_SALT, 1)
+		_consume_or_defer_household(_state, C.ACTOR_WING_VILLAGE, _nodes[C.LOC_WING_VILLAGE], C.GOODS_SALT, 1)
 
 	# 2.2 全大陆 8 座大城居民消费（各城按节拍耗 5 类民生品，保证东西部各城真实呼吸）
 	var _khh: Dictionary = _actors[C.ACTOR_KRISTALA_HH]
 	var _knode: Dictionary = _nodes[C.LOC_KRISTALA]
-	_consume_or_defer_household(_state, _khh, _knode, C.GOODS_BREAD, 1)
+	_consume_or_defer_household(_state, C.ACTOR_KRISTALA_HH, _knode, C.GOODS_BREAD, 1)
 	if _day % 2 == 0:
-		_consume_or_defer_household(_state, _khh, _knode, C.GOODS_LINEN, 1)
+		_consume_or_defer_household(_state, C.ACTOR_KRISTALA_HH, _knode, C.GOODS_LINEN, 1)
 	if _day % 2 == 1:
-		_consume_or_defer_household(_state, _khh, _knode, C.GOODS_WAX, 1)
+		_consume_or_defer_household(_state, C.ACTOR_KRISTALA_HH, _knode, C.GOODS_WAX, 1)
 	if _day % 4 == 0:
-		_consume_or_defer_household(_state, _khh, _knode, C.GOODS_TIMBER, 1)
+		_consume_or_defer_household(_state, C.ACTOR_KRISTALA_HH, _knode, C.GOODS_TIMBER, 1)
 	if _day % 3 == 0:
-		_consume_or_defer_household(_state, _khh, _knode, C.GOODS_SALT, 1)
+		_consume_or_defer_household(_state, C.ACTOR_KRISTALA_HH, _knode, C.GOODS_SALT, 1)
 
 	if _day % 3 == 0 and int(_khh["cash"]) > C.HH_KRISTALA_SAFETY_CASH + 500:
 		if _transfer_cash(_khh, _actors[C.ACTOR_KRISTALA_DEPOT], C.TOWN_CARTING_SERVICE_FEE):
@@ -448,29 +448,29 @@ static func _step2_consumption_and_wear(_state: Dictionary, _day: int) -> void:
 		var _cnode: Dictionary = _nodes[_city]
 		var _phase: int = _day + _idx
 		if _phase % 2 == 0:
-			_consume_or_defer_household(_state, _hh, _cnode, C.GOODS_BREAD, 1)
+			_consume_or_defer_household(_state, C.NODE_PRIMARY_ACTOR[_city], _cnode, C.GOODS_BREAD, 1)
 		if _phase % 3 == 0:
-			_consume_or_defer_household(_state, _hh, _cnode, C.GOODS_LINEN, 1)
+			_consume_or_defer_household(_state, C.NODE_PRIMARY_ACTOR[_city], _cnode, C.GOODS_LINEN, 1)
 		if _phase % 3 == 1:
-			_consume_or_defer_household(_state, _hh, _cnode, C.GOODS_WAX, 1)
+			_consume_or_defer_household(_state, C.NODE_PRIMARY_ACTOR[_city], _cnode, C.GOODS_WAX, 1)
 		if _phase % 3 == 2:
-			_consume_or_defer_household(_state, _hh, _cnode, C.GOODS_TIMBER, 1)
+			_consume_or_defer_household(_state, C.NODE_PRIMARY_ACTOR[_city], _cnode, C.GOODS_TIMBER, 1)
 		if _phase % 4 == 1:
-			_consume_or_defer_household(_state, _hh, _cnode, C.GOODS_SALT, 1)
+			_consume_or_defer_household(_state, C.NODE_PRIMARY_ACTOR[_city], _cnode, C.GOODS_SALT, 1)
 
 	# 2.3 克里斯塔拉大车场修篷/修轴单消耗 + 发工钱
 	var _depot: Dictionary = _actors[C.ACTOR_KRISTALA_DEPOT]
 	var _backlog: int = int(_depot.get("backlog", 0))
 	if _backlog > 0:
-		var _can_canopy: bool = _get_stock(_depot, C.GOODS_LINEN) >= 2 and _get_stock(_depot, C.GOODS_WAX) >= 1
-		var _can_axle: bool = _get_stock(_depot, C.GOODS_TIMBER) >= 1 and _get_stock(_depot, C.GOODS_WAX) >= 1
-		if _can_canopy and int(_depot["cash"]) >= C.DEPOT_JOB_WORKER_WAGE:
+		var _can_canopy: bool = EconomyStage2MarketUtils.get_sellable_stock(_state, C.ACTOR_KRISTALA_DEPOT, C.GOODS_LINEN) >= 2 and EconomyStage2MarketUtils.get_sellable_stock(_state, C.ACTOR_KRISTALA_DEPOT, C.GOODS_WAX) >= 1
+		var _can_axle: bool = EconomyStage2MarketUtils.get_sellable_stock(_state, C.ACTOR_KRISTALA_DEPOT, C.GOODS_TIMBER) >= 1 and EconomyStage2MarketUtils.get_sellable_stock(_state, C.ACTOR_KRISTALA_DEPOT, C.GOODS_WAX) >= 1
+		if _can_canopy and EconomyMarketPilot1AUtils.get_actor_spendable_cash(_depot) >= C.DEPOT_JOB_WORKER_WAGE:
 			_consume_stock(_state, _depot, C.GOODS_LINEN, 2)
 			_consume_stock(_state, _depot, C.GOODS_WAX, 1)
 			_transfer_cash(_depot, _khh, C.DEPOT_JOB_WORKER_WAGE)
 			_depot["backlog"] = _backlog - 1
 			_depot["status"] = "normal"
-		elif _can_axle and int(_depot["cash"]) >= C.DEPOT_JOB_WORKER_WAGE:
+		elif _can_axle and EconomyMarketPilot1AUtils.get_actor_spendable_cash(_depot) >= C.DEPOT_JOB_WORKER_WAGE:
 			_consume_stock(_state, _depot, C.GOODS_TIMBER, 1)
 			_consume_stock(_state, _depot, C.GOODS_WAX, 1)
 			_transfer_cash(_depot, _khh, C.DEPOT_JOB_WORKER_WAGE)
@@ -478,18 +478,19 @@ static func _step2_consumption_and_wear(_state: Dictionary, _day: int) -> void:
 			_depot["status"] = "normal"
 		else:
 			_depot["status"] = "waiting_materials"
-			if _get_stock(_depot, C.GOODS_LINEN) < 2:
+			if EconomyStage2MarketUtils.get_sellable_stock(_state, C.ACTOR_KRISTALA_DEPOT, C.GOODS_LINEN) < 2:
 				_add_deferred_need(_knode, C.GOODS_LINEN, 1)
-			if _get_stock(_depot, C.GOODS_WAX) < 1:
+			if EconomyStage2MarketUtils.get_sellable_stock(_state, C.ACTOR_KRISTALA_DEPOT, C.GOODS_WAX) < 1:
 				_add_deferred_need(_knode, C.GOODS_WAX, 1)
-			if _get_stock(_depot, C.GOODS_TIMBER) < 1:
+			if EconomyStage2MarketUtils.get_sellable_stock(_state, C.ACTOR_KRISTALA_DEPOT, C.GOODS_TIMBER) < 1:
 				_add_deferred_need(_knode, C.GOODS_TIMBER, 1)
 
 
 static func _consume_or_defer_household(
-	_state: Dictionary, _hh: Dictionary, _node: Dictionary, _uid: String, _qty: int
+	_state: Dictionary, _actor_id: String, _node: Dictionary, _uid: String, _qty: int
 ) -> void:
-	if _get_stock(_hh, _uid) >= _qty:
+	var _hh: Dictionary = _state["actors"][_actor_id]
+	if EconomyStage2MarketUtils.get_sellable_stock(_state, _actor_id, _uid) >= _qty:
 		_consume_stock(_state, _hh, _uid, _qty)
 		_hh["unmet_days"] = maxi(int(_hh.get("unmet_days", 0)) - 1, 0)
 	else:
@@ -508,17 +509,17 @@ static func _step3_production_and_wages(_state: Dictionary, _day: int) -> void:
 	var _lv: Dictionary = _actors[C.ACTOR_LIGHT_VILLAGE]
 	var _lv_wear: int = int(_lv.get("tool_wear", 0))
 	if _lv_wear >= 40:
-		if _get_stock(_lv, C.GOODS_TIMBER) >= 1 and _get_stock(_lv, C.GOODS_WAX) >= 1 \
-				and int(_lv["cash"]) >= C.LOOM_REPAIR_SERVICE_FEE:
+		if EconomyStage2MarketUtils.get_sellable_stock(_state, C.ACTOR_LIGHT_VILLAGE, C.GOODS_TIMBER) >= 1 and EconomyStage2MarketUtils.get_sellable_stock(_state, C.ACTOR_LIGHT_VILLAGE, C.GOODS_WAX) >= 1 \
+				and EconomyMarketPilot1AUtils.get_actor_spendable_cash(_lv) >= C.LOOM_REPAIR_SERVICE_FEE:
 			_consume_stock(_state, _lv, C.GOODS_TIMBER, 1)
 			_consume_stock(_state, _lv, C.GOODS_WAX, 1)
 			_transfer_cash(_lv, _actors[C.ACTOR_KRISTALA_HH], C.LOOM_REPAIR_SERVICE_FEE)
 			_lv_wear = maxi(_lv_wear - 42, 0)
 			_lv["tool_wear"] = _lv_wear
 		else:
-			if _get_stock(_lv, C.GOODS_TIMBER) < 1:
+			if EconomyStage2MarketUtils.get_sellable_stock(_state, C.ACTOR_LIGHT_VILLAGE, C.GOODS_TIMBER) < 1:
 				_add_deferred_need(_nodes[C.LOC_LIGHT_VILLAGE], C.GOODS_TIMBER, 1)
-			if _get_stock(_lv, C.GOODS_WAX) < 1:
+			if EconomyStage2MarketUtils.get_sellable_stock(_state, C.ACTOR_LIGHT_VILLAGE, C.GOODS_WAX) < 1:
 				_add_deferred_need(_nodes[C.LOC_LIGHT_VILLAGE], C.GOODS_WAX, 1)
 
 	if _get_stock(_lv, C.GOODS_BREAD) < 12:
@@ -543,8 +544,8 @@ static func _step3_production_and_wages(_state: Dictionary, _day: int) -> void:
 	# 3.2 翼村：产蜡块 + 木材（含木材应急自修防止死锁）
 	var _wv: Dictionary = _actors[C.ACTOR_WING_VILLAGE]
 	var _wv_wear: int = int(_wv.get("tool_wear", 0))
-	if _wv_wear >= 45 and _get_stock(_wv, C.GOODS_TIMBER) >= 1:
-		if int(_wv["cash"]) >= C.VILLAGE_SAFETY_CASH + C.WING_TOOL_REPAIR_FEE:
+	if _wv_wear >= 45 and EconomyStage2MarketUtils.get_sellable_stock(_state, C.ACTOR_WING_VILLAGE, C.GOODS_TIMBER) >= 1:
+		if EconomyMarketPilot1AUtils.get_actor_spendable_cash(_wv) >= C.VILLAGE_SAFETY_CASH + C.WING_TOOL_REPAIR_FEE:
 			_consume_stock(_state, _wv, C.GOODS_TIMBER, 1)
 			_transfer_cash(_wv, _actors[C.ACTOR_KRISTALA_DEPOT], C.WING_TOOL_REPAIR_FEE)
 			_wv_wear = maxi(_wv_wear - 45, 0)
@@ -618,7 +619,7 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 		var _node: Dictionary = _nodes[_loc]
 		var _liquidating: bool = str(_carrier.get("status", "")) == "liquidating"
 		for _uid: String in C.CORE_GOODS:
-			var _avail: int = _get_stock(_carrier, _uid)
+			var _avail: int = EconomyStage2MarketUtils.get_sellable_stock(_state, _carrier_id, _uid)
 			if _avail <= 0:
 				continue
 			var _ask_price: int = get_node_unit_price(_state, _loc, _uid)
@@ -626,7 +627,7 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 				_ask_price = maxi(int(_ask_price * 86 / 100), 1)
 			var _buyers: Array = _get_local_buyers_for(_loc, _uid)
 			for _buyer_id in _buyers:
-				_avail = _get_stock(_carrier, _uid)
+				_avail = EconomyStage2MarketUtils.get_sellable_stock(_state, _carrier_id, _uid)
 				if _avail <= 0:
 					break
 				var _bid_s: String = str(_buyer_id)
@@ -646,7 +647,7 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 	var _khh: Dictionary = _actors[C.ACTOR_KRISTALA_HH]
 	var _depot: Dictionary = _actors[C.ACTOR_KRISTALA_DEPOT]
 	for _uid: String in [C.GOODS_LINEN, C.GOODS_WAX, C.GOODS_TIMBER]:
-		if _get_stock(_khh, _uid) >= 4 and _get_stock(_depot, _uid) < 2:
+		if EconomyStage2MarketUtils.get_sellable_stock(_state, C.ACTOR_KRISTALA_HH, _uid) >= 4 and _get_stock(_depot, _uid) < 2:
 			var _p: int = get_node_unit_price(_state, C.LOC_KRISTALA, _uid)
 			if _transfer_cash(_depot, _khh, _p):
 				_move_stock(_khh, _depot, _uid, 1)
@@ -865,8 +866,7 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 
 		var _wear: int = int(_carrier.get("cart_wear", 0))
 		if _wear >= C.CART_REPAIR_TRIGGER_WEAR:
-			if int(_carrier["cash"]) >= C.CART_REPAIR_FEE:
-				_transfer_cash(_carrier, _actors[C.ACTOR_KRISTALA_DEPOT], C.CART_REPAIR_FEE)
+			if _transfer_cash(_carrier, _actors[C.ACTOR_KRISTALA_DEPOT], C.CART_REPAIR_FEE):
 				_carrier["cart_wear"] = maxi(_wear - 48, 0)
 				_actors[C.ACTOR_KRISTALA_DEPOT]["backlog"] = mini(int(_actors[C.ACTOR_KRISTALA_DEPOT]["backlog"]) + 1, 8)
 				_carrier["status"] = "repairing"
@@ -897,14 +897,16 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 			continue
 
 		if _held_total > 0:
-			var _carry_uid: String = _pick_largest_stock_uid(_carrier)
-			var _carry_qty: int = _get_stock(_carrier, _carry_uid)
+			var _carry_uid: String = _pick_largest_stock_uid(_state, _carrier_id)
+			if _carry_uid == "":
+				continue
+			var _carry_qty: int = EconomyStage2MarketUtils.get_sellable_stock(_state, _carrier_id, _carry_uid)
 			var _cur_loc: String = str(_carrier.get("loc", C.LOC_KRISTALA))
 			var _best_dest: String = _pick_best_sell_destination(_state, _carrier_id, _cur_loc, _carry_uid)
 			if _best_dest != "" and _best_dest != _cur_loc:
 				var _days: int = _get_route_days(_cur_loc, _best_dest)
 				var _porter_fee: int = _carry_qty * _get_porter_unit_fee(_days)
-				if int(_carrier["cash"]) >= _porter_fee:
+				if EconomyMarketPilot1AUtils.get_actor_spendable_cash(_carrier) >= _porter_fee:
 					_dispatch_transit(_state, _carrier_id, _carrier, _cur_loc, _best_dest, _carry_uid, _carry_qty, _days, _porter_fee, _day)
 					continue
 
@@ -926,7 +928,7 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 		var _avail_qty: int = int(_plan["avail_qty"])
 		var _cap: int = int(_carrier.get("capacity", C.CARRIER_CAPACITY))
 
-		var _cash_now: int = int(_carrier["cash"])
+		var _cash_now: int = EconomyMarketPilot1AUtils.get_actor_spendable_cash(_carrier)
 		var _budget_full: int = maxi(_cash_now - _safety, 0)
 		var _qty: int = mini(mini(_avail_qty, _cap), _budget_full / _unit_outlay)
 		var _is_reduced: bool = false
@@ -1095,8 +1097,8 @@ static func _step6_update_offers_and_rumors(_state: Dictionary, _day: int) -> vo
 		var _cloc: String = str(_c.get("loc", C.LOC_KRISTALA))
 		if _has_offer_kind_at(_state, "carrier_crunch_%s" % _cid, _cloc):
 			continue
-		var _stuck_uid: String = _pick_largest_stock_uid(_c)
-		var _stuck_qty: int = mini(_get_stock(_c, _stuck_uid), 2) if _stuck_uid != "" else 0
+		var _stuck_uid: String = _pick_largest_stock_uid(_state, _cid)
+		var _stuck_qty: int = mini(EconomyStage2MarketUtils.get_sellable_stock(_state, _cid, _stuck_uid), 2) if _stuck_uid != "" else 0
 		var _buyout_price: int = 0
 		if _stuck_qty > 0:
 			var _ref_p: int = int(C.REF_PRICE.get(_stuck_uid, 100))
@@ -1374,7 +1376,7 @@ static func _exec_carrier_crunch(_state: Dictionary, _offer: Dictionary, _choice
 		var _uid: String = str(_offer.get("stuck_uid", ""))
 		var _qty: int = int(_offer.get("stuck_qty", 0))
 		var _cost: int = maxi(int(_offer.get("buyout_cost", 0)), 1)
-		if _uid == "" or _qty <= 0 or _get_stock(_carrier, _uid) < _qty:
+		if _uid == "" or _qty <= 0 or EconomyStage2MarketUtils.get_sellable_stock(_state, _cid, _uid) < _qty:
 			return {"ok": false, "reason": "no_stuck_stock", "summary": "对方车上已无压舱余货可接盘。"}
 		if WSData.get_player_money() < _cost:
 			return {"ok": false, "reason": "no_money", "summary": "折价接盘需要 %d 德里。" % _cost}
@@ -2003,11 +2005,11 @@ static func _has_in_transit(_state: Dictionary, _carrier_id: String) -> bool:
 	return false
 
 
-static func _pick_largest_stock_uid(_actor: Dictionary) -> String:
+static func _pick_largest_stock_uid(_state: Dictionary, _actor_id: String) -> String:
 	var _best_uid: String = ""
 	var _best_qty: int = 0
 	for _uid: String in C.CORE_GOODS:
-		var _q: int = _get_stock(_actor, _uid)
+		var _q: int = EconomyStage2MarketUtils.get_sellable_stock(_state, _actor_id, _uid)
 		if _q > _best_qty:
 			_best_qty = _q
 			_best_uid = _uid

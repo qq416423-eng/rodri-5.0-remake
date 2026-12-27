@@ -44,6 +44,18 @@ func _ready() -> void :
     _test_location_enter_interface()
     await _test_trip_summary()
     _test_mixed_economy_save()
+    _open_grocery()
+    EconomyTripUtils.clear_trip()
+    # 同一笔买100卖300，店铺只能净付50。模拟界面已经算出的四个汇总金额。
+    _shop.buy_cost_change_money = 100
+    _shop.sell_income_change_money = 300
+    _shop.expected_change_money = 200
+    _shop.change_money = 50
+    var balance := WSData.get_player_money()
+    var saved := _shop._save()
+    var trip := EconomyTripUtils.get_trip()
+    var revenue: int = trip.get(EconomyConstants.TRIP_FIELD_SELL_INCOME, -1)
+    _check("混合买卖余额不足时实收150，钱包净增50", saved and WSData.get_player_money() == balance + 50 and revenue == 150, str(revenue))
 
     print("ECON_TRADE_E2E_TEST pass=", _pass, " fail=", _fail)
     get_tree().quit(1 if _fail > 0 else 0)

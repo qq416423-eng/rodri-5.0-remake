@@ -14,6 +14,7 @@ var _fail: int = 0
 
 func _ready() -> void:
 	print("=== EconMarketPilot1BCoreTest START ===")
+	_test_reservations()
 	_test_caravan_profit_loss_and_route_switch()
 	_test_caravan_calendar_guard_raid_and_kill_switch()
 	_test_multi_village_expansion_and_save_roundtrip()
@@ -66,6 +67,23 @@ func _mock_caravan_team(_res: Dictionary) -> Dictionary:
 
 
 # ------------------------------------------------------------------ 1. 商队独立盈亏与亏后改线
+
+func _test_reservations() -> void:
+	var reserved := _fresh_1b_state()
+	reserved.actors[C.ACTOR_KRISTALA_HH].stock[C.GOODS_LINEN] = 4
+	reserved.actors[C.ACTOR_KRISTALA_DEPOT].stock[C.GOODS_LINEN] = 0
+	var held := EconomyStage2MarketUtils.reserve_actor_stock(reserved, C.ACTOR_KRISTALA_HH, C.GOODS_LINEN, 4)
+	EconomyMarketBgUtils._step4_local_clearing_and_pricing(reserved, 10)
+	_check("车场撮合不挪用四匹已预留的布", held and reserved.actors[C.ACTOR_KRISTALA_HH].stock[C.GOODS_LINEN] >= 4)
+	EconomyMarketBgUtils._step2_consumption_and_wear(reserved, 10)
+	_check("居民不消耗已预留的布", reserved.actors[C.ACTOR_KRISTALA_HH].stock[C.GOODS_LINEN] >= 4)
+	var state := _fresh_1b_state()
+	var carrier: Dictionary = state.actors[C.ACTOR_DELA_CARRIER]
+	carrier.cart_wear = 90
+	carrier.reserved_cash = carrier.cash
+	EconomyMarketBgUtils._step5_autonomous_merchants(state, 10)
+	_check("工钱已占满现金时不能免费修车", carrier.cart_wear == 90)
+
 
 func _test_caravan_profit_loss_and_route_switch() -> void:
 	print("--- [1] Merchant Caravan Independent P&L & Route Switch ---")
@@ -166,6 +184,19 @@ func _test_caravan_calendar_guard_raid_and_kill_switch() -> void:
 	_check("1B 物理商队预计日已过未到站时绝不按日历提前交割",
 		not bool(_d["trip"]["dest_settled"]) and str(_d["trip"]["status"]) == "outbound")
 
+	var pending := _state.duplicate(true)
+	P1B.on_caravan_raided(_t, {"day":22}, pending)
+	P1B.on_caravan_raided(_t, {"day":22}, pending)
+	var ledger: Dictionary = P1B.get_1b_readonly(pending).carrier_ledgers[C.ACTOR_DELA_CARRIER]
+	_check("重复失联回调只记一次亏损", ledger.loss_trips == 1, str(ledger.loss_trips))
+	var stock_before: int = pending.actors[C.ACTOR_BLUE_BANNER].stock.get(C.GOODS_LINEN, 0)
+	P1B.on_caravan_raided(_t, {"day":23, "recipient_actor":C.ACTOR_BLUE_BANNER}, pending)
+	_check("重查确认接收者时移交待查实货", pending.actors[C.ACTOR_BLUE_BANNER].stock.get(C.GOODS_LINEN, 0) == stock_before + _d.trip.outbound_qty and EconomyMarketBgUtils.verify_invariants(pending).ok)
+	var wrong := _t.duplicate(true)
+	wrong.uid = "another_team"
+	var copy := _state.duplicate(true)
+	_check("错车不能结算原车", not P1B.on_caravan_return_home(C.LOC_DELA, wrong, copy).ok and copy.in_transit == _state.in_transit)
+
 	# 遇袭：移交明确接收者 + 路线进入冷却 + 守恒
 	var _r_raid: Dictionary = P1B.on_caravan_raided(_t, {"day": 22, "recipient_actor": C.ACTOR_BLUE_BANNER}, _state)
 	_check("1B 商队遇袭货物仅移交接收者且路线入冷却，全程守恒",
@@ -203,6 +234,23 @@ func _test_multi_village_expansion_and_save_roundtrip() -> void:
 		"food_stock_value": 15.0, "team": [],
 		P1B.TEAM_SUBVILLAGE_DEL_KEY: str(_w_del["delegation_id"]), P1B.TEAM_SUBVILLAGE_LOC_KEY: "MWVillage0012",
 	}
+	var wrong := _w_team.duplicate(true)
+	wrong.uid = "wrong"
+	var copy := _state.duplicate(true)
+	_check("错车不能交割村民货物", not P1B.on_subvillage_arrive_dest(C.LOC_KRISTALA, wrong, copy).ok and copy.in_transit == _state.in_transit)
+	P1B.on_subvillage_raided(_w_team, {}, copy)
+	P1B.on_subvillage_raided(_w_team, {}, copy)
+	var blocked := P1B.on_subvillage_return_home("MWVillage0012", _w_team, copy)
+	_check("村队失联转托管，重复退场和迟到回村不能结算", not blocked.ok and copy.in_transit.is_empty() and EconomyMarketBgUtils.verify_invariants(copy).ok)
+	var lost := copy.duplicate(true)
+	P1B.on_subvillage_raided(_w_team, {"confirmed_destroyed":true}, lost)
+	_check("村队确认灭失时核销托管并释放工钱", EconomyMarketBgUtils.verify_invariants(lost).ok and P1B.get_1b_readonly(lost).pop_stats.village_out == 0 and P1A.get_actor_reserved_cash(lost.actors[C.ACTOR_WING_VILLAGE]) == 0)
+	var holder: Dictionary = copy.actors[C.ACTOR_BLUE_BANNER]
+	var item: String = _w_del.delegation.goods_uid
+	var initial := int(holder.stock.get(item, 0))
+	for i in range(2):
+		P1B.on_subvillage_raided(_w_team, {"recipient_actor":C.ACTOR_BLUE_BANNER}, copy)
+	_check("村队待查货只移交一次", holder.stock[item] == initial + _w_del.delegation.outbound_qty and EconomyMarketBgUtils.verify_invariants(copy).ok)
 	var _w_arr: Dictionary = P1B.on_subvillage_arrive_dest(C.LOC_KRISTALA, _w_team, _state, {"day": 12})
 	var _w_ret: Dictionary = P1B.on_subvillage_return_home("MWVillage0012", _w_team, _state, {"day": 14, "surviving_nop": 5})
 	_check("翼村（MWVillage0012）实货运蜡到克里斯塔拉并带回回款/面包，付工钱守恒",
@@ -499,12 +547,15 @@ func _test_1b_step5_no_overlap_and_cooldown() -> void:
 	_trip["team_uid"] = _tj["uid"]
 	# 在克里斯塔拉全部卖光（无回程买货），此时 in_transit 中已无去程货批，商队正空车带现金返程！
 	P1B.on_caravan_arrive_dest(C.LOC_KRISTALA, _tj, _state, {"day": 13, "skip_return_buy": true})
+	P1B.set_enabled(_state, false)
+	_check("关闭新发车不解除返程实车占用", P1B.should_block_bg_carrier_dispatch(_state, _carrier_id, 14))
+	P1B.set_enabled(_state, true)
 	var _tr_before: int = (_state["in_transit"] as Array).size()
 	EconomyMarketBgUtils._step5_autonomous_merchants(_state, 14)
 	var _tr_after: int = (_state["in_transit"] as Array).size()
 	var _bg_dup: bool = false
 	for _it in _state["in_transit"]:
-		if _it is Dictionary and str(_it.get("carrier", "")) == _carrier_id and not P1B.is_1b_transit_item(_it):
+		if _it is Dictionary and str(_it.get("actor", "")) == _carrier_id and not P1B.is_1b_transit_item(_it):
 			_bg_dup = true
 	_check("1B 实车卖光空车带现金返程期间，_step5 绝不重复派后台货批",
 		P1B.should_block_bg_carrier_dispatch(_state, _carrier_id, 14) and not _bg_dup,

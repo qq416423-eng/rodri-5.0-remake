@@ -594,8 +594,8 @@ func _save() -> bool:
             var _trip_buy_cost: int = buy_cost_change_money
             var _trip_sell_income: int = sell_income_change_money
             if expected_change_money > 0 and change_money < expected_change_money:
-                # 店铺余额不够，净额被截断：按实际成交的净额等比例缩小卖出收入，利润才和现金对得上
-                _trip_sell_income = int(_trip_sell_income * float(change_money) / float(expected_change_money))
+                # 买入成本已全额抵扣，只从卖出收入扣掉店铺未能支付的差额。
+                _trip_sell_income = maxi(_trip_sell_income - (expected_change_money - change_money), 0)
             EconomyTripUtils.on_trade_saved(
                 current_location_code, _trip_buy_cost, _trip_sell_income, _money_before
             )

@@ -539,7 +539,7 @@ static func peer_sell_direct_to_market(
 		return {"ok": false, "reason": "out_of_stock"}
 	var _rev: int = _qty * _unit_price
 	var buyer: Dictionary = _state.actors.get(C.NODE_PRIMARY_ACTOR.get(_loc, ""), {})
-	if buyer.is_empty() or buyer.cash < _rev:
+	if buyer.is_empty() or EconomyMarketPilot1AUtils.get_actor_spendable_cash(buyer) < _rev:
 		return {"ok": false, "reason": "buyer_unavailable"}
 	_receive_goods(_state, buyer, _goods_uid, _qty, _unit_price, 0)
 	_seller["stock"][_goods_uid] = int(_seller["stock"].get(_goods_uid, 0)) - _qty
@@ -656,7 +656,7 @@ static func settle_joint_contract(
 		reason = "expired"
 	elif total == 0 or (_c.all_or_nothing and total < _c.target_qty):
 		reason = "unfilled"
-	elif buyer.is_empty() or price <= 0 or total > int(buyer.cash) / price:
+	elif buyer.is_empty() or price <= 0 or total > EconomyMarketPilot1AUtils.get_actor_spendable_cash(buyer) / price:
 		reason = "buyer_unavailable"
 	var player_qty := int(available.get("player", 0))
 	if reason.is_empty() and not EconomyMarketBgUtils._remove_goods_from_bag(uid, player_qty):

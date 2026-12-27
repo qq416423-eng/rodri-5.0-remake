@@ -65,9 +65,13 @@ func status_thinking_action() -> void :
             if _ooc_act == "hold_for_orders":
                 change_status_to_idle()
                 return
-            elif _ooc_act in ["return_to_player", "wait_or_return_no_budget_or_food"]:
+            elif _ooc_act == "can_buy_local_food" and GlobalLocationData.get_location_node(current_target_location_code) != null:
+                move_to_location(current_target_location_code, true, false)
+                return
+            elif _ooc_act in ["return_to_player", "wait_or_return_no_budget_or_food", "can_buy_local_food"]:
                 var _pn = WSData.get_player_team_node()
                 if _pn != null and is_instance_valid(_pn):
+                    not_attack_player()
                     move_to_team(_pn)
                     return
                 change_status_to_idle()

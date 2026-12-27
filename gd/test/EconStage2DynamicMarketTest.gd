@@ -409,6 +409,12 @@ func _test_bid_lifecycle() -> void:
 	var st := _reset_world(10, 600)
 	var loc := C.LOC_DELA
 	var uid := C.GOODS_WAX
+	var locked := st.duplicate(true)
+	var carrier: Dictionary = locked.actors[C.ACTOR_BLUE_BANNER]
+	var total := int(carrier.cash)
+	carrier.reserved_cash = total
+	var bid := S2.place_standing_bid(locked, C.ACTOR_BLUE_BANNER, loc, uid, 140, 1, 12, 15, 2)
+	_assert(total >= 140 and not bid.ok and carrier.cash == total, "留价单不能冻结车夫的工钱")
 	var a := S2.place_standing_bid(st, "player", loc, uid, 100, 1, 11, 15, 2)
 	var b := S2.place_standing_bid(st, "player", loc, uid, 100, 1, 11, 15, 2)
 	S2.cancel_standing_bid(st, a.bid_id, loc)
