@@ -33,12 +33,17 @@ const CARD_FONT_SIZE: int = 15
 # 经营支柱 M4 / v3.1: 订单页与本地市集页的页签、执照条和放弃确认框（都在代码里建，不改 tscn）
 const TAB_BOUNTY: String = "bounty"
 const TAB_ORDER: String = "order"
+const Partnership = preload("res://gd/util/EconomyPartnershipUtils.gd")
+const MarketNames = preload("res://gd/constant/EconomyMarketBgConstants.gd")
+const TAB_PARTNER := "partner"
 const TAB_MARKET: String = "market"
 const CONFIRM_BOX_SCENE: PackedScene = preload("res://tscn/game/interface/other/ConfirmBox.tscn")
 
 var tab_row_node: HBoxContainer = null
 var tab_bounty_button: Button = null
 var tab_order_button: Button = null
+var _new_cities_only := false
+var tab_partner_button: Button
 var tab_market_button: Button = null
 var license_root_node: VBoxContainer = null
 var confirm_box_node: ConfirmBox = null
@@ -72,6 +77,7 @@ func _ready() -> void :
 
 func init(_location_code: String) -> void :
     location_code = _location_code
+    _new_cities_only = false
     # 每次打开都从悬赏页开始（订单页只给城市开）
     current_tab = TAB_BOUNTY
     _pending_abandon_id = ""
@@ -87,7 +93,7 @@ func init(_location_code: String) -> void :
 func _fit_to_screen() -> void :
     var _view: Vector2 = get_viewport_rect().size
     var _width: float = clampf(_view.x - 24.0, 320.0, 1040.0)
-    var _height_cap: float = 680.0 if (current_tab == TAB_ORDER or current_tab == TAB_MARKET) else 500.0
+    var _height_cap: float = 680.0 if (current_tab in [TAB_ORDER, TAB_MARKET, TAB_PARTNER]) else 500.0
     var _height: float = clampf(_view.y - 24.0, 240.0, _height_cap)
     panel_node.offset_left = -_width * 0.5
     panel_node.offset_top = -_height * 0.5
@@ -99,6 +105,9 @@ func _fit_to_screen() -> void :
 
 func refresh() -> void :
     _clear_cards()
+    if current_tab == TAB_PARTNER:
+        _refresh_partner_page()
+        return
     if current_tab == TAB_ORDER:
         _refresh_order_page()
         return
@@ -387,6 +396,9 @@ func _build_tabs() -> void :
     tab_row_node.add_child(tab_bounty_button)
     tab_row_node.add_child(tab_order_button)
     tab_row_node.add_child(tab_market_button)
+    tab_partner_button = _make_tab_button("合伙商路", _group)
+    tab_partner_button.pressed.connect(_on_tab_pressed.bind(TAB_PARTNER))
+    tab_row_node.add_child(tab_partner_button)
     _vbox.add_child(tab_row_node)
     _vbox.move_child(tab_row_node, 1)
 
@@ -427,6 +439,14 @@ func _refresh_tabs() -> void :
     if tab_market_button != null:
         tab_market_button.visible = _has_market
     if current_tab == TAB_ORDER and not _has_order:
+        current_tab = TAB_BOUNTY
+    var market = WSData.economy_data.get(MarketNames.DATA_KEY)
+    var active_market := not (market is Dictionary) or bool(market.get("enabled", true))
+    tab_partner_button.visible = _has_market and MarketNames.FEATURE_ENABLED and active_market
+    tab_partner_button.button_pressed = current_tab == TAB_PARTNER and tab_partner_button.visible
+    var phase: String = market.get("partnership", {}).get("active", {}).get("phase", "") if market is Dictionary else ""
+    tab_partner_button.text = "商路 · 待办" if phase in ["sold", "stalled"] else "合伙商路"
+    if current_tab == TAB_PARTNER and not tab_partner_button.visible:
         current_tab = TAB_BOUNTY
     if current_tab == TAB_MARKET and not _has_market:
         current_tab = TAB_BOUNTY
@@ -692,6 +712,10 @@ func has_market_tab() -> bool:
 
 
 func press_tab(_tab: String) -> void :
+    if _tab == TAB_PARTNER:
+        if tab_partner_button.visible:
+            _on_tab_pressed(TAB_PARTNER)
+        return
     if _tab == TAB_ORDER:
         if tab_order_button != null and tab_order_button.visible:
             _on_tab_pressed(TAB_ORDER)
@@ -1036,3 +1060,133 @@ func _build_stage2_goods_strip(_goods_rows: Array) -> Control:
         )
         _btn_row.add_child(_btn)
     return _box
+
+
+# 商路与本地市集共用布告栏。窄屏纵排，滚动区域不挤走标题与关闭按钮。
+func _refresh_partner_page() -> void:
+    _refresh_notices_clear()
+    empty_hint_node.visible = false
+    var state := EconomyMarketBgUtils.get_state()
+    var book: Dictionary = state.get("partnership", {})
+    CommonUtils.set_text(hint_node, "现钱 %d 德里   ·   已结 %d 车   ·   累计收支 %+d" % [
+        WSData.get_player_money(), book.get("trips", 0), book.get("net", 0)])
+    var scroll := ScrollContainer.new()
+    scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    cards_root_node.add_child(scroll)
+    var row := BoxContainer.new()
+    row.vertical = get_viewport_rect().size.x < 1010
+    row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    row.alignment = BoxContainer.ALIGNMENT_CENTER
+    row.add_theme_constant_override("separation", 10)
+    scroll.add_child(row)
+    var branches: Dictionary = book.get("branches", {})
+    if branches.size() == MarketNames.CITY_LOCATIONS.size():
+        _new_cities_only = false
+    if book.has("active"):
+        _partner_trip(row, state, book.active)
+    else:
+        var offers := Partnership.offers(state, _new_cities_only)
+        if offers.is_empty():
+            var why := "新城暂无合适价差，可切回全部。" if _new_cities_only else "今天还没找到有赚头的价差。"
+            _partner_card(row, "等商队带回新消息", [why, "明天再来看收盘行情。"])
+        for offer in offers:
+            _partner_offer(row, book, offer)
+    var goal := "已有两处分号，大车可装3件。" if branches.size() >= 2 else "开两处分号，大车可装3件。"
+    var lines := ["一次只押一车，销地不保价。", "卖清后老搭档每件少收4德里。", goal]
+    if book.has("last"):
+        lines.append("上回 · " + book.last)
+    for city in branches:
+        var last: String = MarketNames.GOODS_LABEL.get(branches[city].get("last", ""), "待命")
+        lines.append("%s · 补缺 %d/%d · %s" % [MarketNames.LOCATION_LABEL[city], branches[city].supplied, Partnership.WORK_ORDERS, last])
+    var ledger := _partner_card(row, "商号账簿  ·  分号 %d/%d" % [branches.size(), MarketNames.CITY_LOCATIONS.size()], lines)
+    if not book.has("active") and not branches.is_empty() and branches.size() < MarketNames.CITY_LOCATIONS.size():
+        _partner_button(ledger, "查看全部商路" if _new_cities_only else "只看未开分号的城市", "filter", "")
+
+
+func _partner_card(row: Container, heading: String, lines: Array) -> VBoxContainer:
+    var card := _build_card_root("", 7)
+    var panel := card.get_parent().get_parent()
+    panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+    row.add_child(panel)
+    var title := _build_card_row(heading)
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size", 18)
+    title.add_theme_color_override("font_color", Color("f4d493"))
+    card.add_child(title)
+    card.add_child(HSeparator.new())
+    for line in lines:
+        var label := _build_card_row(line)
+        label.custom_minimum_size.x = CARD_TEXT_WIDTH
+        label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        card.add_child(label)
+    return card
+
+
+func _partner_button(card: VBoxContainer, caption: String, action: String, key: String, cost := 0) -> void:
+    var button := EconomyUiKit.make_button(caption, Vector2(200, 42))
+    button.name = "Partner_" + action
+    button.disabled = cost > WSData.get_player_money()
+    button.pressed.connect(_on_partner_pressed.bind(action, key))
+    card.add_child(button)
+
+
+func _partner_offer(row: Container, book: Dictionary, offer: Dictionary) -> void:
+    var priority: bool = book.get("branches", {}).has(offer.dest)
+    var terms := "分号开市先卖" if priority else "同行先卖，可能压货"
+    var freight := "熟客运费" if offer.fee < EconomyMarketBgUtils._get_porter_unit_fee(offer.days) else "运费"
+    var card := _partner_card(row, "%s → %s" % [MarketNames.LOCATION_LABEL[offer.origin], MarketNames.LOCATION_LABEL[offer.dest]], [
+        "%s  ·  %s × %d" % [EconomyStage3IntelPeerUtils.local_trader_name(offer.carrier), MarketNames.GOODS_LABEL[offer.uid], offer.qty],
+        "每件进价 %d  +  %s %d" % [offer.buy, freight, offer.fee],
+        "%d 天前收价 %d  ·  路程 %d 天" % [offer.age, offer.price, offer.days],
+        "照旧价卖清可赚 %d 德里" % (offer.margin * offer.qty), terms])
+    _partner_button(card, "出资 %d 德里" % offer.cost, "start", offer.key, offer.cost)
+
+
+func _partner_trip(row: Container, state: Dictionary, trip: Dictionary) -> void:
+    var dest: String = MarketNames.LOCATION_LABEL[trip.dest]
+    var lines := ["%s  ·  %s × %d" % [EconomyStage3IntelPeerUtils.local_trader_name(trip.carrier), MarketNames.GOODS_LABEL[trip.uid], trip.initial],
+        "已投 %d  ·  已售 %d  ·  货款 %d" % [trip.cost, trip.initial - trip.qty, trip.gross]]
+    if trip.phase in ["road", "wait"]:
+        var next := "再次开卖" if trip.phase == "wait" else "抵达"
+        lines.append("还有 %d 天%s" % [maxi(0, trip.eta - state.last_sim_day), next])
+        lines.append("届时可在任一市集布告栏处理。")
+        _partner_card(row, dest + " · " + ("等市" if trip.phase == "wait" else "在途"), lines)
+        return
+    lines.append(trip.note)
+    if trip.phase == "sold":
+        lines.append("本趟盈亏 %+d 德里" % (trip.gross - trip.cost))
+        var can_open: bool = not state.partnership.branches.has(trip.dest) and trip.gross >= Partnership.BRANCH_COST
+        if can_open:
+            lines.append("开分号后本城优先卖货，并雇工为居民补缺货%d次。" % Partnership.WORK_ORDERS)
+        var card := _partner_card(row, dest + " · 已售清", lines)
+        _partner_button(card, "收回 %d 德里" % trip.gross, "claim", trip.key)
+        if can_open:
+            _partner_button(card, "留 %d 开分号，收 %d" % [Partnership.BRANCH_COST, trip.gross - Partnership.BRANCH_COST], "branch", trip.key)
+        return
+    lines.append("可亲赴%s提货，已售货款结单时到账。" % dest)
+    var card := _partner_card(row, dest + " · 余货 %d 件" % trip.qty, lines)
+    if not trip.has("waited"):
+        _partner_button(card, "等 %d 天再卖一次" % Partnership.WAIT_DAYS, "wait", trip.key)
+    var route := Partnership.redirect_offer(state)
+    if not route.is_empty():
+        card.add_child(_build_card_row("按旧价转卖，扣新运费可收 %d" % route.expected))
+        _partner_button(card, "转%s · %d天 · 付%d" % [MarketNames.LOCATION_LABEL[route.dest], route.days, route.cost], "redirect", route.key, route.cost)
+    if location_code == trip.dest:
+        _partner_button(card, "余货装入背包并结单", "pickup", trip.key)
+    else:
+        _partner_button(card, "赠余货给居民并结单", "give", trip.key)
+
+
+func _on_partner_pressed(action: String, key: String) -> void:
+    if current_tab != TAB_PARTNER or not tab_partner_button.visible:
+        return
+    var state := EconomyMarketBgUtils.get_state()
+    if action == "filter":
+        _new_cities_only = not _new_cities_only
+        refresh()
+        return
+    var ok := Partnership.start(state, key, _new_cities_only) if action == "start" else Partnership.decide(state, action, key, location_code)
+    if not ok:
+        GlobalMessageInterface.show_center_message("钱款或行情有变，请重新查看。", 2.5)
+    _refresh_tabs()
+    refresh()

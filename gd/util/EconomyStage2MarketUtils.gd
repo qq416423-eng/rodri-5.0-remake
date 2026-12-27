@@ -157,6 +157,10 @@ static func get_sellable_stock(_state: Dictionary, _actor_id: String, _uid: Stri
 
 static func get_node_in_transit_qty(_state: Dictionary, _loc: String, _uid: String) -> int:
 	var _sum: int = 0
+	if _state.has("partnership"):
+		var shipment: Dictionary = _state.partnership.get("active", {})
+		if shipment.get("phase") == "road" and shipment.dest == _loc and shipment.uid == _uid:
+			_sum += int(shipment.qty)
 	for _tr in _state.get("in_transit", []):
 		if _tr is Dictionary and str(_tr.get("to", "")) == _loc and str(_tr.get("goods_uid", "")) == _uid:
 			_sum += maxi(int(_tr.get("qty", 0)), 0)

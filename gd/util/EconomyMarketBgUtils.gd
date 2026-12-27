@@ -10,6 +10,7 @@
 class_name EconomyMarketBgUtils
 extends RefCounted
 
+const Partnership = preload("res://gd/util/EconomyPartnershipUtils.gd")
 const C = preload("res://gd/constant/EconomyMarketBgConstants.gd")
 
 
@@ -289,6 +290,7 @@ static func on_day_pass() -> int:
 	if _today <= _last_day:
 		return 0
 
+	var before: String = _state.get("partnership", {}).get("active", {}).get("phase", "")
 	var _delta: int = mini(_today - _last_day, C.MAX_CATCHUP_DAYS)
 	var _start_day: int = _today - _delta + 1
 	var _steps: int = 0
@@ -296,6 +298,14 @@ static func on_day_pass() -> int:
 		_simulate_single_day(_state, _d)
 		_steps += 1
 	_state["last_sim_day"] = _today
+	if before in ["road", "wait"]:
+		var trip: Dictionary = _state.partnership.active
+		if trip.phase in ["sold", "stalled"]:
+			GlobalMessageInterface.add_message({
+				"content": "%s来信，%s。请到布告栏查看合伙商路。" % [C.LOCATION_LABEL[trip.dest], trip.note],
+				"color": MessageConstants.MESSAGE_COLOR_ENUM.COMMON,
+				"type": MessageConstants.MESSAGE_TYPE_ENUM.COMMON,
+			})
 	return _steps
 
 
@@ -323,7 +333,11 @@ static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
 	_step2_consumption_and_wear(_state, _day)
 	_step3_production_and_wages(_state, _day)
 	_settle_local_competition(_state, _day)
+	if _state.has("partnership"):
+		Partnership.on_market(_state, _day, true)
 	_step4_local_clearing_and_pricing(_state, _day)
+	if _state.has("partnership"):
+		Partnership.on_market(_state, _day, false)
 	_step5_autonomous_merchants(_state, _day)
 	_step6_update_offers_and_rumors(_state, _day)
 	EconomyMarketPilot1BUtils.update_village_market_messages(_state, _day)
@@ -689,6 +703,10 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 					_move_stock(_carrier, _buyer, _uid, _buy_qty)
 					_record_node_traded(_node, _uid, _buy_qty)
 					_reduce_need_after_buy(_buyer, _node, _uid, _buy_qty)
+					if _state.has("partnership"):
+						var shipment: Dictionary = _state.partnership.get("active", {})
+						if shipment.get("dest") == _loc and shipment.uid == _uid and shipment.eta == _day:
+							shipment.rival = _carrier_id
 		if _liquidating and _get_total_actor_stock(_carrier) <= 0:
 			_carrier["status"] = "active"
 
@@ -1859,6 +1877,7 @@ static func get_total_cash(_state: Dictionary) -> int:
 	_sum += EconomyMarketPilot1AUtils.get_pilot_extra_cash(_state)
 	_sum += EconomyMarketPilot1BUtils.get_1b_extra_cash(_state)
 	_sum += EconomyStage2MarketUtils.get_stage2_extra_cash(_state)
+	_sum += int(_state.get("partnership", {}).get("active", {}).get("gross", 0))
 	return _sum
 
 
@@ -1876,6 +1895,9 @@ static func get_total_goods(_state: Dictionary) -> Dictionary:
 			var _uid: String = str(_tr.get("goods_uid", ""))
 			if _sum.has(_uid):
 				_sum[_uid] = int(_sum[_uid]) + int(_tr.get("qty", 0))
+	var shipment: Dictionary = _state.get("partnership", {}).get("active", {})
+	if not shipment.is_empty():
+		_sum[shipment.uid] += int(shipment.qty)
 	var _pilot_extra: Dictionary = EconomyMarketPilot1AUtils.get_pilot_extra_goods(_state)
 	var _p1b_extra: Dictionary = EconomyMarketPilot1BUtils.get_1b_extra_goods(_state)
 	var _s2_extra: Dictionary = EconomyStage2MarketUtils.get_stage2_extra_goods(_state)

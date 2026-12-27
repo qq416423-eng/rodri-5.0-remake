@@ -1,0 +1,240 @@
+# 玩家出资租一辆车。独立于商队自营的货和行程，双方共用本地库存、买家、行情和运价。
+extends RefCounted
+
+const C = preload("res://gd/constant/EconomyMarketBgConstants.gd")
+const BRANCH_COST := 90
+const WORK_ORDERS := 3
+const WAIT_DAYS := 2
+
+
+static func _freight(state: Dictionary, book: Dictionary, carrier: String, days: int) -> int:
+	var known: bool = state.actors[carrier].has("last_joint") or book.get("partners", {}).has(carrier)
+	return EconomyMarketBgUtils._get_porter_unit_fee(days) - (4 if known else 0)
+
+
+# 产地行商报现货价，销地只用已传回的收盘价。没有行情就不伪造买主。
+static func offers(state: Dictionary, new_cities_only := false) -> Array:
+	var book: Dictionary = state.get("partnership", {})
+	if not state.get("enabled", true) or book.has("active"):
+		return []
+	var day := int(state.last_sim_day)
+	var limit := 3 if book.get("branches", {}).size() >= 2 else 2
+	var choices := []
+	for src in C.ROUTE_SOURCES:
+		for uid in src.goods:
+			var spare: int = EconomyStage2MarketUtils.get_sellable_stock(state, src.actor, uid) - int(src.keep)
+			if spare < 1:
+				continue
+			var buy := EconomyMarketBgUtils.get_node_unit_price(state, src.loc, uid)
+			for carrier in C.CARRIER_ACTORS:
+				var area: Array = C.CARRIER_SERVED_NODES[carrier]
+				if not area.has(src.loc):
+					continue
+				for dest in area:
+					if dest == src.loc or not C.CITY_LOCATIONS.has(dest):
+						continue
+					if new_cities_only and book.get("branches", {}).has(dest):
+						continue
+					var quote := EconomyStage2MarketUtils.route_quote(state, carrier, src.loc, dest, uid, day)
+					if quote.is_empty() or EconomyMarketPilot1BUtils.is_route_disrupted(state, src.loc, dest, day):
+						continue
+					var days := EconomyMarketBgUtils._get_route_days(src.loc, dest)
+					var fee := _freight(state, book, carrier, days)
+					var margin := int(quote.price) - buy - fee
+					if margin <= 0:
+						continue
+					var qty := mini(mini(spare, limit), int(quote.qty))
+					choices.append({"carrier": carrier, "origin": src.loc, "dest": dest, "uid": uid,
+						"buy": buy, "fee": fee, "days": days, "price": quote.price, "age": quote.age,
+						"qty": qty, "margin": margin, "score": margin - int(quote.discount)})
+	# 小单按日回报率排序，另一条按预期总利润排序。切换地点、开关面板均不重抽。
+	var result := []
+	for small in [true, false]:
+		var best := {}
+		var score := -INF
+		for option in choices:
+			if not result.is_empty() and option.dest == result[0].dest:
+				continue
+			var rating: float = float(option.score) / (option.days * (option.buy + option.fee)) if small else float(option.margin * option.qty)
+			if rating > score:
+				score = rating
+				best = option
+		if best.is_empty():
+			break
+		if small:
+			best.qty = 1
+		best.cost = (best.buy + best.fee) * best.qty
+		best.key = "%d/%s/%s/%s/%s/%d/%d/%d" % [day, best.carrier, best.origin, best.dest, best.uid, best.qty, best.cost, best.price]
+		result.append(best)
+	return result
+
+
+static func _charge(state: Dictionary, cost: int) -> bool:
+	if WSData.get_player_money() < cost or not WSData.update_money(-cost, true):
+		return false
+	EconomyUtils.record_spend(cost, EconomyConstants.CATEGORY_OTHER_SPEND)
+	state.player_net_cash_out += cost
+	return true
+
+
+static func start(state: Dictionary, key: String, new_cities_only := false) -> bool:
+	for offer in offers(state, new_cities_only):
+		if offer.key != key:
+			continue
+		if not _charge(state, offer.cost):
+			return false
+		var seller: Dictionary = state.actors[C.NODE_PRIMARY_ACTOR[offer.origin]]
+		EconomyMarketBgUtils._move_stock_out_only(seller, offer.uid, offer.qty)
+		seller.cash += offer.buy * offer.qty
+		state.actors[offer.carrier].cash += offer.fee * offer.qty
+		if not state.has("partnership"):
+			state.partnership = {"partners": {}, "branches": {}, "net": 0, "trips": 0}
+		state.partnership.active = {"carrier": offer.carrier, "origin": offer.origin, "dest": offer.dest,
+			"uid": offer.uid, "qty": offer.qty, "initial": offer.qty, "cost": offer.cost, "gross": 0,
+			"eta": int(state.last_sim_day) + offer.days, "phase": "road", "key": key}
+		return true
+	return false
+
+
+# 开张费预付给当地工人。优先救缺粮，其次补断货的民生品，避开今天自家待售的货。
+static func _supply_branches(state: Dictionary, day: int) -> void:
+	var book: Dictionary = state.partnership
+	var trip: Dictionary = book.get("active", {})
+	for city in book.branches:
+		var shop: Dictionary = book.branches[city]
+		if shop.supplied >= WORK_ORDERS or day < shop.next:
+			continue
+		var hh: Dictionary = state.actors[C.NODE_PRIMARY_ACTOR[city]]
+		for uid in C.CORE_GOODS:
+			if trip.get("dest") == city and trip.uid == uid and trip.qty > 0:
+				continue
+			var threshold := 3 if uid == C.GOODS_BREAD else 1
+			if EconomyMarketBgUtils._get_stock(hh, uid) >= threshold:
+				continue
+			EconomyMarketBgUtils._produce_stock(state, hh, uid, 1)
+			EconomyMarketBgUtils._reduce_need_after_buy(hh, state.nodes[city], uid, 1)
+			shop.supplied += 1
+			shop.next = day + 3
+			shop.last = uid
+			EconomyMarketBgUtils._push_rumor(state, day, "supply_" + city, city,
+				"%s分号雇工赶制了一份%s，已交给当地缺货的居民。" % [C.LOCATION_LABEL[city], C.GOODS_LABEL[uid]])
+			break
+
+
+# 已开分号的掌柜能在开市时先接洽，其他车要等本地同行出完货。缺口和支付上限不变。
+static func on_market(state: Dictionary, day: int, opening: bool) -> void:
+	var book: Dictionary = state.partnership
+	if opening:
+		_supply_branches(state, day)
+	var trip: Dictionary = book.get("active", {})
+	if trip.get("phase", "") not in ["road", "wait"] or day < trip.eta or opening != book.branches.has(trip.dest):
+		return
+	var node: Dictionary = state.nodes[trip.dest]
+	var uid: String = trip.uid
+	if trip.phase == "road":
+		EconomyStage2MarketUtils.record_real_arrival_event(state, trip.dest, uid, trip.qty, day)
+	var bid := EconomyMarketBgUtils.wholesale_bid(state, trip.dest, uid)
+	var earlier := int(node.daily_traded.get(uid, 0))
+	var left := int(bid.qty)
+	for id in EconomyMarketBgUtils._get_local_buyers_for(trip.dest, uid):
+		var buyer: Dictionary = state.actors[id]
+		var n := EconomyMarketBgUtils._compute_buyer_willing_qty(state, id, buyer, trip.dest, uid, bid.price, mini(left, trip.qty))
+		if n <= 0:
+			continue
+		left -= n
+		buyer.cash -= n * bid.price
+		trip.gross += n * bid.price
+		trip.qty -= n
+		EconomyMarketBgUtils._add_stock(buyer, uid, n)
+		EconomyMarketBgUtils._reduce_need_after_buy(buyer, node, uid, n)
+		EconomyMarketBgUtils._record_node_traded(node, uid, n)
+	trip.phase = "sold" if trip.qty == 0 else "stalled"
+	trip.key += "/" + str(day)
+	trip.note = "分号开市先成交" if opening else "当地买家已付清"
+	if trip.qty > 0:
+		trip.note = "本地已成交%d件，余货压仓" % earlier if earlier > 0 else "当地肯出钱的买家不够"
+		if trip.has("rival") and earlier > 0:
+			trip.note = "%s先成交，余货压仓" % EconomyStage3IntelPeerUtils.local_trader_name(trip.rival)
+	trip.erase("rival")
+	EconomyMarketBgUtils._push_rumor(state, day, "partner", trip.dest,
+		"%s来信，%s%s，%s。" % [EconomyStage3IntelPeerUtils.local_trader_name(trip.carrier), C.LOCATION_LABEL[trip.dest], C.GOODS_LABEL[uid], trip.note])
+
+
+static func redirect_offer(state: Dictionary) -> Dictionary:
+	var trip: Dictionary = state.get("partnership", {}).get("active", {})
+	if trip.get("phase", "") != "stalled" or trip.has("redirected"):
+		return {}
+	var best := {}
+	var day := int(state.last_sim_day)
+	for city in C.CARRIER_SERVED_NODES[trip.carrier]:
+		if city in [trip.dest, trip.origin] or not C.CITY_LOCATIONS.has(city):
+			continue
+		var quote := EconomyStage2MarketUtils.route_quote(state, trip.carrier, trip.dest, city, trip.uid, day)
+		if quote.is_empty() or EconomyMarketPilot1BUtils.is_route_disrupted(state, trip.dest, city, day):
+			continue
+		var days := EconomyMarketBgUtils._get_route_days(trip.dest, city)
+		var cost: int = _freight(state, state.partnership, trip.carrier, days) * trip.qty
+		var expected := int(quote.price) * mini(quote.qty, trip.qty) - cost
+		if expected > int(best.get("expected", 0)):
+			best = {"dest": city, "cost": cost, "days": days, "expected": expected,
+				"key": "%s/%d/%s/%d/%d" % [trip.key, day, city, cost, expected]}
+	return best
+
+
+# 按钮只传动作和旧报价标识，钱货、去向、期限均从当前存档重算。
+static func decide(state: Dictionary, action: String, key: String, location: String = "") -> bool:
+	var book: Dictionary = state.get("partnership", {})
+	var trip: Dictionary = book.get("active", {})
+	if trip.is_empty():
+		return false
+	if action == "redirect":
+		var route := redirect_offer(state)
+		if route.is_empty() or key != route.key or not _charge(state, route.cost):
+			return false
+		state.actors[trip.carrier].cash += route.cost
+		trip.cost += route.cost
+		trip.redirected = true
+		trip.dest = route.dest
+		trip.phase = "road"
+		trip.eta = int(state.last_sim_day) + route.days
+		trip.key = route.key
+		return true
+	if key != trip.key:
+		return false
+	if trip.phase == "stalled":
+		if action == "wait" and not trip.has("waited"):
+			trip.waited = true
+			trip.phase = "wait"
+			trip.eta = int(state.last_sim_day) + WAIT_DAYS
+			return true
+		if action != "give" and not (action == "pickup" and location == trip.dest):
+			return false
+	elif trip.phase != "sold" or action not in ["claim", "branch"]:
+		return false
+	var invest := BRANCH_COST if action == "branch" else 0
+	if invest > 0 and (trip.gross < invest or book.branches.has(trip.dest)):
+		return false
+	var payout := int(trip.gross) - invest
+	if payout > 0:
+		if not WSData.update_money(payout, true):
+			return false
+		state.player_net_cash_out -= payout
+		EconomyUtils.record_income(payout, EconomyConstants.CATEGORY_OTHER_INCOME)
+	var hh: Dictionary = state.actors[C.NODE_PRIMARY_ACTOR[trip.dest]]
+	if action == "pickup":
+		EconomyMarketBgUtils._add_goods_to_bag(trip.uid, trip.qty)
+		state.stats.player_net_sold[trip.uid] = int(state.stats.player_net_sold.get(trip.uid, 0)) - trip.qty
+	elif action == "give":
+		EconomyMarketBgUtils._add_stock(hh, trip.uid, trip.qty)
+		EconomyMarketBgUtils._reduce_need_after_buy(hh, state.nodes[trip.dest], trip.uid, trip.qty)
+	else:
+		book.partners[trip.carrier] = true
+	if invest > 0:
+		hh.cash += invest
+		book.branches[trip.dest] = {"supplied": 0, "next": int(state.last_sim_day) + 1}
+	book.trips += 1
+	book.net += payout - trip.cost
+	book.last = "%s%s · %s · 净收支%+d" % [C.LOCATION_LABEL[trip.dest], C.GOODS_LABEL[trip.uid],
+		{"give": "赠余货", "pickup": "提货", "branch": "开分号", "claim": "收款"}[action], payout - trip.cost]
+	book.erase("active")
+	return true
