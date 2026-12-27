@@ -19,8 +19,8 @@ func _ready() -> void:
 		_out_dir = _env_dir
 	DirAccess.make_dir_recursive_absolute(_out_dir)
 
-	# 截图只保留面板，不让上一轮扣费通知盖住下一张卡片。
-	GlobalMessageInterface.hide()
+	# 与城镇打开管理面板时保持一致。
+	GlobalMessageInterface.set_management_view(true, true)
 	var _st: Dictionary = _setup_world()
 	await _shot_market_light_village(_st)
 	await _shot_partner_dela_interactive(_st)
@@ -70,6 +70,8 @@ func _setup_world() -> Dictionary:
 
 
 func _snap(_filename: String) -> void:
+	# 模拟关闭操作反馈后再核对底下的卡片。
+	GlobalMessageInterface.hide_center_message()
 	for frame in 12:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -80,6 +82,26 @@ func _snap(_filename: String) -> void:
 			if size_px.x > 1040 or size_px.y > 680:
 				_failed = true
 			for control in child.cards_root_node.get_children():
+				if control is ScrollContainer and not control.is_queued_for_deletion():
+					var area: Rect2 = control.get_global_rect()
+					print("SCROLL ", area, " ", control.scroll_vertical, " max ", control.get_v_scroll_bar().max_value)
+					if _filename.begins_with("polish_shot_06"):
+						var visible_cards := 0
+						for card in control.find_children("*", "PanelContainer", true, false):
+							var bounds: Rect2 = card.get_global_rect()
+							if card.is_visible_in_tree() and area.intersects(bounds):
+								visible_cards += 1
+								if not area.encloses(bounds):
+									push_error("滚到底仍有残缺卡片 %s" % bounds)
+									_failed = true
+						if visible_cards != 4:
+							push_error("滚到底应恰好显示四张卡片")
+							_failed = true
+					for btn in control.find_children("*", "Button", true, false):
+						var rect: Rect2 = btn.get_global_rect()
+						if btn.is_visible_in_tree() and area.intersects(rect) and not area.encloses(rect):
+							push_error("%s 按钮裁切 %s %s" % [_filename, btn.text, rect])
+							_failed = true
 				if control is ScrollContainer and control.get_h_scroll_bar().visible:
 					push_error("合伙卡片横向越界")
 					_failed = true

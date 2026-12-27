@@ -1234,7 +1234,10 @@ func _refresh_partner_page() -> void:
     ops_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
     ops_row.add_theme_constant_override("h_separation", 10)
     ops_row.add_theme_constant_override("v_separation", 12)
-    stack.add_child(ops_row)
+    var ops_page := CenterContainer.new()
+    ops_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    stack.add_child(ops_page)
+    ops_page.add_child(ops_row)
 
     _append_stage4_escort_card(ops_row, state)
     _append_stage5_industry_card(ops_row, state)
@@ -1243,7 +1246,21 @@ func _refresh_partner_page() -> void:
     var count := ops_row.get_child_count()
     ops_row.columns = 1 if narrow else (2 if count == 4 else clampi(count, 1, 3))
     if count == 0:
-        ops_row.queue_free()
+        ops_page.queue_free()
+        return
+
+    # 整页放不下时，让末组至少占满可视区，滚到底时上排按钮不会残留。
+    var fit := _fit_partner_page.bind(scroll, row, ops_page, ops_row)
+    scroll.resized.connect(fit)
+    row.minimum_size_changed.connect(fit)
+    ops_row.minimum_size_changed.connect(fit)
+    fit.call()
+
+
+func _fit_partner_page(scroll: ScrollContainer, row: BoxContainer, page: CenterContainer, grid: GridContainer) -> void:
+    var gap: int = row.get_parent().get_theme_constant("separation")
+    var total := row.get_combined_minimum_size().y + gap + grid.get_combined_minimum_size().y
+    page.custom_minimum_size.y = scroll.size.y if total > scroll.size.y else 0.0
 
 
 func _recommended_project_type_for_location() -> String:
@@ -1556,7 +1573,7 @@ func _append_stage4_escort_card(row: Container, state: Dictionary) -> void:
 
 
 func _partner_card(row: Container, heading: String, lines: Array, icon_tex: Texture2D = null) -> VBoxContainer:
-    var card := _build_card_root("", 7)
+    var card := _build_card_root("", 3)
     var panel := card.get_parent().get_parent()
     panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
     row.add_child(panel)
