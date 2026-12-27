@@ -860,6 +860,11 @@ func _refresh_market_page() -> void :
     _root.size_flags_vertical = Control.SIZE_EXPAND_FILL
     cards_root_node.add_child(_root)
 
+    # 第二阶段：现有市集页内嵌入紧凑货行（点选展开当前可售量、上次价、变化缘由、行情日与真实到货记录）
+    var _goods_rows: Array = _snap.get("goods_rows", [])
+    if not _goods_rows.is_empty():
+        _root.add_child(_build_stage2_goods_strip(_goods_rows))
+
     if _offers.is_empty():
         _root.add_child(_build_empty_signboard())
         return
@@ -980,3 +985,39 @@ func press_market_button_by_text(_text: String) -> bool:
             return true
     return false
 
+
+
+func _build_stage2_goods_strip(_goods_rows: Array) -> Control:
+    var _box: VBoxContainer = VBoxContainer.new()
+    _box.name = "Stage2GoodsStrip"
+    _box.add_theme_constant_override("separation", 4)
+    var _btn_row: HBoxContainer = HBoxContainer.new()
+    _btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+    _btn_row.add_theme_constant_override("separation", 8)
+    _box.add_child(_btn_row)
+    var _detail_lbl: Label = _build_card_row("点选上方货品查看：当前可售、上次价、变化缘由与行情日")
+    _detail_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    _box.add_child(_detail_lbl)
+    for _gr in _goods_rows:
+        if not (_gr is Dictionary):
+            continue
+        var _lbl: String = str(_gr.get("label", ""))
+        var _p: int = int(_gr.get("unit_price", 0))
+        var _sq: int = int(_gr.get("sellable_qty", 0))
+        var _btn: Button = EconomyUiKit.make_button("%s %d(%d)" % [_lbl, _p, _sq], Vector2(128, 32))
+        _btn.pressed.connect(func():
+            var _arr_txt: String = str(_gr.get("arrival_note", ""))
+            var _extra: String = (" · " + _arr_txt) if _arr_txt != "" else ""
+            _detail_lbl.text = "%s：可售%d份(留用%d) · 现价%d(上次%d) · %s · 第%d日%s" % [
+                _lbl,
+                int(_gr.get("sellable_qty", 0)),
+                int(_gr.get("reserved_qty", 0)),
+                int(_gr.get("unit_price", 0)),
+                int(_gr.get("last_unit_price", 0)),
+                str(_gr.get("price_reason", "供需平稳")),
+                int(_gr.get("quote_day", 0)),
+                _extra,
+            ]
+        )
+        _btn_row.add_child(_btn)
+    return _box

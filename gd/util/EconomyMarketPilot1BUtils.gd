@@ -921,6 +921,8 @@ static func on_caravan_arrive_dest(_location_code: String, _team_json: Dictionar
 	_trip["unsold_qty"] = _left
 	_trip["sell_unit_price"] = _sell_price
 	_trip["gross_proceeds"] = _gross
+	if _sold > 0:
+		EconomyStage2MarketUtils.record_real_arrival_event(_state, _dest, _uid, _sold, _today)
 	_update_1b_transit_after_dest(_state, _trip_id, _uid, _left, _dest, str(_trip["origin_loc"]), _today)
 
 	# 顺路返程采购：仅用本次代管回款，若目的城有比总部更便宜且有盈余的货，顺手带回 1~2 件

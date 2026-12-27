@@ -353,6 +353,7 @@ static func _step1_settle_arrivals_loans_and_expiries(_state: Dictionary, _day: 
 			_carrier["loc"] = _to_loc
 			if _qty > 0:
 				_add_stock(_carrier, _uid, _qty)
+				EconomyStage2MarketUtils.record_real_arrival_event(_state, _to_loc, _uid, _qty, _day)
 		if _porter_escrow > 0:
 			var _porter_actor: String = _get_city_hh_for_loc(_to_loc)
 			var _escrow_now: int = int(_state.get("escrow_cash", 0))
@@ -385,6 +386,9 @@ static func _step1_settle_arrivals_loans_and_expiries(_state: Dictionary, _day: 
 			_push_rumor(_state, _day, "repay_%s" % _cid, str(_loan.get("loc", C.LOC_KRISTALA)),
 				"%s周转顺了，托人把你垫的 %d 德里原额送回。" % [_get_carrier_name(_cid), _amt])
 			_loans.remove_at(_k)
+
+	# 第二阶段：到期留价收购自动解冻（幂等）
+	EconomyStage2MarketUtils.settle_expired_standing_bids(_state, _day)
 
 	# 清理过期或已完成机会
 	var _offers: Array = _state["offers"]
@@ -647,7 +651,8 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 				_move_stock(_khh, _depot, _uid, 1)
 				_record_node_traded(_nodes[C.LOC_KRISTALA], _uid, 1)
 
-	# 4.3 一次 O(actors) 遍历聚合 10 节点库存 → 全大陆供需价格发现
+	# 4.3 一次 O(actors) 遍历聚合 10 节点可售库存（扣除留用/已付未提/寄售）→ 全大陆供需价格发现
+	EconomyStage2MarketUtils.snapshot_prev_prices_before_step4(_state)
 	var _supply_map: Dictionary = {}
 	for _loc_init: String in C.ALL_NODES:
 		_supply_map[_loc_init] = _make_zero_stock()
@@ -657,11 +662,12 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 		if not _supply_map.has(_aloc):
 			continue
 		var _bucket: Dictionary = _supply_map[_aloc]
-		var _ast: Dictionary = _a["stock"]
 		for _uid: String in C.CORE_GOODS:
-			_bucket[_uid] = int(_bucket[_uid]) + int(_ast.get(_uid, 0))
+			_bucket[_uid] = int(_bucket[_uid]) + EconomyStage2MarketUtils.get_sellable_stock(_state, _aid, _uid)
 
 	if GlobalLocationData.world_math != null and _price_batch(_state, _supply_map):
+		EconomyStage2MarketUtils.update_price_reasons_after_step4(_state, _day)
+		_record_carrier_local_quotes(_state, _day)
 		return
 	for _loc: String in C.ALL_NODES:
 		var _node: Dictionary = _nodes[_loc]
@@ -695,6 +701,8 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 			var _cur_bp: int = int(_node_bp[_uid])
 			var _step_delta: int = clampi(_target_bp - _cur_bp, -C.PRICE_BP_MAX_DAILY_STEP, C.PRICE_BP_MAX_DAILY_STEP)
 			_node_bp[_uid] = clampi(_cur_bp + _step_delta, C.PRICE_BP_MIN, C.PRICE_BP_MAX)
+	EconomyStage2MarketUtils.update_price_reasons_after_step4(_state, _day)
+	_record_carrier_local_quotes(_state, _day)
 
 
 # Immutable base prices and target stocks depend only on game constants.
@@ -735,6 +743,21 @@ static func _price_batch(state: Dictionary, supply: Dictionary) -> bool:
 			bp[uid] = prices[i]
 			i += 1
 	return true
+
+
+static func _record_carrier_local_quotes(_state: Dictionary, _day: int) -> void:
+	var _actors: Dictionary = _state.get("actors", {})
+	var _nodes: Dictionary = _state.get("nodes", {})
+	for _cid: String in C.CARRIER_ACTORS:
+		if not _actors.has(_cid):
+			continue
+		var _cloc: String = str(_actors[_cid].get("loc", ""))
+		if not _nodes.has(_cloc):
+			continue
+		for _uid: String in C.CORE_GOODS:
+			EconomyStage2MarketUtils.record_carrier_observed_quote(
+				_state, _cid, _cloc, _uid, get_node_unit_price(_state, _cloc, _uid), _day
+			)
 
 
 static func _get_node_target_map(_loc: String) -> Dictionary:
@@ -1202,6 +1225,9 @@ static func get_city_market_snapshot(_location_code: String) -> Dictionary:
 	var _cash: int = _get_location_consumer_cash(_state, _node_code)
 	var _power_text: String = "市民手头宽裕" if _cash >= 1300 else ("市民手头偏紧" if _cash < 550 else "市民花销平稳")
 
+	var _goods_rows: Array = []
+	for _uid_r: String in C.CORE_GOODS:
+		_goods_rows.append(EconomyStage2MarketUtils.get_node_goods_ledger(_state, _node_code, _uid_r))
 	var _snap: Dictionary = {
 		"node_code": _node_code,
 		"node_name": _get_loc_name(_node_code),
@@ -1210,6 +1236,8 @@ static func get_city_market_snapshot(_location_code: String) -> Dictionary:
 		"buying_power_text": _power_text,
 		"offers": get_offers_for_location(_location_code),
 		"rumor": get_top_rumor_for_location(_location_code),
+		"goods_rows": _goods_rows,
+		"quote_day": int(_state.get("last_sim_day", 0)),
 	}
 	if _node_code == C.LOC_LIGHT_VILLAGE:
 		_snap["pilot_1a"] = EconomyMarketPilot1AUtils.get_light_village_market_summary(_state)
@@ -1449,21 +1477,10 @@ static func on_player_grocery_trade(_location_code: String, _sold_map: Dictionar
 		return
 	var _actor: Dictionary = _state["actors"][_primary_id]
 	var _node: Dictionary = _state["nodes"][_node_code]
-	var _ps: Dictionary = _state["stats"]["player_net_sold"]
-
-	for _uid: String in C.CORE_GOODS:
-		var _sold: int = maxi(int(_sold_map.get(_uid, 0)), 0)
-		if _sold > 0:
-			_add_stock(_actor, _uid, _sold)
-			_ps[_uid] = int(_ps.get(_uid, 0)) + _sold
-			_node["price_bp"][_uid] = clampi(int(_node["price_bp"][_uid]) - mini(_sold * 120, 600), C.PRICE_BP_MIN, C.PRICE_BP_MAX)
-		var _bought: int = maxi(int(_bought_map.get(_uid, 0)), 0)
-		if _bought > 0:
-			var _take: int = mini(_bought, _get_stock(_actor, _uid))
-			if _take > 0:
-				_move_stock_out_only(_actor, _uid, _take)
-				_ps[_uid] = int(_ps.get(_uid, 0)) - _take
-			_node["price_bp"][_uid] = clampi(int(_node["price_bp"][_uid]) + mini(_bought * 140, 700), C.PRICE_BP_MIN, C.PRICE_BP_MAX)
+	var _today: int = int(_state.get("last_sim_day", 0))
+	EconomyStage2MarketUtils.apply_player_grocery_trade_damped(
+		_state, _node_code, _actor, _node, _sold_map, _bought_map, _today
+	)
 
 
 # 2) 原版货架 10 天均值回归防套利调节：后台真实缺货时压低期望补货数，后台过剩时提高货架量
@@ -1703,6 +1720,7 @@ static func get_total_cash(_state: Dictionary) -> int:
 			_sum += int(_a.get("cash", 0))
 	_sum += EconomyMarketPilot1AUtils.get_pilot_extra_cash(_state)
 	_sum += EconomyMarketPilot1BUtils.get_1b_extra_cash(_state)
+	_sum += EconomyStage2MarketUtils.get_stage2_extra_cash(_state)
 	return _sum
 
 
@@ -1722,8 +1740,9 @@ static func get_total_goods(_state: Dictionary) -> Dictionary:
 				_sum[_uid] = int(_sum[_uid]) + int(_tr.get("qty", 0))
 	var _pilot_extra: Dictionary = EconomyMarketPilot1AUtils.get_pilot_extra_goods(_state)
 	var _p1b_extra: Dictionary = EconomyMarketPilot1BUtils.get_1b_extra_goods(_state)
+	var _s2_extra: Dictionary = EconomyStage2MarketUtils.get_stage2_extra_goods(_state)
 	for _uid2: String in C.CORE_GOODS:
-		_sum[_uid2] = int(_sum[_uid2]) + int(_pilot_extra.get(_uid2, 0)) + int(_p1b_extra.get(_uid2, 0))
+		_sum[_uid2] = int(_sum[_uid2]) + int(_pilot_extra.get(_uid2, 0)) + int(_p1b_extra.get(_uid2, 0)) + int(_s2_extra.get(_uid2, 0))
 	return _sum
 
 
@@ -1763,6 +1782,7 @@ static func verify_invariants(_state: Dictionary) -> Dictionary:
 				_negatives.append("%s.stock.%s" % [_id, _uid])
 	_negatives.append_array(EconomyMarketPilot1AUtils.check_pilot_negatives(_state))
 	_negatives.append_array(EconomyMarketPilot1BUtils.check_1b_negatives(_state))
+	_negatives.append_array(EconomyStage2MarketUtils.check_stage2_negatives(_state))
 
 	return {
 		"ok": _cash_diff == 0 and _goods_ok and _negatives.is_empty(),
@@ -2104,6 +2124,7 @@ static func compact_state_for_save(_state: Dictionary, _today: int = -1) -> void
 			_prune_zero_ints(_ac["need_acc"])
 	EconomyMarketPilot1AUtils.compact_1a_state(_state)
 	EconomyMarketPilot1BUtils.compact_1b_state(_state, _day)
+	EconomyStage2MarketUtils.compact_stage2_state(_state, _day)
 	var _p1a_c = _state.get("pilot_1a")
 	if _p1a_c is Dictionary:
 		_prune_zero_ints(_p1a_c.get("stats_lost", {}))

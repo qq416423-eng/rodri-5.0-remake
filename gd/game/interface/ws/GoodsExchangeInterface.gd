@@ -69,6 +69,8 @@ var left_price_ratio: = 1.0
 var location_type_enum: String = ""
 var current_location_code: = ""
 var sell_etype_list = []
+# 经营支柱 第二阶段：开店报价快照（报价期价格变化先提示核对，避免静默按新价扣款）
+var _stage2_quote_snapshot: Dictionary = {}
 
 
 
@@ -428,6 +430,7 @@ func init(
 
 
     _update_remark_box_content()
+    _capture_stage2_quote_snapshot()
 
 
 func init_warehouse_base(_location_code: String, _left_goods: Array, _right_goods: Array, _right_count_limit: int) -> void :
@@ -1176,6 +1179,17 @@ func _on_save_button_custom_pressed() -> void :
     match goods_exchange_type_enum:
         CommonConstants.GOODS_EXCHANGE_TYPE.LOCATION:
 
+            if location_type_enum == LocationConstants.CITY_LOCATION_TYPE_ENUM.GROCERY and has_stage2_quote_changed():
+                _capture_stage2_quote_snapshot()
+                for _q_uid: String in EconomyMarketBgConstants.CORE_GOODS:
+                    _maybe_refresh_commodity_price(_q_uid)
+                _maybe_compute_price_and_update_node()
+                store_funds_insufficient_confirm_box_node.open()
+                store_funds_insufficient_confirm_box_node.update_content(
+                    "当前市集报价已更新，请核对最新价格后再确认成交"
+                )
+                GlobalLoadPage.load_close()
+                return
             if change_money < expected_change_money:
                 store_funds_insufficient_confirm_box_node.open()
                 store_funds_insufficient_confirm_box_node.update_content(
@@ -1368,3 +1382,25 @@ func _on_market_interface_price_modifier_changed() -> void :
 # 经营支柱 第九轮: 货铺的入口、开关和互斥整页都搬到了据点界面
 # （地点卡「货铺」→ EconomyShopInterface，见 LocationEnterInterface）。
 # 杂货铺界面不再带货铺按钮、货铺面板和互斥整页的四个函数。
+
+
+func _capture_stage2_quote_snapshot() -> void:
+    _stage2_quote_snapshot.clear()
+    if goods_exchange_type_enum != CommonConstants.GOODS_EXCHANGE_TYPE.LOCATION             or location_type_enum != LocationConstants.CITY_LOCATION_TYPE_ENUM.GROCERY             or StringUtils.is_empty(current_location_code):
+        return
+    for _uid: String in EconomyMarketBgConstants.CORE_GOODS:
+        _stage2_quote_snapshot[_uid] = snappedf(
+            EconomyMarketBgUtils.get_price_bridge_ratio(current_location_code, _uid), 0.0001
+        )
+
+
+func has_stage2_quote_changed() -> bool:
+    if _stage2_quote_snapshot.is_empty() or StringUtils.is_empty(current_location_code):
+        return false
+    for _uid: String in _stage2_quote_snapshot.keys():
+        var _now: float = snappedf(
+            EconomyMarketBgUtils.get_price_bridge_ratio(current_location_code, _uid), 0.0001
+        )
+        if not is_equal_approx(_now, float(_stage2_quote_snapshot[_uid])):
+            return true
+    return false
