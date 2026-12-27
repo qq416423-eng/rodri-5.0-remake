@@ -241,29 +241,34 @@ func _test_4_bounty_board_interactive_stage5_and_stage6() -> void:
 	if _b_build != null:
 		_b_build.pressed.emit()
 		await get_tree().process_frame
-	for _i in range(2):
-		var _b_adv := _find_btn(_board, "Partner_s5_advance")
-		if _b_adv != null:
-			_b_adv.pressed.emit()
-			await get_tree().process_frame
+	var projects: Dictionary = S5.get_stage5_readonly(_st).get("projects", {})
+	var project: Dictionary = {} if projects.is_empty() else projects.values()[0]
+	_check("工程只能过日施工", project.get("status") == "materials_en_route" and _find_btn(_board, "Partner_s5_advance") == null)
+	if project.get("status") == "materials_en_route":
+		EconomyMarketBgUtils.step_days(_st, int(project.material_day) - int(_st.last_sim_day) + int(project.build_days) + 1)
 	var _proj_ok: bool = false
 	for _pid: String in S5.get_stage5_readonly(_st).get("projects", {}).keys():
 		if str(S5.get_stage5_readonly(_st)["projects"][_pid].get("status", "")) == "operational":
 			_proj_ok = true
-	_check("点击完成「提议→试探→真金实料动工→督工投用」且全程三账守恒",
+	_check("点击完成「提议→试探→真金实料动工→过日投用」且全程三账守恒",
 		_proj_ok and bool(EconomyMarketBgUtils.verify_invariants(_st)["ok"]))
 
 	# 4.2 从正常入口发起拼棚。先过运输日，再过集日。
 	_st.actors[C.ACTOR_LIGHT_VILLAGE].stock[C.GOODS_LINEN] = 5
 	_st.actors[C.ACTOR_DELA_CARRIER].stock[C.GOODS_TIMBER] = 1
 	_rebaseline(_st)
+	var cloth_order := S5.start_canopy_cloth_order(_st)
+	EconomyMarketBgUtils.step_days(_st, 1)
+	_check("裁布完工入库", cloth_order.ok and S5.get_stage5_readonly(_st).get("ready_canopy_cloth", 0) == 1)
+	var raw_before := int(_st.actors[C.ACTOR_LIGHT_VILLAGE].stock[C.GOODS_LINEN])
 	var _b_cstart := _find_btn(_board, "Partner_s5_live_canopy")
 	if _b_cstart != null:
 		_b_cstart.pressed.emit()
 		await get_tree().process_frame
 	var canopy: Dictionary = S5.get_stage5_readonly(_st).get("live_canopy", {})
 	_check("点击拼棚锁下真实工钱与物资，同日无集日按钮",
-		not canopy.is_empty() and canopy.get("ready_day") == -1 and _find_btn(_board, "Partner_s5_market_rain") == null
+		not canopy.is_empty() and canopy.get("ready_day") == -1 and canopy.get("cut_cloth", false)
+		and int(_st.actors[C.ACTOR_LIGHT_VILLAGE].stock[C.GOODS_LINEN]) == raw_before and _find_btn(_board, "Partner_s5_market_rain") == null
 		and EconomyMarketBgUtils.verify_invariants(_st).ok)
 	if not canopy.is_empty():
 		EconomyMarketBgUtils.step_days(_st, int(canopy.arrival_day) - int(_st.last_sim_day) + 3)

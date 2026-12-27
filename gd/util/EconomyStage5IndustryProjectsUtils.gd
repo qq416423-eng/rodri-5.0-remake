@@ -418,6 +418,10 @@ static func complete_production_order(_state: Dictionary, _order_id: String, _wo
 		_state["actors"][_owner_id]["stock"][_out_u] = int(_state["actors"][_owner_id]["stock"].get(_out_u, 0)) + _out_q
 		_state["stats"]["produced"][_out_u] = int(_state["stats"]["produced"].get(_out_u, 0)) + _out_q
 
+	# 裁好的棚布单独记库存，四户采购时会用这批成品。
+	if _ord.get("decision") == "cut_canopy_cloth":
+		_s5["ready_canopy_cloth"] = int(_s5.get("ready_canopy_cloth", 0)) + _out_q
+
 	# 发放托管工钱给真实工匠钱包
 	var _wesc: int = int(_ord.get("wage_escrow", 0))
 	var _payee: String = _worker_payee_id if _worker_payee_id != "" else ("artisan_" + str(_ord["worker_id"]))
@@ -712,6 +716,50 @@ static func evaluate_bridge_economics(
 # 3. 完整可扩展商路链「四户拼一匹布做雨棚」+「第二个集日」（00B/12）
 # ==================================================================
 
+static func start_canopy_cloth_order(state: Dictionary) -> Dictionary:
+	var s5 := ensure_stage5_state(state)
+	if int(s5.get("ready_canopy_cloth", 0)) > 0 or not s5.get("live_canopy", {}).is_empty():
+		return {"ok": false, "reason": "no_order"}
+	return start_production_order(state, {
+		"industry": "textile", "owner_id": C.ACTOR_LIGHT_VILLAGE, "worker_id": "artisan_board_1",
+		"decision": "cut_canopy_cloth", "has_affordable_order": true, "qty": 1, "work_days": 1,
+	})
+
+
+static func commit_live_project(state: Dictionary, project_id: String) -> Dictionary:
+	var s5 := get_stage5_readonly(state)
+	var project: Dictionary = s5.get("projects", {}).get(project_id, {})
+	if project.is_empty() or project.status not in ["trial_done", "incomplete_insufficient_resources"]:
+		return {"ok": false, "reason": "project_not_ready"}
+	var loc: String = project.location_code
+	var source: String = C.NODE_PRIMARY_ACTOR.get(loc, C.ACTOR_WING_VILLAGE)
+	var qty: int = project.timber_req
+	if EconomyStage2MarketUtils.get_sellable_stock(state, source, C.GOODS_TIMBER) < qty:
+		source = C.ACTOR_WING_VILLAGE
+	if EconomyStage2MarketUtils.get_sellable_stock(state, source, C.GOODS_TIMBER) < qty:
+		return {"ok": false, "reason": "missing_timber"}
+	var origin: String = state.actors[source].loc
+	var day := int(state.last_sim_day)
+	if EconomyMarketPilot1BUtils.is_route_disrupted(state, origin, loc, day):
+		return {"ok": false, "reason": "route_disrupted"}
+	var delivery := 0 if origin == loc else EconomyMarketBgUtils._get_route_days(origin, loc, state)
+	var material_cost := qty * EconomyMarketBgUtils.get_node_unit_price(state, origin, C.GOODS_TIMBER)
+	var freight := qty * EconomyMarketBgUtils._get_porter_unit_fee(delivery) if delivery > 0 else 0
+	var total := int(project.cash_req) + material_cost + freight
+	if not _deduct_cash(state, "player", total):
+		return {"ok": false, "reason": "insufficient_cash", "required": total}
+	state.actors[source].stock[C.GOODS_TIMBER] -= qty
+	s5.escrow_goods[C.GOODS_TIMBER] = int(s5.escrow_goods.get(C.GOODS_TIMBER, 0)) + qty
+	s5.escrow_wallets[project_id] = int(project.cash_req)
+	_credit_cash(state, source, material_cost)
+	_credit_cash(state, "project_porters_" + origin, freight)
+	project.material_origin = origin
+	project.material_day = day + delivery
+	project.last_project_tick = day
+	project.status = "materials_en_route"
+	return {"ok": true, "arrival_day": project.material_day, "paid": total}
+
+
 # 德拉四户使用城内已有的家户共账，按四等份议价。布料由光村走后台商路送来。
 static func fund_live_canopy(state: Dictionary) -> Dictionary:
 	var s5 := ensure_stage5_state(state)
@@ -722,7 +770,11 @@ static func fund_live_canopy(state: Dictionary) -> Dictionary:
 	var timber_price := EconomyMarketBgUtils.get_node_unit_price(state, C.LOC_DELA, C.GOODS_TIMBER)
 	var days := EconomyMarketBgUtils._get_route_days(C.LOC_LIGHT_VILLAGE, C.LOC_DELA, state)
 	var freight := EconomyMarketBgUtils._get_porter_unit_fee(days)
+	var has_cut_cloth := int(s5.get("ready_canopy_cloth", 0)) > 0
 	var wages := 40
+	if has_cut_cloth:
+		linen_price += wages
+		wages = 0
 	var budget := linen_price + timber_price + freight + wages
 	var linen := EconomyStage2MarketUtils.get_sellable_stock(state, C.ACTOR_LIGHT_VILLAGE, C.GOODS_LINEN)
 	var carrier: Dictionary = state.actors[C.ACTOR_DELA_CARRIER]
@@ -734,7 +786,7 @@ static func fund_live_canopy(state: Dictionary) -> Dictionary:
 	if EconomyMarketPilot1BUtils.is_route_disrupted(state, C.LOC_LIGHT_VILLAGE, C.LOC_DELA, day):
 		return {"ok": false, "message": "光村来的道路中断，四户暂缓出资。"}
 	var bread_price := EconomyMarketBgUtils.get_node_unit_price(state, C.LOC_DELA, C.GOODS_BREAD)
-	if linen < 3 or timber < 1:
+	if (linen < 3 and not has_cut_cloth) or timber < 1:
 		return {"ok": false, "message": "光村缺余布，或德拉没有余木可做木架。"}
 	if _get_actor_spendable_cash(state, C.ACTOR_DELA_HH) - C.HH_DELA_SAFETY_CASH < budget + bread_price:
 		return {"ok": false, "message": "四户拿不出棚款和下一集的买货钱。"}
@@ -742,13 +794,16 @@ static func fund_live_canopy(state: Dictionary) -> Dictionary:
 	_deduct_cash(state, C.ACTOR_DELA_HH, budget)
 	_credit_cash(state, C.ACTOR_LIGHT_VILLAGE, linen_price)
 	_credit_cash(state, C.ACTOR_DELA_CARRIER, freight + (timber_price if local_wood else 0))
-	seller.stock[C.GOODS_LINEN] -= 1
+	if has_cut_cloth:
+		s5.ready_canopy_cloth -= 1
+	else:
+		seller.stock[C.GOODS_LINEN] -= 1
+		s5.escrow_goods[C.GOODS_LINEN] = int(s5.escrow_goods.get(C.GOODS_LINEN, 0)) + 1
 	state.actors[wood_owner].stock[C.GOODS_TIMBER] -= 1
-	s5.escrow_goods[C.GOODS_LINEN] = int(s5.escrow_goods.get(C.GOODS_LINEN, 0)) + 1
 	s5.escrow_goods[C.GOODS_TIMBER] = int(s5.escrow_goods.get(C.GOODS_TIMBER, 0)) + 1
 	s5.escrow_wallets["dela_canopy_wages"] = wages
 	s5.live_canopy = {"arrival_day": day + days, "ready_day": -1, "cost": budget,
-		"next_market": -1, "last_market": {}, "market_count": 0, "total_sales": 0}
+		"next_market": -1, "last_market": {}, "market_count": 0, "total_sales": 0, "cut_cloth": has_cut_cloth}
 	return {"ok": true, "message": "四户已实付和预留 %d 德里。布从光村发出，预计 %d 日到德拉。" % [budget, day + days]}
 
 
@@ -759,7 +814,7 @@ static func _tick_live_canopy(state: Dictionary, s5: Dictionary, day: int) -> vo
 	if canopy.ready_day < 0:
 		if day < canopy.arrival_day or EconomyMarketPilot1BUtils.is_route_disrupted(state, C.LOC_LIGHT_VILLAGE, C.LOC_DELA, day):
 			return
-		for uid in [C.GOODS_LINEN, C.GOODS_TIMBER]:
+		for uid in ([C.GOODS_TIMBER] if canopy.get("cut_cloth", false) else [C.GOODS_LINEN, C.GOODS_TIMBER]):
 			s5.escrow_goods[uid] -= 1
 			state.stats.consumed[uid] += 1
 		var wages := int(s5.escrow_wallets.get("dela_canopy_wages", 0))
@@ -1371,8 +1426,20 @@ static func on_daily_tick(_state: Dictionary, _day: int) -> void:
 		if int(_p.get("last_project_tick", -1)) >= _day:
 			continue
 		_p["last_project_tick"] = _day
-		if str(_p.get("status", "")) == "building":
+		if _p.status == "materials_en_route":
+			if _day < int(_p.material_day) or EconomyMarketPilot1BUtils.is_route_disrupted(_state, _p.material_origin, _p.location_code, _day):
+				continue
+			var timber := int(_p.timber_req)
+			_s5.escrow_goods[C.GOODS_TIMBER] -= timber
+			_state.stats.consumed[C.GOODS_TIMBER] += timber
+			_p.status = "building"
+			_p.days_built = 0
+		elif _p.status == "building":
 			advance_project_construction(_state, _pid, 1, _p.get("users", []))
+			if _p.status == "operational" and _p.has("material_origin"):
+				var wages := int(_s5.escrow_wallets.get(_pid, 0))
+				_s5.escrow_wallets.erase(_pid)
+				_credit_cash(_state, str(C.NODE_PRIMARY_ACTOR.get(_p.location_code, C.ACTOR_DELA_HH)), wages)
 		elif str(_p.get("status", "")) == "operational":
 			# 收取工程日维护费（由首位出资方支付给当地居民，余额不足暂停维护并记录）
 			var _upkeep: int = int(_p.get("daily_upkeep", 0))
@@ -1425,6 +1492,10 @@ static func get_route_days_reduction(_state: Dictionary, _from_loc: String, _to_
 
 
 # 已投用的大仓真正提高当地产区积压停产上限 +4
+static func get_market_extra_sale_capacity(state: Dictionary, loc: String) -> int:
+	return 1 if has_operational_project(state, loc, "port_or_market") else 0
+
+
 static func get_node_overstock_bonus(_state: Dictionary, _loc: String) -> int:
 	return 4 if has_operational_project(_state, _loc, "granary_warehouse") else 0
 

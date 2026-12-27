@@ -908,6 +908,8 @@ static func get_buyer_demand(
 	else:
 		# 全大陆 8 座大城居民家户统一遵循三层需求
 		var _target_hold: int = 4 if _uid == C.GOODS_BREAD else 3
+		if _uid == C.GOODS_BREAD:
+			_target_hold += EconomyStage5IndustryProjectsUtils.get_market_extra_sale_capacity(_state, _loc)
 		_want = maxi(_target_hold + mini(_deferred, 2) - _stock_now, 0)
 		if _uid == C.GOODS_BREAD:
 			_safety_cash = 0

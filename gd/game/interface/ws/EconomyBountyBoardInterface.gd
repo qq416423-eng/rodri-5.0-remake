@@ -1359,6 +1359,12 @@ func _append_stage5_industry_card(row: Container, state: Dictionary) -> void:
         if str(p.get("location_code", "")) == location_code and local_proj.is_empty():
             local_proj = p
             slines.append("每日维护 %d 德里，连欠 5 天停用" % int(p.get("daily_upkeep", 0)))
+            if p.status == "building":
+                slines.append("已施工 %d/%d 日" % [p.days_built, p.build_days])
+            elif p.status == "materials_en_route":
+                slines.append("木材来自%s，预计第 %d 日到" % [MarketNames.LOCATION_LABEL.get(p.material_origin, p.material_origin), p.material_day])
+            elif p.status == "operational" and p.project_type == "port_or_market":
+                slines.append("集市可多接一份口粮采购，成交仍取决于货和买家的钱。")
     var active_oid: String = ""
     for oid: String in orders.keys():
         var o: Dictionary = orders[oid]
@@ -1381,6 +1387,8 @@ func _append_stage5_industry_card(row: Container, state: Dictionary) -> void:
         slines.append("可在本处推进地方工程：先试低成本办法，再实扣建料动工。")
         slines.append("推荐修建%s，投用后每天需付维护费。" % rec_name)
 
+    if int(s5.get("ready_canopy_cloth", 0)) > 0 and s5.get("live_canopy", {}).is_empty():
+        slines.append("光村已经裁好一份棚布，四户可以购买。")
     var card := _partner_card(row, "产业与工程  ·  项目 %d" % projs.size(), slines, ICON_BUILD_WAREHOUSE)
     if local_proj.is_empty():
         _partner_button(card, "提议工程：%s" % rec_name, "s5_propose", rec_type)
@@ -1392,14 +1400,13 @@ func _append_stage5_industry_card(row: Container, state: Dictionary) -> void:
         elif pst == "trial_done" or pst == "incomplete_insufficient_resources":
             var cash_req: int = int(local_proj.get("cash_req", 50))
             _partner_button(card, "出资动工（%d德里+实木）" % cash_req, "s5_build", lpid, cash_req)
-        elif pst == "building":
-            _partner_button(card, "督工推进 1 日", "s5_advance", lpid)
         elif pst == "needs_repair":
             _partner_button(card, "出资 30 德里修缮复工", "s5_repair", lpid, 30)
-    if active_oid.is_empty():
-        _partner_button(card, "光村织布 · 预留40工钱", "s5_order_start", location_code)
-    else:
-        _partner_button(card, "撤织布单 · 退料退工钱", "s5_order_cancel", active_oid)
+    if not active_oid.is_empty():
+        _partner_button(card, "撤裁布单 · 退料退工钱", "s5_order_cancel", active_oid)
+    elif location_code in [MarketNames.LOC_LIGHT_VILLAGE, MarketNames.LOC_DELA] and s5.get("live_canopy", {}).is_empty():
+        if int(s5.get("ready_canopy_cloth", 0)) == 0:
+            _partner_button(card, "为四户裁棚布 · 光村付工钱", "s5_order_start", location_code)
 
 
 func _project_status_label(_status: String) -> String:
@@ -1408,6 +1415,8 @@ func _project_status_label(_status: String) -> String:
             return "已提议(待试探)"
         "trial_done":
             return "已试探(可动工)"
+        "materials_en_route":
+            return "建材运输中"
         "building":
             return "施工中"
         "operational":
@@ -1438,22 +1447,6 @@ func _project_metric_label(_m: String) -> String:
             return "节庆场次"
         _:
             return _m
-
-
-func _canopy_resolution_label(_r: String) -> String:
-    match _r:
-        "four_stalls_pool_canopy":
-            return "四户拼棚成市"
-        "rent_warehouse_extra_salt":
-            return "租仓多回一包盐"
-        "player_subsidize_12":
-            return "玩家补12保发车"
-        "no_intervention":
-            return "暂未干预"
-        "cloth_delivered_waiting_craftsman":
-            return "布到待工匠"
-        _:
-            return _r
 
 
 func _restriction_type_label(_t: String) -> String:
@@ -1702,15 +1695,13 @@ func _handle_stage56_partner_action(state: Dictionary, action: String, key: Stri
             var res := Stage5Utils.try_project_low_cost_workaround(state, key, true)
             msg = "低成本办法已试完，瓶颈仍在，现可出资动工。" if bool(res.get("ok", false)) else "试探失败。"
         "s5_build":
-            var res := Stage5Utils.commit_project_construction(state, key, MarketNames.ACTOR_WING_VILLAGE)
-            if bool(res.get("ok", false)):
-                GlobalSoundManager.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
-                msg = "已扣真金实料动工，工期 2 日。"
+            var res := Stage5Utils.commit_live_project(state, key)
+            if res.ok:
+                msg = "实付 %d 德里。建材预计第 %d 日到，之后按实际工期推进。" % [res.paid, res.arrival_day]
+            elif res.get("reason") == "insufficient_cash":
+                msg = "预算不足。木材、运费与工钱共需 %d 德里。" % res.required
             else:
-                msg = "资源不足未开工（需 50 德里且当地有实木）。"
-        "s5_advance":
-            var res := Stage5Utils.advance_project_construction(state, key, 1, [MarketNames.ACTOR_DELA_HH])
-            msg = "工程完工投用！真实指标已记账。" if str(res.get("status", "")) == "operational" else "工期推进 1 日。"
+                msg = "建材不够或道路中断，暂无法开工。"
         "s5_repair":
             var res := Stage5Utils.repair_project(state, key, "player", 30)
             if bool(res.get("ok", false)):
@@ -1719,11 +1710,8 @@ func _handle_stage56_partner_action(state: Dictionary, action: String, key: Stri
             else:
                 msg = "现钱不足 30 德里，无法修缮。"
         "s5_order_start":
-            var res := Stage5Utils.start_production_order(state, {
-                "industry": "textile", "owner_id": MarketNames.ACTOR_LIGHT_VILLAGE, "worker_id": "artisan_board_1",
-                "has_affordable_order": true, "qty": 1, "wage": 40, "work_days": 1,
-            })
-            msg = "已开纺织实业工单：锁真实亚麻布与40工钱，次日完工。" if bool(res.get("ok", false)) else "开单受阻：当地实料、工钱或空闲工匠不足。"
+            var res := Stage5Utils.start_canopy_cloth_order(state)
+            msg = "已锁布和工钱，次日裁成棚布，可供四户采购。" if res.ok else "暂缺新订单、余布、工钱或空闲工匠。"
         "s5_order_cancel":
             var res := Stage5Utils.pause_or_cancel_production_order(state, key, true)
             msg = "织布单已撤，布料和工钱已退给光村。" if bool(res.get("ok", false)) else "无法撤单。"
