@@ -162,6 +162,9 @@ static func get_temp_wages_interval() -> int:
     for _contract in _hires:
         if not (_contract is Dictionary):
             continue
+        if EconomyStage4MercenaryUtils.is_v2_contract(_contract):
+            _total += EconomyStage4MercenaryUtils.preview_v2_wage_due(_contract)
+            continue
         # 租期内的周期数已经付满就不再计费（防止同一天重复记账）
         if int(_contract.get(EconomyHireConstants.CONTRACT_CHARGED_PERIODS, 0)) \
                 >= int(_contract.get(EconomyHireConstants.CONTRACT_PERIODS, 0)):
@@ -170,6 +173,35 @@ static func get_temp_wages_interval() -> int:
         _total += int(_count_by_id.get(_contract_id, 0)) \
                 * int(_contract.get(EconomyHireConstants.CONTRACT_RENT_PER_SOLDIER, 0))
     return _total
+
+
+# 混编队军饷明细（供军饷详情界面单列常备饷、短雇租金与最近到期人数）
+static func get_temp_wages_breakdown() -> Dictionary:
+    var _hires: Array = get_hires()
+    var _temp_rent: int = get_temp_wages_interval()
+    var _total_temp_soldiers: int = 0
+    var _nearest_days: int = -1
+    var _nearest_count: int = 0
+    for _contract in _hires:
+        if not (_contract is Dictionary):
+            continue
+        var _cid: String = str(_contract.get(EconomyHireConstants.CONTRACT_ID, ""))
+        var _cnt: int = count_contract_soldiers(_cid)
+        if _cnt <= 0:
+            continue
+        _total_temp_soldiers += _cnt
+        var _dl: int = maxi(get_days_left(_contract), 0)
+        if _nearest_days < 0 or _dl < _nearest_days:
+            _nearest_days = _dl
+            _nearest_count = _cnt
+        elif _dl == _nearest_days:
+            _nearest_count += _cnt
+    return {
+        "temp_wages": _temp_rent,
+        "temp_soldiers": _total_temp_soldiers,
+        "nearest_expire_days": _nearest_days,
+        "nearest_expire_count": _nearest_count,
+    }
 
 
 # 一份合同还剩几天到期（到期日当天是 0，那天发完租金就离队）
@@ -291,6 +323,8 @@ static func _renew_contract(_contract_id: String) -> Dictionary:
     var _contract: Dictionary = get_contract_by_id(_contract_id)
     if _contract.is_empty():
         return {"ok": false, "reason": EconomyHireConstants.REASON_NO_CONTRACT}
+    if EconomyStage4MercenaryUtils.is_v2_contract(_contract):
+        return EconomyStage4MercenaryUtils.renew_v2_contract(_contract_id, EconomyHireConstants.RENEW_PERIODS)
     if count_contract_soldiers(_contract_id) <= 0:
         return {"ok": false, "reason": EconomyHireConstants.REASON_NO_CONTRACT}
 
@@ -334,6 +368,8 @@ static func dismiss(_contract_id: String) -> Dictionary:
     var _contract: Dictionary = get_contract_by_id(_contract_id)
     if _contract.is_empty():
         return {"ok": false, "reason": EconomyHireConstants.REASON_NO_CONTRACT, "removed": 0}
+    if EconomyStage4MercenaryUtils.is_v2_contract(_contract):
+        return EconomyStage4MercenaryUtils.terminate_v2_contract(_contract_id, "dismiss")
 
     var _name: String = str(_contract.get(EconomyHireConstants.CONTRACT_NAME, ""))
     var _removed: int = _remove_contract_soldiers(_contract_id)
@@ -354,6 +390,8 @@ static func buyout(_contract_id: String) -> Dictionary:
     var _contract: Dictionary = get_contract_by_id(_contract_id)
     if _contract.is_empty():
         return {"ok": false, "reason": EconomyHireConstants.REASON_NO_CONTRACT, "price": 0}
+    if EconomyStage4MercenaryUtils.is_v2_contract(_contract):
+        return EconomyStage4MercenaryUtils.convert_v2_to_regular(_contract_id)
 
     var _count: int = count_contract_soldiers(_contract_id)
     if _count <= 0:
@@ -403,6 +441,8 @@ static func on_player_battle_victory() -> void :
 
     for _contract in _hires:
         if not (_contract is Dictionary):
+            continue
+        if EconomyStage4MercenaryUtils.is_v2_contract(_contract):
             continue
         if bool(_contract.get(EconomyHireConstants.CONTRACT_BET_PAID, false)):
             continue
@@ -454,6 +494,16 @@ static func on_day_pass() -> void :
         var _start_day: int = int(_contract.get(EconomyHireConstants.CONTRACT_START_DAY, 0))
         var _expire_day: int = int(_contract.get(EconomyHireConstants.CONTRACT_EXPIRE_DAY, 0))
 
+        if EconomyStage4MercenaryUtils.is_v2_contract(_contract):
+            EconomyStage4MercenaryUtils.accrue_v2_contract_to_day(_contract, _today)
+            if _wage_paid_today and _today > _start_day and _today <= _expire_day:
+                EconomyStage4MercenaryUtils.record_v2_payday_settlement(_contract, _today, WSData.get_unpaid_wages())
+            if _today >= _expire_day:
+                _expired_id_list.append(_contract_id)
+            else:
+                _maybe_warn(_contract, _today)
+            continue
+
         # 记账：今天真的发了饷，且今天落在 (开始日, 到期日] 内
         if _wage_paid_today and _today > _start_day and _today <= _expire_day \
                 and int(_contract.get(EconomyHireConstants.CONTRACT_LAST_CHARGE_DAY, -1)) != _today:
@@ -470,7 +520,11 @@ static func on_day_pass() -> void :
         return
 
     for _contract_id: String in _expired_id_list:
-        _expire_contract(_contract_id)
+        var _c_exp: Dictionary = get_contract_by_id(_contract_id)
+        if EconomyStage4MercenaryUtils.is_v2_contract(_c_exp):
+            EconomyStage4MercenaryUtils.terminate_v2_contract(_contract_id, "expired")
+        else:
+            _expire_contract(_contract_id)
     _refresh_team()
 
 

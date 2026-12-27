@@ -42,6 +42,20 @@ func init_by_wages_info(_wages_info_interval: Dictionary) -> void :
     _field_wages_info_node.init("随行部队", _wages_info_interval.field_wages)
     _total_wages += _wages_info_interval.field_wages
 
+    var _merc_bd: Dictionary = EconomyHireUtils.get_temp_wages_breakdown()
+    var _merc_wages: int = int(_merc_bd.get("temp_wages", 0))
+    if _merc_wages > 0:
+        var _merc_label: String = "雇佣兵租金"
+        if int(_merc_bd.get("nearest_expire_count", 0)) > 0 and int(_merc_bd.get("nearest_expire_days", -1)) >= 0:
+            _merc_label = "雇佣兵租金(最近到期%d人/%d天)" % [
+                int(_merc_bd["nearest_expire_count"]),
+                int(_merc_bd["nearest_expire_days"]),
+            ]
+        var _merc_wages_node: = WAGES_ITEM_INFO.instantiate()
+        v_box_container_node.add_child(_merc_wages_node)
+        _merc_wages_node.init(_merc_label, _merc_wages)
+        _total_wages += _merc_wages
+
 
     var _location_code_list: Array = _wages_info_interval.garrison_wages.keys()
 

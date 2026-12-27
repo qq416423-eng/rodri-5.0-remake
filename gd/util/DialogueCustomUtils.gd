@@ -6336,6 +6336,24 @@ static func econ_hire_get_captain_text(_contract_id: String) -> String:
     var _contract: Dictionary = EconomyHireUtils.get_contract_by_id(_contract_id)
     if _contract.is_empty():
         return EconomyTextConstants.HIRE_SHORT_FAIL
+    if EconomyStage4MercenaryUtils.is_v2_contract(_contract):
+        var _conv_due: int = int(EconomyStage4MercenaryUtils.preview_v2_convert_to_regular(_contract_id).get("total_due_now", 0))
+        var _prefix: String = ""
+        if EconomyMarketBgUtils.has_active_state():
+            var _cont: Dictionary = EconomyStage4MercenaryUtils.evaluate_captain_continuation(
+                WSData.economy_data[EconomyMarketBgConstants.DATA_KEY], _contract_id
+            )
+            var _dlines: Array = _cont.get("dialogue_lines", [])
+            if not _dlines.is_empty():
+                _prefix = "\n".join(_dlines) + "\n"
+        return _prefix + StringUtils.replace(
+            EconomyTextConstants.HIRE_CAPTAIN_TEXT,
+            [
+                maxi(EconomyHireUtils.get_days_left(_contract), 0),
+                EconomyHireUtils.get_renew_rent_per_period(_contract),
+                _conv_due,
+            ]
+        )
     return StringUtils.replace(
         EconomyTextConstants.HIRE_CAPTAIN_TEXT, 
         [

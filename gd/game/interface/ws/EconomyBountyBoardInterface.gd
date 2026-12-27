@@ -1101,6 +1101,44 @@ func _refresh_partner_page() -> void:
     var ledger := _partner_card(row, "商号账簿  ·  分号 %d/%d" % [branches.size(), MarketNames.CITY_LOCATIONS.size()], lines)
     if not book.has("active") and not branches.is_empty() and branches.size() < MarketNames.CITY_LOCATIONS.size():
         _partner_button(ledger, "查看全部商路" if _new_cities_only else "只看未开分号的城市", "filter", "")
+    _append_stage4_escort_card(row, state)
+
+
+func _append_stage4_escort_card(row: Container, state: Dictionary) -> void:
+    if not EconomyStage4MercenaryUtils.is_enabled(state):
+        return
+    var s4: Dictionary = EconomyStage4MercenaryUtils.get_stage4_readonly(state)
+    var active_escorts: Array = []
+    for eid: String in s4.get("escorts", {}).keys():
+        var esc: Dictionary = s4["escorts"][eid]
+        if not bool(esc.get("settled", false)):
+            active_escorts.append(esc)
+    var corps_map: Dictionary = s4.get("corps", {})
+    var offers: Array = EconomyStage4MercenaryUtils.get_board_escort_offers(state, location_code)
+    if active_escorts.is_empty() and corps_map.is_empty() and offers.is_empty():
+        return
+    var elines: Array = []
+    for esc in active_escorts:
+        var dname: String = str(MarketNames.LOCATION_LABEL.get(str(esc.get("dest_loc", "")), str(esc.get("dest_loc", ""))))
+        elines.append("进行中：%s · 预留 %d 德里 · 截止第%d天" % [dname, int(esc.get("total_reserved", 0)), int(esc.get("delivery_deadline_day", 0))])
+    for cid: String in corps_map.keys():
+        var br: Dictionary = EconomyStage4MercenaryUtils.get_corps_brief(state, cid)
+        if not br.is_empty():
+            elines.append("%s：%s · 余款 %d · 可出发 %d/%d" % [
+                str(br["captain_name"]), str(br["next_trip"]), int(br["treasury_cash"]), int(br["fit_members"]), int(br["total_members"])
+            ])
+    if active_escorts.is_empty() and not offers.is_empty():
+        var first_offer: Dictionary = offers[0]
+        elines.append("可接护运：%s" % str(first_offer.get("label", "")))
+        elines.append("按时送达最高 %d 德里 · 未集合取消得 0" % int(first_offer.get("max_payout", 0)))
+    var ecard := _partner_card(row, "佣兵护运  ·  独立团 %d" % corps_map.size(), elines)
+    if active_escorts.is_empty() and not offers.is_empty():
+        var o0: Dictionary = offers[0]
+        _partner_button(ecard, "接护运（最高 %d）" % int(o0.get("max_payout", 0)), "escort_accept", str(o0.get("shipment_id", "")))
+    elif not active_escorts.is_empty():
+        var e0: Dictionary = active_escorts[0]
+        if str(e0.get("status", "")) == "signed" and not bool(e0.get("detour_agreed", false)):
+            _partner_button(ecard, "协商绕路（延1天/减护费）", "escort_detour", str(e0.get("id", "")))
 
 
 func _partner_card(row: Container, heading: String, lines: Array) -> VBoxContainer:
@@ -1183,6 +1221,25 @@ func _on_partner_pressed(action: String, key: String) -> void:
     var state := EconomyMarketBgUtils.get_state()
     if action == "filter":
         _new_cities_only = not _new_cities_only
+        refresh()
+        return
+    if action == "escort_accept":
+        var offers := EconomyStage4MercenaryUtils.get_board_escort_offers(state, location_code)
+        var ok_esc := false
+        for o in offers:
+            if str(o.get("shipment_id", "")) == key:
+                ok_esc = bool(EconomyStage4MercenaryUtils.create_escort_contract(state, o).get("ok", false))
+                break
+        if not ok_esc:
+            GlobalMessageInterface.show_center_message("该护运单已变动，请重新查看。", 2.5)
+        _refresh_tabs()
+        refresh()
+        return
+    if action == "escort_detour":
+        var res_d := EconomyStage4MercenaryUtils.negotiate_escort_detour(state, key, true)
+        if not bool(res_d.get("ok", false)):
+            GlobalMessageInterface.show_center_message("当前无法协商绕路。", 2.5)
+        _refresh_tabs()
         refresh()
         return
     var ok := Partnership.start(state, key, _new_cities_only) if action == "start" else Partnership.decide(state, action, key, location_code)

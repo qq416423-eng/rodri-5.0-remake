@@ -343,6 +343,7 @@ static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
 	EconomyMarketPilot1BUtils.update_village_market_messages(_state, _day)
 	compact_state_for_save(_state, _day)
 	EconomyMarketPilot1AUtils.on_daily_tick(_state, _day)
+	EconomyStage4MercenaryUtils.on_daily_tick(_state, _day)
 
 
 # ------------------------------------------------------------------ Step 1: 在途到货、到期垫资奉还、过期机会清理
@@ -1679,23 +1680,29 @@ static func on_world_convoy_arrival(_location_code: String, _team_json: Dictiona
 		var _state_p: Dictionary = WSData.economy_data[C.DATA_KEY]
 		_state_p["stats"]["world_convoy_arrivals"] = int(_state_p["stats"].get("world_convoy_arrivals", 0)) + 1
 		EconomyMarketPilot1AUtils.on_team_arrive_location(_location_code, _team_json)
+		EconomyStage4MercenaryUtils.on_world_convoy_arrival(_state_p, _location_code, _team_json)
 		return
 	# 经营支柱 第一阶段 1B：物理商队（独立盈亏改线）与分批试点村
 	if EconomyMarketPilot1BUtils.is_1b_caravan_team_json(_team_json):
 		var _state_c: Dictionary = WSData.economy_data[C.DATA_KEY]
 		_state_c["stats"]["world_convoy_arrivals"] = int(_state_c["stats"].get("world_convoy_arrivals", 0)) + 1
 		EconomyMarketPilot1BUtils.on_caravan_arrive_dest(_location_code, _team_json)
+		EconomyStage4MercenaryUtils.on_world_convoy_arrival(_state_c, _location_code, _team_json)
+		EconomyConsignUtils.settle_physical_consign_arrival(str(_team_json.get("uid", "")), _location_code)
 		return
 	if EconomyMarketPilot1BUtils.is_1b_subvillage_team_json(_team_json):
 		var _state_v: Dictionary = WSData.economy_data[C.DATA_KEY]
 		_state_v["stats"]["world_convoy_arrivals"] = int(_state_v["stats"].get("world_convoy_arrivals", 0)) + 1
 		EconomyMarketPilot1BUtils.on_subvillage_arrive_dest(_location_code, _team_json)
+		EconomyStage4MercenaryUtils.on_world_convoy_arrival(_state_v, _location_code, _team_json)
 		return
 	var _node_code: String = resolve_node_code(_location_code)
 	if _node_code == "":
 		return
 	var _state: Dictionary = WSData.economy_data[C.DATA_KEY]
 	_state["stats"]["world_convoy_arrivals"] = int(_state["stats"].get("world_convoy_arrivals", 0)) + 1
+	EconomyStage4MercenaryUtils.on_world_convoy_arrival(_state, _location_code, _team_json)
+	EconomyConsignUtils.settle_physical_consign_arrival(str(_team_json.get("uid", "")), _location_code)
 	# 普通非试点车队：如有正在驶向本城的纯后台在途货队（严格跳过 physical_1a / physical_1b），提前 1 天抵达
 	for _tr in _state.get("in_transit", []):
 		if _tr is Dictionary and not EconomyMarketPilot1AUtils.is_pilot_transit_item(_tr) \
@@ -1713,17 +1720,22 @@ static func on_world_convoy_raided(_dest_location_code: String, _team_json: Dict
 		var _state_r: Dictionary = WSData.economy_data[C.DATA_KEY]
 		_state_r["stats"]["world_convoy_raids"] = int(_state_r["stats"].get("world_convoy_raids", 0)) + 1
 		EconomyMarketPilot1AUtils.on_team_raided(_team_json, _raider_info)
+		EconomyStage4MercenaryUtils.on_world_convoy_raided(_state_r, _team_json)
 		return
 	if EconomyMarketPilot1BUtils.is_1b_caravan_team_json(_team_json):
 		var _state_cr: Dictionary = WSData.economy_data[C.DATA_KEY]
 		_state_cr["stats"]["world_convoy_raids"] = int(_state_cr["stats"].get("world_convoy_raids", 0)) + 1
 		EconomyMarketPilot1BUtils.on_caravan_raided(_team_json, _raider_info)
+		EconomyStage4MercenaryUtils.on_world_convoy_raided(_state_cr, _team_json)
+		EconomyConsignUtils.settle_physical_consign_lost(str(_team_json.get("uid", "")))
 		return
 	var _node_code: String = resolve_node_code(_dest_location_code)
 	if _node_code == "":
 		return
 	var _state: Dictionary = WSData.economy_data[C.DATA_KEY]
 	_state["stats"]["world_convoy_raids"] = int(_state["stats"].get("world_convoy_raids", 0)) + 1
+	EconomyStage4MercenaryUtils.on_world_convoy_raided(_state, _team_json)
+	EconomyConsignUtils.settle_physical_consign_lost(str(_team_json.get("uid", "")))
 	var _node: Dictionary = _state["nodes"][_node_code]
 	for _tr in _state.get("in_transit", []):
 		if _tr is Dictionary and not EconomyMarketPilot1AUtils.is_pilot_transit_item(_tr) \
@@ -1877,6 +1889,7 @@ static func get_total_cash(_state: Dictionary) -> int:
 	_sum += EconomyMarketPilot1AUtils.get_pilot_extra_cash(_state)
 	_sum += EconomyMarketPilot1BUtils.get_1b_extra_cash(_state)
 	_sum += EconomyStage2MarketUtils.get_stage2_extra_cash(_state)
+	_sum += EconomyStage4MercenaryUtils.get_stage4_extra_cash(_state)
 	_sum += int(_state.get("partnership", {}).get("active", {}).get("gross", 0))
 	return _sum
 
@@ -1945,6 +1958,7 @@ static func verify_invariants(_state: Dictionary) -> Dictionary:
 	_negatives.append_array(EconomyMarketPilot1AUtils.check_pilot_negatives(_state))
 	_negatives.append_array(EconomyMarketPilot1BUtils.check_1b_negatives(_state))
 	_negatives.append_array(EconomyStage2MarketUtils.check_stage2_negatives(_state))
+	_negatives.append_array(EconomyStage4MercenaryUtils.check_stage4_negatives(_state))
 
 	return {
 		"ok": _cash_diff == 0 and _goods_ok and _negatives.is_empty(),
@@ -2293,6 +2307,7 @@ static func compact_state_for_save(_state: Dictionary, _today: int = -1) -> void
 	EconomyMarketPilot1BUtils.compact_1b_state(_state, _day)
 	EconomyStage2MarketUtils.compact_stage2_state(_state, _day)
 	EconomyStage3IntelPeerUtils.compact_stage3_state(_state, _day)
+	EconomyStage4MercenaryUtils.compact_stage4_state(_state, _day)
 	var _p1a_c = _state.get("pilot_1a")
 	if _p1a_c is Dictionary:
 		_prune_zero_ints(_p1a_c.get("stats_lost", {}))

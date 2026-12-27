@@ -135,7 +135,10 @@ static func _build_meet() -> Dictionary:
 
 # 放人 / 续 20 天 / 按现等级重算买断价。三个选项都通过 custom_func 真改合同。
 static func get_captain_dialogue_template(_contract_id: String) -> Dictionary:
+    var _contract: Dictionary = EconomyHireUtils.get_contract_by_id(_contract_id)
     var _buyout_price: int = EconomyHireUtils.get_buyout_price_now(_contract_id)
+    if EconomyStage4MercenaryUtils.is_v2_contract(_contract):
+        _buyout_price = int(EconomyStage4MercenaryUtils.preview_v2_convert_to_regular(_contract_id).get("total_due_now", _buyout_price))
     return {
         "step_type": STEP_TYPE_ENUM.DIALOG, 
         "turn": DialogueConstants.SPEAKER_ENUM.B, 

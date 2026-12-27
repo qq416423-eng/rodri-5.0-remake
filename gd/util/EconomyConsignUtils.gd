@@ -312,7 +312,8 @@ static func consign_from_dialogue() -> Dictionary:
 
 # ------------------------------------------------------------------ 每日结算
 
-# 每日链调一次：到期的寄售按当日价结算，写该城货架库存，发消息
+# 每日链调一次：到期的寄售按当日价结算，写该城货架库存，发消息。
+# 第四阶段隔离：绑定实车（physical_bound = true）的新单严禁按日历自动结算，只走物理到站或确认损毁！
 static func on_day_pass() -> void:
     var _list: Array = _get_list()
     if _list.is_empty():
@@ -324,6 +325,8 @@ static func on_day_pass() -> void:
             continue
         if int(_record.get(FIELD_SETTLED_DAY, 0)) != 0:
             continue
+        if bool(_record.get("physical_bound", false)):
+            continue
         if _today < int(_record.get("arrive_day", 0)):
             continue
         if bool(_record.get(FIELD_LOST, false)):
@@ -334,6 +337,76 @@ static func on_day_pass() -> void:
             _record[FIELD_SETTLED_DAY] = _today
 
     _prune_settled_records(_list)
+
+
+# 第四阶段：登记绑定物理实车的寄售单（脱离日期结算，仅由物理到站/被劫结清）
+static func register_physical_consign(
+    _team_uid: String, _location_code: String, _commodity_uid: String, _count: int, _arrive_day: int
+) -> Dictionary:
+    if _team_uid == "" or _location_code == "" or _commodity_uid == "" or _count <= 0:
+        return {"ok": false, "reason": "invalid_params"}
+    var _rec: Dictionary = {
+        "id": CommonUtils.generate_uuid("econ_consign_phys_"),
+        "team_uid": _team_uid,
+        "location_code": _location_code,
+        "commodity_uid": _commodity_uid,
+        "count": _count,
+        "arrive_day": _arrive_day,
+        "physical_bound": true,
+        FIELD_LOST: false,
+        FIELD_SETTLED_DAY: 0,
+    }
+    _get_list().append(_rec)
+    return {"ok": true, "record": _rec}
+
+
+# 物理实车到站交割寄售单（严格幂等：重复到站或退场不二次发钱）
+static func settle_physical_consign_arrival(_team_uid: String, _location_code: String) -> Dictionary:
+    if _team_uid == "":
+        return {"ok": false, "settled_count": 0}
+    var _today: int = maxi(int(WSData.get_system_counter()), 1)
+    var _settled: int = 0
+    for _record in _get_list():
+        if not (_record is Dictionary):
+            continue
+        if not bool(_record.get("physical_bound", false)):
+            continue
+        if int(_record.get(FIELD_SETTLED_DAY, 0)) != 0:
+            continue
+        if str(_record.get("team_uid", "")) != _team_uid:
+            continue
+        if _location_code != "" and str(_record.get("location_code", "")) != _location_code:
+            continue
+        if bool(_record.get(FIELD_LOST, false)):
+            _settle_lost(_record)
+            _record[FIELD_SETTLED_DAY] = _today
+            _settled += 1
+        elif _settle(_record):
+            _record[FIELD_SETTLED_DAY] = _today
+            _settled += 1
+    return {"ok": true, "settled_count": _settled}
+
+
+# 物理实车半路被劫：立即可核销失货（不再等到期日，也不重复发钱）
+static func settle_physical_consign_lost(_team_uid: String) -> Dictionary:
+    if _team_uid == "":
+        return {"ok": false, "lost_count": 0}
+    var _today: int = maxi(int(WSData.get_system_counter()), 1)
+    var _lost: int = 0
+    for _record in _get_list():
+        if not (_record is Dictionary):
+            continue
+        if not bool(_record.get("physical_bound", false)):
+            continue
+        if int(_record.get(FIELD_SETTLED_DAY, 0)) != 0:
+            continue
+        if str(_record.get("team_uid", "")) != _team_uid:
+            continue
+        _record[FIELD_LOST] = true
+        _settle_lost(_record)
+        _record[FIELD_SETTLED_DAY] = _today
+        _lost += 1
+    return {"ok": true, "lost_count": _lost}
 
 
 # 商队被打掉了：托给它的货丢了。不给钱、不写货架，只发一条消息。
@@ -357,6 +430,9 @@ static func mark_convoy_destroyed(_team_uid_list: Array) -> void:
             continue
         if _team_uid_list.has(str(_record.get("team_uid", ""))):
             _record[FIELD_LOST] = true
+            if bool(_record.get("physical_bound", false)):
+                _settle_lost(_record)
+                _record[FIELD_SETTLED_DAY] = maxi(int(WSData.get_system_counter()), 1)
 
 
 # 结算一批：按目的地城当日卖价算整单，抽三成，玩家拿七成，这批货写进货架。结算成功返回 true
