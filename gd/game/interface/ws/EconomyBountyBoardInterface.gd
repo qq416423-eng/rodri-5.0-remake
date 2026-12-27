@@ -1102,6 +1102,39 @@ func _refresh_partner_page() -> void:
     if not book.has("active") and not branches.is_empty() and branches.size() < MarketNames.CITY_LOCATIONS.size():
         _partner_button(ledger, "查看全部商路" if _new_cities_only else "只看未开分号的城市", "filter", "")
     _append_stage4_escort_card(row, state)
+    _append_stage5_industry_card(row, state)
+
+
+func _append_stage5_industry_card(row: Container, state: Dictionary) -> void:
+    if not EconomyStage5IndustryProjectsUtils.is_enabled(state):
+        return
+    var s5: Dictionary = EconomyStage5IndustryProjectsUtils.get_stage5_readonly(state)
+    if s5.is_empty():
+        return
+    var projs: Dictionary = s5.get("projects", {})
+    var orders: Dictionary = s5.get("orders", {})
+    var loans: Dictionary = s5.get("loans", {})
+    var handovers: Dictionary = s5.get("handovers", {})
+    if projs.is_empty() and orders.is_empty() and loans.is_empty() and handovers.is_empty():
+        return
+    var slines: Array = []
+    for pid: String in projs.keys():
+        var p: Dictionary = projs[pid]
+        slines.append("工程·%s：%s（%s=%d）" % [str(p.get("name", pid)), str(p.get("status", "")), str(p.get("metric_name", "")), int(p.get("metric_value", 0))])
+    for oid: String in orders.keys():
+        var o: Dictionary = orders[oid]
+        if str(o.get("status", "")) in ["in_progress", "paused"]:
+            slines.append("工单·%s：%s（完工第%d天）" % [str(o.get("industry", "")), str(o.get("status", "")), int(o.get("finish_day", 0))])
+    for lid: String in loans.keys():
+        var ln: Dictionary = loans[lid]
+        if str(ln.get("status", "")) == "active":
+            slines.append("借款：余 %d 德里 · 到期第%d天" % [int(ln.get("remaining", 0)), int(ln.get("due_day", 0))])
+    if handovers.has(location_code):
+        var ho: Dictionary = handovers[location_code]
+        slines.append("本城交班：%s（%s）" % [str(ho.get("status", "")), str(ho.get("last_event", ""))])
+    if slines.is_empty():
+        return
+    _partner_card(row, "产业与工程  ·  项目 %d" % projs.size(), slines)
 
 
 func _append_stage4_escort_card(row: Container, state: Dictionary) -> void:

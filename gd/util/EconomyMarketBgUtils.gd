@@ -344,6 +344,7 @@ static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
 	compact_state_for_save(_state, _day)
 	EconomyMarketPilot1AUtils.on_daily_tick(_state, _day)
 	EconomyStage4MercenaryUtils.on_daily_tick(_state, _day)
+	EconomyStage5IndustryProjectsUtils.on_daily_tick(_state, _day)
 
 
 # ------------------------------------------------------------------ Step 1: 在途到货、到期垫资奉还、过期机会清理
@@ -1890,6 +1891,7 @@ static func get_total_cash(_state: Dictionary) -> int:
 	_sum += EconomyMarketPilot1BUtils.get_1b_extra_cash(_state)
 	_sum += EconomyStage2MarketUtils.get_stage2_extra_cash(_state)
 	_sum += EconomyStage4MercenaryUtils.get_stage4_extra_cash(_state)
+	_sum += EconomyStage5IndustryProjectsUtils.get_stage5_extra_cash(_state)
 	_sum += int(_state.get("partnership", {}).get("active", {}).get("gross", 0))
 	return _sum
 
@@ -1914,8 +1916,9 @@ static func get_total_goods(_state: Dictionary) -> Dictionary:
 	var _pilot_extra: Dictionary = EconomyMarketPilot1AUtils.get_pilot_extra_goods(_state)
 	var _p1b_extra: Dictionary = EconomyMarketPilot1BUtils.get_1b_extra_goods(_state)
 	var _s2_extra: Dictionary = EconomyStage2MarketUtils.get_stage2_extra_goods(_state)
+	var _s5_extra: Dictionary = EconomyStage5IndustryProjectsUtils.get_stage5_extra_goods(_state)
 	for _uid2: String in C.CORE_GOODS:
-		_sum[_uid2] = int(_sum[_uid2]) + int(_pilot_extra.get(_uid2, 0)) + int(_p1b_extra.get(_uid2, 0)) + int(_s2_extra.get(_uid2, 0))
+		_sum[_uid2] = int(_sum[_uid2]) + int(_pilot_extra.get(_uid2, 0)) + int(_p1b_extra.get(_uid2, 0)) + int(_s2_extra.get(_uid2, 0)) + int(_s5_extra.get(_uid2, 0))
 	return _sum
 
 
@@ -1959,6 +1962,7 @@ static func verify_invariants(_state: Dictionary) -> Dictionary:
 	_negatives.append_array(EconomyMarketPilot1BUtils.check_1b_negatives(_state))
 	_negatives.append_array(EconomyStage2MarketUtils.check_stage2_negatives(_state))
 	_negatives.append_array(EconomyStage4MercenaryUtils.check_stage4_negatives(_state))
+	_negatives.append_array(EconomyStage5IndustryProjectsUtils.check_stage5_negatives(_state))
 
 	return {
 		"ok": _cash_diff == 0 and _goods_ok and _negatives.is_empty(),
@@ -2308,6 +2312,7 @@ static func compact_state_for_save(_state: Dictionary, _today: int = -1) -> void
 	EconomyStage2MarketUtils.compact_stage2_state(_state, _day)
 	EconomyStage3IntelPeerUtils.compact_stage3_state(_state, _day)
 	EconomyStage4MercenaryUtils.compact_stage4_state(_state, _day)
+	EconomyStage5IndustryProjectsUtils.compact_stage5_state(_state, _day)
 	var _p1a_c = _state.get("pilot_1a")
 	if _p1a_c is Dictionary:
 		_prune_zero_ints(_p1a_c.get("stats_lost", {}))

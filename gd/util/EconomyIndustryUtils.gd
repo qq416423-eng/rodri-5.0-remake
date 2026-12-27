@@ -1304,6 +1304,8 @@ static func _get_player_fief_codes() -> Array:
 
 
 static func _settle_fief_day(_location_code: String, _today: int = -1, _fief_count: int = 1) -> void:
+    if EconomyStage5IndustryProjectsUtils.is_fief_migrated_to_unified_market(_location_code):
+        return
     if _today < 0:
         _today = int(WSData.system_counter)
     var _state: Dictionary = get_fief_state(_location_code)
