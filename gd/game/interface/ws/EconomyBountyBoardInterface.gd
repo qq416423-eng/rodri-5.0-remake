@@ -1103,6 +1103,41 @@ func _refresh_partner_page() -> void:
         _partner_button(ledger, "查看全部商路" if _new_cities_only else "只看未开分号的城市", "filter", "")
     _append_stage4_escort_card(row, state)
     _append_stage5_industry_card(row, state)
+    _append_stage6_fiscal_card(row, state)
+
+
+func _append_stage6_fiscal_card(row: Container, state: Dictionary) -> void:
+    const Stage6Utils = preload("res://gd/util/EconomyStage6StateFinanceWarUtils.gd")
+    if not Stage6Utils.is_enabled(state):
+        return
+    var s6: Dictionary = Stage6Utils.get_stage6_readonly(state)
+    if s6.is_empty():
+        return
+    var polities: Dictionary = s6.get("polities", {})
+    var restrictions: Dictionary = s6.get("restrictions", {})
+    var pacts: Dictionary = s6.get("transit_pacts", {})
+    if polities.is_empty() and restrictions.is_empty() and pacts.is_empty():
+        return
+    var lines: Array = []
+    for pid: String in polities.keys():
+        var p: Dictionary = polities[pid]
+        lines.append("财政·%s：余 %d（可用 %d · 税率 %d%%）" % [
+            str(p.get("name", pid)),
+            int(p.get("treasury_cash", 0)),
+            int(p.get("available_cash", 0)),
+            int(round(float(p.get("tax_rate", 0.0)) * 100.0)),
+        ])
+    for rid: String in restrictions.keys():
+        var r: Dictionary = restrictions[rid]
+        if str(r.get("status", "")) == "active":
+            lines.append("商路管制·%s：地点 %s（至第%d天）" % [str(r.get("type", "")), str(r.get("control_location", "")), int(r.get("end_day", 0))])
+    for tpid: String in pacts.keys():
+        var tp: Dictionary = pacts[tpid]
+        if str(tp.get("status", "")) == "active":
+            lines.append("限期通商：%s（垫资 %d · 至第%d天）" % [str(tp.get("route_location", "")), int(tp.get("advance_cash", 0)), int(tp.get("end_day", 0))])
+    if lines.is_empty():
+        return
+    _partner_card(row, "财政与通商  ·  政权 %d" % polities.size(), lines)
 
 
 func _append_stage5_industry_card(row: Container, state: Dictionary) -> void:

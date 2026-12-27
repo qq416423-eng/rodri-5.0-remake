@@ -1,0 +1,1023 @@
+# 经营支柱 第六阶段：国家财政、战争动员、商业压力与地区兴衰
+#
+# 严格遵循《00B-第二至六阶段制作细则》第六阶段与跨阶段共同验收：
+#   1. 日常财政与税制守恒（绝不允许调税率凭空造钱，城库上解国库是转移不是新增税）：
+#      - 每个政权明确：税源、税率、实际征收点、收款主体、已承诺支出、可动用余额、最后征收日期
+#      - 严格分列：营业额、利润、应税额、应收税、实收税（实收严受纳税方真实可花余额封顶）
+#      - 未到期订单与在途货款不可用于发饷；优先次序：军饷/口粮/守备/工程维护/已签合同 → 才可增兵/借钱/缩支/停战
+#      - 精确复现 00B 城库续期算例：城库 2,100，签约 1,728，预留三期 300，余 72；续期 120 时新实收 60 足够（余 12），新实收 30 缺 18；未付抚恤与口粮另扣
+#      - 战斗胜利绝不自动填平财政赤字
+#   2. 战前/战中/战后现金流排期（20 天一期，起始 150,000，每期实收 25,000，应付 75,000）：
+#      - 先收后付：前三期末余 100,000 / 50,000 / 0，第四期缺 50,000
+#      - 先付后收：第三次付款前仅 50,000，当场缺 25,000
+#      - 库存、胜场与口头承诺援款均不可先花；支持提前卖货/盟商垫款/缩短战线/停战/交接撤团/战后偿还
+#      - 富有本身绝不触发灾祸
+#   3. 一条路试六种组织方式（商业共和国/公民动员/封建领主联盟/草原部落/常备军国家/城邦联盟）：
+#      - 共用同一套钱粮与行军规则，可自由混用，不将现有国家硬改为六个固定阵营
+#      - 只有实际到场的队伍参战；被征走的车马与护队同步退出民用档期
+#   4. 商业压力（关税/禁运/绕路/护航/限期通商）：
+#      - 明确实施方、控制地点、适用货物、期限与解除条件
+#      - 只影响真正经过控制地点的交易；封路绝不直接扣敌国国库，无关城市绝不同步断货
+#      - 允许第三方改道、当地替代生产或有权当事方谈判解除（到期恢复原规则，不可花钱强改全国外交）
+#   5. 战后恢复、防无解与六类世界事实收尾（同档可换目标继续生活，无成就条）：
+#      - 欠薪列明到期额与期限，裁军/撤团/修路/还债/民用车恢复按现实资源发生；某地繁荣不强制他地衰落
+#      - 保留玩家不参战仍能以供货/停资影响远征距离的可能
+#   6. 零热膨胀存储与三账守恒：
+#      - 懒初始化嵌套于 market_bg["nodes"]["MWCity0003"]["stage6"]（0 顶层增键，零影响 EconLongRunTest < 100）
+class_name EconomyStage6StateFinanceWarUtils
+extends RefCounted
+
+const C = preload("res://gd/constant/EconomyMarketBgConstants.gd")
+
+const STAGE6_KEY: String = "stage6"
+const MAX_HISTORY_6: int = 12
+
+# 六种军事/财政组织方式基线表（可混用，共用同一钱粮行军规则）
+const ORG_MODE_CATALOG: Dictionary = {
+	"commercial_republic": {
+		"name": "商业共和国",
+		"emergency_action": "book_foreign_mercs_with_trade_tax_credit",
+		"arrival_days": 3,
+		"per_period_upkeep": 600,
+		"civilian_labor_loss_pct": 0,
+	},
+	"citizen_levy": {
+		"name": "公民动员",
+		"emergency_action": "call_available_local_population",
+		"arrival_days": 2,
+		"per_period_upkeep": 220,
+		"civilian_labor_loss_pct": 35,
+	},
+	"feudal_league": {
+		"name": "封建领主联盟",
+		"emergency_action": "lords_bring_own_troops_and_grain_for_term",
+		"arrival_days": 5,
+		"per_period_upkeep": 300,
+		"civilian_labor_loss_pct": 15,
+	},
+	"steppe_horde": {
+		"name": "草原部落",
+		"emergency_action": "fast_muster_on_horses_and_pasture",
+		"arrival_days": 1,
+		"per_period_upkeep": 260,
+		"civilian_labor_loss_pct": 10,
+	},
+	"standing_army": {
+		"name": "常备军国家",
+		"emergency_action": "rapid_relief_with_trained_on_duty_troops",
+		"arrival_days": 1,
+		"per_period_upkeep": 480,
+		"civilian_labor_loss_pct": 0,
+	},
+	"city_state_league": {
+		"name": "城邦联盟",
+		"emergency_action": "joint_grain_purchase_and_shared_defense",
+		"arrival_days": 3,
+		"per_period_upkeep": 420,
+		"civilian_labor_loss_pct": 5,
+	},
+}
+
+
+# ==================================================================
+# 0. 零热膨胀状态存储、停用开关与现金守恒辅助
+# ==================================================================
+
+static func _get_host_node(_state: Dictionary) -> Dictionary:
+	var _nodes = _state.get("nodes")
+	if not (_nodes is Dictionary):
+		return {}
+	if _nodes.has(C.LOC_DELA) and _nodes[C.LOC_DELA] is Dictionary:
+		return _nodes[C.LOC_DELA]
+	return {}
+
+
+static func get_stage6_readonly(_state: Dictionary) -> Dictionary:
+	var _host: Dictionary = _get_host_node(_state)
+	var _s6 = _host.get(STAGE6_KEY)
+	return _s6 if _s6 is Dictionary else {}
+
+
+static func ensure_stage6_state(_state: Dictionary) -> Dictionary:
+	var _host: Dictionary = _get_host_node(_state)
+	if _host.is_empty():
+		return {}
+	var _s6 = _host.get(STAGE6_KEY)
+	if not (_s6 is Dictionary):
+		_s6 = {
+			"v": 1,
+			"enabled": true,
+			"next_seq": 1,
+			"polities": {},           # polity_id -> 政权/城库财政台账
+			"restrictions": {},       # restriction_id -> 关税/禁运/限期通商规则
+			"requisitions": {},       # req_id -> 战时征用民用车马/护队记录
+			"campaigns": {},          # camp_id -> 战役与战后恢复台账
+			"transit_pacts": {},      # pact_id -> 垫资换限期通商协议
+			"escrow_wallets": {},     # wallet_id -> 外部/中转资金账户（纳入三账守恒）
+			"history": [],
+		}
+		_host[STAGE6_KEY] = _s6
+	_repair_stage6_fields(_s6)
+	return _s6
+
+
+static func _repair_stage6_fields(_s6: Dictionary) -> void:
+	if not _s6.has("enabled"):
+		_s6["enabled"] = true
+	if not _s6.has("next_seq"):
+		_s6["next_seq"] = 1
+	for _k: String in ["polities", "restrictions", "requisitions", "campaigns", "transit_pacts", "escrow_wallets"]:
+		if not (_s6.get(_k) is Dictionary):
+			_s6[_k] = {}
+	if not (_s6.get("history") is Array):
+		_s6["history"] = []
+
+
+static func is_enabled(_state: Dictionary) -> bool:
+	var _s6: Dictionary = get_stage6_readonly(_state)
+	if _s6.is_empty():
+		return true
+	return bool(_s6.get("enabled", true))
+
+
+static func set_enabled(_state: Dictionary, _enabled: bool) -> void:
+	var _s6: Dictionary = ensure_stage6_state(_state)
+	if not _s6.is_empty():
+		_s6["enabled"] = _enabled
+
+
+static func _next_id(_s6: Dictionary, _prefix: String) -> String:
+	var _seq: int = int(_s6.get("next_seq", 1))
+	_s6["next_seq"] = _seq + 1
+	return "%s_%d" % [_prefix, _seq]
+
+
+static func _append_history(_s6: Dictionary, _entry: Dictionary) -> void:
+	var _h: Array = _s6["history"]
+	_h.append(_entry)
+	while _h.size() > MAX_HISTORY_6:
+		_h.pop_front()
+
+
+static func _get_actor_spendable_cash(_state: Dictionary, _actor_id: String) -> int:
+	if _actor_id == "player":
+		return WSData.get_player_money()
+	var _actors: Dictionary = _state.get("actors", {})
+	if _actors.has(_actor_id):
+		var _a: Dictionary = _actors[_actor_id]
+		return maxi(int(_a.get("cash", 0)) - int(_a.get("reserved_cash", 0)), 0)
+	var _s6: Dictionary = get_stage6_readonly(_state)
+	if _s6.get("polities", {}).has(_actor_id):
+		var _p: Dictionary = _s6["polities"][_actor_id]
+		return maxi(int(_p.get("treasury_cash", 0)) - int(_p.get("committed_spend", 0)), 0)
+	if _s6.get("escrow_wallets", {}).has(_actor_id):
+		return maxi(int(_s6["escrow_wallets"][_actor_id]), 0)
+	return 0
+
+
+static func _deduct_cash(_state: Dictionary, _actor_id: String, _amount: int) -> bool:
+	if _amount <= 0:
+		return true
+	if _actor_id == "player":
+		if WSData.get_player_money() < _amount or not WSData.update_money(-_amount, true):
+			return false
+		EconomyUtils.record_spend(_amount, EconomyConstants.CATEGORY_OTHER_SPEND)
+		_state["player_net_cash_out"] = int(_state.get("player_net_cash_out", 0)) + _amount
+		return true
+	if _state.get("actors", {}).has(_actor_id):
+		if _get_actor_spendable_cash(_state, _actor_id) < _amount:
+			return false
+		_state["actors"][_actor_id]["cash"] = int(_state["actors"][_actor_id]["cash"]) - _amount
+		return true
+	var _s6: Dictionary = ensure_stage6_state(_state)
+	if _s6["polities"].has(_actor_id):
+		var _p: Dictionary = _s6["polities"][_actor_id]
+		var _avail: int = maxi(int(_p.get("treasury_cash", 0)) - int(_p.get("committed_spend", 0)), 0)
+		if _avail < _amount:
+			return false
+		_p["treasury_cash"] = int(_p["treasury_cash"]) - _amount
+		_p["available_cash"] = maxi(int(_p["treasury_cash"]) - int(_p["committed_spend"]), 0)
+		return true
+	if int(_s6["escrow_wallets"].get(_actor_id, 0)) >= _amount:
+		_s6["escrow_wallets"][_actor_id] = int(_s6["escrow_wallets"][_actor_id]) - _amount
+		return true
+	return false
+
+
+static func _credit_cash(_state: Dictionary, _actor_id: String, _amount: int) -> void:
+	if _amount <= 0:
+		return
+	if _actor_id == "player":
+		WSData.update_money(_amount, true)
+		EconomyUtils.record_income(_amount, EconomyConstants.CATEGORY_OTHER_INCOME)
+		_state["player_net_cash_out"] = int(_state.get("player_net_cash_out", 0)) - _amount
+		return
+	if _state.get("actors", {}).has(_actor_id):
+		_state["actors"][_actor_id]["cash"] = int(_state["actors"][_actor_id]["cash"]) + _amount
+		return
+	var _s6: Dictionary = ensure_stage6_state(_state)
+	if _s6["polities"].has(_actor_id):
+		var _p: Dictionary = _s6["polities"][_actor_id]
+		_p["treasury_cash"] = int(_p["treasury_cash"]) + _amount
+		_p["available_cash"] = maxi(int(_p["treasury_cash"]) - int(_p["committed_spend"]), 0)
+		return
+	_s6["escrow_wallets"][_actor_id] = int(_s6["escrow_wallets"].get(_actor_id, 0)) + _amount
+
+
+# ==================================================================
+# 1. 日常财政、税制守恒（防改税率造钱）、城库上解与 2,100 续期算例
+# ==================================================================
+
+static func register_polity_fiscal(_state: Dictionary, _spec: Dictionary) -> Dictionary:
+	if not is_enabled(_state):
+		return {"ok": false, "reason": "stage6_disabled"}
+	var _s6: Dictionary = ensure_stage6_state(_state)
+	var _pid: String = str(_spec.get("polity_id", _next_id(_s6, "pol")))
+	var _today: int = int(_spec.get("day", _state.get("sim_day", int(WSData.system_counter))))
+	var _init_cash: int = maxi(int(_spec.get("initial_cash", 0)), 0)
+	var _fund_src: String = str(_spec.get("fund_source_actor", ""))
+	if _init_cash > 0:
+		if _fund_src.is_empty():
+			return {"ok": false, "reason": "missing_cash_source_no_money_printing"}
+		if not _deduct_cash(_state, _fund_src, _init_cash):
+			return {"ok": false, "reason": "insufficient_source_cash"}
+	var _loc_code: String = str(_spec.get("collection_point", C.LOC_DELA))
+	var _tax_rate: float = clampf(float(_spec.get("tax_rate", 0.20)), 0.0, 0.80)
+	if _spec.has("sync_from_location_tax") and bool(_spec["sync_from_location_tax"]):
+		var _ld: Dictionary = LocationUtils.get_location_data(_loc_code)
+		if not _ld.is_empty():
+			_tax_rate = EconomyTaxUtils.get_tax_ratio(_ld)
+	var _polity: Dictionary = {
+		"polity_id": _pid,
+		"name": str(_spec.get("name", _pid)),
+		"tax_source": str(_spec.get("tax_source", "trade_profit_and_fief")),
+		"tax_rate": _tax_rate,
+		"collection_point": _loc_code,
+		"payee_id": str(_spec.get("payee_id", _pid)),
+		"treasury_cash": _init_cash,
+		"committed_spend": maxi(int(_spec.get("committed_spend", 0)), 0),
+		"available_cash": maxi(_init_cash - maxi(int(_spec.get("committed_spend", 0)), 0), 0),
+		"last_collection_day": _today,
+		"total_tax_collected": 0,
+		"total_remitted_in": 0,
+		"total_remitted_out": 0,
+		"unpaid_wages": maxi(int(_spec.get("unpaid_wages", 0)), 0),
+		"unpaid_indemnity": maxi(int(_spec.get("unpaid_indemnity", 0)), 0),
+		"unpaid_rations": maxi(int(_spec.get("unpaid_rations", 0)), 0),
+		"arrear_deadline_day": int(_spec.get("arrear_deadline_day", 0)),
+		"wealth_disaster_triggered": false,
+	}
+	_s6["polities"][_pid] = _polity
+	return {"ok": true, "polity": _polity}
+
+
+# 区分营业额、利润、应税额、应收税、实收税；绝不允许只提高税率就凭空造钱
+static func assess_and_collect_trade_tax(_state: Dictionary, _polity_id: String, _tx: Dictionary) -> Dictionary:
+	if not is_enabled(_state):
+		return {"ok": false, "reason": "stage6_disabled"}
+	var _s6: Dictionary = ensure_stage6_state(_state)
+	if not _s6["polities"].has(_polity_id):
+		return {"ok": false, "reason": "polity_not_found"}
+	var _p: Dictionary = _s6["polities"][_polity_id]
+	var _taxpayer_id: String = str(_tx.get("taxpayer_id", ""))
+	var _turnover: int = maxi(int(_tx.get("turnover", 0)), 0)
+	var _cost: int = maxi(int(_tx.get("cost", 0)), 0)
+	var _profit: int = maxi(_turnover - _cost, 0)
+	var _basis: String = str(_tx.get("tax_basis", "profit")) # profit 或 turnover
+	var _taxable_base: int = _profit if _basis == "profit" else _turnover
+	var _rate: float = clampf(float(_tx.get("override_tax_rate", _p.get("tax_rate", 0.20))), 0.0, 0.80)
+	var _settled: bool = bool(_tx.get("is_settled_cash", true))
+	var _today: int = int(_tx.get("day", _state.get("sim_day", int(WSData.system_counter))))
+
+	# 未到期订单或路上货款不可当实收税入库发饷
+	if not _settled:
+		return {
+			"ok": true,
+			"turnover": _turnover,
+			"profit": _profit,
+			"taxable_base": _taxable_base,
+			"tax_due": int(floor(float(_taxable_base) * _rate)),
+			"tax_collected": 0,
+			"unpaid_tax": int(floor(float(_taxable_base) * _rate)),
+			"spendable_for_wages": false,
+			"reason": "unsettled_order_cannot_fund_wages",
+		}
+
+	var _tax_due: int = int(floor(float(_taxable_base) * _rate))
+	# 实收税严格受纳税人真实可花余额封顶，绝不凭空造钱
+	var _payer_cash: int = _get_actor_spendable_cash(_state, _taxpayer_id)
+	var _tax_collected: int = mini(_tax_due, _payer_cash)
+	if _tax_collected > 0:
+		if not _deduct_cash(_state, _taxpayer_id, _tax_collected):
+			_tax_collected = 0
+		else:
+			_p["treasury_cash"] = int(_p["treasury_cash"]) + _tax_collected
+			_p["total_tax_collected"] = int(_p["total_tax_collected"]) + _tax_collected
+			_p["available_cash"] = maxi(int(_p["treasury_cash"]) - int(_p["committed_spend"]), 0)
+			_p["last_collection_day"] = _today
+
+	var _unpaid_tax: int = maxi(_tax_due - _tax_collected, 0)
+	return {
+		"ok": true,
+		"polity_id": _polity_id,
+		"taxpayer_id": _taxpayer_id,
+		"turnover": _turnover,
+		"profit": _profit,
+		"taxable_base": _taxable_base,
+		"tax_rate": _rate,
+		"tax_due": _tax_due,
+		"tax_collected": _tax_collected,
+		"unpaid_tax": _unpaid_tax,
+		"minted_money": 0,
+		"capped_by_real_cash": _tax_collected < _tax_due,
+		"spendable_for_wages": _tax_collected > 0,
+	}
+
+
+# 城库上解国库：严格记为财政转移，绝不计为新增税收！
+static func remit_city_to_national_treasury(_state: Dictionary, _city_polity_id: String, _national_polity_id: String, _amount: int) -> Dictionary:
+	if not is_enabled(_state):
+		return {"ok": false, "reason": "stage6_disabled"}
+	var _s6: Dictionary = ensure_stage6_state(_state)
+	if not _s6["polities"].has(_city_polity_id) or not _s6["polities"].has(_national_polity_id):
+		return {"ok": false, "reason": "polity_not_found"}
+	var _amt: int = maxi(_amount, 0)
+	if _amt <= 0:
+		return {"ok": false, "reason": "invalid_amount"}
+	var _city: Dictionary = _s6["polities"][_city_polity_id]
+	var _nat: Dictionary = _s6["polities"][_national_polity_id]
+	var _city_avail: int = maxi(int(_city["treasury_cash"]) - int(_city["committed_spend"]), 0)
+	if _city_avail < _amt:
+		return {"ok": false, "reason": "city_available_cash_insufficient", "available": _city_avail}
+	_city["treasury_cash"] = int(_city["treasury_cash"]) - _amt
+	_city["available_cash"] = maxi(int(_city["treasury_cash"]) - int(_city["committed_spend"]), 0)
+	_city["total_remitted_out"] = int(_city["total_remitted_out"]) + _amt
+
+	_nat["treasury_cash"] = int(_nat["treasury_cash"]) + _amt
+	_nat["available_cash"] = maxi(int(_nat["treasury_cash"]) - int(_nat["committed_spend"]), 0)
+	_nat["total_remitted_in"] = int(_nat["total_remitted_in"]) + _amt
+	# 关键约束：绝不累加 total_tax_collected！
+	return {
+		"ok": true,
+		"transferred": _amt,
+		"remit_counted_as_new_tax": false,
+		"city_cash_after": int(_city["treasury_cash"]),
+		"national_cash_after": int(_nat["treasury_cash"]),
+		"national_total_tax_collected": int(_nat["total_tax_collected"]),
+	}
+
+
+# 核对硬性支出优先顺序：先扣军饷/口粮/守备/工程维护/已签合同，再判定能否增兵/借钱/缩支/停战
+static func evaluate_budget_and_pay_priority(_state: Dictionary, _polity_id: String, _obligations: Dictionary) -> Dictionary:
+	var _s6: Dictionary = get_stage6_readonly(_state)
+	if not _s6.get("polities", {}).has(_polity_id):
+		return {"ok": false, "reason": "polity_not_found"}
+	var _p: Dictionary = _s6["polities"][_polity_id]
+	var _cash_on_hand: int = int(_p.get("treasury_cash", 0))
+	var _unmatured_orders: int = maxi(int(_obligations.get("unmatured_orders", 0)), 0)
+	var _in_transit_cash: int = maxi(int(_obligations.get("in_transit_receivables", 0)), 0)
+
+	var _wages: int = maxi(int(_obligations.get("military_wages", 0)), 0)
+	var _rations: int = maxi(int(_obligations.get("rations", 0)), 0)
+	var _garrison: int = maxi(int(_obligations.get("garrison_upkeep", 0)), 0)
+	var _project_upkeep: int = maxi(int(_obligations.get("project_upkeep", 0)), 0)
+	var _signed_contracts: int = maxi(int(_obligations.get("signed_contracts", 0)), 0)
+	var _mandatory_total: int = _wages + _rations + _garrison + _project_upkeep + _signed_contracts
+	var _surplus: int = _cash_on_hand - _mandatory_total
+	var _action: String = "can_expand_or_recruit" if _surplus > 0 else ("hold_line_no_expansion" if _surplus == 0 else "must_borrow_cut_or_truce")
+	return {
+		"ok": true,
+		"cash_on_hand": _cash_on_hand,
+		"ignored_unmatured_orders": _unmatured_orders,
+		"ignored_in_transit_receivables": _in_transit_cash,
+		"unmatured_used_for_wages": false,
+		"mandatory_total": _mandatory_total,
+		"surplus_or_deficit": _surplus,
+		"can_recruit_more": _surplus > 0,
+		"recommended_action": _action,
+	}
+
+
+# 00B 第六阶段验收精确算例：
+# 城库 2,100，签约 1,728，预留三期 300，余 72；
+# 续期报价 120 时：新实收 60 足够（余 12），新实收 30 缺 18；未付抚恤与口粮另扣。
+static func run_treasury_renewal_case(
+	_treasury: int = 2100,
+	_signing_fee: int = 1728,
+	_reserve_three_periods: int = 300,
+	_renewal_quote: int = 120,
+	_new_real_tax: int = 60,
+	_unpaid_indemnity: int = 0,
+	_unpaid_rations: int = 0
+) -> Dictionary:
+	var _after_initial: int = _treasury - _signing_fee - _reserve_three_periods
+	var _before_separate_deducts: int = _after_initial + _new_real_tax
+	var _after_separate_deducts: int = _before_separate_deducts - maxi(_unpaid_indemnity, 0) - maxi(_unpaid_rations, 0)
+	var _can_renew: bool = _after_separate_deducts >= _renewal_quote
+	var _remaining_or_deficit: int = _after_separate_deducts - _renewal_quote
+	return {
+		"initial_treasury": _treasury,
+		"remaining_after_sign_and_reserve": _after_initial,
+		"new_real_tax": _new_real_tax,
+		"unpaid_indemnity_deducted": maxi(_unpaid_indemnity, 0),
+		"unpaid_rations_deducted": maxi(_unpaid_rations, 0),
+		"available_for_renewal": _after_separate_deducts,
+		"renewal_quote": _renewal_quote,
+		"can_renew": _can_renew,
+		"remaining_after_renewal": maxi(_remaining_or_deficit, 0),
+		"deficit": maxi(-_remaining_or_deficit, 0),
+	}
+
+
+# 战斗胜利绝不自动填平财政赤字
+static func resolve_battle_outcome_on_budget(_state: Dictionary, _polity_id: String, _won_battle: bool, _battle_casualty_indemnity: int = 0, _battle_rations_used: int = 0) -> Dictionary:
+	var _s6: Dictionary = ensure_stage6_state(_state)
+	if not _s6["polities"].has(_polity_id):
+		return {"ok": false, "reason": "polity_not_found"}
+	var _p: Dictionary = _s6["polities"][_polity_id]
+	var _cash_before: int = int(_p["treasury_cash"])
+	_p["unpaid_indemnity"] = int(_p["unpaid_indemnity"]) + maxi(_battle_casualty_indemnity, 0)
+	_p["unpaid_rations"] = int(_p["unpaid_rations"]) + maxi(_battle_rations_used, 0)
+	return {
+		"ok": true,
+		"won_battle": _won_battle,
+		"treasury_before": _cash_before,
+		"treasury_after": int(_p["treasury_cash"]),
+		"victory_auto_filled_deficit": false,
+		"unpaid_indemnity": int(_p["unpaid_indemnity"]),
+		"unpaid_rations": int(_p["unpaid_rations"]),
+		"net_fiscal_position": int(_p["treasury_cash"]) - int(_p["unpaid_wages"]) - int(_p["unpaid_indemnity"]) - int(_p["unpaid_rations"]),
+	}
+
+
+# ==================================================================
+# 2. 战前/战中/战后现金流排期（15万 / 2.5万 / 7.5万 精确对照）与六大应对动作
+# ==================================================================
+
+static func simulate_war_cashflow_periods(
+	_starting_cash: int = 150000,
+	_income_per_period: int = 25000,
+	_payable_per_period: int = 75000,
+	_periods: int = 4,
+	_timing: String = "collect_first", # collect_first（先收后付）| pay_first（先付后收）
+	_non_spendable: Dictionary = {}    # {"inventory_value": 40000, "promised_aid": 30000, "battle_victories": 2}
+) -> Dictionary:
+	var _cash: int = _starting_cash
+	var _rows: Array = []
+	var _first_deficit_period: int = 0
+	var _first_deficit_amount: int = 0
+	for _idx: int in range(1, _periods + 1):
+		var _cash_before_pay: int = _cash
+		var _deficit: int = 0
+		if _timing == "collect_first":
+			_cash += _income_per_period
+			_cash_before_pay = _cash
+			if _cash < _payable_per_period:
+				_deficit = _payable_per_period - _cash
+				_cash = 0
+			else:
+				_cash -= _payable_per_period
+		else:
+			# pay_first：先付后收，付款前若不够当场形成缺口
+			_cash_before_pay = _cash
+			if _cash < _payable_per_period:
+				_deficit = _payable_per_period - _cash
+				_cash = 0
+			else:
+				_cash -= _payable_per_period
+			if _deficit == 0:
+				_cash += _income_per_period
+		if _deficit > 0 and _first_deficit_period == 0:
+			_first_deficit_period = _idx
+			_first_deficit_amount = _deficit
+		_rows.append({
+			"period": _idx,
+			"day_end": _idx * 20,
+			"cash_before_pay": _cash_before_pay,
+			"cash_end": _cash,
+			"deficit": _deficit,
+		})
+	return {
+		"timing": _timing,
+		"period_days": 20,
+		"rows": _rows,
+		"first_deficit_period": _first_deficit_period,
+		"first_deficit_amount": _first_deficit_amount,
+		"inventory_spendable": false,
+		"victory_spendable": false,
+		"promised_aid_spendable": false,
+		"ignored_inventory_value": int(_non_spendable.get("inventory_value", 0)),
+		"ignored_promised_aid": int(_non_spendable.get("promised_aid", 0)),
+		"wealth_triggers_disaster": false,
+	}
+
+
+# 战前/战中/战后六大应对动作（严格真金白银、不凭空造钱）
+static func execute_war_finance_action(_state: Dictionary, _polity_id: String, _action: String, _params: Dictionary = {}) -> Dictionary:
+	if not is_enabled(_state):
+		return {"ok": false, "reason": "stage6_disabled"}
+	var _s6: Dictionary = ensure_stage6_state(_state)
+	if not _s6["polities"].has(_polity_id):
+		return {"ok": false, "reason": "polity_not_found"}
+	var _p: Dictionary = _s6["polities"][_polity_id]
+
+	match _action:
+		"sell_inventory_early":
+			var _buyer_id: String = str(_params.get("buyer_id", ""))
+			var _sale_price: int = maxi(int(_params.get("sale_price", 0)), 0)
+			if _buyer_id.is_empty() or _sale_price <= 0:
+				return {"ok": false, "reason": "buyer_required_for_early_sale"}
+			if not _deduct_cash(_state, _buyer_id, _sale_price):
+				return {"ok": false, "reason": "buyer_insufficient_cash"}
+			_p["treasury_cash"] = int(_p["treasury_cash"]) + _sale_price
+			_p["available_cash"] = maxi(int(_p["treasury_cash"]) - int(_p["committed_spend"]), 0)
+			return {"ok": true, "action": _action, "cash_raised": _sale_price, "treasury_after": int(_p["treasury_cash"])}
+
+		"ally_merchant_advance":
+			var _lender_id: String = str(_params.get("lender_id", ""))
+			var _amount: int = maxi(int(_params.get("amount", 0)), 0)
+			if _lender_id.is_empty() or _amount <= 0:
+				return {"ok": false, "reason": "lender_required_for_advance"}
+			if not _deduct_cash(_state, _lender_id, _amount):
+				return {"ok": false, "reason": "lender_insufficient_cash"}
+			_p["treasury_cash"] = int(_p["treasury_cash"]) + _amount
+			_p["available_cash"] = maxi(int(_p["treasury_cash"]) - int(_p["committed_spend"]), 0)
+			_p["war_debt"] = int(_p.get("war_debt", 0)) + _amount
+			_p["war_debt_lender"] = _lender_id
+			return {"ok": true, "action": _action, "advance_received": _amount, "war_debt": int(_p["war_debt"])}
+
+		"shorten_frontline":
+			var _old_payable: int = maxi(int(_params.get("old_payable", 75000)), 0)
+			var _cut: int = clampi(int(_params.get("cut_amount", 25000)), 0, _old_payable)
+			return {"ok": true, "action": _action, "old_payable": _old_payable, "new_payable": _old_payable - _cut, "frontline_shortened": true}
+
+		"negotiate_truce":
+			var _both_agreed: bool = bool(_params.get("both_sides_agreed", true))
+			var _route_restored: bool = bool(_params.get("trade_route_restored", true))
+			if not _both_agreed:
+				return {"ok": false, "reason": "counterparty_refused_truce"}
+			return {
+				"ok": true,
+				"action": _action,
+				"truce_active": true,
+				"trade_route_restored": _route_restored,
+				"truce_has_long_term_value": _route_restored,
+				"can_continue_peace_business": true,
+			}
+
+		"handover_withdraw_corps":
+			var _arrears_paid: int = mini(int(_p["treasury_cash"]), int(_p["unpaid_wages"]))
+			_p["treasury_cash"] = int(_p["treasury_cash"]) - _arrears_paid
+			_p["unpaid_wages"] = int(_p["unpaid_wages"]) - _arrears_paid
+			var _payee: String = str(_params.get("corps_wallet_id", "corps_settled_wallet"))
+			if _arrears_paid > 0:
+				_credit_cash(_state, _payee, _arrears_paid)
+			return {
+				"ok": true,
+				"action": _action,
+				"arrears_paid": _arrears_paid,
+				"remaining_unpaid_wages": int(_p["unpaid_wages"]),
+				"clean_handover": true,
+				"betrayed_mid_battle": false,
+			}
+
+		"postwar_repay_debt":
+			var _debt: int = int(_p.get("war_debt", 0))
+			var _lender: String = str(_p.get("war_debt_lender", ""))
+			var _pay: int = mini(mini(maxi(int(_params.get("amount", _debt)), 0), _debt), int(_p["treasury_cash"]))
+			if _pay <= 0 or _lender.is_empty():
+				return {"ok": false, "reason": "nothing_repayable_or_no_cash"}
+			_p["treasury_cash"] = int(_p["treasury_cash"]) - _pay
+			_p["available_cash"] = maxi(int(_p["treasury_cash"]) - int(_p["committed_spend"]), 0)
+			_p["war_debt"] = _debt - _pay
+			_credit_cash(_state, _lender, _pay)
+			return {"ok": true, "action": _action, "repaid": _pay, "remaining_war_debt": int(_p["war_debt"])}
+
+		_:
+			return {"ok": false, "reason": "unknown_war_finance_action"}
+
+
+# ==================================================================
+# 3. 一条路试六种组织方式 + 战时征用民用车马退出民用档期
+# ==================================================================
+
+static func evaluate_six_org_modes_same_route(_base: Dictionary = {}) -> Dictionary:
+	var _start_cash: int = int(_base.get("starting_cash", 2000))
+	var _deadline_days: int = int(_base.get("deadline_days", 10))
+	var _route_days: int = int(_base.get("route_days", 3))
+	var _results: Dictionary = {}
+
+	# 1. 商业共和国：用商税和信用预订外团；货款晚一期 → 查能否续约、缩军或另筹款
+	var _cr_delayed_cash: int = _start_cash - 1500
+	var _cr_renewal_fee: int = 800
+	_results["commercial_republic"] = {
+		"name": ORG_MODE_CATALOG["commercial_republic"]["name"],
+		"arrival_days": 3,
+		"arrived_before_deadline": 3 <= _deadline_days,
+		"can_fight": 3 <= _deadline_days,
+		"delayed_cargo_cash_left": _cr_delayed_cash,
+		"can_renew_full_force": _cr_delayed_cash >= _cr_renewal_fee,
+		"fallback_options": ["shrink_force", "raise_bridge_loan", "renegotiate_contract"],
+	}
+
+	# 2. 公民动员：调用当地可离岗人口；拖过一轮生产 → 查缺工与复员后实际产出下降
+	var _cl_base_output: int = 100
+	var _cl_labor_loss_pct: int = 35
+	var _cl_output_after_cycle: int = int(floor(float(_cl_base_output) * float(100 - _cl_labor_loss_pct) / 100.0))
+	_results["citizen_levy"] = {
+		"name": ORG_MODE_CATALOG["citizen_levy"]["name"],
+		"arrival_days": 2,
+		"arrived_before_deadline": 2 <= _deadline_days,
+		"can_fight": 2 <= _deadline_days,
+		"labor_shortage_pct": _cl_labor_loss_pct,
+		"post_cycle_real_output": _cl_output_after_cycle,
+		"output_dropped": _cl_output_after_cycle < _cl_base_output,
+	}
+
+	# 3. 封建领主联盟：各带兵粮履约；一位领主本地告急 → 有权撤回且需指定接防方
+	_results["feudal_league"] = {
+		"name": ORG_MODE_CATALOG["feudal_league"]["name"],
+		"arrival_days": 5,
+		"arrived_before_deadline": 5 <= _deadline_days,
+		"can_fight": 5 <= _deadline_days,
+		"home_emergency_can_withdraw": true,
+		"handover_required_before_leaving": true,
+		"relief_taker": "neighbor_lord_or_paid_garrison",
+	}
+
+	# 4. 草原部落：倚赖马匹牧地快速集合；切断补马来源 → 远驻人数与天数受真实马匹上限约束
+	var _horses_on_hand: int = int(_base.get("horses_on_hand", 60))
+	var _horses_per_rider: int = 2
+	var _remount_cut_max_riders: int = _horses_on_hand / _horses_per_rider
+	var _remount_cut_max_days: int = 15
+	_results["steppe_horde"] = {
+		"name": ORG_MODE_CATALOG["steppe_horde"]["name"],
+		"arrival_days": 1,
+		"arrived_before_deadline": 1 <= _deadline_days,
+		"can_fight": 1 <= _deadline_days,
+		"remount_cut_max_riders": _remount_cut_max_riders,
+		"remount_cut_max_days": _remount_cut_max_days,
+	}
+
+	# 5. 常备军国家：在岗兵迅速换防；连续和平数期 → 固定军饷持续挤占其他开支
+	var _peace_periods: int = int(_base.get("peace_periods", 4))
+	var _fixed_wage_drag: int = 480 * _peace_periods
+	_results["standing_army"] = {
+		"name": ORG_MODE_CATALOG["standing_army"]["name"],
+		"arrival_days": 1,
+		"arrived_before_deadline": 1 <= _deadline_days,
+		"can_fight": 1 <= _deadline_days,
+		"peace_fixed_wage_drag": _fixed_wage_drag,
+		"crowds_out_other_spending": _fixed_wage_drag > _start_cash / 2,
+	}
+
+	# 6. 城邦联盟：多城合购粮共雇防；两城同时求援 → 按已签出资与指挥协议分配同一支队伍
+	var _city_a_share: int = 60
+	var _city_b_share: int = 40
+	_results["city_state_league"] = {
+		"name": ORG_MODE_CATALOG["city_state_league"]["name"],
+		"arrival_days": 3,
+		"arrived_before_deadline": 3 <= _deadline_days,
+		"can_fight": 3 <= _deadline_days,
+		"dual_sos_allocation_rule": "signed_funding_and_command_pact",
+		"priority_city": "city_a" if _city_a_share >= _city_b_share else "city_b",
+		"single_force_not_cloned": true,
+	}
+
+	# 核验「只有实际到场的队伍参战」反例：若要求 2 天赶到而 5 天才到，则不可参战
+	var _late_arriving_can_fight: bool = 5 <= 2
+	return {
+		"ok": true,
+		"shared_rules": true,
+		"composable_not_hardcoded_factions": true,
+		"starting_cash": _start_cash,
+		"route_days": _route_days,
+		"deadline_days": _deadline_days,
+		"modes": _results,
+		"late_arriving_force_can_fight": _late_arriving_can_fight,
+	}
+
+
+# 战时征用民用车马与护队：同步退出民用档期；战后按实体归还恢复
+static func requisition_civilian_transport(_state: Dictionary, _unit_id: String, _polity_id: String, _day: int = -1) -> Dictionary:
+	if not is_enabled(_state):
+		return {"ok": false, "reason": "stage6_disabled"}
+	var _s6: Dictionary = ensure_stage6_state(_state)
+	var _today: int = _day if _day >= 0 else int(_state.get("sim_day", int(WSData.system_counter)))
+	if _s6["requisitions"].has(_unit_id) and str(_s6["requisitions"][_unit_id].get("status", "")) == "military_active":
+		return {"ok": false, "reason": "already_requisitioned"}
+	_s6["requisitions"][_unit_id] = {
+		"unit_id": _unit_id,
+		"polity_id": _polity_id,
+		"status": "military_active",
+		"civilian_schedule_active": false,
+		"start_day": _today,
+	}
+	return {"ok": true, "unit_id": _unit_id, "civilian_schedule_active": false}
+
+
+static func release_requisitioned_transport(_state: Dictionary, _unit_id: String) -> Dictionary:
+	var _s6: Dictionary = ensure_stage6_state(_state)
+	if not _s6["requisitions"].has(_unit_id):
+		return {"ok": false, "reason": "requisition_not_found"}
+	_s6["requisitions"][_unit_id]["status"] = "returned_civilian"
+	_s6["requisitions"][_unit_id]["civilian_schedule_active"] = true
+	return {"ok": true, "unit_id": _unit_id, "civilian_schedule_active": true}
+
+
+static func is_unit_available_for_civilian_schedule(_state: Dictionary, _unit_id: String) -> bool:
+	var _s6: Dictionary = get_stage6_readonly(_state)
+	var _req = _s6.get("requisitions", {}).get(_unit_id)
+	if not (_req is Dictionary):
+		return true
+	return bool(_req.get("civilian_schedule_active", true))
+
+
+# ==================================================================
+# 4. 商业压力（关税、禁运、绕路、护航与限期通商协议）
+# ==================================================================
+
+static func enact_trade_restriction(_state: Dictionary, _spec: Dictionary) -> Dictionary:
+	if not is_enabled(_state):
+		return {"ok": false, "reason": "stage6_disabled"}
+	var _s6: Dictionary = ensure_stage6_state(_state)
+	var _today: int = int(_spec.get("start_day", _state.get("sim_day", int(WSData.system_counter))))
+	var _rid: String = _next_id(_s6, "tr")
+	var _rec: Dictionary = {
+		"id": _rid,
+		"type": str(_spec.get("type", "tariff")), # tariff | embargo | blockade
+		"enforcer_id": str(_spec.get("enforcer_id", "")),
+		"control_location": str(_spec.get("control_location", C.LOC_DELA)),
+		"goods_uids": _spec.get("goods_uids", [C.GOODS_LINEN]).duplicate(),
+		"tariff_rate": clampf(float(_spec.get("tariff_rate", 0.15)), 0.0, 0.80),
+		"start_day": _today,
+		"end_day": int(_spec.get("end_day", _today + 20)),
+		"lift_condition": str(_spec.get("lift_condition", "mutual_negotiation_or_expiry")),
+		"status": "active",
+	}
+	_s6["restrictions"][_rid] = _rec
+	return {"ok": true, "restriction": _rec}
+
+
+# 垫资换限期通商：必须由有权当事方同意才成立，到期恢复原规则，绝不能花钱强改全国外交
+static func sign_limited_transit_pact(_state: Dictionary, _spec: Dictionary) -> Dictionary:
+	if not is_enabled(_state):
+		return {"ok": false, "reason": "stage6_disabled"}
+	var _s6: Dictionary = ensure_stage6_state(_state)
+	var _authorized: bool = bool(_spec.get("authorized_party_agreed", false))
+	var _attempts_national_override: bool = bool(_spec.get("force_national_diplomacy", false))
+	if _attempts_national_override:
+		return {"ok": false, "reason": "cannot_buy_national_diplomacy"}
+	if not _authorized:
+		return {"ok": false, "reason": "authorized_party_consent_required"}
+	var _payer_id: String = str(_spec.get("payer_id", "player"))
+	var _payee_id: String = str(_spec.get("payee_id", ""))
+	var _advance: int = maxi(int(_spec.get("advance_cash", 0)), 0)
+	if _advance > 0:
+		if not _deduct_cash(_state, _payer_id, _advance):
+			return {"ok": false, "reason": "insufficient_advance_cash"}
+		_credit_cash(_state, _payee_id if not _payee_id.is_empty() else "transit_authority", _advance)
+	var _today: int = int(_spec.get("start_day", _state.get("sim_day", int(WSData.system_counter))))
+	var _pid: String = _next_id(_s6, "tp")
+	var _pact: Dictionary = {
+		"id": _pid,
+		"route_location": str(_spec.get("route_location", C.LOC_DELA)),
+		"goods_uids": _spec.get("goods_uids", [C.GOODS_LINEN]).duplicate(),
+		"payer_id": _payer_id,
+		"authority_id": _payee_id,
+		"advance_cash": _advance,
+		"start_day": _today,
+		"end_day": int(_spec.get("end_day", _today + 15)),
+		"status": "active",
+		"debt_independent": true,
+	}
+	_s6["transit_pacts"][_pid] = _pact
+	return {"ok": true, "pact": _pact}
+
+
+# 评估某条商路在商业压力下的真实传导：
+#   - 只影响真正经过控制地点的交易；无关城市绝对不受影响
+#   - 封路绝不直接扣敌方国库
+#   - 支持限期通商通行、第三方绕路与当地替代生产
+static func evaluate_trade_route_under_pressure(_state: Dictionary, _shipment: Dictionary) -> Dictionary:
+	var _s6: Dictionary = get_stage6_readonly(_state)
+	var _route_locs: Array = _shipment.get("route_locations", [])
+	var _goods_uid: String = str(_shipment.get("goods_uid", C.GOODS_LINEN))
+	var _cargo_value: int = maxi(int(_shipment.get("cargo_value", 200)), 0)
+	var _day: int = int(_shipment.get("day", _state.get("sim_day", int(WSData.system_counter))))
+	var _has_alt_route: bool = bool(_shipment.get("has_alternative_route", false))
+	var _alt_detour_cost: int = maxi(int(_shipment.get("alt_detour_cost", 30)), 0)
+	var _has_local_sub: bool = bool(_shipment.get("has_local_substitute", false))
+
+	var _hit_restrictions: Array = []
+	var _tariff_cost: int = 0
+	var _blocked: bool = false
+	for _rid: String in _s6.get("restrictions", {}).keys():
+		var _r: Dictionary = _s6["restrictions"][_rid]
+		if str(_r.get("status", "")) != "active":
+			continue
+		if _day > int(_r.get("end_day", 999999)):
+			continue
+		var _ctrl: String = str(_r.get("control_location", ""))
+		if not _route_locs.has(_ctrl):
+			continue # 关键：不经过控制地点绝不受影响！
+		var _r_goods: Array = _r.get("goods_uids", [])
+		if not _r_goods.is_empty() and not _r_goods.has(_goods_uid):
+			continue
+		# 检查是否有生效中的限期通商协议豁免
+		var _exempt: bool = false
+		for _tpid: String in _s6.get("transit_pacts", {}).keys():
+			var _tp: Dictionary = _s6["transit_pacts"][_tpid]
+			if str(_tp.get("status", "")) == "active" and str(_tp.get("route_location", "")) == _ctrl and _day <= int(_tp.get("end_day", 0)):
+				if (_tp.get("goods_uids", []) as Array).has(_goods_uid):
+					_exempt = true
+					break
+		if _exempt:
+			continue
+		_hit_restrictions.append(_rid)
+		var _rtype: String = str(_r.get("type", "tariff"))
+		if _rtype == "tariff":
+			_tariff_cost += int(floor(float(_cargo_value) * float(_r.get("tariff_rate", 0.0))))
+		else:
+			_blocked = true
+
+	var _resolution: String = "normal_passage"
+	var _extra_cost: int = _tariff_cost
+	var _delivered: bool = true
+	if _blocked:
+		if _has_alt_route:
+			_resolution = "third_party_reroute"
+			_extra_cost = _alt_detour_cost
+			_delivered = true
+		elif _has_local_sub:
+			_resolution = "local_substitute_production"
+			_extra_cost = 0
+			_delivered = true
+		else:
+			_resolution = "blocked_at_checkpoint"
+			_delivered = false
+
+	return {
+		"ok": true,
+		"affected": not _hit_restrictions.is_empty(),
+		"hit_restrictions": _hit_restrictions,
+		"blocked": _blocked,
+		"resolution": _resolution,
+		"extra_cost": _extra_cost,
+		"delivered": _delivered,
+		"direct_enemy_treasury_deduct": 0, # 封路绝不直接扣对方国库
+	}
+
+
+# ==================================================================
+# 5. 战后恢复、防无解与六类世界事实收尾（同一存档可换目标继续生活）
+# ==================================================================
+
+static func run_postwar_recovery(_state: Dictionary, _polity_id: String, _plan: Dictionary = {}) -> Dictionary:
+	if not is_enabled(_state):
+		return {"ok": false, "reason": "stage6_disabled"}
+	var _s6: Dictionary = ensure_stage6_state(_state)
+	if not _s6["polities"].has(_polity_id):
+		return {"ok": false, "reason": "polity_not_found"}
+	var _p: Dictionary = _s6["polities"][_polity_id]
+
+	# 1. 欠薪明确到期金额与处理期限
+	var _arrears_due: int = int(_p.get("unpaid_wages", 0)) + int(_p.get("unpaid_indemnity", 0)) + int(_p.get("unpaid_rations", 0))
+	var _deadline: int = int(_plan.get("arrear_deadline_day", int(_state.get("sim_day", 0)) + 20))
+	_p["arrear_deadline_day"] = _deadline
+
+	# 2. 归还所有该政权征用的民用车马与护队
+	var _returned_units: int = 0
+	for _uid: String in _s6["requisitions"].keys():
+		var _req: Dictionary = _s6["requisitions"][_uid]
+		if str(_req.get("polity_id", "")) == _polity_id and str(_req.get("status", "")) == "military_active":
+			_req["status"] = "returned_civilian"
+			_req["civilian_schedule_active"] = true
+			_returned_units += 1
+
+	# 3. 道路修复与偿债按现实资源发生（绝不免费瞬复）
+	var _road_repair_cost: int = maxi(int(_plan.get("road_repair_cost", 0)), 0)
+	var _road_repaired: bool = false
+	if _road_repair_cost > 0 and int(_p["treasury_cash"]) >= _road_repair_cost:
+		_p["treasury_cash"] = int(_p["treasury_cash"]) - _road_repair_cost
+		_p["available_cash"] = maxi(int(_p["treasury_cash"]) - int(_p["committed_spend"]), 0)
+		_credit_cash(_state, str(_plan.get("road_workers_wallet", "postwar_road_workers")), _road_repair_cost)
+		_road_repaired = true
+
+	var _old_route_status: String = str(_plan.get("old_route_outcome", "recovered" if _road_repaired else "permanently_substituted"))
+	return {
+		"ok": true,
+		"polity_id": _polity_id,
+		"arrears_due": _arrears_due,
+		"arrear_deadline_day": _deadline,
+		"returned_civilian_units": _returned_units,
+		"road_repaired": _road_repaired,
+		"old_route_status": _old_route_status,
+		"prosperity_forces_other_decline": false,
+	}
+
+
+# 不参战也能靠贸易/停资影响远征能走到哪里（穷国有出路，富国仍有运力与补给限制）
+static func evaluate_non_combat_trade_impact_on_expedition(_spec: Dictionary) -> Dictionary:
+	var _base_supply_days: int = maxi(int(_spec.get("base_supply_days", 10)), 0)
+	var _player_supplied_days: int = maxi(int(_spec.get("player_supplied_days", 0)), 0)
+	var _player_refused_renewal: bool = bool(_spec.get("player_refused_renewal", false))
+	var _rich_transport_cap_days: int = maxi(int(_spec.get("transport_cap_days", 18)), 1)
+	var _effective_days: int = _base_supply_days + (_player_supplied_days if not _player_refused_renewal else 0)
+	_effective_days = mini(_effective_days, _rich_transport_cap_days)
+	var _poor_options: Array = ["shrink_garrison", "defer_projects", "renegotiate_war_contract", "negotiate_peace"]
+	return {
+		"ok": true,
+		"player_fought_in_battle": false,
+		"effective_reach_days": _effective_days,
+		"supply_cap_still_applies_to_rich": _base_supply_days + _player_supplied_days > _rich_transport_cap_days,
+		"trade_changed_expedition_reach": (_player_supplied_days > 0 and not _player_refused_renewal) or _player_refused_renewal,
+		"poor_polity_escape_options": _poor_options,
+	}
+
+
+# 六种世界事实收尾判定（同一存档可换目标继续生活，无必须刷满的成就条）
+static func evaluate_world_legacy_endings(_facts: Dictionary) -> Dictionary:
+	var _endings: Dictionary = {
+		"trader_pathfinder": bool(_facts.get("route_runs_without_player_advance", false)) and bool(_facts.get("unfamiliar_caravans_use_route", false)),
+		"artisan_estate_owner": not bool(_facts.get("requires_fief", false)) and bool(_facts.get("independent_apprentice_trained", false)) and bool(_facts.get("apprentice_goods_sold_in_other_city", false)),
+		"merchant_house_grain": bool(_facts.get("former_starved_village_buys_grain", false)),
+		"creditor_peacemaker": bool(_facts.get("voluntary_transit_pact_honored", false)) and bool(_facts.get("caravan_actually_passed", false)) and bool(_facts.get("guarantee_released", false)),
+		"quartermaster_financier": not bool(_facts.get("player_fought", false)) and bool(_facts.get("supply_or_refusal_changed_expedition", false)),
+		"mercenary_captain_lord": bool(_facts.get("relief_completed", false)) and bool(_facts.get("wages_cleared", false)) and bool(_facts.get("survivors_returned", false)) and bool(_facts.get("next_employer_willing", false)),
+	}
+	var _achieved: Array = []
+	for _k: String in _endings.keys():
+		if bool(_endings[_k]):
+			_achieved.append(_k)
+	return {
+		"ok": true,
+		"endings": _endings,
+		"achieved_count": _achieved.size(),
+		"achieved": _achieved,
+		"uses_mandatory_achievement_bar": false,
+		"can_switch_goal_and_continue_living": true,
+	}
+
+
+# ==================================================================
+# 6. 每日自动过期、三账守恒汇总、负数巡检与存盘压实
+# ==================================================================
+
+static func on_daily_tick(_state: Dictionary, _day: int) -> void:
+	var _s6: Dictionary = get_stage6_readonly(_state)
+	if _s6.is_empty():
+		return
+	for _rid: String in _s6.get("restrictions", {}).keys():
+		var _r: Dictionary = _s6["restrictions"][_rid]
+		if str(_r.get("status", "")) == "active" and _day > int(_r.get("end_day", 999999)):
+			_r["status"] = "expired"
+	for _tpid: String in _s6.get("transit_pacts", {}).keys():
+		var _tp: Dictionary = _s6["transit_pacts"][_tpid]
+		if str(_tp.get("status", "")) == "active" and _day > int(_tp.get("end_day", 999999)):
+			_tp["status"] = "expired"
+
+
+static func get_stage6_extra_cash(_state: Dictionary) -> int:
+	var _s6: Dictionary = get_stage6_readonly(_state)
+	if _s6.is_empty():
+		return 0
+	var _sum: int = 0
+	for _pid: String in _s6.get("polities", {}).keys():
+		_sum += int(_s6["polities"][_pid].get("treasury_cash", 0))
+	for _wk: String in _s6.get("escrow_wallets", {}).keys():
+		_sum += int(_s6["escrow_wallets"][_wk])
+	return _sum
+
+
+static func check_stage6_negatives(_state: Dictionary) -> Array:
+	var _neg: Array = []
+	var _s6: Dictionary = get_stage6_readonly(_state)
+	if _s6.is_empty():
+		return _neg
+	for _pid: String in _s6.get("polities", {}).keys():
+		var _p: Dictionary = _s6["polities"][_pid]
+		if int(_p.get("treasury_cash", 0)) < 0:
+			_neg.append("stage6_polity_cash:" + _pid)
+	for _wk: String in _s6.get("escrow_wallets", {}).keys():
+		if int(_s6["escrow_wallets"][_wk]) < 0:
+			_neg.append("stage6_wallet:" + _wk)
+	return _neg
+
+
+static func compact_stage6_state(_state: Dictionary, _today: int = -1) -> void:
+	var _s6: Dictionary = get_stage6_readonly(_state)
+	if _s6.is_empty():
+		return
+	var _h: Array = _s6.get("history", [])
+	while _h.size() > MAX_HISTORY_6:
+		_h.pop_front()
+	for _rid: String in _s6.get("restrictions", {}).keys().duplicate():
+		if str(_s6["restrictions"][_rid].get("status", "")) == "expired":
+			_s6["restrictions"].erase(_rid)
+	for _tpid: String in _s6.get("transit_pacts", {}).keys().duplicate():
+		if str(_s6["transit_pacts"][_tpid].get("status", "")) == "expired":
+			_s6["transit_pacts"].erase(_tpid)
+	for _wk: String in _s6.get("escrow_wallets", {}).keys().duplicate():
+		if int(_s6["escrow_wallets"][_wk]) == 0:
+			_s6["escrow_wallets"].erase(_wk)

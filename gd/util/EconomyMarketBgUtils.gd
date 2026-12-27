@@ -12,6 +12,7 @@ extends RefCounted
 
 const Partnership = preload("res://gd/util/EconomyPartnershipUtils.gd")
 const C = preload("res://gd/constant/EconomyMarketBgConstants.gd")
+const Stage6Utils = preload("res://gd/util/EconomyStage6StateFinanceWarUtils.gd")
 
 
 # ------------------------------------------------------------------ 存档与状态读写
@@ -345,6 +346,7 @@ static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
 	EconomyMarketPilot1AUtils.on_daily_tick(_state, _day)
 	EconomyStage4MercenaryUtils.on_daily_tick(_state, _day)
 	EconomyStage5IndustryProjectsUtils.on_daily_tick(_state, _day)
+	Stage6Utils.on_daily_tick(_state, _day)
 
 
 # ------------------------------------------------------------------ Step 1: 在途到货、到期垫资奉还、过期机会清理
@@ -1892,6 +1894,7 @@ static func get_total_cash(_state: Dictionary) -> int:
 	_sum += EconomyStage2MarketUtils.get_stage2_extra_cash(_state)
 	_sum += EconomyStage4MercenaryUtils.get_stage4_extra_cash(_state)
 	_sum += EconomyStage5IndustryProjectsUtils.get_stage5_extra_cash(_state)
+	_sum += Stage6Utils.get_stage6_extra_cash(_state)
 	_sum += int(_state.get("partnership", {}).get("active", {}).get("gross", 0))
 	return _sum
 
@@ -1963,6 +1966,7 @@ static func verify_invariants(_state: Dictionary) -> Dictionary:
 	_negatives.append_array(EconomyStage2MarketUtils.check_stage2_negatives(_state))
 	_negatives.append_array(EconomyStage4MercenaryUtils.check_stage4_negatives(_state))
 	_negatives.append_array(EconomyStage5IndustryProjectsUtils.check_stage5_negatives(_state))
+	_negatives.append_array(Stage6Utils.check_stage6_negatives(_state))
 
 	return {
 		"ok": _cash_diff == 0 and _goods_ok and _negatives.is_empty(),
@@ -2313,6 +2317,7 @@ static func compact_state_for_save(_state: Dictionary, _today: int = -1) -> void
 	EconomyStage3IntelPeerUtils.compact_stage3_state(_state, _day)
 	EconomyStage4MercenaryUtils.compact_stage4_state(_state, _day)
 	EconomyStage5IndustryProjectsUtils.compact_stage5_state(_state, _day)
+	Stage6Utils.compact_stage6_state(_state, _day)
 	var _p1a_c = _state.get("pilot_1a")
 	if _p1a_c is Dictionary:
 		_prune_zero_ints(_p1a_c.get("stats_lost", {}))
