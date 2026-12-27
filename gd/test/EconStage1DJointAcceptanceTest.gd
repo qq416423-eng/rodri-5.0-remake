@@ -49,7 +49,7 @@ func _test_1d1_storage_perf_and_1d2_registry_coverage() -> void:
 		and int(_cov["villages"]["generic_1d"]) == 36 and int(_cov["castles"]["market_mapped"]) == 8 \
 		and int(_cov["special_locations"]["total"]) == 4 and int(_cov["lords"]["covered"]) == 16)
 
-	# 通用非光村/非翼村/非铁锚村实跑（MWVillage0001 -> Altalis & MWVillage0033 -> Idora）
+	# 通用非光村/非翼村/非铁锚村实跑（所属城钱包出资，邻城独立买家收货）
 	var _st: Dictionary = _fresh_state(10)
 	_st["actors"][C.ACTOR_ALTALIS_HH]["stock"][C.GOODS_LINEN] = 10
 	_st["actors"][C.ACTOR_IDORA_HH]["stock"][C.GOODS_SALT] = 10
@@ -57,17 +57,17 @@ func _test_1d1_storage_perf_and_1d2_registry_coverage() -> void:
 	_st["stats"]["initial_goods"] = EconomyMarketBgUtils.get_total_goods(_st)
 	var _v1: Dictionary = P1B.create_subvillage_delegation(_st, "MWVillage0001", 10, {"pre_provisioned_food_points": 15.0})
 	var _t1: Dictionary = {"uid": str(_v1.get("team_uid", "")), "team_role": MWTeamConstants.TEAM_ROLE_ENUM.VILLAGER, "food_stock_value": 15.0, "team": [], P1B.TEAM_SUBVILLAGE_DEL_KEY: str(_v1.get("delegation_id", "")), P1B.TEAM_SUBVILLAGE_LOC_KEY: "MWVillage0001"}
-	var _v1_arr: Dictionary = P1B.on_subvillage_arrive_dest(C.LOC_ALTALIS, _t1, _st, {"day": 12})
+	var _v1_arr: Dictionary = P1B.on_subvillage_arrive_dest(_v1.delegation.dest_loc, _t1, _st, {"day": 12})
 	var _v1_ret: Dictionary = P1B.on_subvillage_return_home("MWVillage0001", _t1, _st, {"day": 14, "surviving_nop": 5})
 
 	var _v33: Dictionary = P1B.create_subvillage_delegation(_st, "MWVillage0033", 10, {"pre_provisioned_food_points": 15.0})
 	var _t33: Dictionary = {"uid": str(_v33.get("team_uid", "")), "team_role": MWTeamConstants.TEAM_ROLE_ENUM.VILLAGER, "food_stock_value": 15.0, "team": [], P1B.TEAM_SUBVILLAGE_DEL_KEY: str(_v33.get("delegation_id", "")), P1B.TEAM_SUBVILLAGE_LOC_KEY: "MWVillage0033"}
-	var _v33_arr: Dictionary = P1B.on_subvillage_arrive_dest(C.LOC_IDORA, _t33, _st, {"day": 12})
+	var _v33_arr: Dictionary = P1B.on_subvillage_arrive_dest(_v33.delegation.dest_loc, _t33, _st, {"day": 12})
 	var _v33_ret: Dictionary = P1B.on_subvillage_return_home("MWVillage0033", _t33, _st, {"day": 14, "surviving_nop": 5})
 
 	_check("1D-2 通用村镇解析（MWVillage0001 与 MWVillage0033 无复制代码）完成真实往返交割且守恒",
-		bool(_v1["ok"]) and bool(_v1_arr["ok"]) and bool(_v1_ret["ok"]) \
-		and bool(_v33["ok"]) and bool(_v33_arr["ok"]) and bool(_v33_ret["ok"]) \
+		bool(_v1["ok"]) and bool(_v1_arr["ok"]) and bool(_v1_ret["ok"]) and _v1.delegation.dest_loc != C.LOC_ALTALIS \
+		and bool(_v33["ok"]) and bool(_v33_arr["ok"]) and bool(_v33_ret["ok"]) and _v33.delegation.dest_loc != C.LOC_IDORA \
 		and bool(EconomyMarketBgUtils.verify_invariants(_st)["ok"]))
 
 	# 1D-1 容量与 365 天性能压测（全量接入 1A+1B+1C+1D 后）

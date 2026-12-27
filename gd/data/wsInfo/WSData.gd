@@ -659,6 +659,10 @@ func load_save_data(_save_json: Dictionary) -> void :
     system_counter = snapped(system_counter, 0.1)
 
     player_data = CommonUtils.get_value(_save_json, "player_data", {})
+    # 旧版召回时误写到主队数值字段，玩家实际只吃背包食物。迁移一次后移除旧字段。
+    if player_data.has("food_stock_value") and player_data.get("goods") is Array:
+        FoodUtils.return_squad_rations(player_data.goods, {}, float(player_data.food_stock_value))
+        player_data.erase("food_stock_value")
     other_team_data = CommonUtils.get_value(_save_json, "other_team_data", {})
 
 

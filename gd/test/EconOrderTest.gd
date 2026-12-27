@@ -1866,7 +1866,7 @@ func _test_board_ui() -> void :
     add_child(_ui)
     _ui.init(_city)
 
-    _check("城市布告栏有两个页签（悬赏 / 订单）", _ui.get_tab_count() == 2, str(_ui.get_tab_count()))
+    _check("城市布告栏有悬赏、订单、本地市集", _ui.get_tab_count() == 3 and _ui.has_market_tab() and _ui.tab_market_button.text == "本地市集", str(_ui.get_tab_count()))
     _check("城市布告栏有「订单」页签", _ui.has_order_tab())
     _check("打开时停在悬赏页", _ui.current_tab == EconomyBountyBoardInterface.TAB_BOUNTY)
     # 悬赏页顶上是悬赏自己的说明，卡要么有内容要么挂木牌（不留空页）
@@ -1984,7 +1984,7 @@ func _test_board_ui() -> void :
         add_child(_village_ui)
         _village_ui.init(_village_code)
         _check("村庄布告栏没有「订单」页签", not _village_ui.has_order_tab())
-        _check("村庄布告栏只有悬赏一个页签", _village_ui.get_tab_count() == 1, str(_village_ui.get_tab_count()))
+        _check("村庄布告栏有悬赏和本地市集", _village_ui.get_tab_count() == 2 and _village_ui.has_market_tab() and _village_ui.tab_market_button.text == "本地市集", str(_village_ui.get_tab_count()))
         _village_ui.queue_free()
 
 

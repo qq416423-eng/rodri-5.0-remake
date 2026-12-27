@@ -241,7 +241,7 @@ static func get_node_goods_ledger(_state: Dictionary, _loc: String, _uid: String
 
 	var _in_transit: int = get_node_in_transit_qty(_state, _loc, _uid)
 	var _deferred: int = maxi(int(_node.get("deferred_need", {}).get(_uid, 0)), 0)
-	var _real_shortage: int = _deferred
+	var _real_shortage: int = 0
 	var _payable_demand: int = 0
 	var _buyer_budget: int = 0
 	var _buyers: Array = EconomyMarketBgUtils._get_local_buyers_for(_loc, _uid)
@@ -250,14 +250,11 @@ static func get_node_goods_ledger(_state: Dictionary, _loc: String, _uid: String
 		if not _actors.has(_bid_s):
 			continue
 		var _b: Dictionary = _actors[_bid_s]
-		var _bstock: int = maxi(int(_b.get("stock", {}).get(_uid, 0)), 0)
-		var _target_hold: int = 4 if _uid == C.GOODS_BREAD else 3
-		var _want: int = maxi(_target_hold + mini(_deferred, 2) - _bstock, 0)
-		_real_shortage = maxi(_real_shortage, _want)
-		var _safety: int = 0 if _uid == C.GOODS_BREAD else C.HH_SAFETY_CASH
-		var _spendable: int = maxi(int(_b.get("cash", 0)) - EconomyMarketPilot1AUtils.get_actor_reserved_cash(_b) - _safety, 0)
-		_buyer_budget += _spendable
-		_payable_demand += compute_effective_payable_demand(_want, _unit_price, _spendable)
+		var _demand := EconomyMarketBgUtils.get_buyer_demand(_state, _bid_s, _b, _loc, _uid, _unit_price)
+		_real_shortage += int(_demand.need)
+		_buyer_budget += int(_demand.spendable)
+		_payable_demand += int(_demand.payable)
+	_real_shortage = maxi(_real_shortage, _deferred)
 
 	var _rt: Dictionary = _get_rt(_state)
 	var _prev_bp: int = _cur_bp
@@ -495,13 +492,22 @@ static func apply_player_grocery_trade_damped(
 		var _base_bp: int = int(_base_by_loc[_node_code][_uid])
 		var _prev_net: int = int(_net_by_loc[_node_code].get(_uid, 0))
 
-		if _sold > 0:
-			EconomyMarketBgUtils._add_stock(_actor, _uid, _sold)
-			_ps[_uid] = int(_ps.get(_uid, 0)) + _sold
-			EconomyMarketBgUtils._record_node_traded(_node, _uid, _sold)
+		# 货架可能多于后台可售量。同日转卖时，先抵消此前只从货架买走的部分。
+		var _extra: Dictionary = _ensure_sub_dict(_dpt, "shelf_only")
+		var _shelf: Dictionary = _ensure_sub_dict(_extra, _node_code)
+		var _offset: int = mini(_sold, int(_shelf.get(_uid, 0)))
+		if _offset > 0:
+			_shelf[_uid] -= _offset
+		var _incoming: int = _sold - _offset
+		if _incoming > 0:
+			EconomyMarketBgUtils._add_stock(_actor, _uid, _incoming)
+			_ps[_uid] = int(_ps.get(_uid, 0)) + _incoming
+			EconomyMarketBgUtils._record_node_traded(_node, _uid, _incoming)
 		if _bought > 0:
 			var _sellable: int = get_sellable_stock(_state, str(C.NODE_PRIMARY_ACTOR.get(_node_code, "")), _uid)
 			var _take: int = mini(_bought, _sellable)
+			if _take < _bought:
+				_shelf[_uid] = int(_shelf.get(_uid, 0)) + _bought - _take
 			if _take > 0:
 				EconomyMarketBgUtils._move_stock_out_only(_actor, _uid, _take)
 				_ps[_uid] = int(_ps.get(_uid, 0)) - _take
@@ -547,7 +553,12 @@ static func record_carrier_observed_quote(
 			_arr.append(0)
 		_cmap[_loc] = _arr
 	var _row: Array = _cmap[_loc]
-	_row[0] = _day
+	if _day < int(_row[0]):
+		return
+	# 同一次到站共用日期。跨日只看过一件货时，不能把其他旧报价也刷成今天。
+	if _day > int(_row[0]):
+		_row.fill(0)
+		_row[0] = _day
 	_row[_gidx + 1] = _unit_price
 	# 每个商队最多保留最近到访的 2 个地点见闻，防止存档膨胀
 	while _cmap.size() > 2:
@@ -587,7 +598,8 @@ static func get_carrier_known_price_info(
 	# 无直接见闻时，只允许读取上一轮滞后基准价（按路程天数标记过期，禁止读取当日实时异地急单）
 	var _route_days: int = EconomyMarketBgUtils._get_route_days(_cur_loc, _target_loc)
 	var _ref: int = int(C.REF_PRICE.get(_uid, 100))
-	var _prev_bp: int = int(_state["nodes"][_target_loc]["price_bp"].get(_uid, C.BP_ONE))
+	# 没有上一轮报价时只能按基准价估算，不能偷读异地当天价格。
+	var _prev_bp: int = C.BP_ONE
 	var _px = _rt.get("px")
 	if _px is Dictionary and _px.has(_target_loc) and _px[_target_loc] is Dictionary and _px[_target_loc].has(_uid):
 		var _e = _px[_target_loc][_uid]
@@ -1224,12 +1236,6 @@ static func compact_stage2_state(_state: Dictionary, _today: int) -> void:
 	var _s2 = _state.get(STAGE2_KEY)
 	if not (_s2 is Dictionary):
 		return
-	# 存盘时清理可重建的商队见闻与涨跌快照，保留到货说明与所有有效业务单据
-	var _rt = _s2.get("rt")
-	if _rt is Dictionary:
-		_rt.erase("cq")
-		_rt.erase("px")
-		if _rt.is_empty():
-			_s2.erase("rt")
+	# 涨跌依据与异地见闻都无法从现价反推。px 每天整体替换，cq 在上面按年龄淘汰。
 	if _s2.is_empty() or (_s2.size() == 1 and _s2.has("bid_seq")):
 		_state.erase(STAGE2_KEY)

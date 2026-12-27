@@ -812,7 +812,8 @@ func _test_mixed_economy_save() -> void:
     var trip := EconomyMarketPilot1BUtils.create_caravan_trip_and_load(st, EconomyMarketBgConstants.ACTOR_DELA_CARRIER, 10, {
         "origin_loc": EconomyMarketBgConstants.LOC_DELA, "only_goods_uid": uid, "pre_provisioned_food_points": 25.0, "allow_speculative": true})
     var squad := {"uid":"squad_save", "appointed_leader_uid":"test", "goods":[]}
-    WSData.player_data.food_stock_value = 100.5
+    EconomyMarketBgUtils._add_goods_to_bag(EconomyMarketBgConstants.GOODS_BREAD, 2)
+    var food_before: int = FoodUtils.get_food_morale_info(WSData.player_data.goods).food_stock_value
     var cash := WSData.get_player_money()
     EconomyMarketPilot1BUtils.provision_hero_squad_from_player(st, squad, WSData.player_data)
     var bid := EconomyStage2MarketUtils.place_standing_bid(st, "player", EconomyMarketBgConstants.LOC_DELA, uid, 120, 2, 11, 15)
@@ -830,6 +831,6 @@ func _test_mixed_economy_save() -> void:
     loaded.enabled = false
     DialogueCustomUtils._merge_squad_money_goods_to_player(squad, WSData.player_data)
     DialogueCustomUtils._merge_squad_money_goods_to_player(squad, WSData.player_data)
-    _check("关停后台仍可召回，实拨钱粮仅退一次", WSData.get_player_money() == cash and WSData.player_data.food_stock_value == 100.5)
+    _check("关停后台仍可召回，实拨钱粮仅退一次", WSData.get_player_money() == cash and FoodUtils.get_food_morale_info(WSData.player_data.goods).food_stock_value == food_before)
     DialogueCustomUtils._merge_squad_money_goods_to_player({"money":100,"food_stock_value":100}, WSData.player_data)
-    _check("旧制分队初始赠款赠粮不能刷取", WSData.get_player_money() == cash and WSData.player_data.food_stock_value == 100.5)
+    _check("旧制分队初始赠款赠粮不能刷取", WSData.get_player_money() == cash and FoodUtils.get_food_morale_info(WSData.player_data.goods).food_stock_value == food_before)

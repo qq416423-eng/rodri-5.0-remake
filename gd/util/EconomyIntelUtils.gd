@@ -10,6 +10,7 @@ extends RefCounted
 
 
 const DATA_KEY_INTEL: String = "intel"
+const DATA_KEY_RECEIPTS: String = "tavern_receipts"
 const DATA_KEY_KNOWN_MARKETS: String = "known_markets"
 const DATA_KEY_COST_BASIS: String = "cost_basis"
 const DATA_KEY_COST_QTY: String = "cost_qty"
@@ -71,9 +72,36 @@ static func add_intel(_entry: Dictionary) -> void:
                     and not bool(_item.get(FIELD_REFUNDED, false)) \
                     and _today - int(_item.get("day", 0)) <= FRESH_DAYS:
                 return
+            if int(_entry.get("day", 0)) < int(_item.get("day", 0)):
+                # 旧闻不覆盖新价。若新买的是可退款情报，单独保留凭据。
+                _keep_tavern_receipt(_entry, _today)
+                return
+            if _item == _entry:
+                return
+            _keep_tavern_receipt(_item, _today)
             _list.remove_at(_index)
 
     _list.append(_entry.duplicate(true))
+
+
+# 行情册每种货只展示最新一条，核价和当日问询仍需记住被替换的付费凭据。
+static func _keep_tavern_receipt(_entry: Dictionary, _today: int) -> void:
+    if _entry.get("source") != SOURCE_TAVERN or int(_entry.get("fee", 0)) <= 0:
+        return
+    if _today - int(_entry.get("day", 0)) > FRESH_DAYS:
+        return
+    var _data: Dictionary = EconomyUtils.get_economy_data()
+    var _receipts: Array = _data.get(DATA_KEY_RECEIPTS, [])
+    for _i in range(_receipts.size() - 1, -1, -1):
+        if _today - int(_receipts[_i].get("day", 0)) > FRESH_DAYS:
+            _receipts.remove_at(_i)
+    if not _receipts.has(_entry):
+        _receipts.append(_entry.duplicate(true))
+    _data[DATA_KEY_RECEIPTS] = _receipts
+
+
+static func get_intel_with_receipts() -> Array:
+    return get_intel_list() + EconomyUtils.get_economy_data().get(DATA_KEY_RECEIPTS, [])
 
 
 # 这座城的行情玩家知道吗（打听过，或亲自去过）
@@ -161,7 +189,7 @@ static func on_player_enter_location(_location_code: String) -> void:
     mark_market_known(_location_code)
 
     var _today: int = int(WSData.get_system_counter())
-    for _item in get_intel_list():
+    for _item in get_intel_with_receipts():
         if not (_item is Dictionary):
             continue
         if not _is_refund_needed(_item, _location_code, _today):

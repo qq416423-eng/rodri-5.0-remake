@@ -581,20 +581,25 @@ static func on_goods_sold(
     if StringUtils.is_empty(_location_code):
         return
 
+    # 按接单顺序分摊本次成交。相同目的城、相同货物只能交一次。
+    var _remaining: Dictionary = {}
     for _order: Dictionary in get_active_orders():
         var _dest_code: String = str(_order.get(EconomyOrderConstants.FIELD_DEST_LOCATION_CODE, ""))
         if _dest_code != _location_code:
             continue
         var _goods_uid: String = str(_order.get(EconomyOrderConstants.FIELD_GOODS_UID, ""))
-        var _sold_now: int = _to_int(_before.get(_goods_uid), 0) - _to_int(_after.get(_goods_uid), 0)
-        var _bought: Dictionary = _shelf_purchase.get(_goods_uid, {})
-        if _bought is Dictionary:
-            _sold_now += _to_int(_bought.get("count"), 0)
-        if _sold_now <= 0:
+        if not _remaining.has(_goods_uid):
+            var _bought = _shelf_purchase.get(_goods_uid)
+            var _added: int = _to_int(_bought.get("count"), 0) if _bought is Dictionary else 0
+            _remaining[_goods_uid] = maxi(0, _to_int(_before.get(_goods_uid), 0) + _added - _to_int(_after.get(_goods_uid), 0))
+        var _sold: int = _to_int(_order.get(EconomyOrderConstants.FIELD_SOLD), 0)
+        var _required: int = _to_int(_order.get(EconomyOrderConstants.FIELD_COUNT), 0)
+        var _credit: int = mini(_remaining[_goods_uid], _required - _sold)
+        if _credit <= 0:
             continue
-
-        _order[EconomyOrderConstants.FIELD_SOLD] = _to_int(_order.get(EconomyOrderConstants.FIELD_SOLD), 0) + _sold_now
-        if _to_int(_order.get(EconomyOrderConstants.FIELD_SOLD), 0) >= _to_int(_order.get(EconomyOrderConstants.FIELD_COUNT), 0):
+        _remaining[_goods_uid] -= _credit
+        _order[EconomyOrderConstants.FIELD_SOLD] = _sold + _credit
+        if _sold + _credit >= _required:
             _complete_order(_order)
             continue
 

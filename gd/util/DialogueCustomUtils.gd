@@ -2745,6 +2745,7 @@ static func _do_appoint_hero(_hero_uid: String) -> bool:
             WSData.economy_data[EconomyMarketBgConstants.DATA_KEY],
             _team_json, _player_node.json, 150, 30.0, "local_buy"
         )
+        _player_node.refresh_team_info(true)
     # MOD: 初始化掠夺等级和战斗胜利计数
     _team_json.looting_level = 1
     _team_json.battle_win_count = 0
@@ -3405,7 +3406,10 @@ static func _merge_squad_money_goods_to_player(_squad_json: Dictionary, _main_js
     # 实拨粮食属于主队，只有旧制分队需要扣除初始赠粮。
     var _squad_food: float = float(_squad_json.get("food_stock_value", 0)) - (0 if _is_1c_real else APPOINTED_SQUAD_INITIAL_FOOD)
     if _squad_food > 0:
-        _main_json["food_stock_value"] = float(_main_json.get("food_stock_value", 0)) + _squad_food
+        if _main_json.has("food_stock_value") or not (_main_json.get("goods") is Array):
+            _main_json["food_stock_value"] = float(_main_json.get("food_stock_value", 0)) + _squad_food
+        else:
+            FoodUtils.return_squad_rations(_main_json.goods, _squad_json, _squad_food)
         _squad_json["food_stock_value"] = 0
 
 
@@ -7118,10 +7122,10 @@ static func _econ_intel_save_villager_intel(
 
 # ------------------------------------------------------------------ 每天每种只问一次
 # 小孩连点两下就白丢 100 德里：同一天问过进货城 / 销路城后，再点只回一句话，不扣钱。
-# 靠情报册里已有的条目判断（来源是老板娘、种类对、记于今天），不另存字段。
+# 报价被替换后，原来的付费凭据仍算今天问过。
 static func _econ_intel_asked_today(_kind: String) -> bool:
     var _today: int = int(WSData.system_counter)
-    for _entry in EconomyIntelUtils.get_intel_list():
+    for _entry in EconomyIntelUtils.get_intel_with_receipts():
         if not (_entry is Dictionary):
             continue
         if str(_entry.get("source", "")) != EconomyIntelUtils.SOURCE_TAVERN:

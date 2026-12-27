@@ -120,11 +120,11 @@ static func ensure_1b_state(_state: Dictionary, _carve_accounts: bool = true) ->
 		if _carve_accounts and _actors.has(_src_id):
 			var _src: Dictionary = _actors[_src_id]
 			var _want_drv: int = int(_cfg["driver_carve_cash"])
-			_drv_cash = mini(_want_drv, int(_src.get("cash", 0)))
+			_drv_cash = mini(_want_drv, P1A.get_actor_spendable_cash(_src))
 			_src["cash"] = int(_src["cash"]) - _drv_cash
 			if bool(_cfg.get("separate_owner", false)):
 				var _want_own: int = int(_cfg.get("owner_carve_cash", 0))
-				_own_cash = mini(_want_own, int(_src.get("cash", 0)))
+				_own_cash = mini(_want_own, P1A.get_actor_spendable_cash(_src))
 				_src["cash"] = int(_src["cash"]) - _own_cash
 				var _want_salt: int = int(_cfg.get("owner_carve_salt", 0))
 				var _take_salt: int = mini(_want_salt, int(_src["stock"].get(C.GOODS_SALT, 0)))
@@ -168,7 +168,7 @@ static func ensure_1b_state(_state: Dictionary, _carve_accounts: bool = true) ->
 	var _lord_bread: int = 0
 	if _carve_accounts and _actors.has(C.ACTOR_DELA_HH):
 		var _dela_hh: Dictionary = _actors[C.ACTOR_DELA_HH]
-		_lord_cash = mini(LORD_INITIAL_TREASURY_CARVE, int(_dela_hh.get("cash", 0)))
+		_lord_cash = mini(LORD_INITIAL_TREASURY_CARVE, P1A.get_actor_spendable_cash(_dela_hh))
 		_dela_hh["cash"] = int(_dela_hh["cash"]) - _lord_cash
 		_lord_bread = mini(LORD_INITIAL_GRANARY_BREAD_CARVE, int(_dela_hh["stock"].get(C.GOODS_BREAD, 0)))
 		_dela_hh["stock"][C.GOODS_BREAD] = int(_dela_hh["stock"].get(C.GOODS_BREAD, 0)) - _lord_bread
@@ -382,8 +382,15 @@ static func compact_1b_state(_state: Dictionary, _today: int = -1) -> void:
 			if _svg.has("last_trip") and (_svg["last_trip"] is Dictionary) and (_svg["last_trip"] as Dictionary).is_empty():
 				_svg.erase("last_trip")
 			if bool(_svg.get("generic_1d", false)):
-				if (_svg.get("active_delegations", {}) as Dictionary).is_empty() and int(_svg.get("driver_hh", {}).get("cash", 0)) == 0:
-					_svs.erase(_vk_g)
+				if (_svg.get("active_delegations", {}) as Dictionary).is_empty():
+					# 已付工资属于赶车人。空跑记录要保留到收到买讯，静态配置下次出车恢复。
+					if int(_svg.get("driver_hh", {}).get("cash", 0)) == 0 and not _svg.has("last_trip"):
+						_svs.erase(_vk_g)
+					else:
+						_svg.erase("dest_loc")
+						_svg.erase("outbound_goods")
+						_svg.erase("village_code")
+						_svg.erase("separate_owner")
 	var _ctrips: Dictionary = _p1b.get("caravan_trips", {})
 	for _tk in _ctrips.keys():
 		var _tr = _ctrips[_tk]
@@ -1199,6 +1206,23 @@ static func on_caravan_raided(_team_json: Dictionary, _raider_info: Dictionary =
 # 支柱 B：分批扩展多村镇（翼村 MWVillage0012 / 铁锚村 MWVillage0014）
 # ==================================================================
 
+# 通用村借用所属城的主户出资。只看静态路程选最近的独立市场，不读取异地实时价格。
+static func _village_market(_city: String, _source: String, _uid: String) -> String:
+	for _buyer in EconomyMarketBgUtils._get_local_buyers_for(_city, _uid):
+		if _buyer != _source:
+			return _city
+	var _dest := ""
+	var _days := 999
+	for _other in C.ROUTE_DAYS.get(_city, {}):
+		if not C.CITY_LOCATIONS.has(_other) or C.NODE_PRIMARY_ACTOR.get(_other) == _source:
+			continue
+		var _distance := EconomyMarketBgUtils._get_route_days(_city, _other)
+		if _distance < _days:
+			_dest = _other
+			_days = _distance
+	return _dest
+
+
 static func resolve_subvillage_config(_village_code: String) -> Dictionary:
 	if SUBVILLAGE_CONFIG.has(_village_code):
 		return SUBVILLAGE_CONFIG[_village_code]
@@ -1222,7 +1246,7 @@ static func resolve_subvillage_config(_village_code: String) -> Dictionary:
 		"name": _village_code,
 		"source_actor": _source_actor,
 		"separate_owner": false,
-		"dest_loc": _parent_city,
+		"dest_loc": _village_market(_parent_city, _source_actor, _out_goods),
 		"outbound_goods": _out_goods,
 		"alt_outbound_goods": C.GOODS_BREAD,
 		"return_goods": C.GOODS_BREAD,
@@ -1237,7 +1261,12 @@ static func resolve_subvillage_config(_village_code: String) -> Dictionary:
 static func ensure_subvillage_entry(_state: Dictionary, _vcode: String) -> Dictionary:
 	var _p1b: Dictionary = ensure_1b_state(_state)
 	if _p1b["subvillages"].has(_vcode):
-		return _p1b["subvillages"][_vcode]
+		var _existing: Dictionary = _p1b["subvillages"][_vcode]
+		if _existing.get("generic_1d", false) and _existing.active_delegations.is_empty():
+			var _config := resolve_subvillage_config(_vcode)
+			_existing["dest_loc"] = _config.dest_loc
+			_existing["outbound_goods"] = _config.outbound_goods
+		return _existing
 	var _cfg: Dictionary = resolve_subvillage_config(_vcode)
 	if _cfg.is_empty():
 		return {}
@@ -1247,7 +1276,7 @@ static func ensure_subvillage_entry(_state: Dictionary, _vcode: String) -> Dicti
 		"outbound_goods": str(_cfg["outbound_goods"]),
 		"separate_owner": false,
 		"generic_1d": true,
-		"driver_hh": {"cash": 0, "total_wages_received": 0, "stock": _zero_stock()},
+		"driver_hh": {"cash": 0, "total_wages_received": 0, "stock": {}},
 		"active_delegations": {},
 		"intel": {"intel_day": 0},
 		"last_trip": {},
@@ -1302,6 +1331,36 @@ static func try_dispatch_subvillage(_village_node: MWLocationVillage, _opts: Dic
 	return _res
 
 
+# 空跑后从目的地收集新的真实买讯，沿原运输路线传回。读档不重置传递时间。
+static func update_village_market_messages(_state: Dictionary, _day: int) -> void:
+	var _villages: Dictionary = get_1b_readonly(_state).get("subvillages", {})
+	for _code in _villages:
+		var _v: Dictionary = _villages[_code]
+		var _last: Dictionary = _v.get("last_trip", {})
+		var _returned := int(_last.get("return_day", -1))
+		if int(_last.get("sold_qty", -1)) != 0 or _day <= _returned or not _v.active_delegations.is_empty():
+			continue
+		var _intel: Dictionary = _v.intel
+		if int(_intel.get("intel_day", 0)) > _returned:
+			continue
+		var _cfg := resolve_subvillage_config(_code)
+		if _cfg.is_empty():
+			continue
+		var _dest: String = _last.get("dest_loc", _cfg.dest_loc)
+		var _uid: String = _last.get("goods_uid", _cfg.outbound_goods)
+		if is_route_disrupted(_state, _code, _dest, _day):
+			_intel.erase("observed_day")
+			continue
+		if _intel.has("observed_day"):
+			if _day - int(_intel.observed_day) >= 2:
+				_intel["intel_day"] = _day
+				_intel.erase("observed_day")
+			continue
+		var _owner_id: String = "" if _v.get("separate_owner", false) else _cfg.source_actor
+		if EconomyMarketBgUtils._has_willing_buyer_at(_state, _dest, _uid, _owner_id):
+			_intel["observed_day"] = _day
+
+
 static func create_subvillage_delegation(_state: Dictionary, _vcode: String, _today: int, _opts: Dictionary = {}) -> Dictionary:
 	var _p1b: Dictionary = ensure_1b_state(_state)
 	if not is_enabled(_state) or not bool(_p1b.get("subvillages_enabled", true)):
@@ -1325,8 +1384,6 @@ static func create_subvillage_delegation(_state: Dictionary, _vcode: String, _to
 		return {"ok": false, "reason": "active_subvillage_delegation"}
 
 	var _dest_loc: String = str(_sv["dest_loc"])
-	if is_route_disrupted(_state, _vcode, _dest_loc, _today):
-		return {"ok": false, "reason": "route_disrupted"}
 
 	var _owner: Dictionary = _get_subvillage_owner_wallet(_state, _sv, _cfg)
 	var _out_uid: String = str(_opts.get("outbound_goods", _sv["outbound_goods"]))
@@ -1343,6 +1400,11 @@ static func create_subvillage_delegation(_state: Dictionary, _vcode: String, _to
 				_surplus = _alt_surplus
 	if _surplus <= 0:
 		return {"ok": false, "reason": "no_surplus_goods"}
+
+	if _cfg.get("generic_1d", false) and _out_uid != _cfg.outbound_goods:
+		_dest_loc = _village_market(C.LOCATION_TO_NODE[_vcode], _source_id, _out_uid)
+	if _dest_loc == "" or is_route_disrupted(_state, _vcode, _dest_loc, _today):
+		return {"ok": false, "reason": "route_disrupted"}
 
 	# 上趟扑空且无新买讯则等待
 	var _lt: Dictionary = _sv.get("last_trip", {})
@@ -1502,7 +1564,12 @@ static func on_subvillage_arrive_dest(_location_code: String, _team_json: Dictio
 	var _left: int = int(_del["outbound_qty"])
 	var _sold: int = 0
 
+	var _cfg := resolve_subvillage_config(_vcode)
+	var _owner_id: String = "" if _sv.get("separate_owner", false) else _cfg.source_actor
 	for _bid in EconomyMarketBgUtils._get_local_buyers_for(_dest, _uid):
+		# 旧存档在途车队也不能让货主自己付款接货。
+		if _bid == _owner_id:
+			continue
 		if _left <= 0:
 			break
 		var _bid_s: String = str(_bid)
@@ -1538,7 +1605,7 @@ static func on_subvillage_arrive_dest(_location_code: String, _team_json: Dictio
 	var _ruid: String = str(_del["return_goods_uid"])
 	var _esc: int = int(_del["escrow_proceeds"])
 	var _dest_hh_id: String = str(C.NODE_PRIMARY_ACTOR.get(_dest, ""))
-	if _rcap > 0 and _esc > 0 and _actors.has(_dest_hh_id):
+	if _rcap > 0 and _esc > 0 and _dest_hh_id != _owner_id and _actors.has(_dest_hh_id):
 		var _seller: Dictionary = _actors[_dest_hh_id]
 		var _avail: int = maxi(EconomyStage2MarketUtils.get_sellable_stock(_state, _dest_hh_id, _ruid) - 2, 0)
 		var _rp: int = EconomyMarketBgUtils.get_node_unit_price(_state, _dest, _ruid)
@@ -1647,22 +1714,22 @@ static func on_subvillage_return_home(_location_code: String, _team_node_or_json
 	_del["home_settled"] = true
 	_del["status"] = "returned"
 	_sv["intel"]["intel_day"] = _today
+	_sv["intel"].erase("observed_day")
 	_sv["last_trip"] = {
-		"id": _del_id,
+		"goods_uid": _del.goods_uid,
+		"dest_loc": _del.dest_loc,
 		"return_day": _today,
 		"sold_qty": int(_del["sold_qty"]),
-		"unsold_qty": int(_del["unsold_qty"]),
-		"return_bought_qty": int(_del["return_bought_qty"]),
-		"cash_back": _cash_back,
-		"wage_paid": _wage,
 	}
+	if not _sv.get("generic_1d", false):
+		_sv["last_trip"].merge({
+			"id": _del_id,
+			"unsold_qty": int(_del["unsold_qty"]),
+			"return_bought_qty": int(_del["return_bought_qty"]),
+			"cash_back": _cash_back,
+			"wage_paid": _wage,
+		})
 	_sv["active_delegations"].erase(_del_id)
-	if bool(_sv.get("generic_1d", false)) and _sv["active_delegations"].is_empty():
-		var _dcash: int = int(_sv.get("driver_hh", {}).get("cash", 0))
-		if _dcash > 0:
-			_owner["cash"] = int(_owner["cash"]) + _dcash
-			_sv["driver_hh"]["cash"] = 0
-		_p1b["subvillages"].erase(_vcode)
 	return {"ok": true, "delegation": _del, "cash_back": _cash_back, "returned_nop": _surv}
 
 
@@ -1951,7 +2018,7 @@ static func ensure_lord_supply_entry(_state: Dictionary, _lord_uid: String, _hom
 	var _seed_cash: int = 0
 	if _state.get("actors", {}).has(_hh_id):
 		var _hh: Dictionary = _state["actors"][_hh_id]
-		_seed_cash = mini(260, maxi(int(_hh.get("cash", 0)) / 5, 0))
+		_seed_cash = mini(260, P1A.get_actor_spendable_cash(_hh) / 5)
 		_hh["cash"] = int(_hh["cash"]) - _seed_cash
 	var _entry: Dictionary = {
 		"home_city": _home_city,
@@ -2083,10 +2150,14 @@ static func provision_hero_squad_from_player(
 	var _actual_budget: int = mini(maxi(_budget_cap, 0), _p_money)
 	if _actual_budget > 0:
 		_player_json["money"] = _p_money - _actual_budget
-	var _p_food: float = maxf(float(_player_json.get("food_stock_value", 0.0)), 0.0)
-	var _actual_food: float = minf(maxf(_food_transfer, 0.0), _p_food)
-	if _actual_food > 0.0:
-		_player_json["food_stock_value"] = maxf(_p_food - _actual_food, 0.0)
+	var _actual_food: float = 0.0
+	if _player_json.has("food_stock_value"):
+		# 兼容仅以数值记粮的旧调用者。真实主队读档时已将旧余额转回背包。
+		var _p_food: float = maxf(float(_player_json.food_stock_value), 0.0)
+		_actual_food = minf(maxf(_food_transfer, 0.0), _p_food)
+		_player_json.food_stock_value = _p_food - _actual_food
+	else:
+		_actual_food = FoodUtils.take_squad_rations(_player_json.get("goods", []), _team_json, _food_transfer)
 	_team_json["money"] = 0
 	_team_json["food_stock_value"] = _actual_food
 	_team_json["ignore_food_consume"] = false
@@ -2152,6 +2223,7 @@ static func settle_hero_squad_local_food_purchase(
 	_state["stats"]["consumed"][C.GOODS_BREAD] = int(_state["stats"]["consumed"].get(C.GOODS_BREAD, 0)) + 1
 	_hs["food_points"] = float(_hs.get("food_points", 0.0)) + P1A.FOOD_POINTS_PER_BREAD
 	_team_json["food_stock_value"] = float(_team_json.get("food_stock_value", 0.0)) + P1A.FOOD_POINTS_PER_BREAD
+	_team_json["p1c_bread_units"] = int(_team_json.get("p1c_bread_units", 0)) + 1
 	_hs["local_purchases"] = int(_hs.get("local_purchases", 0)) + 1
 	if _purchase_key != "":
 		_bkeys[_purchase_key] = true

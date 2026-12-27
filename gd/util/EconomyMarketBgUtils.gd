@@ -324,6 +324,7 @@ static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
 	_step4_local_clearing_and_pricing(_state, _day)
 	_step5_autonomous_merchants(_state, _day)
 	_step6_update_offers_and_rumors(_state, _day)
+	EconomyMarketPilot1BUtils.update_village_market_messages(_state, _day)
 	compact_state_for_save(_state, _day)
 	EconomyMarketPilot1AUtils.on_daily_tick(_state, _day)
 
@@ -791,6 +792,13 @@ static func _compute_buyer_willing_qty(
 ) -> int:
 	if _unit_price <= 0 or _max_avail <= 0:
 		return 0
+	return mini(_max_avail, get_buyer_demand(_state, _buyer_id, _buyer, _loc, _uid, _unit_price).payable)
+
+
+# 行情显示与实物交割共享缺口、可花余额、出价上限。
+static func get_buyer_demand(
+	_state: Dictionary, _buyer_id: String, _buyer: Dictionary, _loc: String, _uid: String, _unit_price: int
+) -> Dictionary:
 	var _cash: int = int(_buyer.get("cash", 0))
 	var _stock_now: int = _get_stock(_buyer, _uid)
 	var _ref: int = int(C.REF_PRICE.get(_uid, 100))
@@ -838,17 +846,12 @@ static func _compute_buyer_willing_qty(
 			if _cash < _safety_cash + 220:
 				_willing_bp -= 900
 
-	if _want <= 0:
-		return 0
 	var _willing_price: int = int(round(float(_ref) * float(_willing_bp) / float(C.BP_ONE)))
-	if _unit_price > _willing_price:
-		return 0
-	var _reserved: int = EconomyMarketPilot1AUtils.get_actor_reserved_cash(_buyer)
-	var _spendable: int = maxi(_cash - _reserved - _safety_cash, 0)
-	var _afford: int = _spendable / _unit_price
-	if _afford <= 0:
-		return 0
-	return mini(mini(_want, _afford), _max_avail)
+	var _spendable := EconomyMarketPilot1AUtils.get_actor_spendable_cash(_buyer, _safety_cash)
+	var _payable := 0
+	if _unit_price <= _willing_price:
+		_payable = EconomyStage2MarketUtils.compute_effective_payable_demand(_want, _unit_price, _spendable)
+	return {"need": _want, "spendable": _spendable, "payable": _payable}
 
 
 # ------------------------------------------------------------------ Step 5: 4 家商号全大陆自主经营
@@ -1152,9 +1155,10 @@ static func _step6_update_offers_and_rumors(_state: Dictionary, _day: int) -> vo
 		var _hbp: int = int(_hot["bp"])
 		var _cname: String = _get_loc_name(_city_check)
 		var _gname: String = str(C.GOODS_LABEL.get(_huid, _huid))
-		if _hbp >= 11100 and int(_chh["cash"]) >= 360 and not _has_offer_kind_at(_state, "city_short_%s_%s" % [_city_check, _huid], _city_check):
-			var _need_qty: int = 2
-			var _unit_bid: int = get_node_unit_price(_state, _city_check, _huid) + 10
+		var _need_qty: int = 2
+		var _unit_bid: int = get_node_unit_price(_state, _city_check, _huid) + 10
+		var _can_pay := EconomyMarketPilot1AUtils.get_actor_spendable_cash(_chh) >= maxi(360, _need_qty * _unit_bid)
+		if _hbp >= 11100 and _can_pay and not _has_offer_kind_at(_state, "city_short_%s_%s" % [_city_check, _huid], _city_check):
 			_append_offer(_state, {
 				"id": _next_id(_state, "off"),
 				"kind": "city_short_%s_%s" % [_city_check, _huid],
@@ -1304,7 +1308,7 @@ static func _exec_split_deal(_state: Dictionary, _offer: Dictionary) -> Dictiona
 	var _payout: int = maxi(int(_offer.get("total_payout", 0)), 1)
 
 	# 1) 原子前检：买方现金够不够？玩家背包货够不够？
-	if int(_buyer.get("cash", 0)) < _payout:
+	if EconomyMarketPilot1AUtils.get_actor_spendable_cash(_buyer) < _payout:
 		return {"ok": false, "reason": "buyer_cash", "summary": "对方眼下现金不够，暂时吃不下这批货。"}
 	for _uid: String in _need.keys():
 		var _req: int = int(_need[_uid])
@@ -1978,11 +1982,13 @@ static func _get_local_buyers_for(_loc: String, _uid: String) -> Array:
 	return C.LOCAL_BUYERS_SINGLE.get(_loc, [])
 
 
-static func _has_willing_buyer_at(_state: Dictionary, _loc: String, _uid: String) -> bool:
+static func _has_willing_buyer_at(_state: Dictionary, _loc: String, _uid: String, _exclude_id: String = "") -> bool:
 	var _actors: Dictionary = _state["actors"]
 	var _price: int = get_node_unit_price(_state, _loc, _uid)
 	for _buyer_id in _get_local_buyers_for(_loc, _uid):
 		var _bid: String = str(_buyer_id)
+		if _bid == _exclude_id:
+			continue
 		if _compute_buyer_willing_qty(_state, _bid, _actors[_bid], _loc, _uid, _price, 1) > 0:
 			return true
 	return false

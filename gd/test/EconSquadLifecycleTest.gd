@@ -10,7 +10,8 @@ func _ready() -> void:
     var state := BG.reset_state(1)
     BG.step_days(state, 1)
     WSData.system_counter = 2.0
-    WSData.player_data.food_stock_value = 100.5
+    BG._add_goods_to_bag(C.GOODS_BREAD, 2)
+    var food_before: int = FoodUtils.get_food_morale_info(WSData.player_data.goods).food_stock_value
     var cash := WSData.get_player_money()
     await _test_appoint_and_split()
     var squad = EconomyDispatchUtils.get_hero_team_node(SQUAD_HERO_UID)
@@ -21,11 +22,12 @@ func _ready() -> void:
     var accounts: Dictionary = P.get_1b_readonly(state).get("hero_squads", {})
     _check("带兵任命时按真实队号拨付150和30粮", accounts.has(uid) and WSData.get_player_money() == cash - 150 and squad.json.food_stock_value == 30.0 and not squad.ignore_food_consume,
         str([uid, accounts.keys(), WSData.get_player_money() - cash, squad.json.food_stock_value, squad.ignore_food_consume]))
+    _check("主队真实背包扣除30粮", FoodUtils.get_food_morale_info(WSData.player_data.goods).food_stock_value == food_before - 30)
     DialogueCustomUtils.select_hero_for_appointment(SQUAD_HERO_UID)
     DialogueCustomUtils.appoint_selected_hero_only()
     _check("重复任命不分身、不重扣", accounts.size() == 1 and WSData.get_player_money() == cash - 150)
     DialogueCustomUtils.return_appointed_hero_to_player(SQUAD_HERO_UID)
-    _check("未使用分队款和粮归还", WSData.get_player_money() == cash and WSData.player_data.food_stock_value == 100.5 and not accounts.has(uid))
+    _check("未使用分队款和粮归还", WSData.get_player_money() == cash and FoodUtils.get_food_morale_info(WSData.player_data.goods).food_stock_value == food_before and not accounts.has(uid))
     await get_tree().process_frame
     DialogueCustomUtils.appoint_hero_only()
     squad = EconomyDispatchUtils.get_hero_team_node(SQUAD_HERO_UID)
@@ -48,7 +50,7 @@ func _ready() -> void:
         squad.reach_location()
         _check("两次到站只买一份面包", seller.cash == seller_cash + 100 and seller.stock[C.GOODS_BREAD] == 2 and squad.json.food_stock_value == EconomyMarketPilot1AUtils.FOOD_POINTS_PER_BREAD)
         DialogueCustomUtils.recall_appointed_hero()
-        _check("召回只退50和一份面包的剩余粮", WSData.get_player_money() == cash - 100 and WSData.player_data.food_stock_value == 70.5 + EconomyMarketPilot1AUtils.FOOD_POINTS_PER_BREAD and not accounts.has(uid))
+        _check("召回只退50和一份面包的剩余粮", WSData.get_player_money() == cash - 100 and FoodUtils.get_food_morale_info(WSData.player_data.goods).food_stock_value == food_before - 30 + EconomyMarketPilot1AUtils.FOOD_POINTS_PER_BREAD and not accounts.has(uid))
         await get_tree().process_frame
         var balance := WSData.get_player_money()
         var hero: Dictionary = SoldierUtils.get_json_by_hero_uid(SQUAD_HERO_UID)

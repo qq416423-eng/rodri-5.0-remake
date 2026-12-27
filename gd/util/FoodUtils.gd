@@ -148,6 +148,85 @@ static func replace_food_detail_data(_goods: Array) -> void :
 
 
 
+# 玩家背包按每件食物的百分之一粮计量，分队按粮点消耗。保留原物品和保质期，
+# 归队时先还原未吃完的拨粮，不能把半件食物补成一整件。
+static func take_squad_rations(_goods: Array, _squad: Dictionary, _points: float) -> float:
+    var _left := maxi(roundi(_points * 100.0), 0)
+    var _taken := 0
+    var _portions: Array = []
+    if _left > 0:
+        replace_food_detail_data(_goods)
+    for _stack: Dictionary in get_food_list_info(_goods).collect:
+        if _left <= 0:
+            break
+        var _details: Array = _stack.get("detail", [])
+        for _i in range(_details.size() - 1, -1, -1):
+            if _left <= 0:
+                break
+            var _detail: Dictionary = _details[_i]
+            var _amount := mini(int(_detail.get("consumption", 0)), _left)
+            if _amount <= 0:
+                continue
+            var _part := _detail.duplicate(true)
+            _part["consumption"] = _amount
+            _portions.append({"item": _stack.item.duplicate(true), "detail": _part})
+            _detail.consumption -= _amount
+            if _detail.consumption == 0:
+                _details.remove_at(_i)
+                _stack.count -= 1
+            _left -= _amount
+            _taken += _amount
+        if _stack.count == 0:
+            _goods.erase(_stack)
+    if not _portions.is_empty():
+        _squad["p1c_rations"] = _portions
+    return _taken / 100.0
+
+
+static func _put_ration(_goods: Array, _item: Dictionary, _detail: Dictionary) -> void:
+    var _stack = GoodsUtils.find_goods_json_equals(_goods, _item)
+    if _stack == null:
+        _stack = {"item": _item, "count": 0, "detail": []}
+        _goods.append(_stack)
+    var _full := int(get_detail(_item.uid).consumption)
+    if int(_detail.consumption) < _full:
+        for _existing in _stack.detail:
+            if _existing.shelf_life != _detail.shelf_life:
+                continue
+            var _space := maxi(_full - int(_existing.consumption), 0)
+            var _fill := mini(_space, int(_detail.consumption))
+            _existing.consumption += _fill
+            _detail.consumption -= _fill
+            if _detail.consumption == 0:
+                return
+    _stack.detail.append(_detail)
+    _stack.count += 1
+
+
+static func return_squad_rations(_goods: Array, _squad: Dictionary, _points: float) -> void:
+    var _left := maxi(roundi(_points * 100.0), 0)
+    if _left > 0:
+        replace_food_detail_data(_goods)
+    # 先吃出发时的粮，后买的面包在最后。没有明细的旧档余额也按黑面包折回。
+    var _parts: Array = _squad.get("p1c_rations", [])
+    var _bread := mini(_left, int(_squad.get("p1c_bread_units", 0)) * int(get_detail(EconomyMarketBgConstants.GOODS_BREAD).consumption))
+    for _i in range(_parts.size() - 1, -1, -1):
+        if _left <= _bread:
+            break
+        var _part: Dictionary = _parts[_i]
+        var _detail: Dictionary = _part.detail
+        _detail.consumption = mini(int(_detail.consumption), _left - _bread)
+        _left -= int(_detail.consumption)
+        _put_ration(_goods, _part.item, _detail)
+    while _left > 0:
+        var _detail := get_detail(EconomyMarketBgConstants.GOODS_BREAD)
+        _detail.consumption = mini(int(_detail.consumption), _left)
+        _left -= int(_detail.consumption)
+        _put_ration(_goods, {"uid": EconomyMarketBgConstants.GOODS_BREAD}, _detail)
+    _squad.erase("p1c_rations")
+    _squad.erase("p1c_bread_units")
+
+
 static func handle_food_consume_alteration(
     _goods_list: Array, _days: float, 
     _food_consume_type: String, nop: int
