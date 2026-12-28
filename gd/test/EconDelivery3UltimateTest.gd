@@ -62,6 +62,9 @@ func _test_combat_coord_logistics_chain_scout_interdict_and_stances() -> void:
 	_check("轻骑到场单队劣势先缠敌降速等重步合围", bool(_pin.get("pinning_enemy", false)) and float(_pin.get("enemy_speed_mult", 1.0)) < 0.8)
 
 	var _heavy: Dictionary = {"squad_uid": "sq_heavy", "power": 35.0, "distance_to_target": 45.0, "in_battle": false}
+	_check("警戒范围不能代替接敌",not MOYAN.evaluate_coordinated_engagement(_cav,_enemy,[_heavy]).can_engage)
+	_cav.distance_to_target = 20.0
+	_heavy.distance_to_target = 25.0
 	var _pincer: Dictionary = MOYAN.evaluate_coordinated_engagement(_cav, _enemy, [_heavy])
 	_check("重步实到现场后合击战力65>=48成功物理接战", bool(_pincer["can_engage"]) and int(_pincer["joined_allies"].size()) == 1)
 
@@ -82,7 +85,10 @@ func _test_combat_coord_logistics_chain_scout_interdict_and_stances() -> void:
 	# 3. 侦查只盯不打（离视野标旧闻禁透视） + 敌后破交拉高敌城物价
 	var _sc1: Dictionary = MOYAN.update_scout_shadow_report(_s, "lord_enemy_1", true, C.LOC_DELA, 95, 5)
 	var _sc2: Dictionary = MOYAN.update_scout_shadow_report(_s, "lord_enemy_1", false, C.LOC_KRISTALA, 95, 6)
-	var _intd: Dictionary = MOYAN.execute_trade_interdiction(_s, C.LOC_DELA, C.GOODS_BREAD, 3)
+	_check("无车不能破交",not MOYAN.execute_trade_interdiction(_s,C.LOC_DELA,C.GOODS_BREAD,3).ok)
+	_s.in_transit.append({"id":"raid1","to":C.LOC_DELA,"goods_uid":C.GOODS_BREAD,"qty":3,"hostile_at_war":true,"interception_confirmed":true})
+	var _intd: Dictionary = MOYAN.execute_trade_interdiction(_s,C.LOC_DELA,C.GOODS_BREAD,3,"raid1")
+	_check("不能重复破交",not MOYAN.execute_trade_interdiction(_s,C.LOC_DELA,C.GOODS_BREAD,3,"raid1").ok)
 	_check("轻骑盯梢离视野自动标旧闻且敌后破交真实拉高敌城粮价",
 		bool(_sc1["in_sight"]) and not bool(_sc2["in_sight"]) and bool(_sc2["stale"])
 		and int(_intd["price_bp_after"]) > int(_intd["price_bp_before"]))
@@ -149,6 +155,10 @@ func _test_hidden_mine_temp_muster_22_cav_and_template_replenish() -> void:
 	_raid_sq["soldiers"] = _survivors
 	var _raid_restored: Dictionary = JSON.parse_string(JSON.stringify(_raid_sq))
 
+	_raid_restored.soldiers[0]["captured"] = true
+	var partial := MOYAN.return_temp_troops_to_origin(_s,_cm.batch_id,_raid_restored,_pools_map)
+	_check("俘虏留待获释",partial.missing_or_captured.size()==1 and _raid_restored.soldiers.size()==1)
+	_raid_restored.soldiers[0].captured = false
 	var _ret: Dictionary = MOYAN.return_temp_troops_to_origin(_s, str(_cm["batch_id"]), _raid_restored, _pools_map)
 	var _ret_dup: Dictionary = MOYAN.return_temp_troops_to_origin(_s, str(_cm["batch_id"]), _raid_restored, _pools_map)
 	var _found_upgraded: bool = false

@@ -69,7 +69,7 @@ func navigate(option: Dictionary) -> Dictionary:
         "direct_sell":
             return _direct_sell_page()
         "direct_sell_commit":
-            return _direct_sell_commit(str(option.get("goods", "")))
+            return _summary_page("本地直卖结果", sell_quote(option))
     return _questions()
 
 
@@ -122,48 +122,72 @@ func _questions() -> Dictionary:
         options.append(_button("问指定货（换件货）", "list"))
     options.append(_button("问这一路", "route"))
     options.append(_button("问最近缺什么", "shortage"))
-    options.append(_button("我有东西要卖（卖给本城/本村）", "direct_sell"))
+    if not EconomyLocalDirectTradeUtils.current_trade_location().is_empty():
+        options.append(_button("我有东西要卖", "direct_sell"))
     options.append(_button("返回", "back"))
     return {"option_content": title, "option_list": options}
 
 
+const Direct = preload("res://gd/util/EconomyLocalDirectTradeUtils.gd")
+
 func _direct_sell_page() -> Dictionary:
-    var _loc: String = str(WSData.current_location_code) if WSData != null else ""
-    if _loc.is_empty():
-        return _summary_page("本地直卖", "当前不在可交易的城村范围内。")
-    var _bag_counts: Dictionary = {}
-    if WSData != null and WSData.has_method("get_my_goods"):
-        for _g in WSData.get_my_goods():
-            if _g is Dictionary:
-                var _u: String = str(_g.get("uid", ""))
-                _bag_counts[_u] = int(_bag_counts.get(_u, 0)) + maxi(int(_g.get("count", 1)), 1)
-    var _menu: Dictionary = EconomyLocalDirectTradeUtils.build_dialogue_direct_sell_menu(
-        EconomyMarketBgUtils.get_state(), _loc, _bag_counts
-    )
-    var _opts: Array = []
-    var _lines: PackedStringArray = [str(_menu.get("title", "本地直卖"))]
-    for _it in _menu.get("items", []):
-        var _u: String = str(_it.get("goods_uid", ""))
-        var _nm: String = str(_it.get("goods_name", _u))
-        var _dq: int = int(_it.get("deliverable_qty", 0))
-        var _pay: int = int(_it.get("total_payout", 0))
-        if _dq > 0:
-            _opts.append(_button("本地全卖 %s ×%d（%d德里）" % [_nm, _dq, _pay], "direct_sell_commit", _u))
-        var _rumor: String = str(_it.get("remote_rumor", ""))
-        if not _rumor.is_empty():
-            _lines.append(_rumor)
-    if _opts.is_empty():
-        _lines.append("背包里暂无本地买家急收的货物。")
-    _opts.append(_button("返回上一层", "questions"))
-    _opts.append(_button("返回", "back"))
-    return {"option_content": "\n".join(_lines), "option_list": _opts}
+    var loc := Direct.current_trade_location()
+    var opts := sale_options(loc)
+    var title := "按下报价即可卖出" if not opts.is_empty() else "眼下没有能收这批货的买家。"
+    opts.append(_button("返回上一层", "questions"))
+    opts.append(_button("返回", "back"))
+    return {"option_content": title, "option_list": opts}
 
 
-func _direct_sell_commit(_uid: String) -> Dictionary:
-    var _loc: String = str(WSData.current_location_code) if WSData != null else ""
-    var _qty: int = EconomyLocalDirectTradeUtils._count_ws_bag_goods(_uid)
-    var _res: Dictionary = EconomyLocalDirectTradeUtils.commit_direct_sell(
-        EconomyMarketBgUtils.get_state(), _loc, _uid, _qty, {}, "", "", {"sync_ws_player": true}
-    )
-    var _msg: String = str(_res.get("summary_line", "交易未成交。")) if bool(_res.get("ok", false)) else "本地买家当前余额或库存不足，未成交。"
-    return _summary_page("本地直卖结果", _msg)
+func sale_options(loc: String) -> Array:
+    var opts := []
+    if loc.is_empty() or loc != Direct.current_trade_location():
+        return opts
+    var state := Direct.quote_state(EconomyMarketBgUtils.get_state())
+    if not state.enabled:
+        return opts
+    var ledger := Direct.ensure_local_ledger(state, loc)
+    for uid in EconomyMarketBgConstants.CORE_GOODS:
+        var qty := Direct._count_ws_bag_goods(uid)
+        if qty <= 0:
+            continue
+        var pv := Direct.preview_direct_sell(state, loc, uid, qty)
+        if pv.deliverable_qty <= 0:
+            continue
+        var names := {"": "本地合收"}
+        if pv.allocations.size() > 1:
+            for part in pv.allocations:
+                names[part.buyer_id] = part.buyer_name
+        else:
+            names[""] = pv.allocations[0].buyer_name
+        if qty > 1 and pv.deliverable_qty == qty:
+            names["keep"] = "留一件"
+        for key in names:
+            var buyer: String = "" if key == "keep" else key
+            var quote := Direct.preview_direct_sell(state, loc, uid, qty-1 if key == "keep" else qty, buyer)
+            if quote.deliverable_qty <= 0:
+                continue
+            var label := "%s · %s×%d  +%d" % [names[key], EconomyMarketBgConstants.GOODS_LABEL[uid], quote.deliverable_qty, quote.total_payout]
+            var btn := _button(label, "direct_sell_commit", uid)
+            btn["preview"] = quote
+            btn["buyer"] = buyer
+            btn["serial"] = int(ledger.get("serial",0))
+            btn["have"] = qty
+            opts.append(btn)
+    return opts
+
+
+func sell_quote(option: Dictionary) -> String:
+    var pv: Dictionary = option.get("preview",{})
+    var msg := "买家、位置或货物有变化，请重新询价。"
+    if pv.is_empty() or pv.location_code != Direct.current_trade_location() or Direct._count_ws_bag_goods(pv.goods_uid) != option.have:
+        return msg
+    var state := EconomyMarketBgUtils.get_state()
+    var serial := int(state.get("local_ledgers",{}).get(pv.location_code,{}).get("serial",0))
+    if serial != option.serial or not state.enabled:
+        return msg
+    var result := Direct.commit_direct_sell(state, pv.location_code, pv.goods_uid, pv.requested_qty, pv, option.buyer, "player_%d" % serial, {"sync_ws_player":true})
+    if not result.ok:
+        return msg
+    state.local_ledgers[pv.location_code]["serial"] = serial + 1
+    return "已卖出%d件，收到%d德里。" % [result.delivered_qty,result.payout]

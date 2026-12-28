@@ -335,6 +335,9 @@ static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
 
 	EconomyStage2MarketUtils.publish_closing_quotes(_state, _day - 1)
 	_step1_settle_arrivals_loans_and_expiries(_state, _day)
+	for loc in _state.get("local_ledgers",{}):
+		if loc in [C.LOC_LIGHT_VILLAGE,C.LOC_KRISTALA]:
+			EconomyLocalDirectTradeUtils.advance_local_settlement_day(_state,loc,_day)
 	_step2_consumption_and_wear(_state, _day)
 	_step3_production_and_wages(_state, _day)
 	_settle_local_competition(_state, _day)
@@ -2289,6 +2292,11 @@ static func get_total_cash(_state: Dictionary) -> int:
 		var _a = _actors[_id]
 		if _a is Dictionary:
 			_sum += int(_a.get("cash", 0))
+	for ledger in _state.get("local_ledgers",{}).values():
+		for buyer in ledger.buyers.values():
+			_sum += int(buyer.cash) + int(buyer.get("worker_cash",0))
+	for order in _state.get("multi_household_buy_orders",{}).get("orders",{}).values():
+		_sum += int(order.escrow_cash)
 	_sum += EconomyMarketPilot1AUtils.get_pilot_extra_cash(_state)
 	_sum += EconomyMarketPilot1BUtils.get_1b_extra_cash(_state)
 	_sum += EconomyStage2MarketUtils.get_stage2_extra_cash(_state)
@@ -2308,6 +2316,10 @@ static func get_total_goods(_state: Dictionary) -> Dictionary:
 			var _st: Dictionary = _a.get("stock", {})
 			for _uid: String in C.CORE_GOODS:
 				_sum[_uid] = int(_sum[_uid]) + int(_st.get(_uid, 0))
+	for ledger in _state.get("local_ledgers",{}).values():
+		for buyer in ledger.buyers.values():
+			for uid in buyer.stock:
+				_sum[uid] += int(buyer.stock[uid])
 	for _tr in _state.get("in_transit", []):
 		if _tr is Dictionary:
 			var _uid: String = str(_tr.get("goods_uid", ""))
@@ -2316,6 +2328,11 @@ static func get_total_goods(_state: Dictionary) -> Dictionary:
 	var shipment: Dictionary = _state.get("partnership", {}).get("active", {})
 	if not shipment.is_empty():
 		_sum[shipment.uid] += int(shipment.qty)
+	for order in _state.get("multi_household_buy_orders",{}).get("orders",{}).values():
+		_sum[order.goods_uid] += int(order.filled_qty) - int(order.picked_up_qty)
+	for cart in _state.get("player_self_caravans",{}).get("list",{}).values():
+		for lot in cart.consigned_cargo:
+			_sum[lot.uid] += int(lot.qty)
 	var _pilot_extra: Dictionary = EconomyMarketPilot1AUtils.get_pilot_extra_goods(_state)
 	var _p1b_extra: Dictionary = EconomyMarketPilot1BUtils.get_1b_extra_goods(_state)
 	var _s2_extra: Dictionary = EconomyStage2MarketUtils.get_stage2_extra_goods(_state)

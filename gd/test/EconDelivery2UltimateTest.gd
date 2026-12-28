@@ -45,6 +45,7 @@ func _test_village_isolation_and_skar_and_all_locations() -> void:
 		and str(_v11["ref_market_code"]) == C.LOC_DELA and str(_v14["ref_market_code"]) == C.LOC_DELA)
 
 	# 斯卡城独立账本：玩家市场开放，跨海 NPC 商队关闭
+	_s["skar_local_source"] = {"cash":600}
 	var _skar: Dictionary = D1.ensure_local_ledger(_s, D1.LOC_SKAR)
 	var _c_skar: Dictionary = D1.commit_direct_sell(_s, D1.LOC_SKAR, C.GOODS_BREAD, 1, {}, "public_granary", "tx_skar")
 	_check("斯卡城开放玩家直卖且跨海NPC商队标记关闭",
@@ -99,9 +100,11 @@ func _test_self_caravan_hired_vs_hero_and_handoff_and_recall() -> void:
 	})
 	var _squad: Dictionary = {"hero_uid": "hero_001", "hero_name": "阿岚", "status": "idle"}
 	var _asg: Dictionary = CARAVAN.assign_hero_squad_to_caravan(_s2, str(_c2["caravan_id"]), _squad, "steady_profit")
+	var cloth: Dictionary = _s2.local_ledgers[C.LOC_LIGHT_VILLAGE].buyers.weaver.stock
+	_check("织户原有一匹布",cloth[C.GOODS_LINEN]==1)
 	var _rhero: Dictionary = CARAVAN.run_caravan_trip(_s2, str(_c2["caravan_id"]))
-	_check("英雄带队绕道光村多售1块蜡并揽回程2匹布托运",
-		bool(_asg["ok"]) and int(_rhero["sold_qty"]) == 3 and int(_rhero["freight_taken"]) == 2
+	_check("英雄带队绕道光村多售1块蜡并按实际库存托运一匹布",
+		bool(_asg["ok"]) and int(_rhero["sold_qty"]) == 3 and int(_rhero["freight_taken"]) == 1 and cloth[C.GOODS_LINEN]==0
 		and str(_rhero["detoured_to"]) == C.LOC_LIGHT_VILLAGE)
 
 	# 英雄开路交班给普通领队，英雄回空闲巡逻，原车保留熟路备选站与未完托运
@@ -183,9 +186,16 @@ func _test_opening_squad_food_parity_wages_pursuit_and_9th_hero_scroll() -> void
 
 func _test_multi_household_8_cloth_buy_order() -> void:
 	var _s: Dictionary = EconomyMarketBgUtils.build_initial_state(1, "default")
-	var _ord: Dictionary = SQUAD.create_multi_household_buy_order(_s, C.LOC_LIGHT_VILLAGE, C.LOC_LIGHT_VILLAGE, C.GOODS_LINEN, 8, 160, 5)
+	var ledger := D1.ensure_local_ledger(_s,C.LOC_LIGHT_VILLAGE)
+	var payer: Dictionary = _s.actors[C.ACTOR_BLUE_BANNER]
+	payer.loc = C.LOC_LIGHT_VILLAGE
+	payer.cash = 2000
+	for id in ["hh_1","hh_2"]:
+		ledger.buyers[id] = {"role":"households","present":true,"cash":0,"stock":{C.GOODS_LINEN:3}}
+	var _ord: Dictionary = SQUAD.create_multi_household_buy_order(_s, C.LOC_LIGHT_VILLAGE, C.LOC_LIGHT_VILLAGE, C.GOODS_LINEN, 8, 160, 5,C.ACTOR_BLUE_BANNER)
 	var _oid: String = str(_ord["order_id"])
 
+	_check("托管已扣款，假卖家不能交货",payer.cash==720 and not SQUAD.deliver_to_buy_order(_s,_oid,"nonexistent",8,2).ok)
 	# 第 3 天农户甲交 3 匹，余单仍保持 open
 	var _d1: Dictionary = SQUAD.deliver_to_buy_order(_s, _oid, "hh_1", 3, 3)
 	# 第 5 天到期日：先让最后一户交 2 匹，再统一退还剩余 3 匹托管款 (3 * 160 = 480)
@@ -200,6 +210,12 @@ func _test_multi_household_8_cloth_buy_order() -> void:
 		and not bool(_dup_pick["ok"]))
 
 	# 无人交货日到期自动全退
-	var _ord2: Dictionary = SQUAD.create_multi_household_buy_order(_s, C.LOC_LIGHT_VILLAGE, C.LOC_LIGHT_VILLAGE, C.GOODS_LINEN, 4, 150, 6)
+	var _ord2: Dictionary = SQUAD.create_multi_household_buy_order(_s, C.LOC_LIGHT_VILLAGE, C.LOC_LIGHT_VILLAGE, C.GOODS_LINEN, 4, 150, 6,C.ACTOR_BLUE_BANNER)
 	var _eod2: Dictionary = SQUAD.settle_buy_order_end_of_day(_s, str(_ord2["order_id"]), 6, [])
-	_check("无人交货到期日自动全额退还托管款600", int(_eod2["refunded"]) == 600 and str(_eod2["status"]) == "expired")
+	_check("无人交货到期日自动全额退还托管款600", int(_eod2["refunded"]) == 600 and payer.cash==1200 and ledger.buyers.hh_1.cash==480 and ledger.buyers.hh_2.cash==320 and str(_eod2["status"]) == "expired")
+
+	var high := EconomyMarketBgUtils.build_initial_state(1)
+	var cart := CARAVAN.create_hired_caravan(high,{"leader_name":"测试","working_cash":50,"price_floor":999,"owned_cargo":{C.GOODS_WAX:4}})
+	CARAVAN.assign_hero_squad_to_caravan(high,cart.caravan_id,{"hero_uid":"A"})
+	var result := CARAVAN.run_caravan_trip(high,cart.caravan_id)
+	_check("英雄绕道也必须遵守底价",result.sold_qty==0 and result.remaining_qty==4)

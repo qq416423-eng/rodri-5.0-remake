@@ -160,6 +160,8 @@ static func auto_buy_rations_at_location(
 	var _spent: int = _buy * _unit_price
 	_shop["stock"][C.GOODS_BREAD] = _shop_bread - _buy
 	_shop["cash"] = int(_shop.get("cash", 0)) + _spent
+	_state.player_net_cash_out += _spent
+	_state.stats.player_net_sold[C.GOODS_BREAD] -= _buy
 	_squad["cash"] = _squad_cash - _spent
 	_squad["food_units"] = int(_squad.get("food_units", 0)) + _buy * 5 # 1 袋黑面包 = 5 标准粮点
 	_squad["carry_used"] = int(_squad.get("carry_used", 0)) + _buy
@@ -261,8 +263,15 @@ static func create_multi_household_buy_order(
 	_goods_uid: String,
 	_target_qty: int,
 	_unit_price: int,
-	_expiry_day: int
+	_expiry_day: int,
+	payer_id: String = ""
 ) -> Dictionary:
+	var payer: Dictionary = _state.get("actors",{}).get(payer_id,{})
+	if payer.is_empty() or _target_qty <= 0 or _unit_price <= 0 or _target_qty > int(payer.cash) / _unit_price or not C.CORE_GOODS.has(_goods_uid) or _expiry_day < int(_state.last_sim_day):
+		return {"ok":false,"reason":"invalid_order_or_insufficient_funds"}
+	if _pickup_location_code != _location_code:
+		return {"ok":false,"reason":"transport_required"}
+	payer.cash -= _target_qty * _unit_price
 	if not _state.has(BUY_ORDERS_KEY) or not (_state[BUY_ORDERS_KEY] is Dictionary):
 		_state[BUY_ORDERS_KEY] = {"next_id": 1, "orders": {}}
 	var _store: Dictionary = _state[BUY_ORDERS_KEY]
@@ -270,6 +279,7 @@ static func create_multi_household_buy_order(
 	_store["next_id"] = int(_store["next_id"]) + 1
 	var _escrow: int = maxi(_target_qty, 0) * maxi(_unit_price, 1)
 	var _order: Dictionary = {
+		"payer":payer_id,
 		"order_id": _oid,
 		"location_code": _location_code,
 		"pickup_location_code": _pickup_location_code,
@@ -303,7 +313,15 @@ static func deliver_to_buy_order(_state: Dictionary, _order_id: String, _seller_
 	if _take <= 0:
 		return {"ok": false, "reason": "zero_fillable"}
 
+	var seller: Dictionary = _state.get("local_ledgers",{}).get(_o.location_code,{}).get("buyers",{}).get(_seller_id,{})
+	if seller.is_empty() or not seller.get("present",false) or seller.get("role") not in ["producer","households","shop"]:
+		return {"ok":false,"reason":"unknown_seller"}
+	_take = mini(_take,int(seller.stock.get(_o.goods_uid,0)))
 	var _pay: int = _take * int(_o["unit_price"])
+	if _take <= 0 or _pay > int(_o.escrow_cash):
+		return {"ok":false,"reason":"insufficient_goods_or_escrow"}
+	seller.stock[_o.goods_uid] -= _take
+	seller.cash += _pay
 	_o["filled_qty"] = int(_o["filled_qty"]) + _take
 	_o["escrow_cash"] = int(_o["escrow_cash"]) - _pay
 	_o["deliveries"].append({"seller_id": _seller_id, "qty": _take, "paid": _pay, "day": _day})
@@ -336,6 +354,7 @@ static func settle_buy_order_end_of_day(_state: Dictionary, _order_id: String, _
 		_refund = int(_o["escrow_cash"])
 		_o["escrow_cash"] = 0
 		_o["refunded_cash"] = int(_o["refunded_cash"]) + _refund
+		_state.actors[_o.payer].cash += _refund
 		_o["status"] = "expired"
 	return {"ok": true, "day_filled": _day_filled, "refunded": _refund, "status": str(_o["status"]), "filled_qty": int(_o["filled_qty"])}
 
@@ -350,6 +369,7 @@ static func cancel_buy_order(_state: Dictionary, _order_id: String) -> Dictionar
 	var _refund: int = int(_o["escrow_cash"])
 	_o["escrow_cash"] = 0
 	_o["refunded_cash"] = int(_o["refunded_cash"]) + _refund
+	_state.actors[_o.payer].cash += _refund
 	_o["status"] = "cancelled"
 	return {"ok": true, "refunded": _refund, "filled_qty_kept": int(_o["filled_qty"])}
 
@@ -364,5 +384,9 @@ static func pickup_buy_order_goods(_state: Dictionary, _order_id: String, _at_lo
 	var _avail: int = maxi(int(_o["filled_qty"]) - int(_o["picked_up_qty"]), 0)
 	if _avail <= 0:
 		return {"ok": false, "reason": "nothing_to_pickup"}
+	var payer: Dictionary = _state.actors[_o.payer]
+	if payer.loc != _at_location_code:
+		return {"ok":false,"reason":"payer_absent"}
+	payer.stock[_o.goods_uid] = int(payer.stock.get(_o.goods_uid,0)) + _avail
 	_o["picked_up_qty"] = int(_o["picked_up_qty"]) + _avail
 	return {"ok": true, "picked_up": _avail}

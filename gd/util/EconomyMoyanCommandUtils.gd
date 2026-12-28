@@ -33,7 +33,7 @@ const ALL_STANCES: Array[String] = [
 
 const MOYAN_PILLAR_ORDERS: Array[String] = [
 	# 1. 协同作战与战术机动
-	"pincer_attack", "pin_and_slow", "block_chokepoint", "decoy_lure", "siege_assist", "relief_fief", "area_sweep",
+	"pincer_attack", "pin_and_slow", "block_chokepoint", "decoy_lure", "relief_fief", "area_sweep",
 	# 2. 后勤输血与兵源运转
 	"resupply_squad", "reinforce_frontline", "escort_loot_prisoners",
 	# 3. 侦查、盯梢与预警网
@@ -116,7 +116,7 @@ static func get_map_tap_actions(_state: Dictionary, _target_type: String) -> Arr
 				{"id": "garrison", "label": "进城补粮休整"},
 				{"id": "reinforce_frontline", "label": "招兵提兵"},
 				{"id": "block_chokepoint", "label": "关口阻击布哨"},
-				{"id": "siege_assist", "label": "多队集结围城"},
+				{"id": "relief_fief", "label": "集结救援"},
 			]
 	return []
 
@@ -137,7 +137,7 @@ static func evaluate_coordinated_engagement(_squad: Dictionary, _target: Diction
 	var _combined_power: float = float(_squad.get("power", 0.0))
 	var _joined_allies: Array = []
 	for _ally in _allied_squads_at_scene:
-		if _ally is Dictionary and float(_ally.get("distance_to_target", 999.0)) <= ENGAGEMENT_RANGE and not bool(_ally.get("in_battle", false)):
+		if _ally is Dictionary and float(_ally.get("distance_to_target", 999.0)) < 32.0 and not bool(_ally.get("in_battle", false)):
 			_combined_power += float(_ally.get("power", 0.0))
 			_joined_allies.append(str(_ally.get("squad_uid", "")))
 
@@ -153,6 +153,8 @@ static func evaluate_coordinated_engagement(_squad: Dictionary, _target: Diction
 			"reason": "light_cav_pinning_waiting_for_heavy_converge",
 		}
 
+	if _dist >= 32.0:
+		return {"can_engage":false,"reason":"await_contact"}
 	if _combined_power < _enemy_power * 1.2 and not _force_confirmed:
 		return {"can_engage": false, "clear_pursuit": false, "reason": "below_1_2x_power_threshold_needs_confirm"}
 
@@ -221,12 +223,22 @@ static func update_scout_shadow_report(_state: Dictionary, _target_uid: String, 
 
 # ------------------------------------------------------------------ 4. 敌后破交（商战断供，影响敌城物价）
 
-static func execute_trade_interdiction(_state: Dictionary, _enemy_city_loc: String, _goods_uid: String, _intercepted_qty: int) -> Dictionary:
+static func execute_trade_interdiction(_state: Dictionary, _enemy_city_loc: String, _goods_uid: String, _intercepted_qty: int, shipment_id: String = "") -> Dictionary:
 	if not is_moyan_unlocked(_state):
 		return {"ok": false, "reason": "moyan_required"}
 	var _qty: int = maxi(_intercepted_qty, 0)
 	if _qty <= 0:
 		return {"ok": false, "reason": "zero_qty"}
+	var shipment: Dictionary = {}
+	for item in _state.get("in_transit",[]):
+		if not shipment_id.is_empty() and item.get("id") == shipment_id:
+			shipment = item
+			break
+	if not shipment.get("hostile_at_war",false) or not shipment.get("interception_confirmed",false) or shipment.get("interdicted",false) or shipment.get("to") != _enemy_city_loc or shipment.get("goods_uid") != _goods_uid or int(shipment.get("qty",0)) < _qty or not _state.nodes.has(_enemy_city_loc) or not C.CORE_GOODS.has(_goods_uid):
+		return {"ok":false,"reason":"invalid_interception"}
+	shipment.interdicted = true
+	shipment.qty -= _qty
+	_state.stats.consumed[_goods_uid] += _qty
 	var _nodes: Dictionary = _state.get("nodes", {})
 	var _before_bp: int = C.BP_ONE
 	var _after_bp: int = C.BP_ONE
@@ -343,6 +355,8 @@ static func preview_temp_muster(_state: Dictionary, _source_pools: Array, _troop
 				continue
 			if not str(_s.get("lend_batch_id", "")).is_empty():
 				continue # 已借出者不可二次借调
+			if _s.get("captured",false) or _s.get("missing",false) or str(_s.get("soldier_instance_id","")).is_empty():
+				continue
 			_eligible_ids.append(str(_s.get("soldier_instance_id", "")))
 
 		var _can_give: int = maxi(_eligible_ids.size() - _min_keep, 0)
@@ -373,6 +387,18 @@ static func commit_temp_muster(_state: Dictionary, _source_pools_by_id: Dictiona
 	if not is_moyan_unlocked(_state):
 		return {"ok": false, "reason": "moyan_required"}
 	var _m: Dictionary = ensure_moyan_state(_state)
+	var pools := []
+	var seen := {}
+	for allocation in _preview.get("allocations",[]):
+		var id: String = allocation.pool_id
+		if not _source_pools_by_id.has(id) or seen.has(id) or id == _target_squad.get("squad_uid"):
+			return {"ok":false,"reason":"invalid_pool"}
+		seen[id] = true
+		pools.append(_source_pools_by_id[id])
+	var free: int = int(_target_squad.get("max_capacity",999)) - _target_squad.get("soldiers",[]).size()
+	var fresh := preview_temp_muster(_state,pools,str(_preview.get("troop_uid","")),int(_preview.get("planned_total",0)),free)
+	if fresh.planned_total <= 0 or fresh.allocations != _preview.allocations:
+		return {"ok":false,"reason":"muster_changed"}
 	var _bid: String = "muster_%d" % int(_m["next_batch_id"])
 	_m["next_batch_id"] = int(_m["next_batch_id"]) + 1
 
@@ -413,6 +439,8 @@ static func return_temp_troops_to_origin(_state: Dictionary, _batch_id: String, 
 	if not _m["muster_batches"].has(_batch_id):
 		return {"ok": false, "reason": "batch_not_found"}
 	var _batch: Dictionary = _m["muster_batches"][_batch_id]
+	if _batch.get("target_squad_uid") != _target_squad.get("squad_uid"):
+		return {"ok":false,"reason":"wrong_squad"}
 	if bool(_batch.get("returned", false)):
 		return {"ok": false, "reason": "batch_already_returned_no_duplicate"}
 
@@ -447,7 +475,7 @@ static func return_temp_troops_to_origin(_state: Dictionary, _batch_id: String, 
 		_returned_by_pool[_orig_id] = int(_returned_by_pool.get(_orig_id, 0)) + 1
 
 	_target_squad["soldiers"] = _kept_in_target
-	if _pending_return.is_empty():
+	if _pending_return.is_empty() and _missing_or_captured.is_empty():
 		_batch["returned"] = true
 	return {
 		"ok": true,

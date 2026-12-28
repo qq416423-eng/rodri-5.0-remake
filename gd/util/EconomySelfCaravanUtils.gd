@@ -178,6 +178,10 @@ static func run_caravan_trip(_state: Dictionary, _caravan_id: String, _opts: Dic
 				var _lv_ledger: Dictionary = D1.ensure_local_ledger(_state, _lv_target)
 				var _weaver: Dictionary = _lv_ledger["buyers"].get("weaver", {})
 				if not _weaver.is_empty() and bool(_weaver.get("timber_ready", false)):
+					var quote := D1.preview_direct_sell(_state,_lv_target,_goods_uid,_qty_have,"weaver")
+					if quote.allocations.is_empty() or int(quote.allocations[0].unit_price) < _floor:
+						_caravan.status = "arrived"
+						return {"ok":true,"sold_qty":_sold_total,"payout":_payout_total,"remaining_qty":_qty_have,"detoured_to":"","freight_taken":0,"report":"未达底价，余货带回"}
 					var _clv: Dictionary = D1.commit_direct_sell(_state, _lv_target, _goods_uid, _qty_have, {}, "weaver", "%s_hero_lv_%d" % [_caravan_id, int(_state.get("last_sim_day", 0))])
 					if bool(_clv.get("ok", false)):
 						var _lv_take: int = int(_clv["delivered_qty"])
@@ -188,15 +192,15 @@ static func run_caravan_trip(_state: Dictionary, _caravan_id: String, _opts: Dic
 						_caravan["working_cash"] = int(_caravan["working_cash"]) + int(_clv["payout"])
 						_detoured_to = _lv_target
 						_caravan["current_loc"] = _lv_target
-						# 顺路接织户托运 2 匹布回城（布归织户，商队只挣运费 45 德里）
-						_caravan["consigned_cargo"].append({
-							"owner": "light_village_weaver",
-							"uid": C.GOODS_LINEN,
-							"qty": 2,
-							"dest_loc": _dest,
-							"freight_fee": 45,
-						})
-						_freight_taken = 2
+						var room := int(_caravan.capacity)
+						for units in _caravan.owned_cargo.values():
+							room -= int(units)
+						for lot in _caravan.consigned_cargo:
+							room -= int(lot.qty)
+						_freight_taken = maxi(0,mini(mini(room,2),int(_weaver.stock.get(C.GOODS_LINEN,0))))
+						if _freight_taken > 0:
+							_weaver.stock[C.GOODS_LINEN] -= _freight_taken
+							_caravan.consigned_cargo.append({"owner":"light_village_weaver","origin":_lv_target,"uid":C.GOODS_LINEN,"qty":_freight_taken,"dest_loc":_dest,"freight_fee":45})
 						_caravan["verified_route"] = {
 							"dest_loc": _dest,
 							"backup_loc": _lv_target,
@@ -204,7 +208,7 @@ static func run_caravan_trip(_state: Dictionary, _caravan_id: String, _opts: Dic
 							"return_contact": "light_village_weaver",
 							"verified_day": int(_state.get("last_sim_day", 0)),
 						}
-						_report_parts.append("绕道%s售%d件并揽回程托运布2匹（只挣运费）" % [D1.get_location_display_name(_lv_target), _lv_take])
+						_report_parts.append("绕道%s售%d件，回程托运布%d匹" % [D1.get_location_display_name(_lv_target), _lv_take,_freight_taken])
 			elif _rumor_stale:
 				_report_parts.append("旧消息已失效，核实无缺口后保粮带货返回")
 
@@ -292,6 +296,9 @@ static func recall_caravan(_state: Dictionary, _caravan_id: String, _squad: Dict
 	if not _consigned.is_empty() and not _settle_consigned:
 		return {"ok": false, "reason": "pending_consigned_handoff_required", "pending_consigned": _consigned.duplicate(true)}
 
+	for lot in _consigned:
+		var owner: Dictionary = D1.ensure_local_ledger(_state,lot.get("origin",C.LOC_LIGHT_VILLAGE)).buyers.weaver
+		owner.stock[lot.uid] = int(owner.stock.get(lot.uid,0)) + int(lot.qty)
 	var _returned_cash: int = int(_caravan["working_cash"])
 	var _returned_cargo: Dictionary = _caravan["owned_cargo"].duplicate(true)
 	var _consigned_returned_count: int = _consigned.size()

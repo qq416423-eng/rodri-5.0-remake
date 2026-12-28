@@ -55,6 +55,34 @@ static func ensure_local_ledger(_state: Dictionary, _location_code: String) -> D
 	var _ref_market: String = get_reference_market_code(_location_code)
 	var _day: int = int(_state.get("last_sim_day", 0))
 	var _ledger: Dictionary = _build_default_ledger(_location_code, _ref_market, _is_city, _day)
+	# 买家模板是需求上限。划拨必须从所属市场实际扣取，并留下周转金。
+	var actors: Dictionary = _state.get("actors", {})
+	var source: Dictionary = actors.get(C.NODE_PRIMARY_ACTOR.get(_ref_market,""),{})
+	for id in _ledger.buyers:
+		var b: Dictionary = _ledger.buyers[id]
+		var owner: Dictionary = actors.get(C.ACTOR_KRISTALA_DEPOT,{}) if id == "depot" else source
+		if _location_code == LOC_SKAR:
+			owner = _state.get("skar_local_source", {})
+		var desired := int(b.cash)
+		if id == "shop" and _location_code in [C.LOC_LIGHT_VILLAGE,C.LOC_WING_VILLAGE]: desired = 0
+		if _location_code not in [C.LOC_KRISTALA,C.LOC_LIGHT_VILLAGE,C.LOC_WING_VILLAGE]:
+			desired = mini(110,get_buyer_spendable_cash(b))
+			b.reserve_cash = 0
+			b.due_cash = 0
+		b.cash = mini(desired,maxi(0,int(owner.get("cash",0))-C.HH_SAFETY_CASH))
+		if b.cash > 0:
+			owner.cash -= b.cash
+		for uid in b.stock:
+			var need := 0
+			if id == "depot" and uid == C.GOODS_LINEN: need = 2
+			if id == "weaver" and uid in [C.GOODS_TIMBER,C.GOODS_LINEN]: need = 1
+			if id == "wax_maker" and uid == C.GOODS_WAX: need = 2
+			if id == "shop" and uid == C.GOODS_BREAD and _location_code == C.LOC_KRISTALA:
+				need = mini(3,maxi(0,int(owner.stock.get(uid,0))-1))
+			b.stock[uid] = mini(need,maxi(0,int(owner.get("stock",{}).get(uid,0))))
+			if b.stock[uid] > 0:
+				owner.stock[uid] -= b.stock[uid]
+	_ledger["funded"] = true
 	_ledgers[_location_code] = _ledger
 	return _ledger
 
@@ -255,7 +283,12 @@ static func setup_kristala_wax_scenario(_state: Dictionary) -> void:
 		_state[LEDGERS_KEY].erase(C.LOC_KRISTALA)
 		_state[LEDGERS_KEY].erase(C.LOC_LIGHT_VILLAGE)
 		_state[LEDGERS_KEY].erase(C.LOC_WING_VILLAGE)
-	ensure_local_ledger(_state, C.LOC_KRISTALA)
+	var city := ensure_local_ledger(_state, C.LOC_KRISTALA)
+	# 对照局把四份现有面包拨入公仓。正常市场保留柜台供应。
+	var hh: Dictionary = _state.actors[C.ACTOR_KRISTALA_HH]
+	city.buyers.public_granary.stock[C.GOODS_BREAD] = hh.stock[C.GOODS_BREAD] + city.buyers.shop.stock[C.GOODS_BREAD]
+	hh.stock[C.GOODS_BREAD] = 0
+	city.buyers.shop.stock[C.GOODS_BREAD] = 0
 	ensure_local_ledger(_state, C.LOC_LIGHT_VILLAGE)
 	ensure_local_ledger(_state, C.LOC_WING_VILLAGE)
 
@@ -338,7 +371,8 @@ static func preview_direct_sell(
 	_target_buyer_id: String = "",
 	_opts: Dictionary = {}
 ) -> Dictionary:
-	var _ledger: Dictionary = ensure_local_ledger(_state, _location_code)
+	var view := _state if _state.get(LEDGERS_KEY,{}).has(_location_code) else quote_state(_state)
+	var _ledger: Dictionary = ensure_local_ledger(view, _location_code)
 	var _buyers: Dictionary = _ledger["buyers"]
 	var _demands: Array = _ledger["demands"]
 	var _qty_left: int = maxi(_player_qty, 0)
@@ -442,14 +476,14 @@ static func preview_direct_sell(
 	# 远方见闻单列（绝不计入眼前可收的钱与数量）
 	var _remote_rumor: String = ""
 	if _location_code == C.LOC_KRISTALA and _goods_uid == C.GOODS_WAX and bool(_opts.get("knows_light_village", true)):
-		var _lv: Dictionary = ensure_local_ledger(_state, C.LOC_LIGHT_VILLAGE)
+		var _lv: Dictionary = ensure_local_ledger(quote_state(_state), C.LOC_LIGHT_VILLAGE)
 		var _weaver: Dictionary = _lv["buyers"].get("weaver", {})
 		if bool(_weaver.get("loom_broken", false)) and int(_weaver.get("stock", {}).get(C.GOODS_WAX, 0)) <= 0:
 			_remote_rumor = "昨晚过河的车夫说，光村织户还缺蜡（远方见闻，不计入本地报价）"
 
 	var _hash_parts: PackedStringArray = []
 	for _a in _allocations:
-		_hash_parts.append("%s:%d:%d" % [str(_a["purpose_id"]), int(_a["qty"]), int(_a["payout"])])
+		_hash_parts.append("%s:%s:%d:%d" % [str(_a["buyer_id"]), str(_a["purpose_id"]), int(_a["qty"]), int(_a["payout"])])
 	var _preview_hash: String = "|".join(_hash_parts)
 
 	return {
@@ -457,6 +491,7 @@ static func preview_direct_sell(
 		"location_code": _location_code,
 		"location_name": get_location_display_name(_location_code),
 		"goods_uid": _goods_uid,
+		"quote_day":int(_state.last_sim_day),
 		"requested_qty": maxi(_player_qty, 0),
 		"deliverable_qty": _total_qty,
 		"remaining_qty": maxi(_player_qty, 0) - _total_qty,
@@ -479,12 +514,16 @@ static func commit_direct_sell(
 	_tx_id: String = "",
 	_opts: Dictionary = {}
 ) -> Dictionary:
-	var _ledger: Dictionary = ensure_local_ledger(_state, _location_code)
+	var sync := bool(_opts.get("sync_ws_player",false))
+	if sync and (_location_code != current_trade_location() or _location_code.is_empty() or _expected_preview.get("location_code") != _location_code or _expected_preview.get("goods_uid") != _goods_uid or _tx_id.is_empty() or int(_expected_preview.get("quote_day",-1)) != int(_state.last_sim_day)):
+		return {"ok":false,"reason":"invalid_quote"}
+	var working := quote_state(_state) if sync else _state
+	var _ledger: Dictionary = ensure_local_ledger(working, _location_code)
 	var _tx_ids: Array = _ledger.get("tx_ids", [])
 	if not _tx_id.is_empty() and _tx_ids.has(_tx_id):
 		return {"ok": false, "reason": "duplicate_tx_id", "tx_id": _tx_id, "delivered_qty": 0, "payout": 0}
 
-	var _fresh: Dictionary = preview_direct_sell(_state, _location_code, _goods_uid, _player_qty, _target_buyer_id, _opts)
+	var _fresh: Dictionary = preview_direct_sell(working, _location_code, _goods_uid, _player_qty, _target_buyer_id, _opts)
 	if not _expected_preview.is_empty():
 		var _exp_qty: int = int(_expected_preview.get("deliverable_qty", -1))
 		var _exp_pay: int = int(_expected_preview.get("total_payout", -1))
@@ -510,14 +549,18 @@ static func commit_direct_sell(
 		}
 
 	# 若开启 WSData 真实背包同步，先核实玩家背包真实件数
-	var _sync_ws: bool = bool(_opts.get("sync_ws_player", false))
 	var _delivered_total: int = int(_fresh["deliverable_qty"])
 	var _payout_total: int = int(_fresh["total_payout"])
-	if _sync_ws:
+	if sync:
 		var _bag_have: int = _count_ws_bag_goods(_goods_uid)
 		if _bag_have < _delivered_total:
 			return {"ok": false, "reason": "player_bag_insufficient", "have": _bag_have, "need": _delivered_total}
 
+		if not _take_goods(_goods_uid,_delivered_total):
+			return {"ok":false,"reason":"bag_changed"}
+		if not _state.get(LEDGERS_KEY,{}).has(_location_code):
+			_ledger = ensure_local_ledger(_state,_location_code)
+			_tx_ids = _ledger.tx_ids
 	# 原子扣减各买主现钱、入库实物、更新需求完成量
 	var _buyers: Dictionary = _ledger["buyers"]
 	var _demands: Array = _ledger["demands"]
@@ -541,9 +584,10 @@ static func commit_direct_sell(
 				_d["fulfilled_qty"] = int(_d.get("fulfilled_qty", 0)) + _qty
 				break
 
-	if _sync_ws:
-		_deduct_ws_bag_goods(_goods_uid, _delivered_total)
-		WSData.update_money(_payout_total, true)
+	if sync:
+		WSData.update_money(_payout_total)
+	_state.player_net_cash_out -= _payout_total
+	_state.stats.player_net_sold[_goods_uid] = int(_state.stats.player_net_sold.get(_goods_uid,0)) + _delivered_total
 
 	if not _tx_id.is_empty():
 		_tx_ids.append(_tx_id)
@@ -622,6 +666,8 @@ static func public_granary_sell(
 	var _revenue: int = _sold * maxi(_unit_price, 1)
 	_granary["stock"][_goods_uid] = _have - _sold
 	_granary["cash"] = int(_granary.get("cash", 0)) + _revenue
+	_state.player_net_cash_out += _revenue
+	_state.stats.player_net_sold[_goods_uid] -= _sold
 	if not _granary.has("last_sell_day"):
 		_granary["last_sell_day"] = {}
 	_granary["last_sell_day"][_goods_uid] = _today
@@ -643,6 +689,10 @@ static func advance_local_settlement_day(
 	var _ledger: Dictionary = ensure_local_ledger(_state, _location_code)
 	var _buyers: Dictionary = _ledger["buyers"]
 	var _changes: Array = []
+	if int(_ledger.last_sim_day) >= _day:
+		return {"ok":true,"changes":[]}
+	var consumed: Dictionary = _state.stats.consumed
+	var produced: Dictionary = _state.stats.produced
 
 	# 1. 克里斯塔拉：大车场（需有蜡 + 有两匹布 + 付清 85 工钱才开工）& 公仓灯匠领蜡开夜市 & 杂货铺转卖
 	if _location_code == C.LOC_KRISTALA:
@@ -674,6 +724,8 @@ static func advance_local_settlement_day(
 				_depot["worker_paid"] = true
 				_depot["worker_cash"] = int(_depot.get("worker_cash", 0)) + _wage
 				_depot["awning_repaired"] = true
+				consumed[C.GOODS_LINEN] += 2
+				consumed[C.GOODS_WAX] += 1
 				_changes.append("depot_awning_repaired_and_worker_paid")
 
 		# 城里公仓：必须灯匠在场领用蜡块后，夜市才完整点亮
@@ -683,6 +735,7 @@ static func advance_local_settlement_day(
 				_granary["lamp_wax_drawn"] = int(_granary.get("lamp_wax_drawn", 0)) + 1
 				_granary["night_market_open"] = true
 				_granary["night_market_half"] = false
+				consumed[C.GOODS_WAX] += 1
 				_changes.append("granary_lamp_artisan_lit_night_market")
 			else:
 				_granary["night_market_half"] = true
@@ -691,9 +744,10 @@ static func advance_local_settlement_day(
 	elif _location_code == C.LOC_LIGHT_VILLAGE:
 		var _weaver: Dictionary = _buyers.get("weaver", {})
 		# 若玩家没送且允许同行替代补货（且道路未断、翼村有蜡）
-		if bool(_opts.get("allow_rival_supply", false)) and bool(_weaver.get("loom_broken", false)) and int(_weaver.get("stock", {}).get(C.GOODS_WAX, 0)) <= 0:
+		if get_buyer_spendable_cash(_weaver) >= 120 and bool(_opts.get("allow_rival_supply", false)) and bool(_weaver.get("loom_broken", false)) and int(_weaver.get("stock", {}).get(C.GOODS_WAX, 0)) <= 0:
 			var _wing_out: Dictionary = wing_village_dispatch_wax(_state, 1)
 			if bool(_wing_out.get("ok", false)) and get_buyer_spendable_cash(_weaver) >= 120:
+				_state[LEDGERS_KEY][C.LOC_WING_VILLAGE].buyers.wax_maker.cash += 120
 				_weaver["cash"] = int(_weaver["cash"]) - 120
 				_weaver["stock"][C.GOODS_WAX] = 1
 				_ledger["rival_delivered"] = true
@@ -716,8 +770,13 @@ static func advance_local_settlement_day(
 				_weaver["stock"][C.GOODS_LINEN] = int(_weaver["stock"].get(C.GOODS_LINEN, 0)) + 2
 				_weaver["new_cloth_produced"] = int(_weaver.get("new_cloth_produced", 0)) + 2
 				_weaver["next_order_offered"] = true
+				consumed[C.GOODS_WAX] += 1
+				consumed[C.GOODS_TIMBER] += 1
+				produced[C.GOODS_LINEN] += 2
+				_weaver["worker_cash"] = int(_weaver.get("worker_cash",0)) + _rfee
 				_changes.append("light_weaver_repaired_and_produced_cloth")
-		else:
+		elif _get_buyer_free_storage(_weaver) > 0:
+			produced[C.GOODS_LINEN] += 1
 			# 织机已修好，后续集日持续产布
 			_weaver["stock"][C.GOODS_LINEN] = int(_weaver["stock"].get(C.GOODS_LINEN, 0)) + 1
 			_weaver["new_cloth_produced"] = int(_weaver.get("new_cloth_produced", 0)) + 1
@@ -729,7 +788,7 @@ static func advance_local_settlement_day(
 
 # 面向商店与村民对话的零门槛直卖入口数据（新角色无领地/执照/分号/阿岚旧交也可直接调用）
 static func build_dialogue_direct_sell_menu(_state: Dictionary, _location_code: String, _bag_counts: Dictionary) -> Dictionary:
-	var _ledger: Dictionary = ensure_local_ledger(_state, _location_code)
+	var _ledger: Dictionary = ensure_local_ledger(quote_state(_state), _location_code)
 	var _title: String = "卖给本城（%s）" % get_location_display_name(_location_code) if bool(_ledger["is_city"]) else "卖给本村（%s）" % get_location_display_name(_location_code)
 	var _items: Array = []
 	for _uid in C.CORE_GOODS:
@@ -758,34 +817,45 @@ static func build_dialogue_direct_sell_menu(_state: Dictionary, _location_code: 
 	}
 
 
+static func current_trade_location() -> String:
+	var loc: String = GlobalTempData.get_current_location_code()
+	var team = WSData.get_player_team_node()
+	if not is_instance_valid(team) or not team.is_in_location or team.in_location_code != loc:
+		return ""
+	if loc == LOC_SKAR or (C.LOCATION_TO_NODE.has(loc) and (is_city_code(loc) or is_village_code(loc))):
+		return loc
+	return ""
+
+
 static func _count_ws_bag_goods(_uid: String) -> int:
-	if WSData == null or not WSData.has_method("get_my_goods"):
-		return 0
-	var _list = WSData.get_my_goods()
-	if not (_list is Array):
-		return 0
-	var _total: int = 0
-	for _g in _list:
-		if _g is Dictionary and str(_g.get("uid", "")) == _uid:
-			_total += maxi(int(_g.get("count", 1)), 1)
-	return _total
+	return EconomyMarketBgUtils._count_bag_goods(_uid)
 
 
-static func _deduct_ws_bag_goods(_uid: String, _qty: int) -> int:
-	if _qty <= 0 or WSData == null or not WSData.has_method("get_my_goods"):
-		return 0
-	var _list: Array = WSData.get_my_goods().duplicate(true)
-	var _left: int = _qty
-	var _kept: Array = []
-	for _g in _list:
-		if _left > 0 and _g is Dictionary and str(_g.get("uid", "")) == _uid:
-			var _c: int = maxi(int(_g.get("count", 1)), 1)
-			if _c <= _left:
-				_left -= _c
-				continue
-			else:
-				_g["count"] = _c - _left
-				_left = 0
-		_kept.append(_g)
-	WSData.save_my_goods(_kept)
-	return _qty - _left
+static func _take_goods(uid: String, qty: int) -> bool:
+	var bag: Array = WSData.get_player_goods().duplicate(true)
+	for i in range(bag.size()-1, -1, -1):
+		var row: Dictionary = bag[i]
+		if row.get("item", {}).get("uid") != uid:
+			continue
+		var take := mini(qty, maxi(0, int(row.get("count", 0))))
+		if row.get("detail") is Array and not row.detail.is_empty():
+			if row.detail.size() != int(row.count):
+				return false
+			row.detail.resize(row.detail.size()-take)
+		row.count -= take
+		qty -= take
+		if row.count == 0:
+			bag.remove_at(i)
+		if qty == 0:
+			WSData.save_my_goods(bag)
+			return true
+	return false
+
+
+# 询价使用副本，不分走市场资金或改变存档。
+static func quote_state(state: Dictionary) -> Dictionary:
+	var copy := state.duplicate(false)
+	copy["skar_local_source"] = state.get("skar_local_source",{}).duplicate(true)
+	copy["actors"] = state.actors.duplicate(true)
+	copy[LEDGERS_KEY] = state.get(LEDGERS_KEY, {}).duplicate(false)
+	return copy

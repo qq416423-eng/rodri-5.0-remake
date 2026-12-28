@@ -904,6 +904,18 @@ func _refresh_market_page() -> void :
     _root.size_flags_vertical = Control.SIZE_EXPAND_FILL
     _mscroll.add_child(_root)
 
+    var direct_menu = preload("res://gd/util/MarketDialogueMenu.gd").new()
+    var options: Array = direct_menu.sale_options(location_code)
+    if not options.is_empty():
+        empty_hint_node.visible = false
+        var sales := HFlowContainer.new()
+        sales.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        _root.add_child(sales)
+        for option in options:
+            var sell := EconomyUiKit.make_button("卖给 " + option.oname, Vector2(280,44))
+            sell.pressed.connect(_sell_local.bind(direct_menu,option))
+            sales.add_child(sell)
+
     # 水晶之河现场见闻羊皮纸条（只读真实后台事实，绝不二次结算，不改变 get_market_card_count）
     var _story_ribbon: Control = _build_live_story_ribbon(EconomyMarketBgUtils.get_state())
     if _story_ribbon != null:
@@ -915,7 +927,8 @@ func _refresh_market_page() -> void :
         _root.add_child(_build_stage2_goods_strip(_goods_rows))
 
     if _offers.is_empty():
-        _root.add_child(_build_empty_signboard())
+        if options.is_empty():
+            _root.add_child(_build_empty_signboard())
         return
 
     var _row: HBoxContainer = HBoxContainer.new()
@@ -1952,3 +1965,8 @@ func _handle_stage56_partner_action(state: Dictionary, action: String, key: Stri
                 msg = "现金不足或条件不符。"
     if not msg.is_empty():
         GlobalMessageInterface.show_center_message(msg, 2.8)
+
+func _sell_local(menu, option: Dictionary) -> void:
+    var result: String = menu.sell_quote(option)
+    refresh()
+    CommonUtils.set_text(hint_node, result)
