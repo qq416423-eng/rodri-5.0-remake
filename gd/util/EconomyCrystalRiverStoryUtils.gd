@@ -183,6 +183,16 @@ static func compact_story_state(_state: Dictionary, _today: int = -1) -> void:
 	if _st.is_empty():
 		return
 	var _facts: Array = _st.get("facts", [])
+	# 织机状态只引用最近一次停工和复工。保留每个原因的最新记录，给其他剧情留位置。
+	var seen := {}
+	for i in range(_facts.size() - 1, -1, -1):
+		var fact: Dictionary = _facts[i]
+		var kind := str(fact.get("kind", ""))
+		if kind in ["loom_stop", "loom_resumed"] and fact.get("place") == C.LOC_LIGHT_VILLAGE:
+			var key := kind + str(fact.get("reason", ""))
+			if seen.has(key):
+				_facts.remove_at(i)
+			seen[key] = true
 	while _facts.size() > MAX_FACTS:
 		_facts.pop_front()
 	var _told: Array = _st.get("told_keys", [])
@@ -222,6 +232,9 @@ static func on_light_village_loom_tick(_state: Dictionary, _day: int, _status: S
 	if _st.is_empty():
 		return
 	var _loom: Dictionary = _st["loom"]
+	# 连续停工或正常生产期间不滚动改写事件日期。
+	if _status in ["tool_broken", "overstocked"] and _loom.get("last_stop_reason") == _status and int(_loom.get("last_stop_day", -1)) > int(_loom.get("resumed_produced_day", -1)):
+		return
 	if _status == "tool_broken":
 		_loom["last_stop_day"] = _day
 		_loom["last_stop_reason"] = "tool_broken"
@@ -252,7 +265,8 @@ static func on_light_village_loom_tick(_state: Dictionary, _day: int, _status: S
 			"known_by": [C.ACTOR_LIGHT_VILLAGE],
 		})
 	elif _produced_qty > 0:
-		if bool(_loom.get("ever_stopped_overstock", false)) and _day > int(_loom.get("last_stop_day", -1)):
+		var stopped := int(_loom.get("last_stop_day", -1))
+		if stopped >= 0 and _day > stopped and stopped > int(_loom.get("resumed_produced_day", -1)):
 			_loom["resumed_produced_day"] = _day
 			_loom["resumed_produced_qty"] = _produced_qty
 			_loom["re_stopped_after_player"] = false

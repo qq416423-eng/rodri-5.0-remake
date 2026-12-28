@@ -141,7 +141,7 @@ func _test_year(scenario: String) -> void:
 					ceiling_days += int(bp == C.PRICE_BP_MAX)
 					peaks[key] = int(peaks.get(key, 0)) + int(bp == C.PRICE_BP_MAX)
 					floors[key] = int(floors.get(key, 0)) + int(bp == C.PRICE_BP_MIN)
-		if day > 60 or scenario != "default":
+		if scenario != "default":
 			continue
 		for id in C.CARRIER_ACTORS:
 			var home: String = C.CARRIER_HOME_CITY[id]
@@ -153,7 +153,7 @@ func _test_year(scenario: String) -> void:
 				continue
 			var result := P.create_caravan_trip_and_load(copy, id, day, opts)
 			plans += 1
-			matches = matches and result.ok and plan.est_profit > 0 and plan.est_profit == plan.qty * (plan.est_sell_price - plan.buy_unit_price) - plan.crew_wage - result.trip.food_cost
+			matches = matches and result.ok and plan.est_profit > 0 and plan.est_profit == plan.qty * (plan.est_sell_price - plan.buy_unit_price) - plan.crew_wage - result.trip.food_cost - result.trip.tariff_paid
 			if not result.ok:
 				continue
 			# 每一笔独立推进到货日再调用正式交割，途中其他商号仍会交易。

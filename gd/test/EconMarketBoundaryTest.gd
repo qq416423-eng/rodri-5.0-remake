@@ -71,12 +71,14 @@ func _prices() -> void:
                 _check("有效需求等于愿付数量 " + label, row.payable_demand == qty)
     print("QA prices rows=", total, " changes=", changes)
     _check("价格矩阵实际运行", changes > 0 and total == 800)
-    S.record_carrier_observed_quote(state, C.ACTOR_BLUE_BANNER, C.LOC_DELA, GOODS, 123, 59)
+    # 第60天可能已在德拉获得更新的实价。先记当日见闻，再验证迟到的旧消息不能覆盖它。
+    S.record_carrier_observed_quote(state, C.ACTOR_BLUE_BANNER, C.LOC_DELA, GOODS, 123, 60)
+    S.record_carrier_observed_quote(state, C.ACTOR_BLUE_BANNER, C.LOC_DELA, GOODS, 99, 59)
     BG.compact_state_for_save(state, 60)
     state = bytes_to_var(var_to_bytes(state))
     for bp in [7500, 13500]:
         state.nodes[C.LOC_DELA].price_bp[GOODS] = bp
-        var quote := S.get_carrier_known_price_info(state, C.ACTOR_BLUE_BANNER, CITY, C.LOC_DELA, GOODS, 60)
+        var quote := S.get_carrier_known_price_info(state, C.ACTOR_BLUE_BANNER, CITY, C.LOC_DELA, GOODS, 61)
         _check("异地只见旧报价", not quote.is_live and quote.age_days == 1 and quote.price == 123)
 
 

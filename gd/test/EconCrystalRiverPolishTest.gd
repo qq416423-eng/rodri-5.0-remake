@@ -117,6 +117,16 @@ func _test_1_story_1_loom_all_branches_and_anti_early_claim() -> void:
 	_check("故事1·外地只讲旧闻且同一事实只主动提一次",
 		not bool(_far["in_person"]) and _t1 and not _t2 and Story.was_told(_st, "loom_resumed_11", "player", "market_ribbon"))
 
+	var story := Story.get_story_readonly(_st)
+	var count: int = story.facts.size()
+	Story.on_light_village_loom_tick(_st, 12, "normal", 30, 12, 1)
+	_check("连续织布保留首次复工日期", story.loom.resumed_produced_day == 11 and story.facts.size() == count)
+	Story.on_light_village_loom_tick(_st, 13, "overstocked", 35, 14, 0)
+	Story.on_light_village_loom_tick(_st, 14, "overstocked", 35, 14, 0)
+	Story.compact_story_state(_st, 14)
+	_check("再次停工只记首次停工日，旧消息已读标记保留", story.loom.last_stop_day == 13 and story.loom.re_stopped_after_player
+		and story.facts.size() == count and Story.was_told(_st, "loom_resumed_11", "player", "market_ribbon"))
+
 
 # ------------------------------------------------------------------ 2. 故事二至八真值门禁与反例
 func _test_2_stories_2_to_8_all_truth_gates_and_counterexamples() -> void:

@@ -153,6 +153,8 @@ static func get_sellable_stock(_state: Dictionary, _actor_id: String, _uid: Stri
 		return 0
 	var _actor: Dictionary = _actors[_actor_id]
 	var _raw: int = maxi(int(_actor.get("stock", {}).get(_uid, 0)), 0)
+	if _raw == 0:
+		return 0
 	var _res: int = get_actor_reserved_stock(_state, _actor_id, _uid)
 	return maxi(_raw - _res, 0)
 
@@ -264,12 +266,10 @@ static func get_node_goods_ledger(_state: Dictionary, _loc: String, _uid: String
 	var _rt: Dictionary = _get_rt(_state)
 	var _prev_bp: int = _cur_bp
 	var _reason_code: int = REASON_STABLE
-	var _px = _rt.get("px")
-	if _px is Dictionary and _px.has(_loc) and _px[_loc] is Dictionary and _px[_loc].has(_uid):
-		var _entry = _px[_loc][_uid]
-		if _entry is Array and _entry.size() >= 2:
-			_prev_bp = int(_entry[0])
-			_reason_code = int(_entry[1])
+	var change := _price_change(_rt, _loc, _uid)
+	if change.x > 0:
+		_prev_bp = change.x
+		_reason_code = change.y
 	var _ref: int = int(C.REF_PRICE.get(_uid, 100))
 	var _last_unit_price: int = maxi(int(round(float(_ref) * float(_prev_bp) / float(C.BP_ONE))), 1)
 	var _arrival_note: String = get_arrival_event_note(_state, _loc, _uid, _today)
@@ -410,6 +410,20 @@ static func snapshot_prev_prices_before_step4(_state: Dictionary) -> void:
 		_step4_prev_bp_snap[_loc] = _bp_map.duplicate()
 
 
+# 每城按核心商品顺序成对保存旧价、原因。零价表示无变化，兼容旧档按商品名分项存储。
+static func _price_change(rt: Dictionary, loc: String, uid: String) -> Vector2i:
+	var row = rt.get("px", {}).get(loc)
+	if row is Dictionary:
+		var entry = row.get(uid)
+		if entry is Array and entry.size() >= 2:
+			return Vector2i(entry[0], entry[1])
+	elif row is PackedInt32Array or row is Array:
+		var offset := _goods_index(uid) * 2
+		if offset >= 0 and offset + 1 < row.size():
+			return Vector2i(row[offset], row[offset + 1])
+	return Vector2i.ZERO
+
+
 static func update_price_reasons_after_step4(_state: Dictionary, _day: int) -> void:
 	var _nodes: Dictionary = _state.get("nodes", {})
 	var _new_px: Dictionary = {}
@@ -422,7 +436,7 @@ static func update_price_reasons_after_step4(_state: Dictionary, _day: int) -> v
 		var _last_sup: Dictionary = _node.get("last_supply", {})
 		var _def_map: Dictionary = _node.get("deferred_need", {})
 		var _cash: int = EconomyMarketBgUtils._get_location_consumer_cash(_state, _loc)
-		var _loc_px: Dictionary = {}
+		var _loc_px := PackedInt32Array()
 		var old_prices: Dictionary = _step4_prev_bp_snap.get(_loc, {})
 		var arrivals: Dictionary = events.get(_loc, {})
 		for _uid: String in C.CORE_GOODS:
@@ -452,7 +466,11 @@ static func update_price_reasons_after_step4(_state: Dictionary, _day: int) -> v
 			elif _arr_note != "":
 				_rcode = REASON_ARRIVAL_FLAT
 			if _delta != 0 or _rcode != REASON_STABLE:
-				_loc_px[_uid] = [_old, _rcode]
+				if _loc_px.is_empty():
+					_loc_px.resize(C.CORE_GOODS.size() * 2)
+				var offset := _goods_index(_uid) * 2
+				_loc_px[offset] = _old
+				_loc_px[offset + 1] = _rcode
 		if not _loc_px.is_empty():
 			_new_px[_loc] = _loc_px
 	_step4_prev_bp_snap.clear()
@@ -606,8 +624,9 @@ static func publish_closing_quotes(state: Dictionary, day: int) -> void:
 	_ensure_rt(state)["close"] = bulletin
 
 
-static func route_quote(state: Dictionary, carrier: String, origin: String, dest: String, uid: String, today: int) -> Dictionary:
-	var quotes = _get_rt(state).get("close")
+static func route_quote(state: Dictionary, carrier: String, origin: String, dest: String, uid: String, today: int, min_net_price: int = 0) -> Dictionary:
+	var rt := _get_rt(state)
+	var quotes = rt.get("close")
 	var index := C.ALL_NODES.find(dest)
 	var g := C.CORE_GOODS.find(uid)
 	var offset := 1 + 2 * (index * C.CORE_GOODS.size() + g)
@@ -616,20 +635,22 @@ static func route_quote(state: Dictionary, carrier: String, origin: String, dest
 	var age := today - int(quotes[0])
 	if age <= 0 or age > 7 or int(quotes[offset + 1]) <= 0:
 		return {}
-	# 扣除已公开在途货批，避免多家反复追逐同一笔历史缺口。
-	var remaining := int(quotes[offset + 1]) - get_node_in_transit_qty(state, dest, uid)
-	if remaining <= 0:
-		return {}
 	var price := int(quotes[offset])
 	var days := EconomyMarketBgUtils._get_route_days(origin, dest)
 	# 亲历报价优先于更旧的转述。未经证实的异地消息另计传递时间。
-	var row = _get_rt(state).get("cq", {}).get(carrier, {}).get(dest)
+	var row = rt.get("cq", {}).get(carrier, {}).get(dest)
 	if row is Array and row.size() > g + 1 and int(row[g + 1]) > 0 and today - int(row[0]) <= age + days:
 		price = int(row[g + 1])
 		age = maxi(today - int(row[0]), 1)
 	else:
 		age += maxi(days - 1, 0)
 	var discount := mini(age * STALE_QUOTE_UNIT_DISCOUNT_PER_DAY, STALE_QUOTE_MAX_DISCOUNT)
+	if min_net_price > 0 and price - discount < min_net_price:
+		return {}
+	# 扣除已公开在途货批，避免多家反复追逐同一笔历史缺口。
+	var remaining := int(quotes[offset + 1]) - get_node_in_transit_qty(state, dest, uid)
+	if remaining <= 0:
+		return {}
 	return {"price": price, "qty": remaining, "discount": discount, "age": age}
 
 
@@ -657,11 +678,9 @@ static func get_carrier_known_price_info(
 	var _ref: int = int(C.REF_PRICE.get(_uid, 100))
 	# 没有上一轮报价时只能按基准价估算，不能偷读异地当天价格。
 	var _prev_bp: int = C.BP_ONE
-	var _px = _rt.get("px")
-	if _px is Dictionary and _px.has(_target_loc) and _px[_target_loc] is Dictionary and _px[_target_loc].has(_uid):
-		var _e = _px[_target_loc][_uid]
-		if _e is Array and _e.size() >= 1:
-			_prev_bp = int(_e[0])
+	var change := _price_change(_rt, _target_loc, _uid)
+	if change.x > 0:
+		_prev_bp = change.x
 	var _lag_price: int = maxi(int(round(float(_ref) * float(_prev_bp) / float(C.BP_ONE))), 1)
 	return {"price": _lag_price, "age_days": maxi(_route_days, 1), "is_live": false}
 
@@ -687,6 +706,11 @@ static func evaluate_cross_region_decision(_state: Dictionary, _carrier_id: Stri
 	var _candidates: Array = []
 	var _best_plan: Dictionary = {}
 	var _best_score: int = -999999
+	# 只求最优路线时，先按最低运费和满载分摊修理费排除不可能达标的报价。
+	# 关税和风险均非负。界面要求完整候选列表时不做预筛。
+	var _repair_wear_total := C.CART_REPAIR_FEE * C.CART_WEAR_PER_TRIP / 48
+	var floor_margin := maxi(1, _min_margin) + mini(C.PORTER_WAGE_PER_UNIT_SHORT, C.PORTER_WAGE_PER_UNIT_LONG)
+	floor_margin += _repair_wear_total / _cap
 
 	for _src: Dictionary in C.ROUTE_SOURCES:
 		var _src_loc: String = str(_src["loc"])
@@ -705,7 +729,7 @@ static func evaluate_cross_region_decision(_state: Dictionary, _carrier_id: Stri
 				var _dloc: String = str(_dest_loc)
 				if _dloc == _src_loc:
 					continue
-				var _qinfo := route_quote(_state, _carrier_id, _src_loc, _dloc, _uid, _today)
+				var _qinfo := route_quote(_state, _carrier_id, _src_loc, _dloc, _uid, _today, 0 if include_candidates else _buy_price + floor_margin)
 				if _qinfo.is_empty():
 					continue
 				if EconomyMarketPilot1BUtils.is_carrier_route_in_cooldown(_state, _carrier_id, _src_loc, _dloc, _today):
@@ -726,9 +750,8 @@ static func evaluate_cross_region_decision(_state: Dictionary, _carrier_id: Stri
 				if _batch_qty <= 0:
 					continue
 				# 后台为单程托运，不预支未成交的返程收益。每趟分摊实际车轴修理费。
-				var _repair_wear_total := C.CART_REPAIR_FEE * C.CART_WEAR_PER_TRIP / 48
 				var _risk_penalty := _estimate_route_risk_penalty(_state, _dloc)
-				var _raid_cut_pct: int = Stage5Utils.get_route_raid_reduction_pct(_state, _src_loc, _dloc)
+				var _raid_cut_pct: int = Stage5Utils.get_route_raid_reduction_pct(_state, _src_loc, _dloc) if _risk_penalty > 0 else 0
 				if _raid_cut_pct > 0 and _risk_penalty > 0:
 					_risk_penalty = int(round(float(_risk_penalty) * float(100 - _raid_cut_pct) / 100.0))
 				var _expected_net := (_eff_sell_price - _outlay) * _batch_qty - _repair_wear_total - _risk_penalty

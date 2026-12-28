@@ -33,7 +33,6 @@ const PILOT_LORD_HOME_CITY: String = C.LOC_DELA
 
 const CARAVAN_CREW_WAGE_BASE: int = 45
 const CARAVAN_NOP_DEFAULT: int = 12
-const CARAVAN_MAX_QTY_DEFAULT: int = 4
 const CARAVAN_LOSS_COOLDOWN_DAYS: int = 4
 const CARAVAN_RAID_COOLDOWN_DAYS: int = 6
 
@@ -460,7 +459,7 @@ static func evaluate_caravan_trip(_state: Dictionary, _carrier_id: String, _toda
 	if not is_enabled(_state) or not bool(_p1b.get("caravans_enabled", true)):
 		return {"should_depart": false, "action": "skip", "reason": "caravans_1b_disabled"}
 	var _actors: Dictionary = _state.get("actors", {})
-	if not _actors.has(_carrier_id):
+	if not _actors.has(_carrier_id) or _carrier_id not in C.CARRIER_ACTORS:
 		return {"should_depart": false, "action": "skip", "reason": "missing_carrier"}
 
 	if _has_active_caravan_trip(_p1b, _carrier_id):
@@ -470,7 +469,7 @@ static func evaluate_caravan_trip(_state: Dictionary, _carrier_id: String, _toda
 		return {"should_depart": false, "action": "wait", "reason": "carrier_busy"}
 	var _carrier: Dictionary = _actors[_carrier_id]
 	var _origin_loc: String = str(_opts.get("origin_loc", _carrier.get("loc", C.CARRIER_HOME_CITY.get(_carrier_id, C.LOC_DELA))))
-	if not _state["nodes"].has(_origin_loc):
+	if not _state["nodes"].has(_origin_loc) or _carrier.loc != _origin_loc:
 		return {"should_depart": false, "action": "skip", "reason": "invalid_origin"}
 
 	var _ledger: Dictionary = _get_carrier_ledger(_p1b, _carrier_id)
@@ -525,17 +524,27 @@ static func evaluate_caravan_trip(_state: Dictionary, _carrier_id: String, _toda
 			# 商号可用货源：先用自带存货，再从始发城真实买货（绝不凭空生货）
 			var _own_have: int = EconomyStage2MarketUtils.get_sellable_stock(_state, _carrier_id, _uid)
 			var _buy_price: int = EconomyMarketBgUtils.get_node_unit_price(_state, _origin_loc, _uid)
+			var trade := EconomyStage6StateFinanceWarUtils.get_live_route_trade_effect(_state, _origin_loc, _dest, _uid, _buy_price, _today)
+			if trade.blocked:
+				_skipped_routes.append({"route": _rkey, "reason": "trade_blocked"})
+				continue
+			var duty := int(trade.tariff_per_unit)
 			var _seller_avail: int = 0
 			if not _origin_seller.is_empty():
 				var _keep_buf: int = int(_opts.get("origin_keep_buffer", 2 if _uid == C.GOODS_BREAD else 1))
 				_seller_avail = maxi(EconomyStage2MarketUtils.get_sellable_stock(_state, _origin_seller_id, _uid) - _keep_buf, 0)
 
-			var _max_qty: int = int(_opts.get("max_qty", int(_opts.get("qty", CARAVAN_MAX_QTY_DEFAULT))))
+			var limit := EconomyMarketBgUtils.carrier_load_limit(_carrier)
+			var _max_qty := mini(limit, int(_opts.get("max_qty", _opts.get("qty", limit))))
 			if _uid == C.GOODS_BREAD:
 				_seller_avail = maxi(_seller_avail - _food_units, 0)
 			var _cash_for_goods: int = _spendable_cash - _crew_wage - _food_cost
-			var _can_buy: int = mini(_seller_avail, _cash_for_goods / maxi(_buy_price, 1))
-			var _qty: int = mini(_own_have + _can_buy, _max_qty)
+			# 自有货只付关税，新购货另付货款。先给工钱和行粮留足余额。
+			var own := mini(_own_have, _max_qty)
+			if duty > 0:
+				own = mini(own, _cash_for_goods / duty)
+			var _can_buy := mini(_seller_avail, (_cash_for_goods - own * duty) / maxi(_buy_price + duty, 1))
+			var _qty := mini(own + _can_buy, _max_qty)
 			if _qty <= 0:
 				continue
 
@@ -552,7 +561,7 @@ static func evaluate_caravan_trip(_state: Dictionary, _carrier_id: String, _toda
 			var _use_own := mini(_own_have, _qty)
 			var _buy_now := _qty - _use_own
 			# 自有货占用同样的货值。路线利润与归队结算同口径，风险只影响决策。
-			var _est_profit := (_sell_price - _buy_price) * _qty - _crew_wage - _food_cost
+			var _est_profit := (_sell_price - _buy_price - duty) * _qty - _crew_wage - _food_cost
 			var _risk := EconomyStage2MarketUtils._estimate_route_risk_penalty(_state, _dest)
 			var _score := _est_profit - int(_quote.discount) * _qty - _risk - int(_rl.get("consecutive_losses", 0)) * 25
 			if _score <= 0 and not _speculative:
@@ -578,6 +587,7 @@ static func evaluate_caravan_trip(_state: Dictionary, _carrier_id: String, _toda
 					"one_way_days": _route_days,
 					"required_food_points": _req_food,
 					"est_profit": _est_profit,
+					"tariff": duty * _qty, "levies": trade.get("levies", []),
 					"food_cost": _food_cost, "food_units": _food_units, "quote_age": _quote.age,
 					"skipped_routes": _skipped_routes,
 				}
@@ -625,15 +635,17 @@ static func create_caravan_trip_and_load(_state: Dictionary, _carrier_id: String
 	var _origin_hh_id: String = C.NODE_PRIMARY_ACTOR[_origin_loc]
 	var _seller: Dictionary = _actors[_origin_hh_id]
 	var _goods_cost := _buy_qty * _buy_price
+	var tariff := int(_plan.tariff)
 	var units := int(_plan.food_units)
 	var bread := EconomyStage2MarketUtils.get_sellable_stock(_state, _origin_hh_id, C.GOODS_BREAD)
 	var available := EconomyStage2MarketUtils.get_sellable_stock(_state, _origin_hh_id, _uid)
-	if bread < units or available < _buy_qty + (units if _uid == C.GOODS_BREAD else 0) or P1A.get_actor_spendable_cash(_carrier) < _food_cost + _goods_cost:
+	if bread < units or available < _buy_qty + (units if _uid == C.GOODS_BREAD else 0) or P1A.get_actor_spendable_cash(_carrier) < _food_cost + _goods_cost + tariff:
 		P1A._release_wage_reservation(_carrier, _crew_wage)
 		return {"ok": false, "plan": _plan, "reason": "insufficient_food_or_cash"}
 
 	# 3) 现购货与口粮一次扣款。整块在拆分时出商品账，行粮点数不再重复结转整块。
-	_carrier.cash -= _food_cost + _goods_cost
+	_carrier.cash -= _food_cost + _goods_cost + tariff
+	EconomyStage6StateFinanceWarUtils.settle_route_tariffs(_state, _plan.levies, tariff)
 	_seller.cash += _food_cost + _goods_cost
 	if not _food_pre:
 		EconomyMarketBgUtils._consume_stock(_state, _seller, C.GOODS_BREAD, units)
@@ -686,6 +698,8 @@ static func create_caravan_trip_and_load(_state: Dictionary, _carrier_id: String
 		"buy_unit_price": _buy_price,
 		"goods_cost": _goods_cost + _use_own * _buy_price,
 		"cash_paid_for_goods": _goods_cost,
+		"tariff_paid": tariff,
+		"load_limit": EconomyMarketBgUtils.carrier_load_limit(_carrier),
 		"food_cost": _food_cost,
 		"sold_qty": 0,
 		"unsold_qty": _qty,
@@ -717,6 +731,7 @@ static func create_caravan_trip_and_load(_state: Dictionary, _carrier_id: String
 		"audit_goods": _zero_stock(),
 	}
 	_p1b["caravan_trips"][_trip_id] = _trip
+	_carrier.erase("draft_shift")
 	_p1b["pop_stats"]["caravan_out"] = int(_p1b["pop_stats"].get("caravan_out", 0)) + _nop
 	return {
 		"ok": true,
@@ -739,23 +754,37 @@ static func create_freight_consignment_trip(
 ) -> Dictionary:
 	var _p1b: Dictionary = ensure_1b_state(_state)
 	var _actors: Dictionary = _state["actors"]
-	if not _actors.has(_carrier_id) or not _actors.has(_consignor_actor_id) or _qty <= 0:
+	if not is_enabled(_state) or not _p1b.get("caravans_enabled", true):
+		return {"ok": false, "reason": "caravans_1b_disabled"}
+	if not _actors.has(_carrier_id) or not _actors.has(_consignor_actor_id) or _qty <= 0 or _carrier_id == _consignor_actor_id:
+		return {"ok": false, "reason": "invalid_args"}
+	if _carrier_id not in C.CARRIER_ACTORS or _uid not in C.CORE_GOODS or _origin_loc == _dest_loc or not _state.nodes.has(_origin_loc) or not _state.nodes.has(_dest_loc):
 		return {"ok": false, "reason": "invalid_args"}
 	if not EconomyMarketBgUtils.carrier_available(_state, _carrier_id):
 		return {"ok": false, "reason": "carrier_busy"}
 	var _carrier: Dictionary = _actors[_carrier_id]
 	var _consignor: Dictionary = _actors[_consignor_actor_id]
+	if _carrier.loc != _origin_loc or _qty > EconomyMarketBgUtils.carrier_load_limit(_carrier):
+		return {"ok": false, "reason": "invalid_load"}
+	var price := EconomyMarketBgUtils.get_node_unit_price(_state, _origin_loc, _uid)
+	var trade := EconomyStage6StateFinanceWarUtils.get_live_route_trade_effect(_state, _origin_loc, _dest_loc, _uid, price, _today)
+	if trade.blocked or is_route_disrupted(_state, _origin_loc, _dest_loc, _today):
+		return {"ok": false, "reason": "route_blocked"}
+	# 货权归委托人，关税由货主支付，不计入车队的运费收入。
+	var tariff := int(trade.tariff_per_unit) * _qty
 	if EconomyStage2MarketUtils.get_sellable_stock(_state, _consignor_actor_id, _uid) < _qty:
 		return {"ok": false, "reason": "insufficient_consignor_stock"}
 	var _fee: int = maxi(_freight_fee, 0)
-	if P1A.get_actor_spendable_cash(_consignor, 0) < _fee:
+	if P1A.get_actor_spendable_cash(_consignor, 0) < _fee + tariff:
 		return {"ok": false, "reason": "insufficient_consignor_cash"}
 	var _wage: int = maxi(_crew_wage, 0)
 	if P1A.get_actor_spendable_cash(_carrier, 0) < _wage:
 		return {"ok": false, "reason": "insufficient_carrier_wage_reserve"}
 
 	_consignor["stock"][_uid] = int(_consignor["stock"].get(_uid, 0)) - _qty
-	_consignor["cash"] = int(_consignor["cash"]) - _fee
+	_consignor["cash"] = int(_consignor["cash"]) - _fee - tariff
+	EconomyStage6StateFinanceWarUtils.settle_route_tariffs(_state, trade.get("levies", []), tariff)
+	_carrier.erase("draft_shift")
 	_carrier["cash"] = int(_carrier["cash"]) + _fee
 	_carrier["reserved_cash"] = P1A.get_actor_reserved_cash(_carrier) + _wage
 
@@ -811,6 +840,7 @@ static func create_freight_consignment_trip(
 		"mode": TRANSIT_MODE_1B,
 		"trip_id": _trip_id,
 		"carrier": _carrier_id,
+		"actor": _carrier_id,
 		"owner": _consignor_actor_id,
 		"from": _origin_loc,
 		"to": _dest_loc,
@@ -940,11 +970,15 @@ static func on_caravan_arrive_dest(_location_code: String, _team_json: Dictionar
 	var _origin: String = str(_trip["origin_loc"])
 	var _dest_hh_id: String = str(C.NODE_PRIMARY_ACTOR.get(_dest, ""))
 	var _esc: int = int(_trip.get("escrow_proceeds", 0))
-	if _esc > 0 and str(_trip.get("trip_type", TRIP_TYPE_SELF_OPERATED)) != TRIP_TYPE_FREIGHT_CONSIGNMENT and _actors.has(_dest_hh_id) and not bool(_opts.get("skip_return_buy", false)):
+	var carrier: Dictionary = _actors[_trip.carrier_id]
+	# 旧存档未记录本班容量。去程余货先占车位，返程只用剩余空间和实收货款。
+	var room := int(_trip.get("load_limit", carrier.get("capacity", C.CARRIER_CAPACITY))) - _left
+	if room > 0 and not is_route_disrupted(_state, _dest, _origin, _today) and _esc > 0 and str(_trip.get("trip_type", TRIP_TYPE_SELF_OPERATED)) != TRIP_TYPE_FREIGHT_CONSIGNMENT and _actors.has(_dest_hh_id) and not bool(_opts.get("skip_return_buy", false)):
 		var _dest_hh: Dictionary = _actors[_dest_hh_id]
 		var _best_ret_uid: String = ""
 		var _best_ret_margin: int = 15
 		var _best_ret_price: int = 0
+		var best_trade := {}
 		for _ruid: String in C.CORE_GOODS:
 			if _ruid == _uid:
 				continue
@@ -953,16 +987,23 @@ static func on_caravan_arrive_dest(_location_code: String, _team_json: Dictionar
 				continue
 			var _rp: int = EconomyMarketBgUtils.get_node_unit_price(_state, _dest, _ruid)
 			var _hp := int(EconomyStage2MarketUtils.get_carrier_known_price_info(_state, str(_trip.carrier_id), _dest, _origin, _ruid, _today).price)
-			if _hp - _rp > _best_ret_margin and _esc >= _rp:
-				_best_ret_margin = _hp - _rp
+			var trade := EconomyStage6StateFinanceWarUtils.get_live_route_trade_effect(_state, _dest, _origin, _ruid, _rp, _today)
+			var cost := _rp + int(trade.tariff_per_unit)
+			if not trade.blocked and _hp - cost > _best_ret_margin and _esc >= cost:
+				best_trade = trade
+				_best_ret_margin = _hp - cost
 				_best_ret_uid = _ruid
 				_best_ret_price = _rp
 		if _best_ret_uid != "":
 			var _ravail: int = maxi(EconomyStage2MarketUtils.get_sellable_stock(_state, _dest_hh_id, _best_ret_uid) - 3, 0)
-			var _rqty: int = mini(mini(_ravail, 2), _esc / maxi(_best_ret_price, 1))
+			var duty := int(best_trade.tariff_per_unit)
+			var _rqty := mini(mini(_ravail, mini(room, 2)), _esc / maxi(_best_ret_price + duty, 1))
 			if _rqty > 0:
 				var _rspend: int = _rqty * _best_ret_price
-				_trip["escrow_proceeds"] = _esc - _rspend
+				var tariff := _rqty * duty
+				_trip["escrow_proceeds"] = _esc - _rspend - tariff
+				_trip["tariff_paid"] = int(_trip.get("tariff_paid", 0)) + tariff
+				EconomyStage6StateFinanceWarUtils.settle_route_tariffs(_state, best_trade.get("levies", []), tariff)
 				_dest_hh["cash"] = int(_dest_hh["cash"]) + _rspend
 				_dest_hh["stock"][_best_ret_uid] = int(_dest_hh["stock"][_best_ret_uid]) - _rqty
 				_trip["return_goods_uid"] = _best_ret_uid
@@ -1085,7 +1126,7 @@ static func on_caravan_return_home(_location_code: String, _team_node_or_json, _
 	var _buy_unit_p: int = int(_trip.get("buy_unit_price", 0))
 	var _sold_goods_cost: int = _sold_cnt_p * _buy_unit_p if _buy_unit_p > 0 else int(_trip.get("goods_cost", 0))
 	var _unsold_inventory_cost: int = maxi(int(_trip.get("unsold_qty", 0)) * _buy_unit_p, 0)
-	var _realized_profit: int = (int(_trip.get("freight_fee_agreed", 0)) - _wage_paid_amt) if _is_freight else (_gross - _sold_goods_cost - int(_trip.get("food_cost", 0)) - _wage_paid_amt)
+	var _realized_profit: int = (int(_trip.get("freight_fee_agreed", 0)) - _wage_paid_amt) if _is_freight else (_gross - _sold_goods_cost - int(_trip.get("food_cost", 0)) - _wage_paid_amt - int(_trip.get("tariff_paid", 0)))
 	_trip["unsold_inventory_cost"] = _unsold_inventory_cost
 	_trip["realized_profit"] = _realized_profit
 	_carrier["loc"] = _origin

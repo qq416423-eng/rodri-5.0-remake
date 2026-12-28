@@ -719,7 +719,6 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 				_ask_price = maxi(int(get_node_unit_price(_state, _loc, _uid) * 86 / 100), 1)
 			var _buyers: Array = _get_local_buyers_for(_loc, _uid)
 			for _buyer_id in _buyers:
-				_avail = EconomyStage2MarketUtils.get_sellable_stock(_state, _carrier_id, _uid)
 				if _avail <= 0:
 					break
 				var _bid_s: String = str(_buyer_id)
@@ -730,6 +729,7 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 				var _total_cost: int = _buy_qty * _ask_price
 				if _transfer_cash(_buyer, _carrier, _total_cost):
 					_move_stock(_carrier, _buyer, _uid, _buy_qty)
+					_avail -= _buy_qty
 					_record_node_traded(_node, _uid, _buy_qty)
 					_reduce_need_after_buy(_buyer, _node, _uid, _buy_qty)
 					Stage6Utils.collect_settled_market_levy(_state, _loc, _carrier_id, _total_cost, _day)
@@ -1014,6 +1014,11 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 				continue
 			var _carry_qty: int = EconomyStage2MarketUtils.get_sellable_stock(_state, _carrier_id, _carry_uid)
 			var _cur_loc: String = str(_carrier.get("loc", C.LOC_KRISTALA))
+			# 单程到站会改变整个商号的位置。未登记的余货不能随车越过关卡。
+			if _carry_qty != _held_total or _carry_qty > carrier_load_limit(_carrier):
+				_carrier["status"] = "liquidating"
+				_modes["liquidate"] = int(_modes.get("liquidate", 0)) + 1
+				continue
 			var _best_dest: String = _pick_best_sell_destination(_state, _carrier_id, _cur_loc, _carry_uid, _day)
 			if _best_dest != "" and _best_dest != _cur_loc:
 				var _te_carry: Dictionary = Stage6Utils.get_live_route_trade_effect(_state, _cur_loc, _best_dest, _carry_uid, get_node_unit_price(_state, _cur_loc, _carry_uid), _day, false)
@@ -1023,6 +1028,11 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 					if _carry_qty > 0 and EconomyMarketPilot1AUtils.get_actor_spendable_cash(_carrier) >= _porter_fee + _carry_qty * int(_te_carry.tariff_per_unit):
 						_dispatch_transit(_state, _carrier_id, _carrier, _cur_loc, _best_dest, _carry_uid, _carry_qty, _days, _porter_fee, _day, _te_carry)
 						continue
+
+			# 旧货没有可行路线时不能搭另一笔新购订单出城。
+			_carrier["status"] = "liquidating"
+			_modes["liquidate"] = int(_modes.get("liquidate", 0)) + 1
+			continue
 
 		var _plan := EconomyStage2MarketUtils.evaluate_cross_region_decision(_state, _carrier_id, _carrier, _day, false)
 		if _plan.action != "dispatch":

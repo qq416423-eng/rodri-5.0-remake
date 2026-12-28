@@ -354,6 +354,7 @@ func _test_60_day_no_war_disruption_and_recovery() -> void:
 	var _switches: int = 0
 	var _trips_done: int = 0
 	var _recovered_after_disrupt: bool = false
+	var next_day := {}
 
 	for _day in range(2, 62):
 		WSData.system_counter = float(_day)
@@ -363,24 +364,27 @@ func _test_60_day_no_war_disruption_and_recovery() -> void:
 			P1B.set_route_disruption(_state, C.LOC_DELA, C.LOC_KRISTALA, 28, "flood_block")
 		if _day == 29:
 			P1B.clear_route_disruption(_state, C.LOC_DELA, C.LOC_KRISTALA)
-		if _day % 6 == 0:
-			for _cid in [C.ACTOR_DELA_CARRIER, C.ACTOR_BLUE_BANNER]:
-				var _d: Dictionary = P1B.create_caravan_trip_and_load(_state, _cid, _day, {"pre_provisioned_food_points": 25.0})
-				if bool(_d.get("ok", false)):
-					_trips_done += 1
-					if str(_d["plan"].get("action", "")) == "route_switch":
-						_switches += 1
-					if _day >= 30 and str(_d["trip"]["dest_loc"]) in [C.LOC_KRISTALA, C.LOC_DELA]:
-						_recovered_after_disrupt = true
-					var _t: Dictionary = {
-						"uid": str(_d["team_uid"]), "team_role": MWTeamConstants.TEAM_ROLE_ENUM.MERCHANT_CONVOY,
-						"food_stock_value": 25.0, "team": [],
-						P1B.TEAM_CARAVAN_TRIP_KEY: str(_d["trip_id"]), P1B.TEAM_CARAVAN_CARRIER_KEY: _cid,
-					}
-					P1B.on_caravan_arrive_dest(str(_d["trip"]["dest_loc"]), _t, _state, {"day": _day + 1})
-					P1B.on_caravan_return_home(str(_d["trip"]["origin_loc"]), _t, _state, {"day": _day + 2, "surviving_nop": 12})
-				else:
-					_pauses += 1
+		# 后台在途时实车不能重复发车，逐日观察实际空档。模拟归队前不再派同一辆车。
+		for _cid in [C.ACTOR_DELA_CARRIER, C.ACTOR_BLUE_BANNER]:
+			if _day < next_day.get(_cid, 0):
+				continue
+			var _d: Dictionary = P1B.create_caravan_trip_and_load(_state, _cid, _day, {"pre_provisioned_food_points": 25.0})
+			if bool(_d.get("ok", false)):
+				next_day[_cid] = _day + 3
+				_trips_done += 1
+				if str(_d["plan"].get("action", "")) == "route_switch":
+					_switches += 1
+				if _day >= 30 and str(_d["trip"]["dest_loc"]) in [C.LOC_KRISTALA, C.LOC_DELA]:
+					_recovered_after_disrupt = true
+				var _t: Dictionary = {
+					"uid": str(_d["team_uid"]), "team_role": MWTeamConstants.TEAM_ROLE_ENUM.MERCHANT_CONVOY,
+					"food_stock_value": 25.0, "team": [],
+					P1B.TEAM_CARAVAN_TRIP_KEY: str(_d["trip_id"]), P1B.TEAM_CARAVAN_CARRIER_KEY: _cid,
+				}
+				P1B.on_caravan_arrive_dest(str(_d["trip"]["dest_loc"]), _t, _state, {"day": _day + 1})
+				P1B.on_caravan_return_home(str(_d["trip"]["origin_loc"]), _t, _state, {"day": _day + 2, "surviving_nop": 12})
+			else:
+				_pauses += 1
 		if not bool(EconomyMarketBgUtils.verify_invariants(_state)["ok"]):
 			_inv_fails += 1
 
