@@ -27,6 +27,12 @@ extends Control
 #
 # 兼容性注意(同原版面板): 锚点用裸枚举; 不写 Control.SIDE_*; 不用 set_anchors 空参数
 
+signal contract_changed(mode: int, keep: int)
+var _ledger: Button
+var _contract: Dictionary
+var _book: PanelContainer
+var _story: Label
+var _reserve: CheckBox
 signal close_page_sign
 signal slot_add_ore_sign(_idx: int, _amount: int)
 signal slot_add_ingot_sign(_idx: int, _amount: int)
@@ -134,6 +140,7 @@ func show_interface() -> void:
 
 
 func hide_interface() -> void:
+	_book.hide()
 	visible = false
 
 
@@ -141,6 +148,10 @@ func hide_interface() -> void:
 func update_status(_data: Dictionary) -> void:
 	if _title_label == null:
 		return
+	_contract = _data.get("contract", {})
+	if not _contract.is_empty():
+		_ledger.text = "委托 · " + str(_contract.chapter)
+		_refresh_story()
 	var _level: String = str(_data.get("level", ""))
 	if _level == "big":
 		_title_label.text = "铸钱厂(大)"
@@ -178,7 +189,9 @@ func update_status(_data: Dictionary) -> void:
 	# 图例随当前等级实际容量刷新(v30: 升星扩容, 上限不再写死)
 	if _legend_label != null:
 		_legend_label.text = "固定2个熔炉槽·升星扩容：白框=投入(铜矿石/铜锭·上限" + str(_cap_in)\
-			+ ") 绿框=木材燃料(上限" + str(_cap_wd) + ") 金框=产出\n流程：铜矿石→烧成铜锭→取出→再投白框→烧成德里"
+			+ ") 绿框=木材燃料(上限" + str(_cap_wd) + ") 金框=产出\n手动：铜矿石→烧成铜锭→取出→再投白框→烧成德里"
+		if _contract.get("mode", 0) > 0:
+			_legend_label.text = "委托中 · 成锭次日回炉，铸款自动汇入。\n" + str(_contract.report)
 	# 槽位缓存
 	_slot_infos = _data.get("slots", [])
 	if _slot_infos.is_empty():
@@ -499,6 +512,13 @@ func _build_static_ui() -> void:
 	var _spacer: Control = Control.new()
 	_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_row.add_child(_spacer)
+	_ledger = _mk_btn("委托", 116, 32, 13)
+	_title_row.add_child(_ledger)
+	_build_book()
+	_ledger.pressed.connect(func():
+		_reserve.button_pressed = _contract.get("keep", 10) > 0
+		_book.show()
+	)
 	var _close_btn: Button = _mk_btn("✕ 关闭", 78, 30, 13)
 	_close_btn.pressed.connect(func(): close_page_sign.emit())
 	_title_row.add_child(_close_btn)
@@ -530,7 +550,7 @@ func _build_static_ui() -> void:
 	_furnace_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_left.add_child(_furnace_hint)
 	_legend_label = Label.new()
-	_legend_label.text = "固定2个熔炉槽·升星扩容：白框=投入(铜矿石/铜锭) 绿框=木材燃料 金框=产出\n流程：铜矿石→烧成铜锭→取出→再投白框→烧成德里"
+	_legend_label.text = "固定2个熔炉槽·升星扩容：白框=投入(铜矿石/铜锭) 绿框=木材燃料 金框=产出\n手动：铜矿石→烧成铜锭→取出→再投白框→烧成德里"
 	_legend_label.add_theme_font_size_override("font_size", 12)
 	_legend_label.add_theme_color_override("font_color", MOD_C_DIM)
 	_legend_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -755,3 +775,57 @@ func _fmt_money(_v: int) -> String:
 		if _count % 3 == 0 and _i > 0:
 			_out = "," + _out
 	return _out
+
+func _build_book() -> void:
+	_book = PanelContainer.new()
+	add_child(_book)
+	_book.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_book.add_theme_stylebox_override("panel", _flat(MOD_C_PANEL_BG, MOD_C_BORDER, 2, 12))
+	_book.hide()
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_book.add_child(scroll)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	box.add_theme_constant_override("separation", 10)
+	scroll.add_child(box)
+	_story = Label.new()
+	_story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_story.add_theme_color_override("font_color", MOD_C_TEXT)
+	box.add_child(_story)
+	_reserve = CheckBox.new()
+	_reserve.text = "全托管时给矿场和林场各留十份（取消则可用尽）"
+	_reserve.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(_reserve)
+	for i in range(3):
+		var btn := _mk_btn(["收回印信 · 全部手动", "委托回炉和汇款 · 自备铜木", "签全托管契约 · 达标后自动调料"][i], 280, 38, 15)
+		btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		btn.pressed.connect(_sign.bind(i))
+		box.add_child(btn)
+	var back := _mk_btn("返回炉房", 180, 36, 14)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	back.pressed.connect(_book.hide)
+	box.add_child(back)
+
+
+func _sign(mode: int) -> void:
+	contract_changed.emit(mode, 10 if _reserve.button_pressed else 0)
+	_book.hide()
+
+
+func _refresh_story() -> void:
+	var c := _contract
+	var scenes := [
+		"学徒阿洛捧着空模子。『师傅，先带我开一次炉吧。』\n投铜矿与木材。建议备30矿、2木，首批成锭后学徒接手回炉。",
+		"阿洛把冷锭按重量码好。『明早我来回炉，您去忙吧。』\n留足木材，第一次铸出德里便由账房接手汇款。",
+		"账房翻开第一笔汇单。『要让两处场主认这枚印，还差一份足额交割。』\n全厂累计铸出13500德里后，总管可接管铜木调拨。",
+		"阿洛把旧模子挂在门边。『您教我的那炉铜，如今我也能教别人了。』\n全托管可从营业中的矿场和伐木场调料。缺料停炉，到货自启。"
+	]
+	var chapters := PackedStringArray()
+	for i in range(int(c.stage) + 1):
+		chapters.append(scenes[i].get_slice("\n", 0))
+	chapters.append(scenes[c.stage].get_slice("\n", 1))
+	_story.text = "炉火传人 · %s　｜　%s\n%s\n\n一次签约适用全部自有铸钱厂，按业绩逐步生效，旧账也算。\n委托汇款从新铸款拨5%%给市场工匠。手动取款免收。\n累计铸款%d / 13500 · 场存铜矿%d、木材%d　｜　本厂上次日结 · %s" % [
+		c.chapter, ["手动", "回炉汇款", "全托管契约"][c.mode], "\n".join(chapters), c.gross, c.copper, c.wood, c.report]

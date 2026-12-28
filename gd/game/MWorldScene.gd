@@ -161,6 +161,8 @@ const MOD_MINE_ORE_SILVER_UID: String = "commodity_0003"  # 银矿
 # 每槽独立: [+矿][+木]从背包直投 → 自动烧(1天10矿,1天1木) → [取]拿钱; 随加随取
 # v32: 铸钱厂数据改为"每村独立" — 上面这些变量是"当前绑定村庄"的工作副本
 # _mod_mint_loc_data: loc_code -> {slots, today_income, total_income, last_day, legacy_ore, legacy_wood}
+var _mint_contract: Dictionary = {}
+const MINT_MARKET = preload("res://gd/constant/EconomyMarketBgConstants.gd")
 var _mod_mint_loc_data: Dictionary = {}
 var _mod_mint_current_loc: String = ""     # 当前已绑定(打开面板)的村庄code, ""=未绑定
 var _mod_mint_today_income: int = 0       # 今日铸币收入
@@ -2695,6 +2697,7 @@ func get_save_data():
         "mod_last_mine_settlement_day": _mod_last_mine_settlement_day,
         # MOD v32: 铸钱厂经营系统持久化(每村独立) — loc_code -> 该村数据
         "mod_mint_loc_data": _mod_mint_export_loc_data(),
+        "mint_contract": _mint_contract.duplicate(true),
     }
 
 func update_player_path_line_points(_points: PackedVector2Array) -> void :
@@ -3746,6 +3749,7 @@ func _mod_open_mint_interface() -> void:
             return
         mod_mint_interface_node = Control.new()
         mod_mint_interface_node.set_script(_mint_script)
+        mod_mint_interface_node.connect("contract_changed", _mint_set_mode)
         mod_mint_interface_node.connect("close_page_sign", _on_mod_mint_panel_close)
         mod_mint_interface_node.connect("slot_add_ore_sign", _on_mod_mint_slot_add_ore)
         mod_mint_interface_node.connect("slot_add_ingot_sign", _on_mod_mint_slot_add_ingot)
@@ -4063,6 +4067,7 @@ func _mod_mint_remove_from_bag(_uid: String, _count: int) -> int:
     if _actual > 0:
         GoodsUtils.organize_goods(_player_goods)
         WSData.save_my_goods(_player_goods)
+        EconomyIntelUtils.record_leave(_uid, _actual)
     return _actual
 
 
@@ -4151,6 +4156,7 @@ func _mod_mint_refresh_panel() -> void:
         "total_income": _mod_mint_total_income,
         "warnings": _warnings,
     }
+    _data["contract"] = _mint_report()
     mod_mint_interface_node.update_status(_data)
     # v32: 每次面板刷新后把工作副本写回该村数据(就地修改的槽位已共享, 这里同步收入/容量对齐结果)
     _mod_mint_flush()
@@ -4326,52 +4332,147 @@ func _on_mod_mint_slot_take_money(_idx: int, _amount: int) -> void:
     var _n: int = mini(_amount if _amount > 0 else _money, _money)
     _slot["money"] = _money - _n
     WSData.update_money(_n, false)
+    EconomyUtils.record_income(_n)
     _mod_mint_feedback("取出德里 " + str(_n), "ok")
     print("[MapMod] 铸钱厂槽", _idx, "取出德里 ", _n)
     _mod_mint_refresh_panel()
 
 
-# v27铸钱厂每日结算(两段式: 铜矿石→铜锭→德里):
-# 每槽每天只烧一种原料(白框内矿或锭二选一):
-#   有矿有木: 烧 min(MOD_MINT_SMELT_PER_DAY,矿) 个 → 出等量铜锭(进产出框), 耗 1 木
-#   有锭有木: 烧 min(MOD_MINT_SMELT_PER_DAY,锭) 个 → 出 锭×450 德里(进产出框), 耗 1 木
-# v32: 逐村独立结算 — 每个建有铸钱厂的村庄各自结算、各自防重入
+const MINT_CHAPTERS := ["初试炉火", "学徒接炉", "账房交印", "总管接班"]
+
+
+func _mint_stage() -> int:
+    var gross := 0
+    var trained: bool = _mint_contract.get("trained", false)
+    for data: Dictionary in _mod_mint_loc_data.values():
+        gross += int(data.get("total_income", 0))
+        for slot in data.get("slots", []):
+            if int(slot.get("out_ingot", 0)) > 0:
+                trained = true
+    if gross >= MOD_MINT_COINS_PER_INGOT * MOD_MINT_SMELT_PER_DAY:
+        return 3
+    return 2 if gross > 0 else (1 if trained else 0)
+
+
+func _mint_report() -> Dictionary:
+    var stage := _mint_stage()
+    var data := _mod_mint_loc_entry(_mod_mint_current_loc)
+    var gross := 0
+    for plant: Dictionary in _mod_mint_loc_data.values():
+        gross += int(plant.get("total_income", 0))
+    return {"stage": stage, "gross": gross, "chapter": MINT_CHAPTERS[stage], "mode": _mint_contract.get("mode", 0),
+        "keep": _mint_contract.get("keep", 10), "report": data.get("report", "尚未日结"),
+        "copper": int(_mod_mine_ore_stock.get("copper", 0)) if _mod_mine_is_available() else 0,
+        "wood": int(_mod_lumber_mill_wood) if _mod_lumber_mill_is_available() else 0}
+
+
+func _mint_set_mode(mode: int, keep: int) -> void:
+    if _mod_mint_current_loc not in SoldierUtils.get_player_fief_code_list() or not _mod_mint_is_available():
+        return
+    _mint_contract.mode = clampi(mode, 0, 2)
+    _mint_contract.keep = clampi(keep, 0, 10)
+    _mod_mint_refresh_panel()
+
+
+func _mint_run_day(_loc_code: String, _today: int) -> void:
+    _mod_mint_bind_loc(str(_loc_code))
+    if _mod_last_mint_settlement_day >= _today:
+        return  # 防重入: 该村今天已结算过
+    _mod_last_mint_settlement_day = _today
+    _mod_mint_today_income = 0
+    _mod_mint_align_slots()
+    var mode := int(_mint_contract.get("mode", 0))
+    var stage := _mint_stage()
+    var supplied := 0
+    var fuel := 0
+    var smelted := 0
+    var keep := int(_mint_contract.get("keep", 10))
+    if mode > 0 and stage >= 1:
+        # 先分配昨天的成锭，禁止当日连烧。两槽共享成品，白框不混料。
+        var batch_limit := mini(MOD_MINT_SMELT_PER_DAY, _mod_mint_input_cap())
+        for dest: Dictionary in _mod_mint_slots:
+            if dest.ore > 0 or (dest.wood <= 0 and not (mode == 2 and stage >= 3 and _mod_lumber_mill_is_available() and int(_mod_lumber_mill_wood) > keep)):
+                continue
+            for src: Dictionary in _mod_mint_slots:
+                var moved := mini(int(src.out_ingot), maxi(0, batch_limit - int(dest.ingot)))
+                dest.ingot += moved
+                src.out_ingot -= moved
+    for _slot: Dictionary in _mod_mint_slots:
+        if mode == 2 and stage >= 3:
+            var can_fuel: bool = _slot.wood > 0 or (_mod_lumber_mill_is_available() and int(_mod_lumber_mill_wood) > keep)
+            if can_fuel and _slot.ore == 0 and _slot.ingot == 0 and _mod_mine_is_available():
+                var qty := mini(mini(MOD_MINT_SMELT_PER_DAY, _mod_mint_input_cap()), maxi(0, int(_mod_mine_ore_stock.copper) - keep))
+                _slot.ore = qty
+                _mod_mine_ore_stock.copper -= qty
+                supplied += qty
+            if can_fuel and _slot.wood == 0 and (_slot.ore > 0 or _slot.ingot > 0):
+                _mod_lumber_mill_wood -= 1
+                _slot.wood = 1
+                fuel += 1
+        var _ore: int = int(_slot.get("ore", 0))
+        var _ingot: int = int(_slot.get("ingot", 0))
+        var _wood: int = int(_slot.get("wood", 0))
+        if _wood <= 0:
+            continue  # 缺燃料自动停火, 不烧不耗
+        if _ore > 0:
+            # 一段: 铜矿石 → 铜锭
+            var _n: int = mini(MOD_MINT_SMELT_PER_DAY, _ore)
+            smelted += _n
+            _slot["ore"] = _ore - _n
+            _slot["wood"] = _wood - 1
+            _slot["out_ingot"] = int(_slot.get("out_ingot", 0)) + _n
+        elif _ingot > 0:
+            # 二段: 铜锭 → 德里
+            var _n: int = mini(MOD_MINT_SMELT_PER_DAY, _ingot)
+            var _coins: int = _n * MOD_MINT_COINS_PER_INGOT
+            _slot["ingot"] = _ingot - _n
+            _slot["wood"] = _wood - 1
+            _slot["money"] = int(_slot.get("money", 0)) + _coins
+            _mod_mint_today_income += _coins
+            _mod_mint_total_income += _coins
+    _mod_mint_flush()
+    if smelted > 0:
+        _mint_contract.trained = true
+    var after := _mint_stage()
+    var paid := 0
+    var wage := 0
+    if mode > 0 and after >= 2:
+        for slot: Dictionary in _mod_mint_slots:
+            paid += int(slot.money)
+            slot.money = 0
+        # 旧钱匣不补扣工钱。新铸款由玩家让出5%，转入当地工匠实际工资账户。
+        if paid > 0:
+            var market := EconomyMarketBgUtils.get_state()
+            if market.get("enabled", true) and EconomyStage5IndustryProjectsUtils.is_enabled(market):
+                var city: String = MINT_MARKET.LOCATION_TO_NODE.get(_loc_code, "")
+                if city in [MINT_MARKET.LOC_LIGHT_VILLAGE, MINT_MARKET.LOC_WING_VILLAGE]:
+                    city = MINT_MARKET.LOC_KRISTALA
+                if city in MINT_MARKET.CITY_LOCATIONS:
+                    wage = _mod_mint_today_income / 20
+                    EconomyStage5IndustryProjectsUtils._credit_cash(market, "artisan_bench_" + city, wage)
+                    market.player_net_cash_out = int(market.get("player_net_cash_out", 0)) + wage
+            WSData.update_money(paid - wage, false)
+            EconomyUtils.record_income(paid)
+            EconomyUtils.record_spend(wage, EconomyConstants.CATEGORY_WAGE)
+    var entry := _mod_mint_loc_entry(_loc_code)
+    entry.report = "调铜%d、木%d · 炼锭%d · 工钱%d · 汇入%d" % [supplied, fuel, smelted, wage, paid - wage]
+    if mode > 0 and paid == 0 and smelted == 0:
+        entry.report = "缺燃料，等待木材" if _furnace_state_has_no_wood() else "等待投料或可调拨的铜木"
+    if mode > 0 and after > stage:
+        var news := ["", "阿洛学会了回炉", "账房接手汇款", "总管可调拨铜木"]
+        var milestones := PackedStringArray()
+        for step in range(stage + 1, after + 1):
+            milestones.append(news[step])
+        GlobalMessageInterface.show_center_message("铸钱厂 · " + "，".join(milestones), 4.0)
+
+
 func _mod_mint_daily_settlement() -> void:
     var _today: int = int(WSData.system_counter)
     var _prev_loc: String = _mod_mint_current_loc
     for _loc_code in SoldierUtils.get_player_fief_code_list():
         if _mod_mint_get_level_for_loc(str(_loc_code)) == "":
             continue  # 该村未建铸钱厂
-        _mod_mint_bind_loc(str(_loc_code))
-        if _mod_last_mint_settlement_day == _today:
-            continue  # 防重入: 该村今天已结算过
-        _mod_last_mint_settlement_day = _today
-        _mod_mint_today_income = 0
-        _mod_mint_align_slots()
-        for _slot: Dictionary in _mod_mint_slots:
-            var _ore: int = int(_slot.get("ore", 0))
-            var _ingot: int = int(_slot.get("ingot", 0))
-            var _wood: int = int(_slot.get("wood", 0))
-            if _wood <= 0:
-                continue  # 缺燃料自动停火, 不烧不耗
-            if _ore > 0:
-                # 一段: 铜矿石 → 铜锭
-                var _n: int = mini(MOD_MINT_SMELT_PER_DAY, _ore)
-                _slot["ore"] = _ore - _n
-                _slot["wood"] = _wood - 1
-                _slot["out_ingot"] = int(_slot.get("out_ingot", 0)) + _n
-            elif _ingot > 0:
-                # 二段: 铜锭 → 德里
-                var _n: int = mini(MOD_MINT_SMELT_PER_DAY, _ingot)
-                var _coins: int = _n * MOD_MINT_COINS_PER_INGOT
-                _slot["ingot"] = _ingot - _n
-                _slot["wood"] = _wood - 1
-                _slot["money"] = int(_slot.get("money", 0)) + _coins
-                _mod_mint_today_income += _coins
-                _mod_mint_total_income += _coins
-        _mod_mint_flush()
-        if _mod_mint_today_income > 0:
-            print("[MapMod] 铸钱厂结算[", _loc_code, "]: 出钱", _mod_mint_today_income, "德里(入槽待取) 累计=", _mod_mint_total_income)
+        _mint_run_day(str(_loc_code), _today)
     # 恢复面板绑定(结算期间临时切走了工作副本); 面板若开着则刷新显示
     if _prev_loc != "":
         _mod_mint_bind_loc(_prev_loc)
@@ -11826,6 +11927,8 @@ func _mod_init_mine(_world_data: Dictionary) -> void:
 # 初始化铸钱厂状态 (从存档恢复) - mod新增
 # v32: 数据改为"每村独立"(loc_code -> 该村数据); 旧档(单份全局数据)自动迁移到第一个铸钱厂村庄
 func _mod_init_mint(_world_data: Dictionary) -> void:
+    var saved_contract = _world_data.get("mint_contract", {})
+    _mint_contract = saved_contract.duplicate(true) if saved_contract is Dictionary else {}
     _mod_mint_loc_data.clear()
     _mod_mint_current_loc = ""
     _mod_mint_slots = []
@@ -11843,6 +11946,7 @@ func _mod_init_mint(_world_data: Dictionary) -> void:
             if not (_d is Dictionary):
                 continue
             var _entry: Dictionary = _mod_mint_loc_entry(str(_loc_code))
+            _entry["report"] = str(_d.get("report", "尚未日结"))
             _entry["slots"] = _mod_mint_migrate_slots(_d.get("slots", []))
             _entry["today_income"] = int(_d.get("today_income", 0))
             _entry["total_income"] = int(_d.get("total_income", 0))
