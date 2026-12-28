@@ -74,6 +74,9 @@ func navigate(option: Dictionary) -> Dictionary:
             return _self_caravan_page()
         "self_caravan_hire":
             return _summary_page("自建商队结果", _hire_self_caravan())
+        "self_caravan_repeat":
+            var enabled := CaravanUtils.enable_repeat_here(str(option.get("caravan_id", "")))
+            return _summary_page("自建商队", "已安排按原路线常跑。" if enabled else "请在出发地确认商队已经返回且尚未召回。")
         "self_caravan_recall_all":
             return _summary_page("召回全部商队", _recall_all_caravans())
         "village_recruit":
@@ -218,14 +221,19 @@ const SquadSupplyUtils = preload("res://gd/util/EconomySquadSupplyUtils.gd")
 
 func _self_caravan_page() -> Dictionary:
     var summary := CaravanUtils.get_active_caravans_summary()
+    var opts := [_button("雇佣领队发一趟商队（350德里含车马）", "self_caravan_hire")]
+    var loc := Direct.current_trade_location()
+    for cart in EconomyMarketBgUtils.get_state().get(CaravanUtils.CARAVANS_KEY, {}).get("list", {}).values():
+        if CaravanUtils.can_repeat_here(cart, loc):
+            var button := _button("照这趟常跑（%s · 余款%d）" % [cart.caravan_id, cart.working_cash], "self_caravan_repeat")
+            button.caravan_id = cart.caravan_id
+            opts.append(button)
+    opts.append(_button("召回全部自建商队并结回余款", "self_caravan_recall_all"))
+    opts.append(_button("返回上一层", "questions"))
+    opts.append(_button("返回", "back"))
     return {
-        "option_content": "【自建商队】无需英雄也能雇佣领队发车；也可让已任命英雄接管或交接。\n" + summary,
-        "option_list": [
-            _button("雇佣领队发一趟商队（350德里含车马）", "self_caravan_hire"),
-            _button("召回全部自建商队并结回余款", "self_caravan_recall_all"),
-            _button("返回上一层", "questions"),
-            _button("返回", "back"),
-        ],
+        "option_content": "【自建商队】默认跑一趟，返回出发地后可以结账或选择常跑。\n" + summary,
+        "option_list": opts,
     }
 
 
@@ -238,7 +246,7 @@ func _hire_self_caravan() -> String:
         if str(res.get("reason", "")) == "insufficient_cash":
             return "现金不足（需要 %d 德里，当前 %d 德里）。" % [int(res.get("need", 350)), int(res.get("have", 0))]
         return "未能组建商队：%s" % str(res.get("reason", "unknown"))
-    return "已由雇佣领队从 %s 发车，本金 300 德里，将自动按日跑商并核算净利。" % loc
+    return "已由雇佣领队在 %s 组队，本金 300 德里，过日检查货源后出发。" % loc
 
 
 func _recall_all_caravans() -> String:

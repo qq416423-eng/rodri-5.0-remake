@@ -2362,7 +2362,9 @@ static func verify_invariants(_state: Dictionary) -> Dictionary:
 	var _player_net_out: int = int(_state.get("player_net_cash_out", 0))
 	var _now_cash: int = get_total_cash(_state)
 	var peers := EconomyStage3IntelPeerUtils._get_s3(_state)
-	var _cash_diff: int = (_now_cash - _player_net_out) + int(peers.get("peer_income", 0)) - _initial_cash
+	# 遇袭的实物和现钱退出流通，只在核账时抵扣损失。
+	var caravans: Dictionary = _state.get("player_self_caravans", {})
+	var _cash_diff: int = int(caravans.get("lost_cash", 0)) + (_now_cash - _player_net_out) + int(peers.get("peer_income", 0)) - _initial_cash
 
 	var _stats: Dictionary = _state.get("stats", {})
 	var _init_goods: Dictionary = _stats.get("initial_goods", _make_zero_stock())
@@ -2377,6 +2379,7 @@ static func verify_invariants(_state: Dictionary) -> Dictionary:
 		var _expected: int = int(_init_goods.get(_uid, 0)) + int(_produced.get(_uid, 0)) \
 			- int(_consumed.get(_uid, 0)) + int(_player_sold.get(_uid, 0))
 		_expected += int(peers.get("peer_net_sold", {}).get(_uid, 0))
+		_expected -= int(caravans.get("lost_goods", {}).get(_uid, 0))
 		var _diff: int = int(_now_goods.get(_uid, 0)) - _expected
 		_goods_diff[_uid] = _diff
 		if _diff != 0:
