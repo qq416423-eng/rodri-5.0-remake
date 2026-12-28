@@ -272,6 +272,8 @@ func refresh_morale():
 
 
 func get_npc_food_consume_day() -> float:
+    if json.get("appointed_leader_uid", "") != "":
+        return total * FoodConfig.CONSUME_RATIO_CONFIG / 100.0
     return total * FoodConfig.NPC_FOOD_CONSUME_FACTOR
 
 

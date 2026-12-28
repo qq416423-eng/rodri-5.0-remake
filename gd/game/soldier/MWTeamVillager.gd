@@ -31,6 +31,8 @@ func _custom_init():
 func _custom_physics_process(delta):
     # MOD: 墨言跟随到驻兵点检测
     _check_garrison_arrival()
+    if json.has("field_order"):
+        return
     # MOD: 补兵巡逻模式下，兵力低于最大15%时优先补兵，不扫描敌人
     var _behavior_data: Dictionary = json.get("behavior_data", {})
     if _behavior_data.get("patrol_mode", "") == "replenish":
@@ -55,12 +57,14 @@ func status_thinking_action() -> void :
         change_status_to_idle()
         return
     var _behavior_data: Dictionary = json.get("behavior_data", {})
+    if is_appointed_squad() and _field_step():
+        return
     # BUGFIX-分队卡死: 补搬 v60x 的 FOLLOWING 分支——重制版只搬了 start_follow 里「清 patrol_radius」
     # 前一半, 没搬这个分支: 清成0后巡逻分支判假→落到 super(MWTeamTrade)→TRADE 任务无 match 分支→
     # 每帧空转, 分队永久发呆(不跟随/不巡逻/不攻击)。
     # 经营支柱 第一阶段 1C：英雄分队缺粮且失联时执行真实地图动作（返主队或原地待命），绝不隔空扣主队背包
     if json.has("appointed_leader_uid") and json.appointed_leader_uid != "" and bool(json.get("p1c_real_supply", false)) and EconomyMarketBgUtils.has_active_state():
-        if float(json.get("food_stock_value", 0.0)) <= 1.0:
+        if float(json.get("food_stock_value", 0.0)) <= maxf(1.0, team_info.get_npc_food_consume_day()):
             var _ooc_prev: Dictionary = EconomyMarketPilot1BUtils.preview_hero_squad_out_of_contact(
                 WSData.economy_data[EconomyMarketBgConstants.DATA_KEY], str(json.get("uid", "")), current_target_location_code
             )
@@ -138,12 +142,16 @@ func reach_location() -> void :
         return
     if json.has("appointed_leader_uid") and json.appointed_leader_uid != "":
         # 经营支柱 第一阶段 1C：真实抵达有面包库存的城市/村庄且缺粮时，正式就地扣预算采购（幂等）
-        if bool(json.get("p1c_real_supply", false)) and EconomyMarketBgUtils.has_active_state() and float(json.get("food_stock_value", 0.0)) < 15.0:
+        if bool(json.get("p1c_real_supply", false)) and EconomyMarketBgUtils.has_active_state() and float(json.get("food_stock_value", 0.0)) < maxf(15.0, team_info.get_npc_food_consume_day() * 2.0):
             var _pkey: String = "%s@%d" % [current_target_location_code, int(WSData.get_system_counter())]
             EconomyMarketPilot1BUtils.settle_hero_squad_local_food_purchase(
                 WSData.economy_data[EconomyMarketBgConstants.DATA_KEY],
                 str(json.get("uid", "")), current_target_location_code, json, _pkey
             )
+        if json.get("field_order", {}).get("location", "") == current_target_location_code and json.has("field_order"):
+            json.field_order.arrived = true
+            change_status_to_idle()
+            return
         if mod_replenish_state == "moving" and current_target_location_code == mod_replenish_target:
             # 到达补兵目标，切到 IDLE 停下，进入补兵状态
             mod_replenish_state = "replenishing"
@@ -313,6 +321,11 @@ func _custom_handle_team_info_color() -> void :
 
 func _custom_timer_timeout() -> void :
     _handle_npc_recover_injured(timer_node.wait_time / 4.0)
+    if is_appointed_squad() and json.has("field_order") and available_for_squad_battle():
+        if WSData.get_system_counter() >= json.field_order.deadline:
+            _end_field_order()
+        elif get_status() == MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.IDLE:
+            change_status_to_thinking()
 
 
 func _custom_get_dialogue_leader_name() -> String:
@@ -457,6 +470,9 @@ func _scan_squad_enemies() -> void:
 
 
 func handle_mw_team_node_collision(_meet_mw_team_node: MWTeam) -> void :
+    if json.has("field_order") and _meet_mw_team_node.json.uid == json.field_order.get("target", ""):
+        change_status_to_thinking()
+        return
     # 正在坠机的修改 - 修女不主动攻击任何队伍，也不被任何NPC队伍攻击
     if get_leader_uid() == "minor_hero_0012":
         return
@@ -506,3 +522,127 @@ func _nun_switch_target() -> void :
         _behavior_data["nun_current_target"] = NUN_CITY_B
     else:
         _behavior_data["nun_current_target"] = NUN_CITY_A
+# 只保存目标编号，保留原巡逻任务。会合前不得转移物资或替换岗位。
+func issue_field_order(action: String, target: Node2D) -> bool:
+    if not is_appointed_squad() or not available_for_squad_battle() or not is_instance_valid(target) or target == self:
+        return false
+    var order := {"action": action, "deadline": WSData.get_system_counter() + 4}
+    if action == "rest" and target is MWLocationBase:
+        order.location = target.get_location_code()
+    elif target is MWTeamVillager and target.is_appointed_squad() and action in ["support", "supply", "relieve", "lend", "return"]:
+        if target.json.has("field_order") or not target.available_for_squad_battle():
+            return false
+        if action in ["lend", "return"] and _field_troops(target, action).is_empty():
+            return false
+        if action == "relieve" and target.json.behavior_data.get("patrol_radius", 0) <= 0:
+            return false
+        if action == "supply" and json.get("food_stock_value", 0.0) <= team_info.get_npc_food_consume_day() * 2.0:
+            return false
+        order.target = target.json.uid
+    else:
+        return false
+    mod_replenish_state = "none"
+    mod_replenish_target = ""
+    json.field_order = order
+    change_status_to_thinking()
+    return true
+
+func _end_field_order() -> void:
+    json.erase("field_order")
+    reset_move_target_node()
+    change_status_to_thinking()
+
+func _field_step() -> bool:
+    if not json.has("field_order"):
+        return false
+    var order: Dictionary = json.field_order
+    var day := int(WSData.get_system_counter())
+    if day >= int(order.deadline) or EconomyDispatchUtils.hero_has_dispatch(json.appointed_leader_uid):
+        json.erase("field_order")
+        return false
+    if order.action == "rest":
+        if order.get("arrived", false):
+            if team_info.hurt_nop <= 0 or json.food_stock_value <= team_info.get_npc_food_consume_day():
+                json.erase("field_order")
+                return false
+            change_status_to_idle()
+        elif is_instance_valid(GlobalLocationData.get_location_node(order.location)):
+            move_to_location(order.location, true, false)
+        else:
+            json.erase("field_order")
+            return false
+        return true
+    var ally := WSData.get_team_node(order.target) as MWTeamVillager
+    if not is_instance_valid(ally) or not ally.is_appointed_squad() or ally.is_queued_for_deletion() or ally.is_in_location or EconomySelfCaravanUtils.is_leading_live(ally.json.appointed_leader_uid):
+        json.erase("field_order")
+        return false
+    if global_position.distance_squared_to(ally.global_position) >= TEAM_CONTACT_DISTANCE_SQ:
+        move_to_team(ally, true, false)
+        return true
+    if not ally.available_for_squad_battle():
+        change_status_to_idle()
+        return true
+    if order.action == "support":
+        if not order.has("arrived"):
+            order.arrived = true
+            order.deadline = day + 1
+        for enemy in warning_team_list:
+            if can_target_squad_enemy(enemy) and enemy.global_position.distance_to(ally.global_position) <= 60 and get_combat_power() > enemy.get_combat_power() * 1.2:
+                change_status_to_pursue()
+                set_move_target_node(enemy)
+                set_move_target(enemy.global_position)
+                return true
+        change_status_to_idle()
+        return true
+    if order.action in ["lend", "return"]:
+        if not EconomyDispatchUtils.hero_has_dispatch(ally.json.appointed_leader_uid) and not EconomyMoyanCommandUtils.is_squad_locked(EconomyMarketBgUtils.get_state(), ally.json.appointed_leader_uid):
+            var indices := _field_troops(ally, order.action)
+            for index in indices:
+                var member: Dictionary = json.team.pop_at(index)
+                if order.action == "lend":
+                    member.loan_origin = json.uid
+                else:
+                    member.erase("loan_origin")
+                ally.json.team.append(member)
+            refresh_team_info(true)
+            ally.refresh_team_info(true)
+    elif order.action == "supply":
+        var amount := minf(float(json.food_stock_value) - team_info.get_npc_food_consume_day() * 2.0, ally.team_info.get_npc_food_consume_day() * 3.0)
+        if amount > 0:
+            # 重建两边尚未吃掉的口粮明细，归队时仍能交还原物。
+            var source: Array = []
+            var dest: Array = []
+            FoodUtils.return_squad_rations(source, json, json.food_stock_value)
+            FoodUtils.return_squad_rations(dest, ally.json, ally.json.food_stock_value)
+            var parcel := {}
+            var sent := FoodUtils.take_squad_rations(source, parcel, amount)
+            FoodUtils.return_squad_rations(dest, parcel, sent)
+            json.food_stock_value = FoodUtils.take_squad_rations(source, json, json.food_stock_value - sent)
+            ally.json.food_stock_value = FoodUtils.take_squad_rations(dest, ally.json, ally.json.food_stock_value + sent)
+            team_info.refresh_morale()
+            ally.team_info.refresh_morale()
+    elif order.action == "relieve" and ally.json.behavior_data.get("patrol_radius", 0) > 0 and not ally.json.has("field_order") and not EconomyDispatchUtils.hero_has_dispatch(ally.json.appointed_leader_uid) and not EconomyMoyanCommandUtils.is_squad_locked(EconomyMarketBgUtils.get_state(), ally.json.appointed_leader_uid):
+        json.behavior_data = ally.json.behavior_data.duplicate(true)
+        ally.json.behavior_data = {"appointed_state":"FOLLOWING", "patrol_radius":0}
+        ally.mod_replenish_state = "none"
+        ally.change_status_to_thinking()
+    json.erase("field_order")
+    return false
+
+func _field_troops(ally: MWTeamVillager, action: String) -> Array:
+    var slots := mini(5, ally._mod_get_team_max_nop() - ally.json.team.size() + 1)
+    var indices := []
+    for i in range(json.team.size() - 1, -1, -1):
+        var soldier: Dictionary = json.team[i]
+        if SoldierUtils.is_hero_by_simple_json(soldier) or EconomyHireUtils.is_temp_soldier(soldier):
+            continue
+        if soldier.living_status != BSSoldierConstants.LIVING_STATUS_ENUM.ACTIVE:
+            continue
+        if action == "return":
+            if soldier.get("loan_origin", "") == ally.json.uid:
+                indices.append(i)
+        elif not soldier.has("loan_origin"):
+            indices.append(i)
+    if action == "lend":
+        slots = mini(slots, indices.size() - 5)
+    return indices.slice(0, maxi(0, slots))

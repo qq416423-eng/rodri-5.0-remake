@@ -464,6 +464,11 @@ static func create_hired_caravan_from_ws(
 		return {"ok": false, "reason": "ws_deduct_failed"}
 	var _c: Dictionary = _res["caravan"]
 	_c["goods_uid"] = _goods
+	# 从市集自动配货的拼车线路。手工指定货品的包车按合同计价。
+	_c["shared_route"] = _goods_uid.is_empty()
+	if _c.shared_route:
+		_c.daily_wage = 3
+		_c.guards = 1
 	_c["days_elapsed"] = 0
 	_c["accounted_live"] = true
 	_c["created_day"] = int(WSData.system_counter)
@@ -540,7 +545,7 @@ static func can_take_over_here(cart: Dictionary, squad: MWTeam, loc: String, pau
 	if not is_instance_valid(squad) or squad.is_queued_for_deletion() or not squad.is_appointed_squad() or squad.get_current_battle_id() != "":
 		return false
 	var hero_uid: String = squad.json.appointed_leader_uid
-	if is_leading_live(hero_uid) or EconomyDispatchUtils.hero_has_dispatch(hero_uid):
+	if squad.json.has("field_order") or is_leading_live(hero_uid) or EconomyDispatchUtils.hero_has_dispatch(hero_uid):
 		return false
 	var behavior: Dictionary = squad.json.get("behavior_data", {})
 	if behavior.get("appointed_state") in ["FOLLOWING", "COMBAT_FOLLOW"] or behavior.get("patrol_mode") == "replenish":
@@ -696,6 +701,11 @@ static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) ->
 	var origin: String = cart.origin_loc
 	var destination: String = cart.dest_loc
 	var goods: String = cart.get("goods_uid", C.GOODS_WAX)
+	# 英雄空车时比较可走的路线，持货与返程期间保持原目的地。
+	if cart.status == "idle" and cart.leader_type == "hero" and cart.get("shared_route", false) and cart.owned_cargo.values().all(func(q): return q == 0):
+		_choose_hero_route(state, cart, day)
+		destination = cart.dest_loc
+		goods = cart.goods_uid
 	var origin_market := D1.get_reference_market_code(origin)
 	var source: Dictionary = state.actors.get(C.NODE_PRIMARY_ACTOR.get(origin_market, ""), {})
 	if cart.status == "returning":
@@ -717,8 +727,11 @@ static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) ->
 			# 路线按实际买方余额与库存结算。英雄接管沿用相同底价。
 			var quote := D1.preview_direct_sell(state, destination, goods, int(cart.owned_cargo.get(goods, 0)))
 			if not quote.allocations.is_empty() and int(quote.allocations[0].unit_price) >= int(cart.price_floor):
-				var buyer: String = quote.allocations[0].buyer_id
-				var sale := D1.commit_direct_sell(state, destination, goods, 1, {}, buyer, "%s_live_%d" % [cart.caravan_id, day], {"internal_transfer": true, "caravan_id": cart.caravan_id})
+				var sell_qty := 0
+				for allocation in quote.allocations:
+					if int(allocation.unit_price) >= int(cart.price_floor):
+						sell_qty += int(allocation.qty)
+				var sale := D1.commit_direct_sell(state, destination, goods, sell_qty, {}, "", "%s_live_%d" % [cart.caravan_id, day], {"internal_transfer": true, "caravan_id": cart.caravan_id})
 				if sale.ok:
 					cart.owned_cargo[goods] -= int(sale.delivered_qty)
 					cart.working_cash += int(sale.payout)
@@ -739,6 +752,13 @@ static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) ->
 	var operating := (int(cart.daily_wage) + int(cart.guards) * 2) * (travel_days + EconomyMarketBgUtils._get_route_days(destination, origin_market, state))
 	var price := int(C.REF_PRICE[goods])
 	var buy := int(cart.owned_cargo.get(goods, 0)) == 0
+	var quantity := 1 if buy else int(cart.owned_cargo[goods])
+	var pooled: bool = cart.get("shared_route", false)
+	if pooled:
+		var free := EconomyStage2MarketUtils.get_sellable_stock(state, C.NODE_PRIMARY_ACTOR[origin_market], goods)
+		price = int(price * (0.70 if free >= 4 else 0.78))
+		if buy:
+			quantity = mini(int(cart.capacity), maxi(0, free - 1))
 	if buy and price > int(cart.get("buy_cap", price)):
 		cart.last_report = "货价超过收购上限。"
 		return
@@ -746,8 +766,26 @@ static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) ->
 	if trade.blocked:
 		cart.last_report = "沿线禁运，暂缓出发。"
 		return
-	var tariff := int(trade.tariff_per_unit) * (1 if buy else int(cart.owned_cargo[goods]))
-	var expense := operating + tariff + (price if buy else 0)
+	var duty := int(trade.tariff_per_unit)
+	if pooled:
+		var margin := -operating
+		var load_count := 0
+		var funds := int(cart.working_cash) - int(cart.return_reserve_cash)
+		for offer in D1.preview_direct_sell(state, destination, goods, quantity).allocations:
+			if int(offer.unit_price) < int(cart.price_floor):
+				continue
+			for i in range(offer.qty):
+				if operating + (load_count + 1) * (duty + (price if buy else 0)) > funds:
+					break
+				margin += int(offer.unit_price) - duty - (price if buy else 0)
+				load_count += 1
+		if margin <= 0 or load_count == 0:
+			cart.last_report = "余货、需求或差价不足，暂不发车。"
+			return
+		if buy:
+			quantity = load_count
+	var tariff := duty * quantity
+	var expense := operating + tariff + (price * quantity if buy else 0)
 	if buy and EconomyStage2MarketUtils.get_sellable_stock(state, C.NODE_PRIMARY_ACTOR[origin_market], goods) <= 1:
 		cart.last_report = "产地暂无可售余货。"
 		return
@@ -755,9 +793,9 @@ static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) ->
 		cart.last_report = "周转款不足，商队停在出发地。"
 		return
 	if buy:
-		source.stock[goods] -= 1
-		cart.owned_cargo[goods] = 1
-		cart.goods_cost = int(cart.get("goods_cost", 0)) + price
+		source.stock[goods] -= quantity
+		cart.owned_cargo[goods] = quantity
+		cart.goods_cost = int(cart.get("goods_cost", 0)) + price * quantity
 	cart.working_cash -= expense
 	source.cash += expense - tariff
 	EconomyStage6StateFinanceWarUtils.settle_route_tariffs(state, trade.get("levies", []), tariff)
@@ -767,3 +805,36 @@ static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) ->
 	cart.arrival_day = day + travel_days
 	cart.status = "en_route"
 	cart.last_report = "商队已装货上路。"
+
+static func _choose_hero_route(state: Dictionary, cart: Dictionary, day: int) -> void:
+	var origin := D1.get_reference_market_code(cart.origin_loc)
+	var seller: String = C.NODE_PRIMARY_ACTOR.get(origin, "")
+	if not state.actors.has(seller):
+		return
+	var best := 0
+	for dest in C.CITY_LOCATIONS:
+		if dest == origin or EconomyMarketPilot1BUtils.is_route_disrupted(state, origin, dest, day):
+			continue
+		var days := EconomyMarketBgUtils._get_route_days(origin, dest, state) + EconomyMarketBgUtils._get_route_days(dest, origin, state)
+		var cost := days * (int(cart.daily_wage) + 2 * int(cart.guards))
+		for uid in C.CORE_GOODS:
+			var available := EconomyStage2MarketUtils.get_sellable_stock(state, seller, uid)
+			var price := int(C.REF_PRICE[uid] * (0.70 if available >= 4 else 0.78))
+			if available < 2 or price > cart.buy_cap:
+				continue
+			var trade := EconomyStage6StateFinanceWarUtils.get_live_route_trade_effect(state, origin, dest, uid, price, day, true)
+			if trade.blocked:
+				continue
+			var unit := price + int(trade.tariff_per_unit)
+			var affordable := floori(float(cart.working_cash - cart.return_reserve_cash - cost) / unit)
+			var qty := mini(affordable, mini(available - 1, cart.capacity))
+			if qty <= 0:
+				continue
+			var score := -cost
+			for offer in D1.preview_direct_sell(state, dest, uid, qty).allocations:
+				if offer.unit_price >= cart.price_floor:
+					score += (int(offer.unit_price) - unit) * int(offer.qty)
+			if score > best:
+				best = score
+				cart.dest_loc = dest
+				cart.goods_uid = uid

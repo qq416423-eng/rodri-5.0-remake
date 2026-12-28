@@ -576,10 +576,12 @@ static func handle_map_tap_in_command_mode(_state: Dictionary, _target_type: Str
 	# 大地图只显示实体分队已能执行的动作。
 	if live_map:
 		match _target_type:
+			"friendly_squad":
+				_actions = [{"id":"support","label":"支援并护卫一天"}, {"id":"supply","label":"送粮后复位"}, {"id":"relieve","label":"接防该队巡区"}, {"id":"lend","label":"借出至多五兵 · 留五兵"}, {"id":"return","label":"归还向该队借的兵"}]
 			"visible_enemy":
 				_actions = [{"id": "pursue", "label": "追击这支敌队"}, {"id": "patrol", "label": "巡逻敌队当前位置"}]
 			"location_or_chokepoint":
-				_actions = [{"id": "patrol", "label": "在此附近巡逻"}, {"id": "avoid_lords", "label": "巡逻，避开领主"}]
+				_actions = [{"id": "patrol", "label": "在此附近巡逻"}, {"id": "avoid_lords", "label": "巡逻，避开领主"}, {"id":"rest","label":"撤到此处休整"}]
 			_:
 				_actions = []
 	return {
@@ -709,7 +711,7 @@ static func get_moyan_command_summary_text(_state: Dictionary = {}) -> String:
 	return "墨言全能指挥[%s] | 当前全军姿态:%s | 地图军师令:%s | 活跃连环令:%d | 临时点兵批次:%d" % [
 		"已解锁" if _unlocked else "待招募", STANCE_NAMES.get(_stance, "未设置"),
 		"开启" if _mode_on else "关闭", _chains, _batches
-	]
+	] + (" · 上次调度 " + str(_m.last_action) if _m.has("last_action") else "")
 
 
 static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
@@ -718,5 +720,57 @@ static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
 		return {"ok": false, "unlocked": false}
 	if not is_moyan_unlocked(_st):
 		sync_moyan_unlock_from_ws(_st)
+	if is_moyan_unlocked(_st) and get_army_stance_from_ws(_st) == STANCE_PIN_AND_REINFORCE:
+		_coordinate_reserves(_st)
 	# 时间流逝不能替代行动完成，只有实际交付/到达事件推进命令。
 	return {"ok": true, "unlocked": is_moyan_unlocked(_st), "chains_advanced": 0}
+
+
+# 只在玩家主动选择待援姿态后，每天从附近常规巡逻中调动一支预备队。
+static func _coordinate_reserves(state: Dictionary) -> void:
+	var command := ensure_moyan_state(state)
+	var today := int(WSData.get_system_counter())
+	if command.get("reserve_day", -1) == today:
+		return
+	command.reserve_day = today
+	var pending := {}
+	var ready: Array[MWTeamVillager] = []
+	for node in WSData.team_node_info.values():
+		if not is_instance_valid(node) or not node is MWTeamVillager or not node.is_appointed_squad():
+			continue
+		var squad: MWTeamVillager = node
+		if squad.json.has("field_order"):
+			pending[squad.json.field_order.get("target", "")] = true
+			continue
+		if squad.json.get("econ_stance") != STANCE_PIN_AND_REINFORCE or not squad.available_for_squad_battle():
+			continue
+		var hero: String = squad.json.appointed_leader_uid
+		if is_squad_locked(state, hero) or EconomyDispatchUtils.hero_has_dispatch(hero) or squad.moyan_pursuit:
+			continue
+		ready.append(squad)
+	var best := INF
+	var sender: MWTeamVillager
+	var receiver: MWTeamVillager
+	var action := ""
+	for ally in ready:
+		if pending.has(ally.json.uid):
+			continue
+		var hungry: bool = ally.json.food_stock_value < ally.team_info.get_npc_food_consume_day()
+		if not hungry and not ally.check_danger():
+			continue
+		for reserve in ready:
+			if reserve == ally or reserve.json.behavior_data.get("patrol_radius", 0) <= 0 or reserve.json.behavior_data.has("patrol_mode"):
+				continue
+			if reserve.check_danger() or reserve.json.food_stock_value <= reserve.team_info.get_npc_food_consume_day() * 3:
+				continue
+			var distance := ally.global_position.distance_to(reserve.global_position)
+			if distance > 450 or (ally.global_position.y > 4000) != (reserve.global_position.y > 4000):
+				continue
+			var score := distance + (500.0 if hungry else 0.0)
+			if score < best:
+				best = score
+				sender = reserve
+				receiver = ally
+				action = "supply" if hungry else "support"
+	if sender != null and sender.issue_field_order(action, receiver):
+		command.last_action = "%s前往%s%s" % [sender.json.team_name, "送粮给" if action == "supply" else "支援", receiver.json.team_name]

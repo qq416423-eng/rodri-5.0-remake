@@ -24,6 +24,7 @@ func _ready() -> void:
     var root: Control = _mworld.button_root_node
     var menu: Control = root.get_node("RTSpace/MainMenuButton")
     _check("军师令在右侧主菜单下方", hud.anchor_right == 1 and hud.get_global_rect().position.y >= menu.get_global_rect().end.y)
+    _field_orders(squad, village)
     var food: float = squad.json.food_stock_value
     EconomySquadSupplyUtils.on_day_pass(market)
     EconomySquadSupplyUtils.on_day_pass(market)
@@ -181,3 +182,51 @@ func _market_assignment(squad: MWTeam) -> void:
     DialogueCustomUtils.recall_appointed_hero()
     _check("召回分队不撤走商队领队", WSData.get_team_node(_squad_uid) == squad and not squad.is_queued_for_deletion())
     _check("交班后可再次接战", Cart.handoff_hero_uid_from_caravan(SQUAD_HERO_UID).ok and squad.available_for_squad_battle())
+
+func _field_orders(squad: MWTeamVillager, village: MWLocationBase) -> void:
+    var copy: Dictionary = squad.json.duplicate(true)
+    copy.erase("uid")
+    copy.appointed_leader_uid = "test_support"
+    copy.food_stock_value = 5.0
+    copy.position = squad.global_position + Vector2(100, 0)
+    _mworld.create_team(copy)
+    var ally := WSData.get_team_node(copy.uid) as MWTeamVillager
+    ally.status_machine_node.stop()
+    ally.set_physics_process(false)
+    ally.global_position = copy.position
+    ally.show_or_hide_body_and_detect(true, true, true, false)
+    _mworld._mod_on_moyan_command_btn_pressed()
+    _mworld._choose_team(squad)
+    _mworld._choose_team(ally)
+    _press("supply")
+    _check("点友队保留原执行者", squad.json.get("field_order", {}).get("target") == copy.uid)
+    var food := float(squad.json.food_stock_value)
+    squad._field_step()
+    _check("在途不交粮", ally.json.food_stock_value == 5.0)
+    ally.global_position = squad.global_position
+    squad._field_step()
+    _check("会面后粮食守恒", ally.json.food_stock_value > 5.0 and is_equal_approx(float(squad.json.food_stock_value + ally.json.food_stock_value), food + 5.0))
+    var count := int(squad.json.team.size())
+    _check("可借兵", squad.issue_field_order("lend", ally))
+    squad._field_step()
+    _check("调兵保留五人", squad.json.team.size() == count - 5)
+    _check("可归建", ally.issue_field_order("return", squad))
+    ally._field_step()
+    _check("归建一次", squad.json.team.size() == count and not ally.issue_field_order("return", squad))
+    var market := EconomyMarketBgUtils.get_state()
+    squad.warning_team_list = []
+    ally.warning_team_list = []
+    ally.json.food_stock_value = 0.0
+    M.apply_army_stance_from_ws(M.STANCE_PIN_AND_REINFORCE)
+    M.on_day_pass()
+    _check("缺粮自动调度", squad.json.get("field_order", {}).get("action") == "supply")
+    squad._end_field_order()
+    M.on_day_pass()
+    _check("一天不重复调度", not squad.json.has("field_order"))
+    _check("可接防", squad.issue_field_order("relieve", ally))
+    squad._field_step()
+    _check("原队归随", ally.json.behavior_data.get("appointed_state") == "FOLLOWING")
+    _check("可休整", squad.issue_field_order("rest", village))
+    squad._end_field_order()
+    _mworld._mod_close_moyan_map_mode()
+    ally.queue_free()

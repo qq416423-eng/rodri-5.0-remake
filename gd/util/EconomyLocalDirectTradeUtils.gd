@@ -48,6 +48,11 @@ static func ensure_local_ledger(_state: Dictionary, _location_code: String) -> D
 	if not _state.has(LEDGERS_KEY) or not (_state[LEDGERS_KEY] is Dictionary):
 		_state[LEDGERS_KEY] = {}
 	var _ledgers: Dictionary = _state[LEDGERS_KEY]
+	if _location_code == LOC_SKAR:
+		ensure_skar_local_source(_state)
+		var legacy: Dictionary = _ledgers.get(_location_code, {})
+		if not legacy.is_empty() and legacy.get("tx_ids", []).is_empty() and legacy.buyers.values().all(func(b): return b.cash == 0 and b.stock.values().all(func(q): return q == 0)):
+			_ledgers.erase(_location_code)
 	if _ledgers.has(_location_code) and _ledgers[_location_code] is Dictionary:
 		return _ledgers[_location_code]
 
@@ -558,7 +563,7 @@ static func commit_direct_sell(
 
 		if not _take_goods(_goods_uid,_delivered_total):
 			return {"ok":false,"reason":"bag_changed"}
-		if not _state.get(LEDGERS_KEY,{}).has(_location_code):
+		if _location_code == LOC_SKAR or not _state.get(LEDGERS_KEY,{}).has(_location_code):
 			_ledger = ensure_local_ledger(_state,_location_code)
 			_tx_ids = _ledger.tx_ids
 	# 原子扣减各买主现钱、入库实物、更新需求完成量
@@ -740,6 +745,7 @@ static func advance_local_settlement_day(
 				_depot["stock"][C.GOODS_LINEN] = int(_depot["stock"][C.GOODS_LINEN]) - 2
 				_depot["cash"] = int(_depot["cash"]) - _wage
 				_depot["wage_due"] = 0
+				_ledger["wage_day"] = _day
 				_depot["worker_paid"] = true
 				_depot["worker_cash"] = int(_depot.get("worker_cash", 0)) + _wage
 				_depot["awning_repaired"] = true
@@ -785,6 +791,7 @@ static func advance_local_settlement_day(
 				_weaver["stock"][C.GOODS_TIMBER] = int(_weaver["stock"][C.GOODS_TIMBER]) - 1
 				_weaver["cash"] = int(_weaver["cash"]) - _rfee
 				_weaver["wage_due"] = 0
+				_ledger["wage_day"] = _day
 				_weaver["loom_broken"] = false
 				_weaver["stock"][C.GOODS_LINEN] = int(_weaver["stock"].get(C.GOODS_LINEN, 0)) + 2
 				_weaver["new_cloth_produced"] = int(_weaver.get("new_cloth_produced", 0)) + 2
@@ -801,6 +808,24 @@ static func advance_local_settlement_day(
 			_weaver["new_cloth_produced"] = int(_weaver.get("new_cloth_produced", 0)) + 1
 			_changes.append("light_weaver_regular_cloth_output")
 
+	# 每四天本地买家供应区域工人，现金从收货方扣除。一次性工程不重开。
+	if _day % 4 == 0:
+		var market: Dictionary = _state.actors.get(C.NODE_PRIMARY_ACTOR.get(_ledger.ref_market_code, ""), {})
+		if not market.is_empty():
+			for demand in _ledger.demands:
+				var buyer: Dictionary = _buyers.get(demand.buyer_id, {})
+				if buyer.get("role") not in ["shop", "household", "public_granary"] or demand.fulfilled_qty <= 0 or demand.uid not in [C.GOODS_BREAD, C.GOODS_SALT, C.GOODS_WAX]:
+					continue
+				var uid: String = demand.uid
+				var price := int(demand.unit_bid) + 3
+				if market.cash < price + C.HH_SAFETY_CASH or buyer.stock.get(uid, 0) <= buyer.get("earmarked", {}).get(uid, 0):
+					continue
+				# 工人消耗口粮和照明物资，不能把同一件货循环卖回给供货人。
+				market.cash -= price
+				consumed[uid] += 1
+				buyer.cash += price
+				buyer.stock[uid] -= 1
+				demand.fulfilled_qty -= 1
 	_ledger["last_sim_day"] = _day
 	return {"ok": true, "location_code": _location_code, "day": _day, "changes": _changes}
 
@@ -874,7 +899,9 @@ static func _take_goods(uid: String, qty: int) -> bool:
 # 询价使用副本，不分走市场资金或改变存档。
 static func quote_state(state: Dictionary) -> Dictionary:
 	var copy := state.duplicate(false)
-	copy["skar_local_source"] = state.get("skar_local_source",{}).duplicate(true)
+	if state.has("skar_local_source"):
+		copy["skar_local_source"] = state.skar_local_source.duplicate(true)
+	copy["stats"] = state.stats.duplicate(true)
 	copy["actors"] = state.actors.duplicate(true)
 	copy[LEDGERS_KEY] = state.get(LEDGERS_KEY, {}).duplicate(false)
 	return copy
@@ -882,7 +909,7 @@ static func quote_state(state: Dictionary) -> Dictionary:
 
 # 斯卡城独立本地周转金初始化（绝不从大陆城市隔空抽款，同时纳入总账守恒）
 static func ensure_skar_local_source(_state: Dictionary, _initial_cash: int = 360) -> Dictionary:
-	if not _state.has("skar_local_source") or not (_state["skar_local_source"] is Dictionary):
+	if not (_state.get("skar_local_source") is Dictionary) or _state.skar_local_source.is_empty():
 		_state["skar_local_source"] = {
 			"cash": maxi(_initial_cash, 0),
 			"stock": {C.GOODS_BREAD: 4, C.GOODS_SALT: 6, C.GOODS_WAX: 2, C.GOODS_LINEN: 2, C.GOODS_TIMBER: 2},

@@ -340,9 +340,11 @@ static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
 
 	EconomyStage2MarketUtils.publish_closing_quotes(_state, _day - 1)
 	_step1_settle_arrivals_loans_and_expiries(_state, _day)
-	for loc in _state.get("local_ledgers",{}):
-		if loc in [C.LOC_LIGHT_VILLAGE,C.LOC_KRISTALA]:
-			EconomyLocalDirectTradeUtils.advance_local_settlement_day(_state,loc,_day)
+	for key in _state.get("village_recruit_pools", {}):
+		if _day % 4 == 0 and str(key).ends_with("::militia") and _state.village_recruit_pools[key] < 8:
+			_state.village_recruit_pools[key] += 1
+	for loc in _state.get("local_ledgers",{}).keys():
+		EconomyLocalDirectTradeUtils.advance_local_settlement_day(_state,loc,_day)
 	_step2_consumption_and_wear(_state, _day)
 	_step3_production_and_wages(_state, _day)
 	_settle_local_competition(_state, _day)

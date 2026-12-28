@@ -195,7 +195,7 @@ static func record_real_market_day_observation(_state: Dictionary, _location_cod
 		var caravan_id: String = event.get("caravan_id", "")
 		if not caravan_id.is_empty():
 			caravans[caravan_id] = true
-	var _wage_paid := int(_depot.get("worker_cash", 0)) > 0 or int(_weaver.get("worker_cash", 0)) > 0
+	var _wage_paid := int(_ledger.get("wage_day", -1)) == _day
 	var _obs: Dictionary = {
 		"day": _day,
 		"cloth_orders_filled": cloth_delivered,
@@ -280,6 +280,7 @@ static func enable_location_delegation_from_ws(
 	var budget := maxi(_budget, 100)
 	if not WSData.update_money(-budget):
 		return {"ok": false, "reason": "现金不足"}
+	D1.ensure_local_ledger(_st, _location_code)
 	_st.player_net_cash_out += budget
 	_ev["active_delegations"][_location_code] = {
 		"active": true,
@@ -326,6 +327,8 @@ static func get_location_evolution_summary(_location_code: String, _state: Dicti
 			_del_txt = "托管已停止（原因：%s，累计运行 %d 天）" % [
 				str(_del.get("stop_reason", "completed")), int(_del.get("days_run", 0))
 			]
+	if not _del.is_empty():
+		_del_txt += " · 回款%d · 净收益%d" % [int(_del.get("earned", 0)), int(_del.get("earned", 0)) - int(_del.get("spent", 0))]
 	return "地方演进：%s | %s" % [_branch, _del_txt]
 
 
@@ -414,3 +417,26 @@ static func _trade_live_delegation(state: Dictionary, location: String, delegati
 				delegation.spent += cost
 				delegation.earned += int(transaction.payout)
 				return
+	# 集日替本地买家从同一市场调入一件余货，先核价再扣库存。
+	if day % 4 != 0 or int(ledger.last_sim_day) != day:
+		return
+	var actor_id: String = C.NODE_PRIMARY_ACTOR.get(ledger.ref_market_code, "")
+	if not state.actors.has(actor_id):
+		return
+	var supplier: Dictionary = state.actors[actor_id]
+	for uid in C.CORE_GOODS:
+		var available := EconomyStage2MarketUtils.get_sellable_stock(state, actor_id, uid)
+		if available <= 2:
+			continue
+		var bid := D1.preview_direct_sell(state, location, uid, 1)
+		var price := int(C.REF_PRICE[uid] * 0.88)
+		if bid.total_payout <= price or delegation.cash < price or delegation.spent + price > delegation.budget:
+			continue
+		var sale := D1.commit_direct_sell(state, location, uid, 1, bid, "", "local_%d" % day, {"internal_transfer":true})
+		if sale.ok:
+			supplier.stock[uid] -= 1
+			supplier.cash += price
+			delegation.cash += int(sale.payout) - price
+			delegation.spent += price
+			delegation.earned += int(sale.payout)
+			return

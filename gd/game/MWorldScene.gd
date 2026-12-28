@@ -3419,11 +3419,15 @@ func _choose_team(_team_node: MWTeam, _is_left_click: bool = true):
     if _is_left_click and not view_func_root_node.show_mode and not mode.is_empty():
         _mod_hide_moyan_actions()
         if _team_node.is_appointed_squad():
-            mode.selected_squad_uid = ""
             var hero_uid: String = _team_node.json.appointed_leader_uid
+            var selected: String = mode.get("selected_squad_uid", "")
+            if selected != "" and selected != hero_uid and _mod_moyan_squad_ready(_team_node, hero_uid):
+                _mod_moyan_target(_team_node, "friendly_squad", hero_uid)
+                return
+            mode.selected_squad_uid = ""
             if _mod_moyan_squad_ready(_team_node, hero_uid):
                 mode.selected_squad_uid = hero_uid
-                _mod_msg("已选分队。点敌队或城村下令，点空地取消。", 3.0, false)
+                _mod_msg("已选分队。点友队、敌队或城村下令，点空地取消。", 3.0, false)
             else:
                 _mod_msg("该分队已锁定或正在执行其他任务。请重新选择。", 3.0, false)
         else:
@@ -12153,6 +12157,16 @@ func _mod_init_moyan_command_hud() -> void:
     _btn.offset_top = 136
     _btn.offset_bottom = 184
     _mod_moyan_cmd_btn = _btn
+    var roster := Button.new()
+    roster.name = "SquadRoster"
+    roster.text = "分队"
+    button_root_node.add_child(roster)
+    roster.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+    roster.offset_left = -292
+    roster.offset_right = -160
+    roster.offset_top = 136
+    roster.offset_bottom = 184
+    roster.pressed.connect(_open_squad_roster)
     # 点选和弹窗属于当前场景，重新进图不恢复未确认的命令。
     if not _mod_moyan_active_mode().is_empty():
         _mod_close_moyan_map_mode()
@@ -12162,7 +12176,7 @@ func _mod_on_moyan_command_btn_pressed() -> void:
     _mod_hide_moyan_actions()
     var _res: Dictionary = EconomyMoyanCommandUtils.toggle_map_command_mode_from_ws()
     if _res.get("active", false):
-        _mod_msg("军师令已开启。点选自己的分队，再点敌队或城村。", 3.0, false)
+        _mod_msg("军师令已开启。点选自己的分队，再点友队、敌队或城村。", 3.0, false)
     elif not _res.get("ok", false):
         _mod_msg("救治墨言并安顿后可使用军师令。", 3.0, false)
     if is_instance_valid(_mod_moyan_cmd_btn):
@@ -12210,7 +12224,7 @@ func _mod_moyan_validate_target(hero_uid: String, target) -> MWTeam:
         _mod_msg("分队已不可用，请重新选择。", 2.0, false)
         return null
     if not is_instance_valid(target) or target.is_queued_for_deletion() or not target.is_inside_tree() \
-            or (target is MWTeam and (not target.is_visible_in_tree() or not squad.can_target_squad_enemy(target))):
+            or (target is MWTeam and (not target.is_visible_in_tree() or not (_mod_moyan_squad_ready(target, target.json.appointed_leader_uid) if target.is_appointed_squad() else squad.can_target_squad_enemy(target)))):
         _mod_msg("目标已离场或当前不可追击，请重新选择。", 2.0, false)
         return null
     if (squad.global_position.y > 4000.0) != (target.global_position.y > 4000.0):
@@ -12260,6 +12274,14 @@ func _mod_moyan_confirm(panel, squad, hero_uid: String, target, action: String) 
     var current := _mod_moyan_validate_target(hero_uid, target)
     if current == null or current != squad:
         return
+    if action in ["support", "supply", "relieve", "rest", "lend", "return"]:
+        if not current is MWTeamVillager or not current.issue_field_order(action, target):
+            _mod_msg("无法交接，请检查双方任务、巡区和返程粮。", 3.0, false)
+        else:
+            _mod_msg("分队已出发，到达后执行军令。", 2.0, false)
+        _mod_close_moyan_map_mode()
+        return
+    current.json.erase("field_order")
     if current is MWTeamVillager and action != "pursue":
         current.mod_replenish_target = ""
         current.mod_replenish_state = "none"
@@ -12280,3 +12302,50 @@ func _mod_moyan_confirm(panel, squad, hero_uid: String, target, action: String) 
         current.change_status_to_thinking()
         _mod_msg("已命令分队前往目标附近巡逻。", 2.0, false)
     _mod_close_moyan_map_mode()
+
+func _open_squad_roster(hero_uid: String = "") -> void:
+    _mod_close_moyan_map_mode()
+    if not is_instance_valid(player_team_node) or player_team_node.is_in_location or player_team_node.get_current_battle_id() != "":
+        _mod_msg("请在大地图安全处整队。", 2.0, false)
+        return
+    var panel := PanelContainer.new()
+    _mod_moyan_actions = panel
+    button_root_node.add_child(panel)
+    panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+    panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+    var box := VBoxContainer.new()
+    panel.add_child(box)
+    var title := Label.new()
+    title.text = "任命分队长" if hero_uid.is_empty() else "选择随行士兵 · 最多十人"
+    box.add_child(title)
+    var scroll := ScrollContainer.new()
+    scroll.custom_minimum_size = Vector2(380, minf(340, get_viewport_rect().size.y * 0.48))
+    box.add_child(scroll)
+    var rows := VBoxContainer.new()
+    rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(rows)
+    if hero_uid.is_empty():
+        for entry in DialogueCustomUtils.get_appointable_hero_list():
+            _roster_choice(rows, entry.name, _open_squad_roster.bind(entry.uid))
+        if rows.get_child_count() == 0:
+            title.text = "需要一名可独立带队的随行英雄"
+    else:
+        _roster_choice(rows, "单独出发", _appoint_from_map.bind(hero_uid, ""))
+        for entry in DialogueCustomUtils.get_appointable_soldier_list():
+            _roster_choice(rows, "%s × %d" % [entry.name, mini(10, entry.count)], _appoint_from_map.bind(hero_uid, entry.uid))
+    _roster_choice(box, "取消", _mod_hide_moyan_actions)
+
+func _roster_choice(parent: Control, caption: String, callback: Callable) -> void:
+    var button := Button.new()
+    button.text = caption
+    button.custom_minimum_size.y = 48
+    parent.add_child(button)
+    button.pressed.connect(callback)
+
+func _appoint_from_map(hero_uid: String, troop: String) -> void:
+    _mod_hide_moyan_actions()
+    if not is_instance_valid(player_team_node) or player_team_node.is_in_location or player_team_node.get_current_battle_id() != "":
+        return
+    if DialogueCustomUtils._do_appoint_hero(hero_uid) and troop != "":
+        DialogueCustomUtils.split_specific_soldier_to_appointed_team(hero_uid, troop, 10)
