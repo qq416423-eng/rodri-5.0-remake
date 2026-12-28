@@ -817,9 +817,38 @@ static func fund_live_canopy(state: Dictionary) -> Dictionary:
 	state.actors[wood_owner].stock[C.GOODS_TIMBER] -= 1
 	s5.escrow_goods[C.GOODS_TIMBER] = int(s5.escrow_goods.get(C.GOODS_TIMBER, 0)) + 1
 	s5.escrow_wallets["dela_canopy_wages"] = wages
+	var _q_base: int = budget / 4
+	var _q_rem: int = budget - _q_base * 4
+	var _hh_shares: Array = []
+	for _hi in range(4):
+		_hh_shares.append({
+			"id": "dela_stall_%d" % (_hi + 1),
+			"share": _q_base + (1 if _hi < _q_rem else 0),
+			"active": true,
+		})
 	s5.live_canopy = {"arrival_day": day + days, "ready_day": -1, "cost": budget,
+		"households": _hh_shares, "active_households": 4,
 		"next_market": -1, "last_market": {}, "market_count": 0, "total_sales": 0, "cut_cloth": has_cut_cloth}
-	return {"ok": true, "message": "四户已实付和预留 %d 德里。布从光村发出，预计 %d 日到德拉。" % [budget, day + days]}
+	return {"ok": true, "message": "四户已实付和预留 %d 德里（分四份记账，不增总购买力）。布从光村发出，预计 %d 日到德拉。" % [budget, day + days]}
+
+
+# 德拉四户中任意一户独立退出拼棚：严格拆清份额，绝不凭空增加原有购买力
+static func withdraw_live_canopy_household(state: Dictionary, household_id: String) -> Dictionary:
+	var s5 := get_stage5_readonly(state)
+	var canopy: Dictionary = s5.get("live_canopy", {})
+	if canopy.is_empty():
+		return {"ok": false, "reason": "no_live_canopy"}
+	var hh_list: Array = canopy.get("households", [])
+	for _h in hh_list:
+		if _h is Dictionary and str(_h.get("id", "")) == household_id and bool(_h.get("active", false)):
+			_h["active"] = false
+			var _rem_active: int = 0
+			for _h2 in hh_list:
+				if _h2 is Dictionary and bool(_h2.get("active", false)):
+					_rem_active += 1
+			canopy["active_households"] = _rem_active
+			return {"ok": true, "withdrawn": household_id, "share": int(_h.get("share", 0)), "active_households": _rem_active}
+	return {"ok": false, "reason": "household_not_active"}
 
 
 static func _tick_live_canopy(state: Dictionary, s5: Dictionary, day: int) -> void:
@@ -1833,6 +1862,134 @@ static func get_operational_canal_locations(_state: Dictionary) -> Array:
 			if not _out.has(_loc):
 				_out.append(_loc)
 	return _out
+
+
+# 已投用学院：缩短当地人才/学徒工单 1 天工期并登记真实受益师徒
+static func get_academy_apprentice_reduction(_state: Dictionary, _loc: String, _record_user: String = "") -> int:
+	var _s5: Dictionary = get_stage5_readonly(_state)
+	if _s5.is_empty():
+		return 0
+	for _pid: String in _s5.get("projects", {}).keys():
+		var _p: Dictionary = _s5["projects"][_pid]
+		if str(_p.get("status", "")) == "operational" and str(_p.get("location_code", "")) == _loc and str(_p.get("project_type", "")) == "academy":
+			if _record_user != "":
+				var _users: Array = _p.get("users", [])
+				if not _users.has(_record_user):
+					_users.append(_record_user)
+					_p["users"] = _users
+				_p["metric_value"] = int(_p.get("metric_value", 0)) + 1
+			return 1
+	return 0
+
+
+# 已投用神殿：每十日节庆日为当地真实有现钱的家户增加 +1 蜡块/黑面包节庆采购意愿并记录客流
+static func get_temple_festival_demand_bonus(_state: Dictionary, _loc: String, _day: int, _goods_uid: String, _record_user: String = "") -> int:
+	if _day <= 0 or _day % 10 != 0:
+		return 0
+	if _goods_uid != C.GOODS_WAX and _goods_uid != C.GOODS_BREAD:
+		return 0
+	var _s5: Dictionary = get_stage5_readonly(_state)
+	if _s5.is_empty():
+		return 0
+	for _pid: String in _s5.get("projects", {}).keys():
+		var _p: Dictionary = _s5["projects"][_pid]
+		if str(_p.get("status", "")) == "operational" and str(_p.get("location_code", "")) == _loc and str(_p.get("project_type", "")) == "temple":
+			if _record_user != "":
+				var _users: Array = _p.get("users", [])
+				if not _users.has(_record_user):
+					_users.append(_record_user)
+					_p["users"] = _users
+				_p["metric_value"] = int(_p.get("metric_value", 0)) + 1
+			return 1
+	return 0
+
+
+# 赫尔加去留与玩家不资助时的真实替代结局：商人合办 / 改用旧设施 / 工匠迁走（零软锁、真账守恒）
+static func resolve_helga_project_link(_state: Dictionary, _project_id: String, _opts: Dictionary = {}) -> Dictionary:
+	var _s5: Dictionary = get_stage5_readonly(_state)
+	if not _s5.get("projects", {}).has(_project_id):
+		return {"ok": false, "reason": "project_not_found"}
+	var _p: Dictionary = _s5["projects"][_project_id]
+	var _player_funded: bool = bool(_opts.get("player_funded", false))
+	var _helga_stays: bool = bool(_opts.get("helga_stays", false))
+	if _player_funded:
+		_p["helga_role"] = "lead_engineer" if _helga_stays else "remote_blueprint"
+		return {"ok": true, "outcome": "player_funded", "helga_role": _p["helga_role"]}
+	# 玩家不资助：检查当地或邻近商号是否有足够闲钱合办
+	var _need_cash: int = maxi(int(_p.get("cash_req", 50)), 1)
+	for _cid: String in [C.ACTOR_BLUE_BANNER, C.ACTOR_DELA_CARRIER]:
+		if _get_actor_spendable_cash(_state, _cid) >= _need_cash + 300:
+			_p["sponsors"] = [{"actor_id": _cid, "share_cash": _need_cash}]
+			_p["helga_role"] = "merchant_hired" if _helga_stays else "migrated_to_other_city"
+			return {"ok": true, "outcome": "merchant_cofunded", "sponsor": _cid, "helga_role": _p["helga_role"]}
+	# 商人也没钱：改用旧设施或工匠迁走，不伪造工程完工
+	var _old_ok: bool = bool(_opts.get("old_facility_usable", true))
+	if _old_ok:
+		_p["status"] = "resolved_by_low_cost"
+		_p["helga_role"] = "maintained_old_facility" if _helga_stays else "migrated_to_other_city"
+		return {"ok": true, "outcome": "fallback_old_facility", "helga_role": _p["helga_role"]}
+	_p["status"] = "craftsman_migrated"
+	_p["helga_role"] = "migrated_to_other_city"
+	return {"ok": true, "outcome": "craftsman_migrated", "helga_role": _p["helga_role"]}
+
+
+# 后期放权管事规则（留粮/周转底线/采购上限/允许改道/亏损停手）：日常不弹窗，仅异常时产出原因、可选处理与不处理后果
+static func configure_steward_policy(_state: Dictionary, _loc: String, _policy: Dictionary) -> Dictionary:
+	var _s5: Dictionary = ensure_stage5_state(_state)
+	if not (_s5.get("steward_policies") is Dictionary):
+		_s5["steward_policies"] = {}
+	var _cfg: Dictionary = {
+		"enabled": bool(_policy.get("enabled", true)),
+		"reserve_bread": maxi(int(_policy.get("reserve_bread", 2)), 0),
+		"cash_floor": maxi(int(_policy.get("cash_floor", 500)), 0),
+		"buy_cap": maxi(int(_policy.get("buy_cap", 200)), 0),
+		"allow_redirect": bool(_policy.get("allow_redirect", true)),
+		"loss_stop_threshold": maxi(int(_policy.get("loss_stop_threshold", 150)), 1),
+		"halted_for_loss": false,
+		"exceptions": [],
+	}
+	_s5["steward_policies"][_loc] = _cfg
+	return {"ok": true, "loc": _loc, "policy": _cfg}
+
+
+static func evaluate_steward_exceptions(_state: Dictionary, _loc: String, _day: int, _recent_loss: int = 0) -> Dictionary:
+	var _s5: Dictionary = get_stage5_readonly(_state)
+	var _pols: Dictionary = _s5.get("steward_policies", {}) if (_s5.get("steward_policies") is Dictionary) else {}
+	if not _pols.has(_loc):
+		return {"has_exception": false, "exceptions": [], "halted": false}
+	var _cfg: Dictionary = _pols[_loc]
+	if not bool(_cfg.get("enabled", false)):
+		return {"has_exception": false, "exceptions": [], "halted": false, "existing_commitments_preserved": true}
+	var _aid: String = str(C.NODE_PRIMARY_ACTOR.get(_loc, ""))
+	var _actor: Dictionary = _state.get("actors", {}).get(_aid, {})
+	var _ex: Array = []
+	var _bread: int = int(_actor.get("stock", {}).get(C.GOODS_BREAD, 0))
+	if _bread < int(_cfg.get("reserve_bread", 2)):
+		_ex.append({
+			"day": _day, "loc": _loc, "code": "low_bread_reserve",
+			"reason": "留粮跌破底线（现存 %d < 底线 %d）" % [_bread, int(_cfg["reserve_bread"])],
+			"options": ["补购口粮", "暂缓开工"],
+			"ignore_consequence": "工匠断粮停工，次日无法出货",
+		})
+	var _cash: int = int(_actor.get("cash", 0))
+	if _cash < int(_cfg.get("cash_floor", 500)):
+		_ex.append({
+			"day": _day, "loc": _loc, "code": "below_cash_floor",
+			"reason": "周转现钱跌破底线（%d < %d）" % [_cash, int(_cfg["cash_floor"])],
+			"options": ["按授权暂缓新单", "由玩家补周转金"],
+			"ignore_consequence": "下一班工钱与采购将被冻结",
+		})
+	if _recent_loss >= int(_cfg.get("loss_stop_threshold", 150)):
+		_cfg["halted_for_loss"] = true
+		_ex.append({
+			"day": _day, "loc": _loc, "code": "loss_stop_triggered",
+			"reason": "近期亏损 %d 触及停手线 %d，管事已暂停新投料" % [_recent_loss, int(_cfg["loss_stop_threshold"])],
+			"options": ["改道出清", "维持停工止损"],
+			"ignore_consequence": "保持停工，既有承诺仍照约结清，不再扩损",
+		})
+	if not _ex.is_empty():
+		_cfg["exceptions"] = _ex.slice(0, 3)
+	return {"has_exception": not _ex.is_empty(), "exceptions": _ex, "halted": bool(_cfg.get("halted_for_loss", false))}
 
 
 # 修复因欠维护停摆的工程（真扣维修费转给当地居民，恢复 operational）

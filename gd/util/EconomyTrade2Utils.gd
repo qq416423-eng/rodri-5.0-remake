@@ -941,7 +941,12 @@ static func _resolve_road_event_internal(_pending: Dictionary, _choice_index: in
                     _rel_delta = 3.0
                     WSData.plus_player_reputation_value(1)
                     _flags["lent_merchant_60"] = _today
-                    _summary = "帮忙修车并借出 60 德里，%s关系 +3、声望 +1，对方约定日后奉还。" % _city_name
+                    _flags["lent_merchant_60_actor"] = EconomyMarketBgConstants.ACTOR_BLUE_BANNER
+                    _flags["lent_merchant_60_loc"] = _city
+                    if EconomyMarketBgUtils.has_active_state():
+                        const StoryUtils = preload("res://gd/util/EconomyCrystalRiverStoryUtils.gd")
+                        StoryUtils.on_road_loan_recorded(EconomyMarketBgUtils.get_state(), _today, _city, 60)
+                    _summary = "帮忙修车并借出 60 德里给蓝旗阿岚，%s关系 +3、声望 +1，对方约定日后奉还。" % _city_name
                 else:
                     _rel_delta = 1.0
                     _summary = "你搭手帮忙抬正车轴，%s关系 +1。" % _city_name
@@ -985,16 +990,29 @@ static func _resolve_road_event_internal(_pending: Dictionary, _choice_index: in
                 _summary = "谢绝了同行，省下茶水钱继续赶路。"
 
         "echo_merchant_repay":
+            var _was_alan: bool = str(_flags.get("lent_merchant_60_actor", "")) == EconomyMarketBgConstants.ACTOR_BLUE_BANNER
             _flags.erase("lent_merchant_60")
+            _flags.erase("lent_merchant_60_actor")
+            _flags.erase("lent_merchant_60_loc")
             var _ires2: Dictionary = _grant_real_road_intel(_city, 0)
+            var _alan_hint: String = ""
+            if EconomyMarketBgUtils.has_active_state():
+                var _bg: Dictionary = EconomyMarketBgUtils.get_state()
+                var _depot: Dictionary = _bg.get("actors", {}).get(EconomyMarketBgConstants.ACTOR_KRISTALA_DEPOT, {})
+                var _depot_need: bool = int(_depot.get("backlog", 0)) >= 2 and int(_depot.get("stock", {}).get(EconomyMarketBgConstants.GOODS_LINEN, 0)) < 2
+                if _was_alan or _depot_need:
+                    const StoryUtils = preload("res://gd/util/EconomyCrystalRiverStoryUtils.gd")
+                    StoryUtils.on_alan_repay_favor_recognized(_bg, _today, _choice_index == 1)
+                    if _depot_need:
+                        _alan_hint = " 蓝旗阿岚顺口提到：「车轴那回多谢了。我有匹布搁在克里斯塔拉，车场正收修篷料，到城里布告栏报我名字就行。」"
             if _choice_index == 0:
                 _money_delta = 60
                 _rel_delta = 2.0
-                _summary = "收回了当初借出的 60 德里本金，%s关系 +2；对方顺手报了行情：%s" % [_city_name, str(_ires2.get("text", ""))]
+                _summary = "收回了当初借出的 60 德里本金，%s关系 +2；对方顺手报了行情：%s%s" % [_city_name, str(_ires2.get("text", "")), _alan_hint]
             else:
                 _rel_delta = 5.0
                 WSData.plus_player_reputation_value(3)
-                _summary = "婉拒了 60 德里本金，声望 +3、%s关系 +5；对方报了行情：%s" % [_city_name, str(_ires2.get("text", ""))]
+                _summary = "婉拒了 60 德里本金，声望 +3、%s关系 +5；对方报了行情：%s%s" % [_city_name, str(_ires2.get("text", "")), _alan_hint]
 
         _:
             _summary = "路遇已处理完毕。"

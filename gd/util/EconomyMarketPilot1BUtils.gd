@@ -1248,6 +1248,35 @@ static func on_caravan_raided(_team_json: Dictionary, _raider_info: Dictionary =
 	return {"ok": true, "status": "pending_audit", "audit_reason": _trip["audit_reason"]}
 
 
+# 追查旧档或失联的 pending_audit 货批：未拿到灭失实证前绝不自动判毁，查实找回后原样退回货主且三账守恒
+static func trace_pending_audit_caravan(_state: Dictionary, _trip_id: String, _recovered: bool = true, _day: int = -1) -> Dictionary:
+	var _p1b: Dictionary = get_1b_readonly(_state)
+	if _p1b.is_empty() or not _p1b.get("caravan_trips", {}).has(_trip_id):
+		return {"ok": false, "reason": "trip_not_found"}
+	var _trip: Dictionary = _p1b["caravan_trips"][_trip_id]
+	if str(_trip.get("status", "")) != "pending_audit":
+		return {"ok": false, "reason": "not_pending_audit", "status": str(_trip.get("status", ""))}
+	var _today: int = _day if _day >= 0 else int(_state.get("last_sim_day", 0))
+	var _carrier_id: String = str(_trip.get("carrier_id", ""))
+	var _team_json: Dictionary = {
+		"uid": str(_trip.get("team_uid", "")),
+		"team_role": MWTeamConstants.TEAM_ROLE_ENUM.MERCHANT_CONVOY,
+		TEAM_CARAVAN_TRIP_KEY: _trip_id,
+		TEAM_CARAVAN_CARRIER_KEY: _carrier_id,
+	}
+	if _recovered:
+		var _res: Dictionary = on_caravan_raided(_team_json, {"recipient_actor": _carrier_id, "day": _today}, _state)
+		if bool(_res.get("ok", false)):
+			_trip["status"] = "traced_recovered"
+			_res["status"] = "traced_recovered"
+		return _res
+	var _res_loss: Dictionary = on_caravan_raided(_team_json, {"confirmed_destroyed": true, "day": _today}, _state)
+	if bool(_res_loss.get("ok", false)):
+		_trip["status"] = "confirmed_destroyed"
+		_res_loss["status"] = "confirmed_destroyed"
+	return _res_loss
+
+
 # ==================================================================
 # 支柱 B：分批扩展多村镇（翼村 MWVillage0012 / 铁锚村 MWVillage0014）
 # ==================================================================

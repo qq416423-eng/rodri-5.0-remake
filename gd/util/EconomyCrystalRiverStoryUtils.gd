@@ -587,6 +587,49 @@ static func resolve_story_3_debt(_state: Dictionary, _action: String, _opts: Dic
 # 4. 故事四：《两个人交的布，谁的名字写在收条上》（大车场分交与真完工）
 # ==================================================================
 
+static func on_road_loan_recorded(_state: Dictionary, _day: int, _city: String, _amount: int = 60) -> void:
+	var _st: Dictionary = ensure_story_state(_state)
+	if _st.is_empty():
+		return
+	var _d: Dictionary = _st["debts"]
+	_d["road_60"] = {"creditor": "player", "debtor": "alan_personal", "amount": _amount, "loc": _city, "day": _day, "status": "open"}
+	record_fact(_state, {
+		"fact_id": "road_loan_%d" % _day,
+		"kind": "alan_road_loan",
+		"day": _day,
+		"place": _city,
+		"amount": _amount,
+		"known_by": [C.ACTOR_BLUE_BANNER, "player"],
+	})
+
+
+static func on_alan_repay_favor_recognized(_state: Dictionary, _day: int, _forgiven: bool) -> void:
+	var _st: Dictionary = ensure_story_state(_state)
+	if _st.is_empty():
+		return
+	var _d: Dictionary = _st["debts"]
+	_d["alan_favor_recognized_day"] = _day
+	_d["alan_favor_forgiven"] = _forgiven
+	_d["alan_priority_hold_until"] = _day + 2
+	if _d.get("road_60") is Dictionary:
+		_d["road_60"]["status"] = "forgiven" if _forgiven else "repaid"
+	record_fact(_state, {
+		"fact_id": "alan_repay_%d" % _day,
+		"kind": "alan_repay_intro",
+		"day": _day,
+		"place": C.LOC_KRISTALA,
+		"forgiven": _forgiven,
+		"known_by": [C.ACTOR_BLUE_BANNER, "player"],
+	})
+
+
+static func get_alan_priority_hold_until(_state: Dictionary) -> int:
+	var _st: Dictionary = get_story_readonly(_state)
+	if _st.is_empty():
+		return -1
+	return int(_st.get("debts", {}).get("alan_priority_hold_until", -1))
+
+
 static func on_depot_delivery(_state: Dictionary, _day: int, _is_joint: bool, _partner_name: String, _player_payout: int, _partner_share: int) -> void:
 	var _st: Dictionary = ensure_story_state(_state)
 	if _st.is_empty():
@@ -594,6 +637,7 @@ static func on_depot_delivery(_state: Dictionary, _day: int, _is_joint: bool, _p
 	_st["depot_receipts"] = {
 		"day": _day,
 		"is_joint": _is_joint,
+		"npc_only": false,
 		"partner_name": _partner_name if _is_joint else "",
 		"player_payout": _player_payout,
 		"partner_share": _partner_share if _is_joint else 0,
@@ -607,6 +651,35 @@ static func on_depot_delivery(_state: Dictionary, _day: int, _is_joint: bool, _p
 		"place": C.LOC_KRISTALA,
 		"is_joint": _is_joint,
 		"known_by": [C.ACTOR_KRISTALA_DEPOT, "player"],
+	})
+
+
+static func on_depot_delivery_by_npc(_state: Dictionary, _day: int, _carrier_id: String, _helper_id: String, _total_payout: int) -> void:
+	var _st: Dictionary = ensure_story_state(_state)
+	if _st.is_empty():
+		return
+	var _cname: String = EconomyStage3IntelPeerUtils.local_trader_name(_carrier_id)
+	var _hname: String = EconomyStage3IntelPeerUtils.local_trader_name(_helper_id) if _helper_id != "" else ""
+	_st["depot_receipts"] = {
+		"day": _day,
+		"is_joint": false,
+		"npc_only": true,
+		"carrier_name": _cname,
+		"helper_name": _hname,
+		"total_payout": _total_payout,
+		"player_payout": 0,
+		"partner_share": _total_payout,
+		"repair_completed": false,
+		"has_wax": int(_state.get("actors", {}).get(C.ACTOR_KRISTALA_DEPOT, {}).get("stock", {}).get(C.GOODS_WAX, 0)) >= 1,
+	}
+	record_fact(_state, {
+		"fact_id": "depot_npc_%d" % _day,
+		"kind": "depot_delivery_npc",
+		"day": _day,
+		"place": C.LOC_KRISTALA,
+		"carrier_id": _carrier_id,
+		"helper_id": _helper_id,
+		"known_by": [C.ACTOR_KRISTALA_DEPOT, _carrier_id],
 	})
 
 
@@ -642,6 +715,21 @@ static func evaluate_story_4_two_receipts(_state: Dictionary) -> Dictionary:
 			"line": "你这匹先搁左边。右边那匹要是蓝旗送的，我得给人家另开一张收条。" if _waiting else "车场今天排班平稳，篷布和车轴都跟得上。",
 			"can_say_repaired": false,
 		}
+	if bool(_dr.get("npc_only", false)):
+		var _cn: String = str(_dr.get("carrier_name", "蓝旗阿岚"))
+		var _hn: String = str(_dr.get("helper_name", ""))
+		var _done_npc: bool = bool(_dr.get("repair_completed", false))
+		var _sup: String = "%s和%s凑齐" % [_cn, _hn] if _hn != "" else "%s独自" % _cn
+		return {
+			"ok": true,
+			"story_id": "two_receipts",
+			"speaker": "克里斯塔拉车场师傅",
+			"speaker_role": "depot_master",
+			"phase": "npc_repaired" if _done_npc else "npc_queued",
+			"line": "上回修篷料是%s交的，%s。" % [_sup, "车已经修好放行了" if _done_npc else "正排着班等修"],
+			"can_say_repaired": _done_npc,
+			"partner_got_cut": true,
+		}
 	if bool(_dr.get("repair_completed", false)):
 		return {
 			"ok": true,
@@ -675,13 +763,14 @@ static func evaluate_story_4_two_receipts(_state: Dictionary) -> Dictionary:
 			"can_say_repaired": false,
 			"partner_got_cut": true,
 		}
+	var _paid_solo: int = int(_dr.get("player_payout", 0))
 	return {
 		"ok": true,
 		"story_id": "two_receipts",
 		"speaker": "克里斯塔拉车场师傅",
 		"speaker_role": "depot_master",
 		"phase": "solo_received_queued",
-		"line": "两匹布都是你独交齐的，400 德里全写在你名下；阿岚手里那匹还是他自己的，没分你的成。",
+		"line": "这批料都是你独交齐的，%d 德里全写在你名下；阿岚手里那匹还是他自己的，没分你的成。" % _paid_solo,
 		"can_say_repaired": false,
 		"partner_got_cut": false,
 	}
@@ -1108,12 +1197,86 @@ static func get_weaver_npc_dialogue_template() -> Dictionary:
 	}
 
 
-# 供克里斯塔拉 / 德拉酒馆「蓝旗阿岚」内嵌对话使用（严格基于真实后台记录）
+# 水晶之河重逢事实汇总：说清上次谁供了货、这次缺什么、愿意给谁留位置（绝不重复发交易款）
+static func get_alan_reunion_brief(_state: Dictionary, _location_code: String) -> Dictionary:
+	var _actors: Dictionary = _state.get("actors", {})
+	var _blue: Dictionary = _actors.get(C.ACTOR_BLUE_BANNER, {})
+	var _last: Dictionary = _blue.get("last_deal_outcome", {}) if (_blue.get("last_deal_outcome") is Dictionary) else {}
+	var _mode: String = str(_last.get("mode", ""))
+	var _last_summary: String = "咱们还没在柜上真正搭过手，这回先按市价见货说话。"
+	if _mode == "joint_delivery":
+		var _wax_note: String = "，随后还收了你一块蜡" if bool(_last.get("wax_bought_from_player", false)) else ""
+		_last_summary = "第 %d 天咱们合交了那笔单，我分到 %d 德里腾出了车位%s。" % [int(_last.get("day", 0)), int(_last.get("share", 0)), _wax_note]
+	elif _mode == "player_solo":
+		_last_summary = "第 %d 天车场那单你一个人交齐了，我柜上那匹布只好自己另寻买家。" % int(_last.get("day", 0))
+	elif _mode == "peer_self_sourced":
+		var _pname: String = EconomyStage3IntelPeerUtils.local_trader_name(str(_last.get("partner", "")))
+		_last_summary = "第 %d 天没等到你搭手，我自己找%s凑齐交了货，分得 %d 德里。" % [int(_last.get("day", 0)), _pname, int(_last.get("payout", 0))]
+	elif _mode == "peer_solo_filled":
+		_last_summary = "第 %d 天我自己凑齐货先把车场的急单交了，收了 %d 德里。" % [int(_last.get("day", 0)), int(_last.get("payout", 0))]
+
+	var _node_code: String = EconomyMarketBgUtils.resolve_node_code(_location_code)
+	if _node_code == "":
+		_node_code = C.LOC_KRISTALA
+	var _node: Dictionary = _state.get("nodes", {}).get(_node_code, {})
+	var _bp_map: Dictionary = _node.get("price_bp", {})
+	var _short_uid: String = C.GOODS_LINEN
+	var _short_bp: int = 0
+	for _u: String in C.CORE_GOODS:
+		var _b: int = int(_bp_map.get(_u, C.BP_ONE))
+		if _b > _short_bp:
+			_short_bp = _b
+			_short_uid = _u
+	var _loc_label: String = str(C.LOCATION_LABEL.get(_node_code, _node_code))
+	var _short_label: String = str(C.GOODS_LABEL.get(_short_uid, _short_uid))
+	var _shortage_line: String = "%s眼下最紧俏的是%s（参考价 %d 德里）" % [_loc_label, _short_label, EconomyMarketBgUtils.get_node_unit_price(_state, _node_code, _short_uid)]
+
+	var _today: int = int(_state.get("last_sim_day", int(WSData.get_system_counter())))
+	var _inv: Dictionary = EconomyStage3IntelPeerUtils.get_next_peer_invitation(_state, C.ACTOR_BLUE_BANNER, _today)
+	var _willing_line: String = "下回同城凑单我仍愿先给你留一个位置，让利 4 德里。" if str(_inv.get("offer_type", "")) == "priority_joint_next" else "下回谁货齐、价公道就跟谁拼，你愿意也可以换德拉商队等别家。"
+	return {
+		"mode": _mode,
+		"last_summary": _last_summary,
+		"shortage_uid": _short_uid,
+		"shortage_line": _shortage_line,
+		"willing_line": _willing_line,
+		"priority_for_player": str(_inv.get("offer_type", "")) == "priority_joint_next",
+		"mutated_settlement": false,
+	}
+
+
+static func record_alan_reunion_choice(_state: Dictionary, _choice: String, _location_code: String = C.LOC_KRISTALA) -> Dictionary:
+	if not _state.has("partnership") or not (_state["partnership"] is Dictionary):
+		_state["partnership"] = {"partners": {}, "branches": {}, "net": 0, "trips": 0}
+	var _book: Dictionary = _state["partnership"]
+	var _today: int = int(_state.get("last_sim_day", int(WSData.get_system_counter())))
+	if _choice == "partner_alan":
+		_book["preferred_partner"] = C.ACTOR_BLUE_BANNER
+		_book.erase("declined_partner")
+	elif _choice == "switch_partner":
+		_book["preferred_partner"] = C.ACTOR_DELA_CARRIER
+		_book["declined_partner"] = C.ACTOR_BLUE_BANNER
+	elif _choice == "decline":
+		_book.erase("preferred_partner")
+		_book["declined_partner"] = C.ACTOR_BLUE_BANNER
+	record_fact(_state, {
+		"fact_id": "alan_reunion_%s_%d" % [_choice, _today],
+		"kind": "alan_reunion_choice",
+		"choice": _choice,
+		"day": _today,
+		"place": _location_code,
+		"known_by": [C.ACTOR_BLUE_BANNER, "player"],
+	})
+	return {"ok": true, "choice": _choice, "payout": 0}
+
+
+# 供克里斯塔拉 / 德拉酒馆「蓝旗阿岚」内嵌对话使用（严格基于真实后台记录，支持重逢再做/换伙伴/拒绝且绝不重复发款）
 static func get_alan_npc_dialogue_template(_location_code: String) -> Dictionary:
 	var _st: Dictionary = EconomyMarketBgUtils.get_state()
 	var _live: Dictionary = get_location_live_story(_st, _location_code)
-	var _line: String = str(_live.get("line", "这几趟商路都不白跑，得先看实车和买主手里的现钱。"))
-	var _detail: String = str(_live.get("detail", "有合适的货或护运，我在布告栏那边留着话。"))
+	var _brief: Dictionary = get_alan_reunion_brief(_st, _location_code)
+	var _line: String = str(_brief["last_summary"]) if str(_brief["mode"]) != "" else str(_live.get("line", "这几趟商路都不白跑，得先看实车和买主手里的现钱。"))
+	var _detail: String = "%s。%s" % [str(_brief["shortage_line"]), str(_brief["willing_line"])]
 	return {
 		"step_type": BaseDialogue.STEP_TYPE_ENUM.DIALOG,
 		"turn": DialogueConstants.SPEAKER_ENUM.B,
@@ -1126,7 +1289,7 @@ static func get_alan_npc_dialogue_template(_location_code: String) -> Dictionary
 					"otype": BaseDialogue.OPTION_TYPE_ENUM.TALK,
 					"oname": "细听这一趟的账和去向",
 					"turn": DialogueConstants.SPEAKER_ENUM.A,
-					"content": [{"clist": ["说说细情。"]}],
+					"content": [{"clist": ["说说这回缺什么、你打算怎么走。"]}],
 					"next": {
 						"step_type": BaseDialogue.STEP_TYPE_ENUM.DIALOG,
 						"turn": DialogueConstants.SPEAKER_ENUM.B,
@@ -1134,10 +1297,35 @@ static func get_alan_npc_dialogue_template(_location_code: String) -> Dictionary
 					},
 				},
 				{
-					"otype": BaseDialogue.OPTION_TYPE_ENUM.LEAVE,
-					"oname": "路上当心，回头见",
+					"otype": BaseDialogue.OPTION_TYPE_ENUM.TALK,
+					"oname": "下一单继续跟蓝旗搭手",
 					"turn": DialogueConstants.SPEAKER_ENUM.A,
-					"content": [{"clist": ["好，回头商路上再碰面。"]}],
+					"content": [{"clist": ["行，下一趟有合适的货，我还先找蓝旗拼。"]}],
+					"custom_func": {"func_name": "econ_alan_reunion_choice", "params": ["partner_alan", _location_code]},
+					"next": {
+						"step_type": BaseDialogue.STEP_TYPE_ENUM.DIALOG,
+						"turn": DialogueConstants.SPEAKER_ENUM.B,
+						"content": [{"clist": ["记下了。真到交货那天，看双方手里的现钱和实货办，绝不空口许愿。"]}],
+					},
+				},
+				{
+					"otype": BaseDialogue.OPTION_TYPE_ENUM.TALK,
+					"oname": "这回我换别家商号试试",
+					"turn": DialogueConstants.SPEAKER_ENUM.A,
+					"content": [{"clist": ["这趟我打算先找德拉商队等别家问问价。"]}],
+					"custom_func": {"func_name": "econ_alan_reunion_choice", "params": ["switch_partner", _location_code]},
+					"next": {
+						"step_type": BaseDialogue.STEP_TYPE_ENUM.DIALOG,
+						"turn": DialogueConstants.SPEAKER_ENUM.B,
+						"content": [{"clist": ["货比三家天经地义。我照样跑自己的路，往后碰上合适的再谈。"]}],
+					},
+				},
+				{
+					"otype": BaseDialogue.OPTION_TYPE_ENUM.LEAVE,
+					"oname": "先不合作，回头见",
+					"turn": DialogueConstants.SPEAKER_ENUM.A,
+					"content": [{"clist": ["眼下先各自跑单，回头商路上再碰面。"]}],
+					"custom_func": {"func_name": "econ_alan_reunion_choice", "params": ["decline", _location_code]},
 				},
 			],
 		},

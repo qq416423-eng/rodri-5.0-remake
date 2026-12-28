@@ -624,11 +624,24 @@ static func publish_closing_quotes(state: Dictionary, day: int) -> void:
 	_ensure_rt(state)["close"] = bulletin
 
 
+static var _node_idx_cache: Dictionary = {}
+static var _goods_idx_cache: Dictionary = {}
+
+static func _ensure_idx_caches() -> void:
+	if _node_idx_cache.is_empty():
+		for i in C.ALL_NODES.size():
+			_node_idx_cache[C.ALL_NODES[i]] = i
+		for j in C.CORE_GOODS.size():
+			_goods_idx_cache[C.CORE_GOODS[j]] = j
+
+
 static func route_quote(state: Dictionary, carrier: String, origin: String, dest: String, uid: String, today: int, min_net_price: int = 0) -> Dictionary:
+	if _node_idx_cache.is_empty():
+		_ensure_idx_caches()
 	var rt := _get_rt(state)
 	var quotes = rt.get("close")
-	var index := C.ALL_NODES.find(dest)
-	var g := C.CORE_GOODS.find(uid)
+	var index: int = int(_node_idx_cache.get(dest, -1))
+	var g: int = int(_goods_idx_cache.get(uid, -1))
 	var offset := 1 + 2 * (index * C.CORE_GOODS.size() + g)
 	if index < 0 or g < 0 or not (quotes is PackedInt32Array or quotes is Array) or quotes.size() <= offset + 1:
 		return {}

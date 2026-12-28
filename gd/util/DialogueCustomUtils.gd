@@ -7406,3 +7406,11 @@ static func market_shortage_summary_text(source: String) -> String:
         else:
             _lines.append(_s.prefix + "%s的%s还算平稳" % [_lname, _gname])
     return "；".join(_lines) + "。"
+
+
+# 水晶之河第二笔生意：酒馆重逢选择（继续合作 / 换伙伴 / 拒绝），只改合作意向，绝不重复发交易款
+static func econ_alan_reunion_choice(_choice: String, _location_code: String = EconomyMarketBgConstants.LOC_KRISTALA) -> void:
+    if not EconomyMarketBgUtils.has_active_state():
+        return
+    const StoryUtils = preload("res://gd/util/EconomyCrystalRiverStoryUtils.gd")
+    StoryUtils.record_alan_reunion_choice(EconomyMarketBgUtils.get_state(), _choice, _location_code)

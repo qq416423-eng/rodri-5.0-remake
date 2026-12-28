@@ -1394,3 +1394,155 @@ static func compact_stage6_state(_state: Dictionary, _today: int = -1) -> void:
 	for _wk: String in _s6.get("escrow_wallets", {}).keys().duplicate():
 		if int(_s6["escrow_wallets"][_wk]) == 0:
 			_s6["escrow_wallets"].erase(_wk)
+
+
+# ==================================================================
+# 7. 和平谈判（不占城改变商路规则）、三种自愿谢幕与独立副本换身份传承
+# ==================================================================
+
+# 和平谈判：以稳定供货/担保/养护费换取两地通行、限期收费权或共同开市（明确有权签约方、受益方与到期日）
+static func negotiate_peaceful_trade_accord(_state: Dictionary, _spec: Dictionary) -> Dictionary:
+	if not is_enabled(_state):
+		return {"ok": false, "reason": "stage6_disabled"}
+	if not bool(_spec.get("authorized_signers_agreed", false)):
+		return {"ok": false, "reason": "unauthorized_or_refused"}
+	var _city_a: String = str(_spec.get("city_a", C.LOC_KRISTALA))
+	var _city_b: String = str(_spec.get("city_b", C.LOC_DELA))
+	var _grant: String = str(_spec.get("grant_type", "open_transit")) # open_transit | timed_toll_share | joint_market
+	var _consideration: String = str(_spec.get("consideration", "stable_supply")) # stable_supply | guarantee_deposit | upkeep_share
+	var _payer: String = str(_spec.get("payer_id", "player"))
+	var _payee: String = str(_spec.get("payee_id", "pol_" + _city_b))
+	var _fee: int = maxi(int(_spec.get("fee_cash", 0)), 0)
+	var _start_day: int = int(_spec.get("start_day", int(_state.get("last_sim_day", 0))))
+	var _req_days: int = maxi(int(_spec.get("duration_days", 10)), 1)
+	# 挂钩地区信用（EconomyMintMarket）：信用偏低时缩短最长签约期并要求担保
+	const MintMkt = preload("res://gd/util/EconomyMintMarket.gd")
+	var _credit_terms: Dictionary = MintMkt.get_credit_trade_terms(_state, _city_b)
+	var _max_days: int = int(_credit_terms.get("max_pact_days", 15))
+	if bool(_credit_terms.get("require_collateral", false)) and _fee < 60:
+		return {"ok": false, "reason": "low_credit_requires_collateral", "credit": int(_credit_terms["credit"]), "min_collateral": 60}
+	var _actual_days: int = mini(_req_days, _max_days)
+	if _fee > 0:
+		if not _deduct_cash(_state, _payer, _fee):
+			return {"ok": false, "reason": "insufficient_accord_cash"}
+		_credit_cash(_state, _payee, _fee)
+	var _s6: Dictionary = ensure_stage6_state(_state)
+	if not (_s6.get("peace_accords") is Dictionary):
+		_s6["peace_accords"] = {}
+	var _aid: String = _next_id(_s6, "accord")
+	var _accord: Dictionary = {
+		"id": _aid,
+		"city_a": _city_a,
+		"city_b": _city_b,
+		"grant_type": _grant,
+		"consideration": _consideration,
+		"payer_id": _payer,
+		"payee_id": _payee,
+		"beneficiaries": _spec.get("beneficiaries", [_city_a, _city_b, _payer]),
+		"fee_cash": _fee,
+		"start_day": _start_day,
+		"end_day": _start_day + _actual_days,
+		"credit_at_sign": int(_credit_terms["credit"]),
+		"status": "active",
+		"renegotiation_reason": "",
+	}
+	_s6["peace_accords"][_aid] = _accord
+	return {"ok": true, "accord_id": _aid, "accord": _accord, "capped_by_credit": _actual_days < _req_days}
+
+
+# 出现替代买家、断供或违约时重新议价或终止协议（绝不永久免费生效）
+static func renegotiate_peaceful_accord(_state: Dictionary, _accord_id: String, _trigger: String, _day: int = -1) -> Dictionary:
+	var _s6: Dictionary = get_stage6_readonly(_state)
+	var _accords: Dictionary = _s6.get("peace_accords", {}) if (_s6.get("peace_accords") is Dictionary) else {}
+	if not _accords.has(_accord_id):
+		return {"ok": false, "reason": "accord_not_found"}
+	var _a: Dictionary = _accords[_accord_id]
+	var _today: int = _day if _day >= 0 else int(_state.get("last_sim_day", 0))
+	if _trigger == "supply_default":
+		_a["status"] = "defaulted"
+		_a["renegotiation_reason"] = "供货断供违约，通行/收费权立即失效"
+	elif _trigger == "alternative_buyer":
+		_a["status"] = "renegotiating"
+		_a["renegotiation_reason"] = "出现更优替代买家，原条款须重新议价"
+	elif _today > int(_a.get("end_day", 0)):
+		_a["status"] = "expired"
+		_a["renegotiation_reason"] = "协议期满自然到期"
+	return {"ok": true, "accord_id": _accord_id, "status": str(_a["status"]), "reason": str(_a["renegotiation_reason"])}
+
+
+# 三种自愿谢幕校验（基于真实往来、撤保自立、交店与旧债，绝不仅看金钱总数；谢幕后始终允许继续游玩）
+static func evaluate_voluntary_retirement_paths(_state: Dictionary) -> Dictionary:
+	var _s5: Dictionary = EconomyStage5IndustryProjectsUtils.get_stage5_readonly(_state)
+	var _pbook: Dictionary = _state.get("partnership", {}) if (_state.get("partnership") is Dictionary) else {}
+	var _branches: Dictionary = _pbook.get("branches", {}) if (_pbook.get("branches") is Dictionary) else {}
+	var _trips: int = int(_pbook.get("trips", 0))
+	var _has_unpaid_loan: bool = false
+	for _lid: String in _s5.get("loans", {}).keys():
+		if str(_s5["loans"][_lid].get("status", "")) == "open":
+			_has_unpaid_loan = true
+	# 1) 商人谢幕：多地分号或稳定履约复购且无未清坏账
+	var _merchant_ready: bool = (_branches.size() >= 2 or _trips >= 5) and not _has_unpaid_loan
+	# 2) 地方出资人谢幕：村庄撤保后真跑通两趟自立，或已投用工程有真实使用者
+	var _sponsor_ready: bool = false
+	for _vid: String in _s5.get("village_ventures", {}).keys():
+		if bool(_s5["village_ventures"][_vid].get("self_sustaining_verified", false)):
+			_sponsor_ready = true
+	for _vc: String in _s5.get("live_ventures", {}).keys():
+		if bool(_s5["live_ventures"][_vc].get("self_sustaining", false)):
+			_sponsor_ready = true
+	for _pid: String in _s5.get("projects", {}).keys():
+		var _p: Dictionary = _s5["projects"][_pid]
+		if str(_p.get("status", "")) == "operational" and not (_p.get("users", []) as Array).is_empty():
+			_sponsor_ready = true
+	# 3) 经营者交店谢幕：已完成店铺交班或徒弟自立接单
+	var _handover_ready: bool = not _s5.get("handovers", {}).is_empty()
+	var _available: Array = []
+	if _merchant_ready:
+		_available.append("merchant_established")
+	if _sponsor_ready:
+		_available.append("local_sponsor_self_sustaining")
+	if _handover_ready:
+		_available.append("shop_handover_apprentice")
+	return {
+		"ok": true,
+		"available_endings": _available,
+		"merchant_established": _merchant_ready,
+		"local_sponsor_self_sustaining": _sponsor_ready,
+		"shop_handover_apprentice": _handover_ready,
+		"based_on_money_alone": false,
+		"can_continue_playing": true,
+	}
+
+
+# 自愿另存接续（独立副本换身份回到旧地）：保留路桥/店主/债务/市场史，绝不转交原主钱包、军权、背包与私密情报，绝不覆盖原档
+static func build_legacy_successor_world_copy(_orig_player: Dictionary, _orig_econ: Dictionary, _new_name: String = "后来人", _starter_cash: int = 200) -> Dictionary:
+	var _new_player: Dictionary = _orig_player.duplicate(true)
+	var _new_econ: Dictionary = _orig_econ.duplicate(true)
+	var _old_name: String = str(_orig_player.get("name", "前代旅人"))
+	# 剥离原主个人财产、军权、背包与私有情报
+	_new_player["name"] = _new_name
+	_new_player["money"] = maxi(_starter_cash, 0)
+	_new_player["goods"] = []
+	_new_player["team"] = []
+	_new_player["fief_list"] = []
+	_new_player["reputation"] = 0
+	# 清除原主私有情报簿与私人订单，但完整保留世界市场、路桥工程、店主交班与城库债务
+	_new_econ.erase("intel")
+	_new_econ.erase("orders")
+	_new_econ.erase("consign")
+	var _mbg = _new_econ.get(C.DATA_KEY)
+	if _mbg is Dictionary:
+		_mbg.erase("partnership")
+		_mbg["legacy_predecessor"] = {
+			"name": _old_name,
+			"branched_day": int(_mbg.get("last_sim_day", 0)),
+			"original_save_untouched": true,
+		}
+	return {
+		"ok": true,
+		"player_data": _new_player,
+		"economy_data": _new_econ,
+		"predecessor_name": _old_name,
+		"original_save_untouched": true,
+	}
+

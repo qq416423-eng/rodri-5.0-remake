@@ -241,3 +241,82 @@ static func worker_meal(state: Dictionary, city: String, day: int) -> void:
 		b.erase("shift")
 		b.meal = "第%d天工匠向%s买粮，付%d" % [day, C.CARRIER_NAME.get(id, "家户"), price]
 		return
+
+
+# 地区信用分数（100 - 3*heat）：决定商号愿预付比例、是否要担保、以及通商协议最长天数
+static func get_city_credit(state: Dictionary, city: String) -> int:
+	var b := book(state, city)
+	if b.is_empty():
+		return 100
+	return clampi(100 - int(b.get("heat", 0)) * 3, 40, 100)
+
+
+static func get_credit_trade_terms(state: Dictionary, city: String) -> Dictionary:
+	var credit := get_city_credit(state, city)
+	if credit >= 92:
+		return {"credit": credit, "max_pact_days": 15, "require_collateral": false, "prepay_cap_pct": 100}
+	if credit >= 80:
+		return {"credit": credit, "max_pact_days": 10, "require_collateral": false, "prepay_cap_pct": 75}
+	return {"credit": credit, "max_pact_days": 5, "require_collateral": true, "prepay_cap_pct": 40}
+
+
+# 真实商贸履约恢复地区信用（每实交 2 件降 1 点热压，绝不靠重开界面消除）
+static func restore_credit_via_fulfillment(state: Dictionary, city: String, fulfilled_units: int) -> Dictionary:
+	var b := book(state, city)
+	if b.is_empty() or fulfilled_units < 2:
+		return {"ok": false, "credit": get_city_credit(state, city)}
+	var old_heat := int(b.get("heat", 0))
+	var cut := mini(old_heat, fulfilled_units / 2)
+	b["heat"] = old_heat - cut
+	return {"ok": true, "heat_reduced": cut, "credit": get_city_credit(state, city)}
+
+
+# 矿林到铸厂原料调拨：明确区分同地搬运(local_carry)与异地车队运输(caravan_haul)，二者互斥且守恒
+static func dispatch_mint_material_transfer(
+	state: Dictionary, from_loc: String, to_city: String, goods_uid: String, qty: int, day: int
+) -> Dictionary:
+	if qty <= 0 or not state.get("nodes", {}).has(from_loc) or not state.get("nodes", {}).has(to_city):
+		return {"ok": false, "reason": "invalid_transfer"}
+	var src_actor_id: String = str(C.NODE_PRIMARY_ACTOR.get(from_loc, ""))
+	var dst_actor_id: String = str(C.NODE_PRIMARY_ACTOR.get(to_city, ""))
+	if not state.get("actors", {}).has(src_actor_id) or not state.get("actors", {}).has(dst_actor_id):
+		return {"ok": false, "reason": "actor_missing"}
+	if EconomyStage2MarketUtils.get_sellable_stock(state, src_actor_id, goods_uid) < qty:
+		return {"ok": false, "reason": "insufficient_source_stock"}
+	var src_actor: Dictionary = state["actors"][src_actor_id]
+	var dst_actor: Dictionary = state["actors"][dst_actor_id]
+	# 同地或同市场属村：本地搬运（0 天、无车队运费）
+	if city_for(from_loc) == to_city:
+		EconomyMarketBgUtils._move_stock(src_actor, dst_actor, goods_uid, qty)
+		return {"ok": true, "mode": "local_carry", "days": 0, "freight": 0, "qty": qty}
+	# 异地批量调拨：走真实商路天数、运费与在途货权（断路拒发，与直接划拨互斥）
+	if EconomyMarketPilot1BUtils.is_route_disrupted(state, from_loc, to_city, day):
+		return {"ok": false, "reason": "route_disrupted"}
+	var days: int = EconomyMarketBgUtils._get_route_days(from_loc, to_city, state)
+	var freight: int = qty * EconomyMarketBgUtils._get_porter_unit_fee(days)
+	if EconomyMarketPilot1AUtils.get_actor_spendable_cash(dst_actor) < freight:
+		return {"ok": false, "reason": "insufficient_freight_cash", "freight": freight}
+	var half_load: int = freight / 2
+	var half_unload: int = freight - half_load
+	if half_load > 0:
+		EconomyMarketBgUtils._transfer_cash(dst_actor, src_actor, half_load)
+	if half_unload > 0:
+		dst_actor["cash"] = int(dst_actor["cash"]) - half_unload
+		state["escrow_cash"] = int(state.get("escrow_cash", 0)) + half_unload
+	EconomyMarketBgUtils._move_stock_out_only(src_actor, goods_uid, qty)
+	var seq: int = int(state.get("next_seq", 1))
+	state["next_seq"] = seq + 1
+	state["in_transit"].append({
+		"id": "mint_haul_%d" % seq,
+		"actor": dst_actor_id,
+		"from": from_loc,
+		"to": to_city,
+		"goods_uid": goods_uid,
+		"qty": qty,
+		"porter_escrow": half_unload,
+		"depart_day": day,
+		"arrive_day": day + days,
+		"mint_haul": true,
+	})
+	return {"ok": true, "mode": "caravan_haul", "days": days, "freight": freight, "qty": qty, "arrive_day": day + days}
+
