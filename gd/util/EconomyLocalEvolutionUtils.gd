@@ -247,3 +247,102 @@ static func run_real_30_day_delegation(_state: Dictionary, _location_code: Strin
 		"active_operator": _steward if _still_operating else "",
 		"receipt": _receipt,
 	}
+
+
+static func enable_location_delegation_from_ws(
+	_location_code: String,
+	_budget: int = 800,
+	_days: int = 30,
+	_state: Dictionary = {}
+) -> Dictionary:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	if not bool(_st.get("enabled", false)):
+		return {"ok": false, "reason": "market_disabled"}
+	var _ev: Dictionary = ensure_evolution_state(_st)
+	if not _ev.has("active_delegations") or not (_ev["active_delegations"] is Dictionary):
+		_ev["active_delegations"] = {}
+	_ev["active_delegations"][_location_code] = {
+		"active": true,
+		"budget": maxi(_budget, 100),
+		"spent": 0,
+		"days_left": maxi(_days, 1),
+		"days_run": 0,
+		"daily_popups": 0,
+		"stop_reason": "",
+	}
+	return {"ok": true, "location_code": _location_code, "budget": maxi(_budget, 100), "days": maxi(_days, 1)}
+
+
+static func stop_location_delegation_from_ws(_location_code: String, _state: Dictionary = {}) -> Dictionary:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	var _ev: Dictionary = ensure_evolution_state(_st)
+	var _dels: Dictionary = _ev.get("active_delegations", {})
+	if not _dels.has(_location_code):
+		return {"ok": false, "reason": "no_active_delegation"}
+	var _d: Dictionary = _dels[_location_code]
+	_d["active"] = false
+	_d["stop_reason"] = "player_stopped"
+	return {"ok": true, "days_run": int(_d.get("days_run", 0)), "spent": int(_d.get("spent", 0))}
+
+
+static func get_location_evolution_summary(_location_code: String, _state: Dictionary = {}) -> String:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	var _ev: Dictionary = ensure_evolution_state(_st)
+	var _hist: Array = _ev.get("market_day_history", {}).get(_location_code, [])
+	var _branch: String = "观察期（累计 %d 个集日记录）" % _hist.size()
+	if _hist.size() >= 3:
+		var _eval: Dictionary = evaluate_village_evolution(_st, _location_code, _hist)
+		_branch = str(_eval.get("branch", "observing"))
+	var _del: Dictionary = _ev.get("active_delegations", {}).get(_location_code, {})
+	var _del_txt: String = "未开启 30 天托管"
+	if not _del.is_empty():
+		if bool(_del.get("active", false)):
+			_del_txt = "30天静默托管中（剩余 %d 天，已用预算 %d/%d，零弹窗）" % [
+				int(_del.get("days_left", 0)), int(_del.get("spent", 0)), int(_del.get("budget", 0))
+			]
+		else:
+			_del_txt = "托管已停止（原因：%s，累计运行 %d 天）" % [
+				str(_del.get("stop_reason", "completed")), int(_del.get("days_run", 0))
+			]
+	return "地方演进：%s | %s" % [_branch, _del_txt]
+
+
+static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	if not bool(_st.get("enabled", false)):
+		return {"ok": false, "observed": 0, "delegations_stepped": 0}
+	var _ev: Dictionary = ensure_evolution_state(_st)
+	if not _ev.has("market_day_history") or not (_ev["market_day_history"] is Dictionary):
+		_ev["market_day_history"] = {}
+	var _day: int = int(WSData.system_counter)
+	var _observed: int = 0
+	var _ledgers: Dictionary = _st.get("local_ledgers", {})
+	for _loc in _ledgers.keys():
+		var _obs: Dictionary = record_real_market_day_observation(_st, str(_loc), _day)
+		if not _ev["market_day_history"].has(_loc):
+			_ev["market_day_history"][_loc] = []
+		_ev["market_day_history"][_loc].append(_obs)
+		if _ev["market_day_history"][_loc].size() > 12:
+			_ev["market_day_history"][_loc].pop_front()
+		_observed += 1
+	var _stepped: int = 0
+	var _dels: Dictionary = _ev.get("active_delegations", {})
+	for _loc in _dels.keys():
+		var _d: Dictionary = _dels[_loc]
+		if not bool(_d.get("active", false)):
+			continue
+		var _days_left: int = int(_d.get("days_left", 0))
+		if _days_left <= 0:
+			_d["active"] = false
+			_d["stop_reason"] = "completed_30_days"
+			continue
+		var _obs_list: Array = _ev["market_day_history"].get(_loc, [])
+		var _latest_tx: int = int(_obs_list[_obs_list.size() - 1].get("tx_count", 0)) if not _obs_list.is_empty() else 0
+		_d["days_left"] = _days_left - 1
+		_d["days_run"] = int(_d.get("days_run", 0)) + 1
+		if _latest_tx > 0:
+			var _rem_budget: int = int(_d.get("budget", 0)) - int(_d.get("spent", 0))
+			if _rem_budget >= 25:
+				_d["spent"] = int(_d.get("spent", 0)) + 25
+		_stepped += 1
+	return {"ok": true, "observed": _observed, "delegations_stepped": _stepped}

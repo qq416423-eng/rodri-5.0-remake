@@ -7447,3 +7447,29 @@ static func econ_caravan_assign_hero(_hero_uid: String) -> void:
 static func econ_caravan_handoff_to_hired(_hero_uid: String) -> void:
     const CaravanUtils = preload("res://gd/util/EconomySelfCaravanUtils.gd")
     CaravanUtils.handoff_hero_uid_from_caravan(_hero_uid)
+
+
+# 交付三：墨言全能军师指挥令、全军姿态、单队锁定与大地图军师令开关回调
+static func econ_moyan_summary_text() -> String:
+    const MoyanUtils = preload("res://gd/util/EconomyMoyanCommandUtils.gd")
+    return MoyanUtils.get_moyan_command_summary_text()
+
+
+static func econ_moyan_set_stance(_stance: String) -> void:
+    const MoyanUtils = preload("res://gd/util/EconomyMoyanCommandUtils.gd")
+    MoyanUtils.apply_army_stance_from_ws(_stance)
+
+
+static func econ_moyan_toggle_map_mode() -> void:
+    const MoyanUtils = preload("res://gd/util/EconomyMoyanCommandUtils.gd")
+    MoyanUtils.toggle_map_command_mode_from_ws()
+
+
+static func econ_moyan_is_squad_locked(_hero_uid: String) -> bool:
+    const MoyanUtils = preload("res://gd/util/EconomyMoyanCommandUtils.gd")
+    return MoyanUtils.is_squad_locked(EconomyMarketBgUtils.get_state(), _hero_uid)
+
+
+static func econ_moyan_toggle_squad_lock(_hero_uid: String) -> void:
+    const MoyanUtils = preload("res://gd/util/EconomyMoyanCommandUtils.gd")
+    MoyanUtils.toggle_squad_lock_from_ws(_hero_uid)

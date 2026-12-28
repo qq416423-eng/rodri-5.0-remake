@@ -55,6 +55,8 @@ func _T_ROOT_MENU(_with_dispatch_blocks: bool) -> Dictionary:
     var _caravan_opt: Dictionary = _econ_caravan_entry_option()
     if not _caravan_opt.is_empty():
         _option_list.append(_caravan_opt)
+    # 交付三：单队锁定（不受墨言全军一键姿态覆盖）
+    _option_list.append(_econ_moyan_lock_option())
     _option_list.append_array([
         {
             "otype": OPTION_TYPE_ENUM.TALK, 
@@ -1005,3 +1007,18 @@ func _econ_caravan_entry_option() -> Dictionary:
             "content": [{"clist": ["明白，我这就接管这支自建商队，亲自开路护运。"]}],
         }
     return {}
+
+
+# ================================================================ 交付三：单队锁定开关
+func _econ_moyan_lock_option() -> Dictionary:
+    var _locked: bool = DialogueCustomUtils.econ_moyan_is_squad_locked(appointed_hero_uid)
+    return {
+        "otype": OPTION_TYPE_ENUM.TALK,
+        "oname": "解锁分队（恢复跟随全军姿态）" if _locked else "锁定分队（不受全军姿态覆盖）",
+        "turn": DialogueConstants.SPEAKER_ENUM.A,
+        "custom_func": {
+            "func_name": "econ_moyan_toggle_squad_lock",
+            "params": [appointed_hero_uid],
+        },
+        "content": [{"clist": ["已解除本分队锁定，此后跟随全军姿态调整。" if _locked else "已锁定本分队，切换全军姿态时将跳过本队。"]}],
+    }

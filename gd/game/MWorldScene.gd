@@ -1960,6 +1960,7 @@ func _ready():
 
 
     # MOD修复: 对话看门狗定时器 — 每5秒检查一次对话是否卡死
+    _mod_init_moyan_command_hud()
     _mod_dialogue_watchdog = Timer.new()
     _mod_dialogue_watchdog.name = "DialogueWatchdog"
     _mod_dialogue_watchdog.wait_time = 5.0
@@ -4985,6 +4986,9 @@ func _on_mw_clock_and_day_light_controller_to_day_sign() -> void :
     # 经营支柱 交付二: 自建商队日推进结算 + 已任命分队真实耗粮(含俘虏)/回程粮线/自动买粮
     EconomySelfCaravanUtils.on_day_pass()
     EconomySquadSupplyUtils.on_day_pass()
+    # 经营支柱 交付三: 墨言解锁/连环令推进 + 地方集日演进观测与30天静默托管日步进
+    EconomyMoyanCommandUtils.on_day_pass()
+    EconomyLocalEvolutionUtils.on_day_pass()
     # 经营支柱 第五轮: 货铺每日结算（卖货、进货、掌柜工钱），放在寄售结算之前
     EconomyShopUtils.on_day_pass()
     EconomyConsignUtils.on_day_pass()
@@ -12106,3 +12110,28 @@ func _mod_facility_on_reserve_toggled(_enabled: bool, _ft: String) -> void:
         _mod_mine_refresh_panel()
     else:
         _mod_lumber_mill_refresh_panel()
+
+
+# ================================================================ 交付三：手机端大地图【军师令】HUD 开关
+var _mod_moyan_cmd_btn: Button = null
+
+
+func _mod_init_moyan_command_hud() -> void:
+    if Engine.is_editor_hint() or not is_instance_valid(button_root_node):
+        return
+    if is_instance_valid(_mod_moyan_cmd_btn):
+        return
+    var _btn := Button.new()
+    _btn.name = "MoyanCommandToggleBtn"
+    _btn.text = "军师令"
+    _btn.custom_minimum_size = Vector2(96, 40)
+    _btn.pressed.connect(_mod_on_moyan_command_btn_pressed)
+    button_root_node.add_child(_btn)
+    _btn.position = Vector2(16, 130)
+    _mod_moyan_cmd_btn = _btn
+
+
+func _mod_on_moyan_command_btn_pressed() -> void:
+    var _res: Dictionary = EconomyMoyanCommandUtils.toggle_map_command_mode_from_ws()
+    if is_instance_valid(_mod_moyan_cmd_btn):
+        _mod_moyan_cmd_btn.text = str(_res.get("label", "军师令"))

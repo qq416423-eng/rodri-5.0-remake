@@ -618,3 +618,86 @@ static func advance_chained_order_on_event(_state: Dictionary, _squad_uid: Strin
 	if str(_event.get("act", "")) != str(_cur_step.get("act", "")):
 		return {"ok": false, "reason": "event_mismatch_current_step", "expected_act": str(_cur_step.get("act", ""))}
 	return advance_chained_order(_state, _squad_uid)
+
+
+
+static func toggle_map_command_mode_from_ws(_selected_squad_uid: String = "default_squad", _state: Dictionary = {}) -> Dictionary:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	if not is_moyan_unlocked(_st):
+		sync_moyan_unlock_from_ws(_st)
+	var _m: Dictionary = ensure_moyan_state(_st)
+	var _mode: Dictionary = _m.get("map_cmd_mode", {})
+	if bool(_mode.get("active", false)):
+		exit_map_command_mode(_st)
+		return {"ok": true, "active": false, "label": "军师令: 关"}
+	var _res: Dictionary = enter_map_command_mode(_st, _selected_squad_uid)
+	return {"ok": bool(_res.get("ok", false)), "active": bool(_res.get("active", false)), "reason": str(_res.get("reason", "")), "label": "军师令: 开" if bool(_res.get("active", false)) else "军师令: 未解锁"}
+
+
+static func get_army_stance_from_ws(_state: Dictionary = {}) -> String:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	return str(ensure_moyan_state(_st).get("army_stance", STANCE_PROTECT_TRADE_FIEF))
+
+
+static func apply_army_stance_from_ws(_stance: String, _state: Dictionary = {}) -> Dictionary:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	if not is_moyan_unlocked(_st):
+		sync_moyan_unlock_from_ws(_st)
+	var _squads: Array = []
+	if WSData.team_node_info is Dictionary:
+		for _uid in WSData.team_node_info.keys():
+			var _node = WSData.team_node_info[_uid]
+			if _node == null or not is_instance_valid(_node):
+				continue
+			if not ("json" in _node) or not (_node.json is Dictionary):
+				continue
+			var _j: Dictionary = _node.json
+			var _huid: String = str(_j.get("appointed_leader_uid", ""))
+			if _huid.is_empty():
+				continue
+			_squads.append({"squad_uid": _huid, "applied_stance": str(_j.get("econ_stance", STANCE_PROTECT_TRADE_FIEF)), "_json_ref": _j})
+	var _res: Dictionary = set_army_stance(_st, _stance, _squads)
+	for _sq in _squads:
+		var _ref: Dictionary = _sq.get("_json_ref", {})
+		_ref["econ_stance"] = str(_sq.get("applied_stance", _stance))
+	return _res
+
+
+static func toggle_squad_lock_from_ws(_hero_uid: String, _state: Dictionary = {}) -> bool:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	var _next_locked: bool = not is_squad_locked(_st, _hero_uid)
+	set_squad_locked(_st, _hero_uid, _next_locked)
+	return _next_locked
+
+
+static func get_moyan_command_summary_text(_state: Dictionary = {}) -> String:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	if not is_moyan_unlocked(_st):
+		sync_moyan_unlock_from_ws(_st)
+	var _m: Dictionary = ensure_moyan_state(_st)
+	var _unlocked: bool = is_moyan_unlocked(_st)
+	var _stance: String = str(_m.get("army_stance", STANCE_PROTECT_TRADE_FIEF))
+	var _mode_on: bool = bool(_m.get("map_cmd_mode", {}).get("active", false))
+	var _batches: int = _m.get("temp_muster_batches", {}).size()
+	var _chains: int = _m.get("chained_orders", {}).size()
+	return "墨言全能指挥[%s] | 当前全军姿态:%s | 地图军师令:%s | 活跃连环令:%d | 临时点兵批次:%d" % [
+		"已解锁" if _unlocked else "待招募", _stance,
+		"开启" if _mode_on else "关闭", _chains, _batches
+	]
+
+
+static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	if not bool(_st.get("enabled", false)):
+		return {"ok": false, "unlocked": false}
+	if not is_moyan_unlocked(_st):
+		sync_moyan_unlock_from_ws(_st)
+	var _unlocked: bool = is_moyan_unlocked(_st)
+	var _m: Dictionary = ensure_moyan_state(_st)
+	var _advanced: int = 0
+	var _chains: Dictionary = _m.get("chained_orders", {})
+	for _sq_uid in _chains.keys():
+		var _res: Dictionary = advance_chained_order_on_event(_st, str(_sq_uid), {"event_type": "day_pass", "day": int(WSData.system_counter)})
+		if bool(_res.get("ok", false)):
+			_advanced += 1
+	return {"ok": true, "unlocked": _unlocked, "chains_advanced": _advanced}

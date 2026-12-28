@@ -309,6 +309,13 @@ static func _T_CHATTING():
                 }, 
                 {
                     "otype": OPTION_TYPE_ENUM.TALK, 
+                    "oname": "军师指挥令", 
+                    "turn": DialogueConstants.SPEAKER_ENUM.A, 
+                    "content": [{"clist": ["墨言，打开全军指挥令面板（全军姿态、单队锁定与大地图军师令）。"]}], 
+                    "next": _T_MOYAN_COMMAND_MENU(), 
+                }, 
+                {
+                    "otype": OPTION_TYPE_ENUM.TALK, 
                     "oname": "召回", 
                     "turn": DialogueConstants.SPEAKER_ENUM.A, 
                     "custom_func": {"func_name": "recall_appointed_hero"}, 
@@ -699,3 +706,58 @@ func get_battle_chat_vectory() -> String:
         "兵法有云: 知己知彼, 百战不殆.", 
         "一场漂亮的胜仗! 回营整军, 准备下一战."
     ].pick_random()
+
+# ================================================================ 交付三：墨言全能军师指挥子菜单
+static func _T_MOYAN_COMMAND_MENU() -> Dictionary:
+    return {
+        "step_type": STEP_TYPE_ENUM.DIALOG,
+        "turn": DialogueConstants.SPEAKER_ENUM.B,
+        "content": [{"clist": [DialogueCustomUtils.econ_moyan_summary_text()]}],
+        "next": {
+            "step_type": STEP_TYPE_ENUM.OPTION,
+            "option_content": "请选择要下达的全军军师令（招募墨言即全权解锁，已锁定分队不受姿态覆盖）：",
+            "option_list": [
+                {
+                    "otype": OPTION_TYPE_ENUM.TALK,
+                    "oname": "全军姿态：护商保地（protect_trade_fief）",
+                    "turn": DialogueConstants.SPEAKER_ENUM.A,
+                    "custom_func": {"func_name": "econ_moyan_set_stance", "params": ["protect_trade_fief"]},
+                    "content": [{"clist": ["传令各未锁定分队转入稳守护城姿态。"]}],
+                },
+                {
+                    "otype": OPTION_TYPE_ENUM.TALK,
+                    "oname": "全军姿态：围杀强敌（converge_assault）",
+                    "turn": DialogueConstants.SPEAKER_ENUM.A,
+                    "custom_func": {"func_name": "econ_moyan_set_stance", "params": ["converge_assault"]},
+                    "content": [{"clist": ["传令各未锁定分队主动清剿追敌。"]}],
+                },
+                {
+                    "otype": OPTION_TYPE_ENUM.TALK,
+                    "oname": "全军姿态：专挑落单（pick_isolated）",
+                    "turn": DialogueConstants.SPEAKER_ENUM.A,
+                    "custom_func": {"func_name": "econ_moyan_set_stance", "params": ["pick_isolated"]},
+                    "content": [{"clist": ["传令各未锁定分队优先护卫商路与车队。"]}],
+                },
+                {
+                    "otype": OPTION_TYPE_ENUM.TALK,
+                    "oname": "全军姿态：缠敌待援（pin_and_reinforce）",
+                    "turn": DialogueConstants.SPEAKER_ENUM.A,
+                    "custom_func": {"func_name": "econ_moyan_set_stance", "params": ["pin_and_reinforce"]},
+                    "content": [{"clist": ["传令各未锁定分队收拢回撤。"]}],
+                },
+                {
+                    "otype": OPTION_TYPE_ENUM.TALK,
+                    "oname": "切换大地图【军师令】点选模式",
+                    "turn": DialogueConstants.SPEAKER_ENUM.A,
+                    "custom_func": {"func_name": "econ_moyan_toggle_map_mode", "params": []},
+                    "content": [{"clist": ["已切换大地图【军师令】点选模式开关。"]}],
+                },
+                {
+                    "otype": OPTION_TYPE_ENUM.LEAVE,
+                    "oname": "返回",
+                    "turn": DialogueConstants.SPEAKER_ENUM.A,
+                    "content": [{"clist": ["先按原计划行事。"]}],
+                },
+            ],
+        },
+    }

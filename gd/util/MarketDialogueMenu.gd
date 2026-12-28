@@ -80,6 +80,12 @@ func navigate(option: Dictionary) -> Dictionary:
             return _village_recruit_page()
         "village_recruit_commit":
             return _summary_page("本地募兵结果", _commit_village_recruit())
+        "local_evolution":
+            return _local_evolution_page()
+        "local_evolution_delegate":
+            return _summary_page("30天静默托管", _start_local_delegation())
+        "local_evolution_stop":
+            return _summary_page("停用地方托管", _stop_local_delegation())
     return _questions()
 
 
@@ -136,6 +142,7 @@ func _questions() -> Dictionary:
         options.append(_button("我有东西要卖", "direct_sell"))
         options.append(_button("自建商队", "self_caravan"))
         options.append(_button("本地募兵池", "village_recruit"))
+        options.append(_button("地方生计与托管", "local_evolution"))
     options.append(_button("返回", "back"))
     return {"option_content": title, "option_list": options}
 
@@ -262,3 +269,35 @@ func _commit_village_recruit() -> String:
     return "已招募 %d 人，花费 %d 德里，本地剩余配额 %d。" % [
         int(res.get("recruited", 0)), int(res.get("spent", 0)), int(res.get("remaining_pool", 0))
     ]
+
+
+const EvoUtils = preload("res://gd/util/EconomyLocalEvolutionUtils.gd")
+
+func _local_evolution_page() -> Dictionary:
+    var loc := Direct.current_trade_location()
+    var summary := EvoUtils.get_location_evolution_summary(loc)
+    return {
+        "option_content": "【地方生计与30天放权】\n" + summary,
+        "option_list": [
+            _button("开启 30 天静默托管（预算 800 德里 · 零日常弹窗）", "local_evolution_delegate"),
+            _button("停用本地托管并查看收据", "local_evolution_stop"),
+            _button("返回上一层", "questions"),
+            _button("返回", "back"),
+        ],
+    }
+
+
+func _start_local_delegation() -> String:
+    var loc := Direct.current_trade_location()
+    var res := EvoUtils.enable_location_delegation_from_ws(loc, 800, 30)
+    if not bool(res.get("ok", false)):
+        return "未能开启托管：%s" % str(res.get("reason", "unknown"))
+    return "已为 %s 开启 30 天静默托管（预算上限 800 德里），日常不弹窗，可随时回来查看演进或停用。" % loc
+
+
+func _stop_local_delegation() -> String:
+    var loc := Direct.current_trade_location()
+    var res := EvoUtils.stop_location_delegation_from_ws(loc)
+    if not bool(res.get("ok", false)):
+        return "当前据点没有正在运行的托管。"
+    return "已停用托管：累计静默运行 %d 天，共支出 %d 德里。" % [int(res.get("days_run", 0)), int(res.get("spent", 0))]
