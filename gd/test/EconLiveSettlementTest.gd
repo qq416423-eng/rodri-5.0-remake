@@ -14,6 +14,7 @@ func _ready() -> void:
 	_stock()
 	for industry in S5.WORKSHOP_PRODUCTS:
 		_batch(industry)
+	_local_orders()
 	await _board()
 	for war in [false, true]:
 		_long_run(war)
@@ -128,6 +129,14 @@ func _board() -> void:
 		await get_tree().process_frame
 	var shop := S5.workshop_info(state, LOC)
 	_check("布告栏切换林木并停止续单", shop.get("industry") == "forestry" and not shop.active)
+	board._workshop_index = S5.WORKSHOP_PRODUCTS.keys().find("brewing")
+	board.refresh()
+	await get_tree().process_frame
+	var local := board.find_child("Partner_s5_local", true, false) as Button
+	if local != null:
+		local.pressed.emit()
+		await get_tree().process_frame
+	_check("布告栏接工匠宴席", shop.get("industry") == "brewing" and shop.get("local", false))
 	board.queue_free()
 
 
@@ -138,6 +147,7 @@ func _long_run(war: bool) -> void:
 		S5.set_workshop(state, loc, "farming")
 	var ok := true
 	var peak := 0
+	var causes := {}
 	for day in range(1, 366):
 		if war:
 			var fronts := {}
@@ -145,6 +155,10 @@ func _long_run(war: bool) -> void:
 				fronts[LOC] = WSCountryData.COUNTRY_NAME_ENUM.LUCIANA
 			S6._run_frontier_finance(state, day, fronts)
 		BG.step_days(state, 1)
+		for loc in C.CITY_LOCATIONS:
+			var shop := S5.workshop_info(state, loc)
+			var cause: String = "在制" if shop.has("order") else ("冷却" if day < shop.get("next_day",0) else shop.note)
+			causes[cause] = causes.get(cause,0)+1
 		if not BG.verify_invariants(state).ok:
 			print("QA invariant ", day, BG.verify_invariants(state))
 			ok = false
@@ -156,6 +170,73 @@ func _long_run(war: bool) -> void:
 	var sales := 0
 	for loc in C.CITY_LOCATIONS:
 		sales += int(S5.workshop_info(state, loc).get("sales", 0))
+	print("原因 ",causes)
 	print("QA war=", war, " 365d sales=", sales, " peak=", peak)
 	_check("逐日压实后小于25KB", peak < 25600)
-	_check("全年守恒，停战解除管制，工坊自动成交", ok and sales > 0 and S6.get_stage6_readonly(state).get("active_frontiers", {}).is_empty())
+	_check("全年守恒，停战解除管制，工坊自动成交", ok and sales >= 48 and S6.get_stage6_readonly(state).get("active_frontiers", {}).is_empty())
+
+
+func _local_orders() -> void:
+	for mode in ["banquet", "refund", "cancel", "luxury", "livelihood_medicine", "military_supply", "manual"]:
+		var state := BG.reset_state(10)
+		var city := S6.ensure_city_treasury(state, LOC)
+		var fiscal := S6.get_stage6_readonly(state)
+		var military: bool = mode in ["military_supply", "manual"]
+		var industry: String = "military_supply" if military else (mode if S5.LOCAL_CHOICES.has(mode) else "brewing")
+		var artisan := "artisan_bench_" + LOC
+		var wallets: Dictionary = S5.ensure_stage5_state(state).escrow_wallets
+		wallets[artisan] = 1500
+		var owner: Dictionary = state.actors[HH]
+		owner.cash = 4000
+		for uid in C.CORE_GOODS:
+			owner.stock[uid] = 8
+		city.treasury_cash = 1000
+		city.available_cash = 1000
+		if military:
+			fiscal.active_frontiers = {LOC: {}}
+		state.invariant_initial_cash = BG.get_total_cash(state)
+		state.stats.initial_goods = BG.get_total_goods(state)
+		S5.set_workshop(state, LOC, industry, not military)
+		if mode == "livelihood_medicine":
+			var herb: String = S5.SPECIAL_INPUT[industry]
+			BG._add_goods_to_bag(herb, 1)
+			S5.supply_workshop(state, LOC, industry, 11)
+		S5.settle_workshops(state, 11)
+		var shop := S5.workshop_info(state, LOC)
+		_check(mode + " 开工托管守恒", shop.has("order") and BG.verify_invariants(state).ok)
+		if not shop.has("order"):
+			continue
+		if mode == "cancel":
+			S5.pause_or_cancel_production_order(state, shop.order, true)
+			_check("取消退全款", wallets[artisan] == 1500 and not shop.has("local_due") and BG.verify_invariants(state).ok)
+			continue
+		fiscal.active_frontiers = {LOC: {}} if mode == "refund" else {}
+		BG.compact_state_for_save(state, 11)
+		state = bytes_to_var(var_to_bytes(state))
+		shop = S5.workshop_info(state, LOC)
+		wallets = S5.get_stage5_readonly(state).escrow_wallets
+		S5.settle_workshops(state, 14)
+		match mode:
+			"refund":
+				_check("撤席退余款留10，酒转售", wallets[artisan] == 1510 and shop.has("ready") and not shop.has("sales"))
+			"banquet":
+				_check("宴席完工实收", shop.get("sales", 0) == 1 and not shop.has("ready") and wallets[artisan] < 1500)
+			"luxury":
+				_check("出租中禁止收回", shop.get("return_day") == 17 and not S5.reclaim_batch(state, LOC, industry, 15))
+				S5.settle_workshops(state, 16)
+				_check("租期内不出售", shop.has("ready") and not shop.has("sales"))
+				S5.settle_workshops(state, 17)
+				_check("归还后可售", not shop.has("return_day") and shop.get("sales", 0) == 1)
+			"livelihood_medicine":
+				_check("巡诊实付缩短休整", shop.get("sales", 0) == 1 and shop.next_day == 21)
+			"manual", "military_supply":
+				if mode == "manual":
+					_check("主动收回", S5.reclaim_batch(state, LOC, industry, 14))
+				else:
+					S5.settle_workshops(state, 20)
+					_check("停战先留货", shop.has("ready"))
+					S5.settle_workshops(state, 21)
+				_check("回收不退工钱木料，可改行", not S5.reclaim_batch(state, LOC, industry, 21)
+					and state.actors[HH].stock[C.GOODS_LINEN] == 8 and state.actors[HH].stock[C.GOODS_TIMBER] == 7
+					and S5.set_workshop(state, LOC, "farming"))
+		_check(mode + " 读档后结清守恒", not wallets.has("local_" + LOC) and BG.verify_invariants(state).ok)

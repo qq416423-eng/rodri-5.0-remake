@@ -1432,7 +1432,9 @@ func _append_workshop(row: Container, state: Dictionary) -> void:
     var material: String = EconomyPriceUtils.get_goods_name(raw) if raw != "" else MarketNames.GOODS_LABEL.get(cfg.input_goods, "师傅工时")
     if cfg.fuel_goods != "":
         material += "＋木材"
-    var lines := ["%s · 工期%d天 · 家户付薪%d" % [material, cfg.work_days, cfg.wage],
+    var rounds: bool = busy and shop.get("local", false) and industry == "livelihood_medicine"
+    var work_days := int(cfg.work_days) + (1 if rounds else 0)
+    var lines := ["%s · 工期%d天 · 家户付薪%d" % [material, work_days, cfg.wage],
         "前线城库有余款才采购" if industry == "military_supply" else "到城商队采购，缺钱或离城则压货"]
     if industry == "livestock":
         lines.append("下一趟发车可多装两件")
@@ -1440,19 +1442,44 @@ func _append_workshop(row: Container, state: Dictionary) -> void:
         lines.append("下一趟发车少磨损两点")
     elif industry in ["forestry", "mining_smelting"]:
         lines.append("车损达到20才采购，修复20点")
+    if Stage5Utils.LOCAL_CHOICES.has(industry) and (not busy or shop.get("local", false)):
+        var savings := int(Stage5Utils.get_stage5_readonly(state).get("escrow_wallets", {}).get("artisan_bench_" + location_code, 0))
+        var due := Stage5Utils._workshop_price(state, location_code, industry)
+        if industry == "luxury":
+            due = maxi(1, due / 4)
+        if shop.has("local_due"):
+            lines.append("工匠已托管%d德里" % shop.local_due)
+        elif not shop.has("ready"):
+            lines.append("%s · 工匠积薪%d，现需%d" % [Stage5Utils.LOCAL_CHOICES[industry], savings, due])
+        if busy and shop.get("local", false):
+            lines[1] = "工匠预付租金，归还后卖给商队" if industry == "luxury" else "工匠预付，完工结算"
     if busy:
         lines.append(shop.note)
-        lines.append("累计成交 %d 单 · 最快每14天一单" % int(shop.get("sales", 0)))
+        var rest := Stage5Utils.FOOD_INTERVAL if industry == "farming" else Stage5Utils.WORKSHOP_INTERVAL
+        if rounds:
+            rest = 7
+        lines.append("本城累计%d单 · 成交后歇%d天" % [int(shop.get("sales", 0)), rest])
+        if int(shop.get("next_day", 0)) > int(WSData.get_system_counter()):
+            lines.append("第%d天可再开工" % shop.next_day)
     var box := _partner_card(row, "本城工坊 · " + Stage5Utils.WORKSHOP_PRODUCTS[industry], lines, ICON_BUILD_WAREHOUSE)
     if not busy:
         _partner_button(box, "换一种工艺", "s5_cycle", industry)
         _partner_button(box, "撮合本城常单", "s5_open", industry)
+        if Stage5Utils.LOCAL_CHOICES.has(industry):
+            _partner_button(box, "改接工匠常单", "s5_local", industry)
     elif shop.get("active", false):
         if raw != "" and not shop.has("order") and not shop.has("ready") and not shop.has("raw_paid"):
             _partner_button(box, "卖一份原料 · %d德里" % EconomyPriceUtils.get_goods_base_price(raw), "s5_supply", industry)
         _partner_button(box, "停止续单 · 已开工照常结算", "s5_stop", industry)
     elif shop.has("raw_paid"):
         _partner_button(box, "用已购材料复工", "s5_open", industry)
+    if shop.has("ready") and not shop.has("return_day") and not shop.has("local_due"):
+        var label := "停单自用 · 无回款"
+        if industry in ["military_supply", "trade_pool"]:
+            label = "停单回收一匹布 · 无回款"
+        elif industry == "farming":
+            label = "停单留粮两份 · 无回款"
+        _partner_button(box, label, "s5_reclaim", industry)
 
 
 func _project_status_label(_status: String) -> String:
@@ -1741,6 +1768,12 @@ func _handle_stage56_partner_action(state: Dictionary, action: String, key: Stri
     match action:
         "s5_cycle":
             _workshop_index = (_workshop_index + 1) % Stage5Utils.WORKSHOP_PRODUCTS.size()
+        "s5_local":
+            if Stage5Utils.set_workshop(state, location_code, key, true):
+                msg = "巡诊已登记，请交药材。" if key == "livelihood_medicine" else "工匠将用积薪预付。"
+        "s5_reclaim":
+            if Stage5Utils.reclaim_batch(state, location_code, key, int(WSData.get_system_counter())):
+                msg = "家户已收回，工位已腾出。"
         "s5_open":
             if Stage5Utils.set_workshop(state, location_code, key):
                 msg = "已登记，交料后开工。" if Stage5Utils.SPECIAL_INPUT.has(key) else "已登记，家户会按买讯开工。"

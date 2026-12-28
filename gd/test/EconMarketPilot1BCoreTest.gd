@@ -253,8 +253,19 @@ func _test_multi_village_expansion_and_save_roundtrip() -> void:
 	var blocked := P1B.on_subvillage_return_home("MWVillage0012", _w_team, copy)
 	_check("村队失联转托管，重复退场和迟到回村不能结算", not blocked.ok and copy.in_transit.is_empty() and EconomyMarketBgUtils.verify_invariants(copy).ok)
 	var lost := copy.duplicate(true)
+	EconomyStage5IndustryProjectsUtils.start_village_self_sustaining_venture(lost, {"player_guarantee": 0})
+	var started := EconomyStage5IndustryProjectsUtils.start_live_village_venture(lost, C.LOC_WING_VILLAGE)
+	var venture: Dictionary = started.venture
+	EconomyStage5IndustryProjectsUtils.withdraw_village_guarantee(lost, venture.id)
+	venture.autonomous_trips_after_withdrawal = 1
+	var active: Dictionary = P1B.get_1b_readonly(lost).subvillages[C.LOC_WING_VILLAGE].active_delegations
+	active[_w_del.delegation_id].venture_id = venture.id
+	active[_w_del.delegation_id].venture_independent = true
 	P1B.on_subvillage_raided(_w_team, {"confirmed_destroyed":true}, lost)
 	_check("村队确认灭失时核销托管并释放工钱", EconomyMarketBgUtils.verify_invariants(lost).ok and P1B.get_1b_readonly(lost).pop_stats.village_out == 0 and P1A.get_actor_reserved_cash(lost.actors[C.ACTOR_WING_VILLAGE]) == 0)
+	var repeat := P1B.on_subvillage_raided(_w_team, {"confirmed_destroyed": true}, lost)
+	_check("翼村战败只核销一次，打断盈利且可以组织下一趟", active.is_empty() and repeat.idempotent_noop
+		and venture.autonomous_trips_after_withdrawal == 0 and EconomyMarketBgUtils.verify_invariants(lost).ok)
 	var holder: Dictionary = copy.actors[C.ACTOR_BLUE_BANNER]
 	var item: String = _w_del.delegation.goods_uid
 	var initial := int(holder.stock.get(item, 0))
