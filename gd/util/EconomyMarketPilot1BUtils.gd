@@ -1046,11 +1046,9 @@ static func on_caravan_return_home(_location_code: String, _team_node_or_json, _
 	var _trip: Dictionary = _p1b["caravan_trips"][_trip_id]
 	if str(_trip.get("team_uid", "")) != "" and str(_trip["team_uid"]) != str(_team_json.get("uid", "")):
 		return {"ok": false, "reason": "team_uid_mismatch"}
-	if str(_trip.get("status", "")) in ["pending_audit", "raided"]:
-		return {"ok": false, "reason": "inactive_trip"}
 	if _location_code != str(_trip["origin_loc"]):
 		return {"ok": false, "reason": "wrong_origin_loc"}
-	if bool(_trip.get("home_settled", false)) or str(_trip.get("status", "")) == "returned":
+	if bool(_trip.get("home_settled", false)) or str(_trip.get("status", "")) in ["returned", "raided", "confirmed_destroyed", "traced_recovered"]:
 		return {"ok": true, "idempotent_noop": true, "trip": _trip}
 
 	var _today: int = int(_opts.get("day", int(WSData.get_system_counter()) if _state_override.is_empty() else int(_state.get("last_sim_day", 0))))
@@ -1065,6 +1063,9 @@ static func on_caravan_return_home(_location_code: String, _team_node_or_json, _
 	var _is_freight: bool = str(_trip.get("trip_type", TRIP_TYPE_SELF_OPERATED)) == TRIP_TYPE_FREIGHT_CONSIGNMENT
 	var _consignor_id: String = str(_trip.get("consignor_actor_id", ""))
 	var _goods_receiver: Dictionary = _actors[_consignor_id] if (_is_freight and _actors.has(_consignor_id)) else _carrier
+	if str(_trip.get("status", "")) == "pending_audit":
+		# 原车队真实到达出发地，待查货物回到原货主名下。
+		_release_audit_goods(_trip, _goods_receiver["stock"])
 	var _cash_back: int = maxi(int(_trip.get("escrow_proceeds", 0)), 0)
 	if _cash_back > 0:
 		_goods_receiver["cash"] = int(_goods_receiver["cash"]) + _cash_back
@@ -1178,7 +1179,7 @@ static func on_caravan_raided(_team_json: Dictionary, _raider_info: Dictionary =
 	var _trip: Dictionary = _p1b["caravan_trips"][_trip_id]
 	if str(_trip.get("team_uid", "")) != "" and str(_trip["team_uid"]) != str(_team_json.get("uid", "")):
 		return {"ok": false, "reason": "team_uid_mismatch"}
-	if str(_trip.get("status", "")) in ["returned", "raided"]:
+	if bool(_trip.get("home_settled", false)) or str(_trip.get("status", "")) in ["returned", "raided"]:
 		return {"ok": true, "idempotent_noop": true}
 
 	var _today: int = int(_raider_info.get("day", int(_state.get("last_sim_day", 0))))

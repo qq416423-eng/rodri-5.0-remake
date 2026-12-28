@@ -34,7 +34,7 @@ static func offers(state: Dictionary, new_cities_only := false) -> Array:
 				continue
 			var buy := EconomyMarketBgUtils.get_node_unit_price(state, src.loc, uid)
 			for carrier in C.CARRIER_ACTORS:
-				if not Stage6Utils.is_unit_available_for_civilian_schedule(state, carrier):
+				if state.actors[carrier].get("status") == "suspended_exit" or not Stage6Utils.is_unit_available_for_civilian_schedule(state, carrier):
 					continue
 				var area: Array = C.CARRIER_SERVED_NODES[carrier]
 				if not area.has(src.loc):

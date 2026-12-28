@@ -192,6 +192,14 @@ func _test_3_missing_shipment_trace_and_no_auto_destroy() -> void:
 	var _inv_pending: bool = bool(BG.verify_invariants(_st)["ok"])
 	# 追查找回：货物原样退回德拉商队库存，三账守恒
 	var _linen_before: int = int(_st["actors"][_cid]["stock"][C.GOODS_LINEN])
+	var _returned_state: Dictionary = _st.duplicate(true)
+	var _returned := P1B.on_caravan_return_home(C.LOC_DELA, _team_json, _returned_state, {"day": 22})
+	var _recovered: int = _returned_state.actors[_cid].stock[C.GOODS_LINEN]
+	var _returned_again := P1B.on_caravan_return_home(C.LOC_DELA, _team_json, _returned_state, {"day": 22})
+	_check("待查车队真实回到始发地后只归还一次，钱货守恒",
+		_returned.ok and (_returned_again.get("idempotent_noop", false) or _returned_again.get("reason") == "trip_not_found")
+		and _recovered > _linen_before and _returned_state.actors[_cid].stock[C.GOODS_LINEN] == _recovered
+		and BG.verify_invariants(_returned_state).ok, str([_returned, _returned_again, BG.verify_invariants(_returned_state)]))
 	var _traced: Dictionary = P1B.trace_pending_audit_caravan(_st, _tid, true, 22)
 	var _linen_after: int = int(_st["actors"][_cid]["stock"][C.GOODS_LINEN])
 	_check("旧档失联货批进入待查(绝不自动判毁)且追查找回退回货主、三账守恒",

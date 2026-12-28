@@ -770,7 +770,7 @@ func handle_battle_end(
             if EconomyMarketPilot1AUtils.is_pilot_team_json(json):
                 EconomyMarketPilot1AUtils.on_team_raided(json, {"reason": "battle_mutual_wipeout", "battle_result": _battle_result_enum})
             elif EconomyMarketPilot1BUtils.is_1b_caravan_team_json(json):
-                EconomyMarketPilot1BUtils.on_caravan_raided(json, {"reason": "battle_mutual_wipeout", "battle_result": _battle_result_enum})
+                EconomyMarketPilot1BUtils.on_caravan_raided(json, {"reason": "battle_mutual_wipeout", "confirmed_destroyed": true, "battle_result": _battle_result_enum})
             elif EconomyMarketPilot1BUtils.is_1b_subvillage_team_json(json):
                 EconomyMarketPilot1BUtils.on_subvillage_raided(json, {"reason": "battle_convoy_lost", "confirmed_destroyed": true})
         change_status(MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.DELETE)

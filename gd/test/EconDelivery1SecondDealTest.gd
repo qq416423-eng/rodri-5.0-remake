@@ -31,6 +31,7 @@ func _ready() -> void:
 	var _res_split: Dictionary = await _run_branch("split", _base_snap)
 	_verify_three_path_divergence(_res_watch, _res_solo, _res_split)
 	_test_counterexamples()
+	_test_local_trades_recheck_stock_and_carrier(_base_snap)
 	print("ECON_DELIVERY1_SECOND_DEAL pass=%d fail=%d" % [_pass, _fail])
 	get_tree().quit(0 if _fail == 0 else 1)
 
@@ -66,7 +67,7 @@ func _build_common_checkpoint() -> Dictionary:
 	_depot["stock"][C.GOODS_LINEN] = 0
 	_depot["stock"][C.GOODS_WAX] = 0
 	_khh["stock"][C.GOODS_LINEN] = 2
-	_khh["stock"][C.GOODS_WAX] = 4
+	_khh["stock"][C.GOODS_WAX] = 2
 	_rebaseline(_st)
 
 	# 路遇借 60（第 14 天）→ 还 60（第 20 天，满足 ECHO_DELAY_DAYS=6）
@@ -299,3 +300,34 @@ func _test_counterexamples() -> void:
 		if str(_c.get("to_loc", "")) == C.LOC_DELA and str(_c.get("goods_uid", "")) == C.GOODS_LINEN:
 			_hit_blocked = true
 	_check("反例3·旧路被封锁后商号自动避开并改道且守恒", not _hit_blocked and bool(BG.verify_invariants(_st3)["ok"]))
+
+
+func _test_local_trades_recheck_stock_and_carrier(snapshot: Dictionary) -> void:
+	var state := _restore_checkpoint(snapshot)
+	var blue: Dictionary = state.actors[C.ACTOR_BLUE_BANNER]
+	state.actors[C.ACTOR_KRISTALA_HH].stock[C.GOODS_WAX] = 4
+	var offer: Dictionary = BG.get_offers_for_location(C.LOC_KRISTALA)[0]
+	var trade := BG.execute_offer(offer.id, offer.joint.key)
+	_check("当地有低价蜡时，蓝旗合交后不会向玩家加价收蜡",
+		trade.ok and blue.last_deal_outcome.wax_followup == "skipped_cheaper_local")
+
+	state = _restore_checkpoint(snapshot)
+	blue = state.actors[C.ACTOR_BLUE_BANNER]
+	var buy := {"id": "buy_audit_test", "type": "clearance", "loc": C.LOC_KRISTALA, "seller_actor": C.ACTOR_BLUE_BANNER,
+		"qty": 1, "goods_uid": C.GOODS_LINEN, "total_cost": 188, "expire_day": 22}
+	var sell := {"id": "sell_audit_test", "type": "split_deal", "loc": C.LOC_KRISTALA, "buyer_actor": C.ACTOR_BLUE_BANNER,
+		"need": {C.GOODS_WAX: 1}, "total_payout": 99, "expire_day": 22}
+	state.offers.assign([buy, sell])
+	blue.loc = C.LOC_DELA
+	var cash := WSData.get_player_money()
+	var goods := BG._count_bag_goods(C.GOODS_WAX)
+	_check("商队离城后原城不显示其单据，旧按钮不能扣货或收钱",
+		BG.get_offers_for_location(C.LOC_KRISTALA).is_empty() and not BG.execute_offer(buy.id, "buy").ok
+		and not BG.execute_offer(sell.id, "deliver").ok and WSData.get_player_money() == cash and BG._count_bag_goods(C.GOODS_WAX) == goods)
+	blue.loc = C.LOC_KRISTALA
+	blue.stock[C.GOODS_LINEN] = 0
+	_check("售罄即撤清仓单，收购单仍可正常显示",
+		BG.get_offers_for_location(C.LOC_KRISTALA).size() == 1)
+	blue.status = "suspended_exit"
+	_check("歇业后商队退出本地交易", not BG.carrier_available(state, C.ACTOR_BLUE_BANNER)
+		and BG.get_offers_for_location(C.LOC_KRISTALA).is_empty())

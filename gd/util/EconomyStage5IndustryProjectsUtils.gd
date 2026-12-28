@@ -1489,6 +1489,7 @@ static func reclaim_batch(state: Dictionary, loc: String, industry: String, day:
 		EconomyMarketBgUtils._produce_stock(state, owner, C.GOODS_BREAD, 2)
 	for key in ["ready", "price", "waiting_since"]:
 		shop.erase(key)
+	_record_steward_batch_result(shop, 0)
 	shop.active = false
 	shop.next_day = day + 1
 	shop.note = "家户收回，未收货款"
@@ -1528,6 +1529,7 @@ static func _close_local(state: Dictionary, loc: String, shop: Dictionary, day: 
 		shop.return_day = day + 3
 		shop.note = "收租%d，第%d天归还再卖" % [paid, shop.return_day]
 		return true
+	_record_steward_batch_result(shop, paid - refund)
 	shop.erase("ready")
 	shop.erase("price")
 	shop.sales = int(shop.get("sales", 0)) + 1
@@ -1659,6 +1661,18 @@ static func _start_workshop_batch(state: Dictionary, loc: String, shop: Dictiona
 	if _get_actor_spendable_cash(state, owner) < cost + int(cfg.wage) + C.HH_SAFETY_CASH:
 		shop.note = "家户周转不足"
 		return false
+	var policy: Dictionary = get_stage5_readonly(state).get("steward_policies", {}).get(loc, {})
+	if policy.get("enabled", false):
+		var checks := evaluate_steward_exceptions(state, loc, day, int(shop.get("steward_loss", 0)))
+		if checks.halted or checks.has_exception:
+			shop.note = "管家暂缓新单，请查看留粮和周转金。"
+			return false
+		if cost + int(cfg.wage) > int(policy.buy_cap) or _get_actor_spendable_cash(state, owner) - cost - int(cfg.wage) < int(policy.cash_floor):
+			shop.note = "新单支出会超过管家授权。"
+			return false
+		if cfg.input_goods == C.GOODS_BREAD and EconomyStage2MarketUtils.get_sellable_stock(state, owner, C.GOODS_BREAD) <= int(policy.reserve_bread):
+			shop.note = "管家已保留底粮。"
+			return false
 	if raw != "" and EconomyMarketBgUtils._count_bag_goods(raw) < 1:
 		shop.note = "背包缺少原料"
 		return false
@@ -1669,6 +1683,7 @@ static func _start_workshop_batch(state: Dictionary, loc: String, shop: Dictiona
 	if not result.ok:
 		shop.note = "缺燃料或工位被占"
 		return false
+	shop["batch_cash_spent"] = cost + int(cfg.wage)
 	if raw != "":
 		if not EconomyMarketBgUtils._remove_goods_from_bag(raw, 1):
 			pause_or_cancel_production_order(state, result.order.id, true)
@@ -1733,6 +1748,7 @@ static func settle_workshops(state: Dictionary, day: int) -> void:
 				shop.note = "已完工，待买家付款"
 			continue
 		var owner: String = C.NODE_PRIMARY_ACTOR[loc]
+		_record_steward_batch_result(shop, price)
 		_credit_cash(state, owner, price)
 		if state.actors.has(buyer):
 			var carrier: Dictionary = state.actors[buyer]
@@ -1948,8 +1964,16 @@ static func configure_steward_policy(_state: Dictionary, _loc: String, _policy: 
 		"halted_for_loss": false,
 		"exceptions": [],
 	}
+	if _cfg.enabled and _s5.get("workshops", {}).has(_loc):
+		_s5["workshops"][_loc]["steward_loss"] = 0
 	_s5["steward_policies"][_loc] = _cfg
 	return {"ok": true, "loc": _loc, "policy": _cfg}
+
+
+static func _record_steward_batch_result(shop: Dictionary, payment: int) -> void:
+	var expense := int(shop.get("batch_cash_spent", 0))
+	shop["steward_loss"] = maxi(0, int(shop.get("steward_loss", 0)) + expense - payment)
+	shop.erase("batch_cash_spent")
 
 
 static func evaluate_steward_exceptions(_state: Dictionary, _loc: String, _day: int, _recent_loss: int = 0) -> Dictionary:
@@ -1987,8 +2011,7 @@ static func evaluate_steward_exceptions(_state: Dictionary, _loc: String, _day: 
 			"options": ["改道出清", "维持停工止损"],
 			"ignore_consequence": "保持停工，既有承诺仍照约结清，不再扩损",
 		})
-	if not _ex.is_empty():
-		_cfg["exceptions"] = _ex.slice(0, 3)
+	_cfg["exceptions"] = _ex.slice(0, 3)
 	return {"has_exception": not _ex.is_empty(), "exceptions": _ex, "halted": bool(_cfg.get("halted_for_loss", false))}
 
 

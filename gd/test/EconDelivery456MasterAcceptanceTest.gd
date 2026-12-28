@@ -33,7 +33,7 @@ func _reset(_day: int = 20, _money: int = 25000) -> Dictionary:
 	_hero["name"] = "前代商主"
 	WSData.init_player(_hero)
 	WSData.player_data["money"] = _money
-	WSData.player_data["goods"] = [{"uid": C.GOODS_LINEN, "count": 5}]
+	WSData.player_data["goods"] = [{"item": {"uid": C.GOODS_LINEN}, "count": 5}]
 	WSData.player_data["team"] = [{"uid": "regular_soldier_0001", "count": 10}]
 	WSData.system_counter = float(_day)
 	WSData.economy_data = {}
@@ -56,6 +56,7 @@ func _rebaseline(_st: Dictionary) -> void:
 func _ready() -> void:
 	print("=== EconDelivery456MasterAcceptanceTest START ===")
 	_test_delivery4_mint_credit_haulage_and_30d_steward()
+	_test_workshop_limits_and_mint_procurement()
 	_test_delivery5_peace_accords_mercs_and_four_way_war()
 	_test_delivery6_voluntary_endings_and_legacy_successor_copy()
 	print("ECON_DELIVERY456_MASTER pass=%d fail=%d" % [_pass, _fail])
@@ -85,7 +86,7 @@ func _test_delivery4_mint_credit_haulage_and_30d_steward() -> void:
 		int(_low_terms["credit"]) == 70 and bool(_low_terms["require_collateral"])
 		and not bool(_acc_refused.get("ok", true)) and str(_acc_refused.get("reason", "")) == "low_credit_requires_collateral"
 		and bool(_acc_capped.get("ok", false)) and bool(_acc_capped.get("capped_by_credit", false))
-		and int(_acc_capped["accord"]["end_day"]) - int(_acc_capped["accord"]["start_day"]) == 5
+		and int(_acc_capped["accord"]["end_day"]) - int(_acc_capped["accord"]["start_day"]) + 1 == 5
 		and bool(_restored.get("ok", false)) and int(_high_terms["credit"]) == 100
 		and bool(BG.verify_invariants(_st)["ok"]))
 
@@ -123,6 +124,49 @@ func _test_delivery4_mint_credit_haulage_and_30d_steward() -> void:
 		and bool(_off_chk.get("existing_commitments_preserved", false)))
 
 
+func _test_workshop_limits_and_mint_procurement() -> void:
+	var state := _reset(20, 25000)
+	var city := C.LOC_DELA
+	var house: Dictionary = state.actors[C.ACTOR_DELA_HH]
+	house.cash = 1800
+	house.stock[C.GOODS_BREAD] = 6
+	house.stock[C.GOODS_TIMBER] = 0
+	for actor: Dictionary in state.actors.values():
+		actor.stock[C.GOODS_TIMBER] = 0
+	var source: Dictionary = state.actors[C.ACTOR_KRISTALA_HH]
+	source.stock[C.GOODS_TIMBER] = 12
+	state.nodes[city].price_bp[C.GOODS_TIMBER] = C.PRICE_BP_MIN
+	state.nodes[C.LOC_KRISTALA].price_bp[C.GOODS_TIMBER] = C.PRICE_BP_MIN
+	Mint.toggle(state, city, "wood")
+	_rebaseline(state)
+	var before: int = source.cash
+	var paid := Mint.buy_wood(state, city, 20)
+	Mint.buy_wood(state, city, 20)
+	var cargoes: Array = state.in_transit.filter(func(item): return item.get("mint_haul", false))
+	_check("铸钱厂启用市场采购后，缺木走实际市场采购，限一批且钱货守恒",
+		paid == 0 and cargoes.size() == 1 and source.cash > before and BG.verify_invariants(state).ok,
+		str([paid, cargoes, source.cash - before, BG.verify_invariants(state)]))
+
+	var merchant: Dictionary = state.actors[C.ACTOR_DELA_CARRIER]
+	merchant.loc = city
+	merchant.status = "active"
+	merchant.cash = 5000
+	S5.set_workshop(state, city, "talent")
+	S5.configure_steward_policy(state, city, {"buy_cap": 0, "reserve_bread": 1, "cash_floor": 200})
+	var shop := S5.workshop_info(state, city)
+	var stopped := not S5._start_workshop_batch(state, city, shop, 20)
+	_check("管家限额由真实工坊开工检查执行",
+		stopped and not shop.has("order") and shop.note == "新单支出会超过管家授权。")
+	Mint.toggle(state, city, "rush")
+	Mint.strike(Mint.book(state, city), 25)
+	BG._add_goods_to_bag(C.GOODS_WAX, 2)
+	state.offers.append({"id": "credit_test", "type": "split_deal", "loc": city, "buyer_actor": C.ACTOR_DELA_HH,
+		"need": {C.GOODS_WAX: 2}, "total_payout": 80, "expire_day": 22})
+	var low_credit := Mint.get_city_credit(state, city)
+	var sold := BG.execute_offer("credit_test", "deliver")
+	_check("玩家实交两件货后恢复地区信用", sold.ok and Mint.get_city_credit(state, city) > low_credit)
+
+
 # ------------------------------------------------------------------ 交付 5
 func _test_delivery5_peace_accords_mercs_and_four_way_war() -> void:
 	# 1. 和平谈判（玩家不占城）+ 替代买家重议 + 断供违约终止
@@ -133,6 +177,16 @@ func _test_delivery5_peace_accords_mercs_and_four_way_war() -> void:
 		"grant_type": "joint_market", "consideration": "upkeep_share",
 		"payer_id": "player", "payee_id": "pol_" + C.LOC_DELA, "fee_cash": 100, "duration_days": 12,
 	})
+	var _permit := S6.negotiate_peaceful_trade_accord(_st, {
+		"authorized_signers_agreed": true, "city_a": C.LOC_KRISTALA, "city_b": C.LOC_DELA,
+		"grant_type": "open_transit", "fee_cash": 100, "start_day": 20, "duration_days": 12,
+	})
+	var _tariff := S6.enact_trade_restriction(_st, {"type": "tariff", "control_location": C.LOC_DELA, "start_day": 20, "end_day": 60})
+	_check("和平通商协议仅免约定路线的玩家亚麻布关税，到期恢复",
+		_permit.ok and _tariff.ok
+		and S6.get_live_route_trade_effect(_st, C.LOC_KRISTALA, C.LOC_DELA, C.GOODS_LINEN, 100, 20, true).exempt_by_pact
+		and not S6.get_live_route_trade_effect(_st, C.LOC_KRISTALA, C.LOC_DELA, C.GOODS_WAX, 100, 20, true).exempt_by_pact
+		and not S6.get_live_route_trade_effect(_st, C.LOC_KRISTALA, C.LOC_DELA, C.GOODS_LINEN, 100, 32, true).exempt_by_pact)
 	var _aid: String = str(_acc.get("accord_id", ""))
 	var _alt: Dictionary = S6.renegotiate_peaceful_accord(_st, _aid, "alternative_buyer", 23)
 	var _def: Dictionary = S6.renegotiate_peaceful_accord(_st, _aid, "supply_default", 24)
@@ -211,7 +265,11 @@ func _test_delivery6_voluntary_endings_and_legacy_successor_copy() -> void:
 		and bool(_endings["can_continue_playing"]))
 
 	# 独立副本换身份传承：保留路桥/店主/市场史，不转交原主钱包、军权、背包、私有情报，原档完好无损
+	var loan := S5.create_working_capital_loan(_st, {"lender_id": C.ACTOR_BLUE_BANNER, "borrower_id": "player", "principal": 10})
+	_check("玩家有未清贷款时商人谢幕暂停", loan.ok and not S6.evaluate_voluntary_retirement_paths(_st).merchant_established)
 	WSData.economy_data["intel"] = {"secret_note": "old_player_only"}
+	var paid_fact := EconomyStage3IntelPeerUtils.record_intel_fact(_st, {"source_id": "audit",
+		"location_code": C.LOC_KRISTALA, "goods_uid": C.GOODS_WAX, "paid": true})
 	var _orig_money: int = WSData.get_player_money()
 	var _orig_team_sz: int = (WSData.player_data["team"] as Array).size()
 	var _copy: Dictionary = S6.build_legacy_successor_world_copy(WSData.player_data, WSData.economy_data, "河谷新人", 200)
@@ -222,6 +280,8 @@ func _test_delivery6_voluntary_endings_and_legacy_successor_copy() -> void:
 		bool(_copy["ok"]) and str(_np["name"]) == "河谷新人"
 		and int(_np["money"]) == 200 and (_np["team"] as Array).is_empty() and (_np["goods"] as Array).is_empty()
 		and not _ne.has("intel")
+		and not _ne[C.DATA_KEY].stage3.facts[paid_fact.fact_id].paid
+		and _st.stage3.facts[paid_fact.fact_id].paid
 		and _new_s5.get("projects", {}).has(_pid)
 		and not _new_s5.get("handovers", {}).is_empty()
 		and WSData.get_player_money() == _orig_money and (WSData.player_data["team"] as Array).size() == _orig_team_sz

@@ -373,6 +373,9 @@ static func _step1_settle_arrivals_loans_and_expiries(_state: Dictionary, _day: 
 			continue
 		if int(_item.get("arrive_day", 0)) > _day:
 			continue
+		if _item.get("mint_haul", false) and EconomyMarketPilot1BUtils.is_route_disrupted(_state, _item.from, _item.to, _day):
+			_item.arrive_day = _day + 1
+			continue
 		if _item.has("state_cart"):
 			if EconomyMarketPilot1BUtils.is_route_disrupted(_state, _item.from, _item.to, _day):
 				_item.arrive_day = _day + 1
@@ -1424,6 +1427,12 @@ static func get_offers_for_location(_location_code: String) -> Array:
 		if str(_o.get("loc", "")) == _node_code:
 			if _o.get("type") == "carrier_crunch" and not _carrier_offer_here(_state, _o):
 				continue
+			if not _offer_counterparty_present(_state, _o):
+				continue
+			if _o.get("type") == "clearance" and EconomyStage2MarketUtils.get_sellable_stock(
+				_state, str(_o.get("seller_actor", "")), str(_o.get("goods_uid", ""))
+			) < maxi(1, int(_o.get("qty", 1))):
+				continue
 			var card: Dictionary = _o.duplicate(true)
 			if _can_share(card):
 				var terms := _local_trade_terms(_state, card, _today)
@@ -1627,6 +1636,15 @@ static func _settle_local_competition(state: Dictionary, day: int) -> void:
 #       choice_key = "buyout"   （替代收益 1：出钱 78 折接盘商号积压真货）
 #       choice_key = "redirect" （替代收益 2：转介邻城高价急单，需跑路交货）
 #       choice_key = "advance"  （替代收益 3：垫资 120 德里助商号修车复工，3 天后原额奉还 + 好感 +2 声望 +1）
+# 商号可能在报价到期前离场。挂牌与交割共用在场判定。
+static func _offer_counterparty_present(state: Dictionary, offer: Dictionary) -> bool:
+	var id: String = str(offer.get("seller_actor" if offer.get("type") == "clearance" else "buyer_actor", ""))
+	if id not in C.CARRIER_ACTORS:
+		return true
+	var actor: Dictionary = state.get("actors", {}).get(id, {})
+	return actor.get("loc") == offer.get("loc") and carrier_available(state, id)
+
+
 static func execute_offer(_offer_id: String, _choice_key: String = "") -> Dictionary:
 	var _state: Dictionary = get_state()
 	var _today: int = int(WSData.get_system_counter())
@@ -1640,6 +1658,8 @@ static func execute_offer(_offer_id: String, _choice_key: String = "") -> Dictio
 	if bool(_offer.get("done", false)) or int(_offer.get("expire_day", 0)) <= _today:
 		return {"ok": false, "reason": "expired", "summary": "这笔商情已经到期。"}
 
+	if not _offer_counterparty_present(_state, _offer):
+		return {"ok": false, "reason": "carrier_absent", "summary": "这支商队已经离开，无法在此交割。"}
 	var _otype: String = str(_offer.get("type", ""))
 	if _otype == "split_deal":
 		if _choice_key.begins_with("join/"):
@@ -1709,9 +1729,10 @@ static func _exec_split_deal(_state: Dictionary, _offer: Dictionary, terms: Dict
 		message = "合交成功，你得 %d 德里，%s分得 %d。下次合交对方让利 4 德里。" % [_payout, terms.name, terms.share]
 		# 分单后释放货位且实收货款：若蓝旗用自家柜上布完成合交、确有余钱且需要蜡块（无更便宜本地现货），顺势给出真金收蜡报价
 		if str(terms.actor) == C.ACTOR_BLUE_BANNER and str(terms.supplier) == C.ACTOR_BLUE_BANNER and str(terms.uid) == C.GOODS_LINEN:
-			var _wax_bid: int = get_node_unit_price(_state, str(_offer.loc), C.GOODS_WAX) + 8
+			var _local_wax_price := get_node_unit_price(_state, str(_offer.loc), C.GOODS_WAX)
+			var _wax_bid := _local_wax_price + 8
 			var _has_local_cheap_wax: bool = EconomyStage2MarketUtils.get_sellable_stock(_state, C.ACTOR_KRISTALA_HH, C.GOODS_WAX) >= 3 \
-				and get_node_unit_price(_state, str(_offer.loc), C.GOODS_WAX) <= _wax_bid - 15
+				and _local_wax_price < _wax_bid
 			if _get_stock(seller, C.GOODS_WAX) > 0:
 				seller["last_deal_outcome"]["wax_followup"] = "skipped_has_wax"
 			elif _has_local_cheap_wax:
@@ -1764,8 +1785,12 @@ static func _exec_split_deal(_state: Dictionary, _offer: Dictionary, terms: Dict
 			if _prev_out is Dictionary:
 				_prev_out["wax_bought_from_player"] = true
 				_prev_out["wax_paid"] = _payout
+	var units_delivered := 0
 	for uid: String in _offer.need:
-		_record_node_traded(_state.nodes[_offer.loc], uid, int(_offer.need[uid]))
+		var qty := int(_offer.need[uid])
+		_record_node_traded(_state.nodes[_offer.loc], uid, qty)
+		units_delivered += qty
+	Mint.restore_credit_via_fulfillment(_state, Mint.city_for(_offer.loc), units_delivered)
 	_buyer["cash"] = int(_buyer["cash"]) - total
 	_state["player_net_cash_out"] = int(_state.get("player_net_cash_out", 0)) - _payout
 	WSData.update_money(_payout, true)
@@ -2549,7 +2574,9 @@ static func _get_location_consumer_cash(_state: Dictionary, _loc: String) -> int
 
 # 发车后 loc 仍是出发地。空车返程可能没有在途货批，须同时核对实车任务和征用记录。
 static func carrier_available(state: Dictionary, id: String) -> bool:
-	return not _has_in_transit(state, id) \
+	var carrier: Dictionary = state.get("actors", {}).get(id, {})
+	return not carrier.is_empty() and carrier.get("status") != "suspended_exit" \
+		and not _has_in_transit(state, id) \
 		and Stage6Utils.is_unit_available_for_civilian_schedule(state, id) \
 		and not EconomyMarketPilot1BUtils._has_active_caravan_trip(EconomyMarketPilot1BUtils.get_1b_readonly(state), id)
 

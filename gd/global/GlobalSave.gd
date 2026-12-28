@@ -71,6 +71,73 @@ func save(_send_message: = false, is_auto_save_message: = false) -> bool:
     return true
 
 
+# 生成独立存档条目。玩家继续留在当前世界，随时可从存档列表打开副本。
+func save_economy_successor(state: Dictionary) -> Dictionary:
+    const Finance = preload("res://gd/util/EconomyStage6StateFinanceWarUtils.gd")
+    if not is_instance_valid(GlobalNode.mworld_scene) or Finance.evaluate_voluntary_retirement_paths(state).available_endings.is_empty():
+        return {"ok": false, "message": "还没有可以记录的经营谢幕。"}
+    var hero_id := CreateCharacterConstants.PLAYER_HERO_CODE
+    var old_hero := SoldierUtils.get_player_hero_json()
+    if not old_hero.get("fief_info", []).is_empty() or SoldierUtils.get_player_belong_country() != WSCountryData.COUNTRY_NAME_ENUM.NONE:
+        return {"ok": false, "message": "请先卸任并交还封地，再另存接续。"}
+    if not state.get("partnership", {}).get("active", {}).is_empty() or not EconomyConsignUtils.get_consignment_list().is_empty():
+        return {"ok": false, "message": "请先结清在途商路和托货，再另存接续。"}
+
+    if not state.get("player_loans", []).is_empty():
+        return {"ok": false, "message": "请先结清商队欠款，再另存接续。"}
+    var stage5 := EconomyStage5IndustryProjectsUtils.get_stage5_readonly(state)
+    for loan: Dictionary in stage5.get("loans", {}).values():
+        if int(loan.get("remaining", 0)) > 0 and "player" in [loan.get("lender_id"), loan.get("borrower_id")]:
+            return {"ok": false, "message": "请先结清经营借款，再另存接续。"}
+    TeamUtils.flush_queued_teams()
+    var snapshot := _get_save_data().duplicate(true)
+    if not _is_world_save(snapshot):
+        return {"ok": false, "message": "当前世界数据不完整。"}
+    var world: Dictionary = snapshot.ws_data
+    world.player_data["name"] = old_hero.get("name", "前代旅人")
+    var copy := Finance.build_legacy_successor_world_copy(world.player_data, world.economy_data)
+    var new_hero := CreateCharacterConstants.INIT_CHARACTER_INFO.duplicate(true)
+    new_hero.uid = hero_id
+    new_hero.name = copy.player_data.name
+    var new_team := CreateCharacterConstants.INIT_TEAM_JSON.duplicate(true)
+    new_team.position = world.player_data.get("position", new_team.position)
+    new_team.money = copy.player_data.money
+    new_team.goods = copy.player_data.goods
+    world.player_data = new_team
+    world.economy_data = copy.economy_data
+    for key in [EconomyBountyConstants.KEY_BOUNTIES, EconomyTrackConstants.KEY_TARGETS, EconomyJoinConstants.KEY_JOIN_QUEST,
+        EconomyOrderConstants.KEY_ORDERS, EconomyOrderConstants.KEY_LICENSE, EconomyOrderConstants.KEY_TRIP_COUNT,
+        EconomyOrderConstants.KEY_STATS, EconomyTrade2Constants.FIELD_V3_STATE]:
+        world.economy_data.erase(key)
+    for city: Dictionary in snapshot.location_data.city_data.values():
+        city["player_relation_value"] = 0
+    snapshot.hero_data[hero_id] = new_hero
+    for key in ["battle_data", "busy_hero_uid_list", "hero_relation_value_data", "player_robber_faction_code",
+        "robber_relation_data", "mod_duel_host_data", "mod_crossbow_quest_data", "unit_tree_unlock_data", "unpaid_wages"]:
+        world.erase(key)
+    world["last_wage_date_counter"] = world.system_counter
+    for team_id in world.other_team_data.keys():
+        if not str(world.other_team_data[team_id].get("appointed_leader_uid", "")).is_empty():
+            world.other_team_data.erase(team_id)
+    for map in [snapshot.world_data, world.world_data]:
+        for key in map.keys():
+            if str(key).begins_with("mod_lumber_mill_") or str(key).begins_with("mod_mine_") or key in ["mod_facility_auto", "mod_mint_loc_data", "mint_contract"]:
+                map.erase(key)
+
+    var code := SystemUtils.generate_save_code()
+    var path := _get_save_file_path(code)
+    while save_summary_dic.has(code) or FileAccess.file_exists(path):
+        code = SystemUtils.generate_save_code()
+        path = _get_save_file_path(code)
+    if not _save_to_file_by_path_atomic(path, snapshot):
+        return {"ok": false, "message": "接续档写入失败，请检查剩余空间。"}
+    if not _commit_summary(code, {"save_code": code, "save_path": path, "update_time": CommonUtils.get_system_timestamp(),
+        "team_json": new_team, "player_hero_json": new_hero, "system_counter": world.system_counter}):
+        DirAccess.remove_absolute(path)
+        return {"ok": false, "message": "接续档未加入存档列表，请重试。"}
+    return {"ok": true, "save_code": code, "message": "已另存「后来人」。可从存档列表打开，当前游戏继续。"}
+
+
 func reload() -> bool:
     return cload(current_save_code)
 

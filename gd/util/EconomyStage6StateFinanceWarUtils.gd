@@ -1207,8 +1207,36 @@ static func on_daily_tick(_state: Dictionary, _day: int) -> void:
 		if str(_tp.get("status", "")) == "active" and _day > int(_tp.get("end_day", 999999)):
 			_tp["status"] = "expired"
 
+	for accord in _s6.get("peace_accords", {}).values():
+		if accord.get("status") in ["active", "renegotiating"] and _day > int(accord.get("end_day", 999999)):
+			accord["status"] = "expired"
+		elif accord.get("status") == "active" and accord.get("grant_type") == "open_transit" and _day >= int(accord.get("start_day", 0)):
+			if not _accord_route_open(_state, accord.city_a, accord.city_b, _day):
+				accord["status"] = "renegotiating"
+				accord["renegotiation_reason"] = "道路封闭或两地敌对，须待恢复通行后重新谈判。"
+
 
 # ------------------------------------------------------------------ 活世界商路实时管制判定与真金关税入库
+
+static func _accord_route_open(state: Dictionary, from_loc: String, to_loc: String, day: int) -> bool:
+	return not EconomyMarketPilot1BUtils.is_route_disrupted(state, from_loc, to_loc, day) \
+		and CountryUtils.get_country_rel_value_by_country_code(
+			LocationUtils.get_belong_country(from_loc), LocationUtils.get_belong_country(to_loc)) >= 0
+
+
+static func active_linen_trade_accord(state: Dictionary, from_loc: String, to_loc: String, day: int) -> Dictionary:
+	if from_loc == to_loc:
+		return {}
+	for accord: Dictionary in get_stage6_readonly(state).get("peace_accords", {}).values():
+		if accord.get("grant_type") != "open_transit" or accord.get("payer_id") != "player" or accord.get("status") != "active":
+			continue
+		if day < int(accord.start_day) or day > int(accord.end_day):
+			continue
+		if (accord.city_a == from_loc and accord.city_b == to_loc) or (accord.city_b == from_loc and accord.city_a == to_loc):
+			if _accord_route_open(state, from_loc, to_loc, day):
+				return accord
+	return {}
+
 
 static func get_live_route_trade_effect(
 	_state: Dictionary,
@@ -1264,7 +1292,9 @@ static func get_live_route_trade_effect(
 			continue
 		# 玩家若签有生效中的限期通商协议，合法放行并豁免该口岸管制
 		var _exempt: bool = false
-		if _is_player:
+		if _is_player and _goods_uid == C.GOODS_LINEN and _r.get("type", "tariff") == "tariff":
+			_exempt = not active_linen_trade_accord(_state, _from_loc, _to_loc, _day).is_empty()
+		if _is_player and not _exempt:
 			for _tpid: String in _pacts.keys():
 				var _tp: Dictionary = _pacts[_tpid]
 				if str(_tp.get("status", "")) == "active" and str(_tp.get("route_location", "")) == _cl and _day >= int(_tp.get("start_day", 0)) and _day <= int(_tp.get("end_day", 0)):
@@ -1408,6 +1438,8 @@ static func negotiate_peaceful_trade_accord(_state: Dictionary, _spec: Dictionar
 		return {"ok": false, "reason": "unauthorized_or_refused"}
 	var _city_a: String = str(_spec.get("city_a", C.LOC_KRISTALA))
 	var _city_b: String = str(_spec.get("city_b", C.LOC_DELA))
+	if _city_a == _city_b or _city_a not in C.CITY_LOCATIONS or _city_b not in C.CITY_LOCATIONS:
+		return {"ok": false, "reason": "invalid_cities"}
 	var _grant: String = str(_spec.get("grant_type", "open_transit")) # open_transit | timed_toll_share | joint_market
 	var _consideration: String = str(_spec.get("consideration", "stable_supply")) # stable_supply | guarantee_deposit | upkeep_share
 	var _payer: String = str(_spec.get("payer_id", "player"))
@@ -1441,7 +1473,7 @@ static func negotiate_peaceful_trade_accord(_state: Dictionary, _spec: Dictionar
 		"beneficiaries": _spec.get("beneficiaries", [_city_a, _city_b, _payer]),
 		"fee_cash": _fee,
 		"start_day": _start_day,
-		"end_day": _start_day + _actual_days,
+		"end_day": _start_day + _actual_days - 1,
 		"credit_at_sign": int(_credit_terms["credit"]),
 		"status": "active",
 		"renegotiation_reason": "",
@@ -1478,8 +1510,10 @@ static func evaluate_voluntary_retirement_paths(_state: Dictionary) -> Dictionar
 	var _trips: int = int(_pbook.get("trips", 0))
 	var _has_unpaid_loan: bool = false
 	for _lid: String in _s5.get("loans", {}).keys():
-		if str(_s5["loans"][_lid].get("status", "")) == "open":
+		var loan: Dictionary = _s5["loans"][_lid]
+		if loan.get("borrower_id") == "player" and int(loan.get("remaining", 0)) > 0:
 			_has_unpaid_loan = true
+			break
 	# 1) 商人谢幕：多地分号或稳定履约复购且无未清坏账
 	var _merchant_ready: bool = (_branches.size() >= 2 or _trips >= 5) and not _has_unpaid_loan
 	# 2) 地方出资人谢幕：村庄撤保后真跑通两趟自立，或已投用工程有真实使用者
@@ -1530,9 +1564,21 @@ static func build_legacy_successor_world_copy(_orig_player: Dictionary, _orig_ec
 	_new_econ.erase("intel")
 	_new_econ.erase("orders")
 	_new_econ.erase("consign")
+	_new_econ.erase(EconomyConsignUtils.DATA_KEY_CONSIGNMENTS)
 	var _mbg = _new_econ.get(C.DATA_KEY)
 	if _mbg is Dictionary:
 		_mbg.erase("partnership")
+		var intel: Dictionary = _mbg.get(EconomyStage3IntelPeerUtils.STAGE3_KEY, {})
+		for fact in intel.get("facts", {}).values():
+			if fact is Dictionary:
+				fact["paid"] = false
+				fact["mentioned_once"] = false
+				fact["ask_count"] = 0
+		var finance: Dictionary = get_stage6_readonly(_mbg)
+		for key in ["transit_pacts", "peace_accords"]:
+			for pact: Dictionary in finance.get(key, {}).values():
+				if pact.get("payer_id") == "player" and pact.get("status") in ["active", "renegotiating"]:
+					pact["status"] = "predecessor_closed"
 		_mbg["legacy_predecessor"] = {
 			"name": _old_name,
 			"branched_day": int(_mbg.get("last_sim_day", 0)),

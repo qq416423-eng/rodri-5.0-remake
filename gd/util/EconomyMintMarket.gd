@@ -193,9 +193,12 @@ static func buy_wood(state: Dictionary, city: String, day: int) -> int:
 		return 0
 	var id: String = C.NODE_PRIMARY_ACTOR[city]
 	var price := EconomyMarketBgUtils.get_node_unit_price(state, city, C.GOODS_TIMBER)
-	if price > WOOD_LIMIT or WSData.get_player_money() - price < CASH_FLOOR:
+	if WSData.get_player_money() - mini(price, WOOD_LIMIT) < CASH_FLOOR:
 		return 0
 	if EconomyStage2MarketUtils.get_sellable_stock(state, id, C.GOODS_TIMBER) <= 3:
+		_order_market_wood(state, city, day, b)
+		return 0
+	if price > WOOD_LIMIT:
 		return 0
 	if not WSData.update_money(-price, false):
 		return 0
@@ -272,8 +275,28 @@ static func restore_credit_via_fulfillment(state: Dictionary, city: String, fulf
 
 
 # 矿林到铸厂原料调拨：明确区分同地搬运(local_carry)与异地车队运输(caravan_haul)，二者互斥且守恒
+# 铸钱厂开启市集采购后，家户可从有余木的市场进货补仓。
+static func _order_market_wood(state: Dictionary, city: String, day: int, mint: Dictionary) -> void:
+	if int(mint.get("wood_order_day", -1)) >= day:
+		return
+	mint["wood_order_day"] = day
+	for shipment in state.get("in_transit", []):
+		if shipment.get("mint_haul", false) and shipment.get("to") == city and shipment.get("goods_uid") == C.GOODS_TIMBER:
+			return
+	var sources: Array = C.NODE_PRIMARY_ACTOR.keys().filter(func(loc): return loc != city and state.nodes.has(loc))
+	sources.sort_custom(func(a, b): return EconomyMarketBgUtils._get_route_days(a, city, state) < EconomyMarketBgUtils._get_route_days(b, city, state))
+	for from_loc: String in sources:
+		var source: String = C.NODE_PRIMARY_ACTOR[from_loc]
+		if EconomyStage2MarketUtils.get_sellable_stock(state, source, C.GOODS_TIMBER) < 7:
+			continue
+		var result := dispatch_mint_material_transfer(state, from_loc, city, C.GOODS_TIMBER, 3, day, true)
+		if result.ok:
+			mint["event"] = "家户从%s补购3木，预计第%d天到货。" % [C.LOCATION_LABEL.get(from_loc, from_loc), result.get("arrive_day", day)]
+			return
+
+
 static func dispatch_mint_material_transfer(
-	state: Dictionary, from_loc: String, to_city: String, goods_uid: String, qty: int, day: int
+	state: Dictionary, from_loc: String, to_city: String, goods_uid: String, qty: int, day: int, purchase := false
 ) -> Dictionary:
 	if qty <= 0 or not state.get("nodes", {}).has(from_loc) or not state.get("nodes", {}).has(to_city):
 		return {"ok": false, "reason": "invalid_transfer"}
@@ -285,17 +308,31 @@ static func dispatch_mint_material_transfer(
 		return {"ok": false, "reason": "insufficient_source_stock"}
 	var src_actor: Dictionary = state["actors"][src_actor_id]
 	var dst_actor: Dictionary = state["actors"][dst_actor_id]
-	# 同地或同市场属村：本地搬运（0 天、无车队运费）
-	if city_for(from_loc) == to_city:
+	var local := city_for(from_loc) == to_city
+	if not local and EconomyMarketPilot1BUtils.is_route_disrupted(state, from_loc, to_city, day):
+		return {"ok": false, "reason": "route_disrupted"}
+	var unit_price := EconomyMarketBgUtils.get_node_unit_price(state, from_loc, goods_uid) if purchase else 0
+	var trade := EconomyStage6StateFinanceWarUtils.get_live_route_trade_effect(state, from_loc, to_city, goods_uid, unit_price, day) if purchase else {}
+	if trade.get("blocked", false):
+		return {"ok": false, "reason": "trade_blocked"}
+	var days := 0 if local else EconomyMarketBgUtils._get_route_days(from_loc, to_city, state)
+	var freight := 0 if local else qty * EconomyMarketBgUtils._get_porter_unit_fee(days)
+	var tariff := qty * int(trade.get("tariff_per_unit", 0))
+	var price := qty * unit_price
+	if purchase and goods_uid == C.GOODS_TIMBER and price + freight + tariff > qty * WOOD_LIMIT:
+		return {"ok": false, "reason": "over_market_budget"}
+	var reserve := C.HH_SAFETY_CASH if purchase else 0
+	if EconomyMarketPilot1AUtils.get_actor_spendable_cash(dst_actor, reserve) < price + freight + tariff:
+		return {"ok": false, "reason": "insufficient_freight_cash", "freight": freight}
+	if price > 0:
+		EconomyMarketBgUtils._transfer_cash(dst_actor, src_actor, price)
+		EconomyStage6StateFinanceWarUtils.collect_settled_market_levy(state, from_loc, src_actor_id, price, day)
+	if tariff > 0:
+		dst_actor.cash -= tariff
+		EconomyStage6StateFinanceWarUtils.settle_route_tariffs(state, trade.levies, tariff)
+	if local:
 		EconomyMarketBgUtils._move_stock(src_actor, dst_actor, goods_uid, qty)
 		return {"ok": true, "mode": "local_carry", "days": 0, "freight": 0, "qty": qty}
-	# 异地批量调拨：走真实商路天数、运费与在途货权（断路拒发，与直接划拨互斥）
-	if EconomyMarketPilot1BUtils.is_route_disrupted(state, from_loc, to_city, day):
-		return {"ok": false, "reason": "route_disrupted"}
-	var days: int = EconomyMarketBgUtils._get_route_days(from_loc, to_city, state)
-	var freight: int = qty * EconomyMarketBgUtils._get_porter_unit_fee(days)
-	if EconomyMarketPilot1AUtils.get_actor_spendable_cash(dst_actor) < freight:
-		return {"ok": false, "reason": "insufficient_freight_cash", "freight": freight}
 	var half_load: int = freight / 2
 	var half_unload: int = freight - half_load
 	if half_load > 0:

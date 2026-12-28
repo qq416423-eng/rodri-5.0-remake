@@ -1245,8 +1245,18 @@ func _refresh_partner_page() -> void:
     if not EconomyMarketBgUtils.Mint.book(state, mint_city).is_empty():
         _partner_card(ops_row, "铸钱厂 · 市场信用", [EconomyMarketBgUtils.Mint.describe(state, mint_city),
             "本地成交每件多补3锭，最多加15。到自有铸钱厂调整委托。"], ICON_MINT)
+    var endings := Stage6Utils.evaluate_voluntary_retirement_paths(state)
+    if location_code in MarketNames.CITY_LOCATIONS and not endings.available_endings.is_empty():
+        var labels := {"merchant_established": "商号已立", "local_sponsor_self_sustaining": "地方工程已有成效",
+            "shop_handover_apprentice": "店铺已交班"}
+        var ending_lines: Array = []
+        for ending: String in endings.available_endings:
+            ending_lines.append(labels[ending])
+        ending_lines.append("保存同一世界的副本，由新人带200德里接续。")
+        var ending_card := _partner_card(ops_row, "经营谢幕", ending_lines, ICON_REP_VIP)
+        _partner_button(ending_card, "另存接续档", "s6_successor", location_code)
     var count := ops_row.get_child_count()
-    ops_row.columns = 1 if narrow else (2 if count == 4 else clampi(count, 1, 3))
+    ops_row.columns = 1 if narrow else (2 if count >= 4 else clampi(count, 1, 3))
     if count == 0:
         ops_page.queue_free()
         return
@@ -1339,6 +1349,20 @@ func _append_stage6_fiscal_card(row: Container, state: Dictionary) -> void:
         lines.append("%s城库税制按真实现金征收，绝不印钱。" % loc_name)
         lines.append("核查立账后可替城库周转垫款，或谈限期通商。")
 
+    var accord_city := _linen_accord_destination(state, today)
+    var accord_fee := 100
+    for accord: Dictionary in s6.get("peace_accords", {}).values():
+        if location_code not in [accord.city_a, accord.city_b] or int(accord.end_day) < today:
+            continue
+        if accord.status == "active" and accord.grant_type == "open_transit":
+            lines.append("两城亚麻布免关税：%s ↔ %s · 至第%d天" % [
+                MarketNames.LOCATION_LABEL.get(accord.city_a, accord.city_a),
+                MarketNames.LOCATION_LABEL.get(accord.city_b, accord.city_b), accord.end_day])
+        elif accord.status == "renegotiating":
+            lines.append(str(accord.get("renegotiation_reason", "通商条款待重新商议。")))
+    if accord_city != "":
+        var terms := EconomyMarketBgUtils.Mint.get_credit_trade_terms(state, accord_city)
+        lines.append("两城商议通过：指定商路的亚麻布可免关税，共 %d 天。" % int(terms.max_pact_days))
     var card := _partner_card(row, "财政与通商  ·  政权 %d" % polities.size(), lines, ICON_MINT)
     if is_city and local_pol.is_empty():
         _partner_button(card, "核查立账：%s城库" % loc_name, "s6_open_fiscal", location_code)
@@ -1347,8 +1371,30 @@ func _append_stage6_fiscal_card(row: Container, state: Dictionary) -> void:
             _partner_button(card, "盟商垫资 200 · 14 日", "s6_advance", local_pid, 200)
         elif today >= int(local_pol.get("war_debt_due_day", -1)) and int(local_pol.get("available_cash", 0)) > 30:
             _partner_button(card, "申请收回到期垫款", "s6_repay", local_pid)
+    if accord_city != "":
+        _partner_button(card, "与%s通商 · %d德里" % [MarketNames.LOCATION_LABEL[accord_city], accord_fee], "s6_accord", accord_city, accord_fee)
     if _can_sign_linen_pact(state, location_code):
         _partner_button(card, "亚麻布通商证 · 120 德里", "s6_transit", location_code, 120)
+
+
+# 跨城协议由两地商誉解锁。目的地沿现有商路选取，受管制的道路不签新约。
+func _linen_accord_destination(state: Dictionary, day: int) -> String:
+    if location_code not in MarketNames.CITY_LOCATIONS or LocationUtils.get_player_relation_value_int(location_code) < 5:
+        return ""
+    var s6: Dictionary = Stage6Utils.get_stage6_readonly(state)
+    for city: String in MarketNames.CITY_LOCATIONS:
+        if city == location_code or LocationUtils.get_player_relation_value_int(city) < 5:
+            continue
+        if not s6.get("polities", {}).has("pol_" + city) or EconomyMarketPilot1BUtils.is_route_disrupted(state, location_code, city, day):
+            continue
+        if CountryUtils.get_country_rel_value_by_country_code(LocationUtils.get_belong_country(location_code), LocationUtils.get_belong_country(city)) < 0:
+            continue
+        if not Stage6Utils.active_linen_trade_accord(state, location_code, city, day).is_empty():
+            continue
+        var effect := Stage6Utils.get_live_route_trade_effect(state, location_code, city, MarketNames.GOODS_LINEN, 100, day, true)
+        if not effect.blocked and effect.tariff_per_unit > 0:
+            return city
+    return ""
 
 
 func _append_stage5_industry_card(row: Container, state: Dictionary) -> void:
@@ -1465,6 +1511,11 @@ func _append_workshop(row: Container, state: Dictionary) -> void:
         lines.append("本城累计%d单 · 成交后歇%d天" % [int(shop.get("sales", 0)), rest])
         if int(shop.get("next_day", 0)) > int(WSData.get_system_counter()):
             lines.append("第%d天可再开工" % shop.next_day)
+    var policy: Dictionary = Stage5Utils.get_stage5_readonly(state).get("steward_policies", {}).get(location_code, {})
+    if policy.get("enabled", false):
+        lines.append("管家留粮 %d、留款 %d，新单最多花 %d。" % [policy.reserve_bread, policy.cash_floor, policy.buy_cap])
+        for warning: Dictionary in policy.get("exceptions", []):
+            lines.append(str(warning.get("reason", "")))
     var box := _partner_card(row, "本城工坊 · " + Stage5Utils.WORKSHOP_PRODUCTS[industry], lines, ICON_BUILD_WAREHOUSE)
     if not busy:
         _partner_button(box, "换一种工艺", "s5_cycle", industry)
@@ -1472,6 +1523,8 @@ func _append_workshop(row: Container, state: Dictionary) -> void:
         if Stage5Utils.LOCAL_CHOICES.has(industry):
             _partner_button(box, "改接工匠常单", "s5_local", industry)
     elif shop.get("active", false):
+        var managed: bool = policy.get("enabled", false)
+        _partner_button(box, "关闭管家限额" if managed else "让管家留粮、限额", "s5_steward", location_code)
         if raw != "" and not shop.has("order") and not shop.has("ready") and not shop.has("raw_paid"):
             _partner_button(box, "卖一份原料 · %d德里" % EconomyPriceUtils.get_goods_base_price(raw), "s5_supply", industry)
         _partner_button(box, "停止续单 · 已开工照常结算", "s5_stop", industry)
@@ -1597,9 +1650,17 @@ func _append_stage4_escort_card(row: Container, state: Dictionary) -> void:
             active_escorts.append(esc)
     var corps_map: Dictionary = s4.get("corps", {})
     var offers: Array = EconomyStage4MercenaryUtils.get_board_escort_offers(state, location_code)
-    if active_escorts.is_empty() and corps_map.is_empty() and offers.is_empty():
-        return
     var elines: Array = []
+    var audits: Dictionary = EconomyMarketPilot1BUtils.get_1b_readonly(state).get("caravan_trips", {})
+    var waiting := 0
+    for trip: Dictionary in audits.values():
+        if trip.get("status") != "pending_audit" or location_code not in [trip.get("origin_loc"), trip.get("dest_loc")]:
+            continue
+        waiting += 1
+    if waiting > 0:
+        elines.append("%d 趟商队失联待查。原队归来可退货，有灭失实证才销账。" % waiting)
+    if elines.is_empty() and active_escorts.is_empty() and corps_map.is_empty() and offers.is_empty():
+        return
     for esc in active_escorts:
         var dname: String = str(MarketNames.LOCATION_LABEL.get(str(esc.get("dest_loc", "")), str(esc.get("dest_loc", ""))))
         elines.append("进行中：%s · 预留 %d 德里 · 截止第%d天" % [dname, int(esc.get("total_reserved", 0)), int(esc.get("delivery_deadline_day", 0))])
@@ -1835,6 +1896,10 @@ func _handle_stage56_partner_action(state: Dictionary, action: String, key: Stri
             var res := Stage5Utils.withdraw_village_guarantee(state, key)
             if res.ok:
                 msg = "已收回 %d 德里。从下一趟出发开始核算自主经营。" % res.refunded
+        "s6_successor":
+            if key != location_code:
+                return
+            msg = GlobalSave.save_economy_successor(state).message
         "s6_open_fiscal":
             var loc_name: String = str(MarketNames.LOCATION_LABEL.get(key, key))
             var res := Stage6Utils.register_polity_fiscal(state, {
@@ -1856,6 +1921,22 @@ func _handle_stage56_partner_action(state: Dictionary, action: String, key: Stri
                 msg = "收回城库偿还垫款 %d 德里。" % int(res.get("repaid", 0))
             else:
                 msg = "城库眼下无足够可还余额。"
+        "s5_steward":
+            if key != location_code or not Stage5Utils.workshop_info(state, key).get("active", false):
+                return
+            var policy: Dictionary = Stage5Utils.get_stage5_readonly(state).get("steward_policies", {}).get(key, {})
+            var enabled: bool = not policy.get("enabled", false)
+            Stage5Utils.configure_steward_policy(state, key, {"enabled": enabled})
+            msg = "管家将留两份粮、五百德里，新单最多花两百。已接订单照约结清。" if enabled else "已关闭管家限额，按工坊原有规则续单。"
+        "s6_accord":
+            var day := int(WSData.get_system_counter())
+            if key != _linen_accord_destination(state, day):
+                return
+            var res := Stage6Utils.negotiate_peaceful_trade_accord(state, {
+                "authorized_signers_agreed": true, "city_a": location_code, "city_b": key,
+                "consideration": "upkeep_share", "fee_cash": 100, "duration_days": 15, "start_day": day,
+            })
+            msg = "这条商路的亚麻布可免关税，至第 %d 天。" % int(res.accord.end_day) if res.ok else "通商未签成，请核对现钱。"
         "s6_transit":
             if key != location_code or not _can_sign_linen_pact(state, key):
                 return
