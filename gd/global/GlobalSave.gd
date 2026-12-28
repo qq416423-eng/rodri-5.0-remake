@@ -86,6 +86,16 @@ func save_economy_successor(state: Dictionary) -> Dictionary:
     if not state.get("player_loans", []).is_empty():
         return {"ok": false, "message": "请先结清商队欠款，再另存接续。"}
     var stage5 := EconomyStage5IndustryProjectsUtils.get_stage5_readonly(state)
+    for node: Dictionary in state.get("nodes", {}).values():
+        var mint: Dictionary = node.get("mint", {})
+        if mint.has("until") or int(mint.get("due", 0)) > 0:
+            return {"ok": false, "message": "请先结清铸钱厂周转金，再另存接续。"}
+    for venture: Dictionary in stage5.get("village_ventures", {}).values():
+        if int(venture.get("player_guarantee_escrow", 0)) > 0:
+            return {"ok": false, "message": "请先收回村庄担保款，再另存接续。"}
+    for job: Dictionary in EconomyStage4MercenaryUtils.get_stage4_readonly(state).get("escorts", {}).values():
+        if job.get("escort_party") == "player" and not job.get("settled", false):
+            return {"ok": false, "message": "请先结清护运委托，再另存接续。"}
     for loan: Dictionary in stage5.get("loans", {}).values():
         if int(loan.get("remaining", 0)) > 0 and "player" in [loan.get("lender_id"), loan.get("borrower_id")]:
             return {"ok": false, "message": "请先结清经营借款，再另存接续。"}

@@ -993,7 +993,8 @@ static func _step5_autonomous_merchants(_state: Dictionary, _day: int) -> void:
 			continue
 		# 第六阶段：被战时征用的民运商队同步退出民用档期，释放后立即恢复
 		if not Stage6Utils.is_unit_available_for_civilian_schedule(_state, _carrier_id):
-			_carrier["status"] = "requisitioned"
+			if _carrier.get("status") != "suspended_exit":
+				_carrier["status"] = "requisitioned"
 			_modes["pause"] = int(_modes.get("pause", 0)) + 1
 			continue
 		if _update_carrier_lifecycle(_state, _carrier_id, _carrier, _day):
@@ -1474,7 +1475,8 @@ static func _local_trade_terms(state: Dictionary, offer: Dictionary, day: int) -
 	if EconomyMarketPilot1AUtils.get_actor_spendable_cash(state.actors[offer.buyer_actor]) < total:
 		return {}
 	var candidates := _local_sellers(state, offer)
-	if offer.get("partner_actor") == C.ACTOR_BLUE_BANNER and not candidates.has(C.ACTOR_BLUE_BANNER):
+	if offer.get("partner_actor") == C.ACTOR_BLUE_BANNER and not candidates.has(C.ACTOR_BLUE_BANNER) \
+			and state.actors[C.ACTOR_BLUE_BANNER].get("status") != "suspended_exit":
 		candidates.append(C.ACTOR_BLUE_BANNER)
 	var pref_partner: String = str(state.get("partnership", {}).get("preferred_partner", ""))
 	var declined_partner: String = str(state.get("partnership", {}).get("declined_partner", ""))

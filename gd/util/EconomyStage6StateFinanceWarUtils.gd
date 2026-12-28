@@ -718,6 +718,8 @@ static func requisition_civilian_transport(_state: Dictionary, _unit_id: String,
 		return {"ok": false, "reason": "stage6_disabled"}
 	var _s6: Dictionary = ensure_stage6_state(_state)
 	var _today: int = _day if _day >= 0 else int(_state.get("sim_day", int(WSData.system_counter)))
+	if _state.get("actors", {}).get(_unit_id, {}).get("status") == "suspended_exit":
+		return {"ok": false, "reason": "carrier_suspended"}
 	if _s6["requisitions"].has(_unit_id) and str(_s6["requisitions"][_unit_id].get("status", "")) == "military_active":
 		return {"ok": false, "reason": "already_requisitioned"}
 	var actor: Dictionary = _state.get("actors", {}).get(_unit_id, {})
@@ -1194,6 +1196,10 @@ static func on_daily_tick(_state: Dictionary, _day: int) -> void:
 	var _s6: Dictionary = get_stage6_readonly(_state)
 	if _s6.is_empty():
 		return
+	for pid: String in _s6.get("polities", {}):
+		var city: Dictionary = _s6.polities[pid]
+		if city.get("war_debt_lender") == "legacy_predecessor" and int(city.get("war_debt", 0)) > 0:
+			execute_war_finance_action(_state, pid, "postwar_repay_debt", {})
 	for carrier in _s6.requisitions:
 		var cart: Dictionary = _s6.requisitions[carrier]
 		if not cart.civilian_schedule_active and _day >= int(cart.get("release_day", 2147483647)):
@@ -1454,6 +1460,19 @@ static func negotiate_peaceful_trade_accord(_state: Dictionary, _spec: Dictionar
 	if bool(_credit_terms.get("require_collateral", false)) and _fee < 60:
 		return {"ok": false, "reason": "low_credit_requires_collateral", "credit": int(_credit_terms["credit"]), "min_collateral": 60}
 	var _actual_days: int = mini(_req_days, _max_days)
+	var end_day := _start_day + _actual_days - 1
+	var replaced: Array = []
+	for prior: Dictionary in get_stage6_readonly(_state).get("peace_accords", {}).values():
+		if prior.get("payer_id") != _payer or prior.get("grant_type") != _grant:
+			continue
+		if _city_a not in [prior.city_a, prior.city_b] or _city_b not in [prior.city_a, prior.city_b]:
+			continue
+		if _start_day > int(prior.end_day) or end_day < int(prior.start_day):
+			continue
+		if prior.status == "active":
+			return {"ok": false, "reason": "already_under_accord"}
+		if prior.status == "renegotiating":
+			replaced.append(prior)
 	if _fee > 0:
 		if not _deduct_cash(_state, _payer, _fee):
 			return {"ok": false, "reason": "insufficient_accord_cash"}
@@ -1461,6 +1480,8 @@ static func negotiate_peaceful_trade_accord(_state: Dictionary, _spec: Dictionar
 	var _s6: Dictionary = ensure_stage6_state(_state)
 	if not (_s6.get("peace_accords") is Dictionary):
 		_s6["peace_accords"] = {}
+	for prior: Dictionary in replaced:
+		prior.status = "superseded"
 	var _aid: String = _next_id(_s6, "accord")
 	var _accord: Dictionary = {
 		"id": _aid,
@@ -1473,7 +1494,7 @@ static func negotiate_peaceful_trade_accord(_state: Dictionary, _spec: Dictionar
 		"beneficiaries": _spec.get("beneficiaries", [_city_a, _city_b, _payer]),
 		"fee_cash": _fee,
 		"start_day": _start_day,
-		"end_day": _start_day + _actual_days - 1,
+		"end_day": end_day,
 		"credit_at_sign": int(_credit_terms["credit"]),
 		"status": "active",
 		"renegotiation_reason": "",
@@ -1490,15 +1511,19 @@ static func renegotiate_peaceful_accord(_state: Dictionary, _accord_id: String, 
 		return {"ok": false, "reason": "accord_not_found"}
 	var _a: Dictionary = _accords[_accord_id]
 	var _today: int = _day if _day >= 0 else int(_state.get("last_sim_day", 0))
-	if _trigger == "supply_default":
+	if _a.status not in ["active", "renegotiating"]:
+		return {"ok": false, "reason": "inactive_accord"}
+	if _today > int(_a.get("end_day", 0)):
+		_a["status"] = "expired"
+		_a["renegotiation_reason"] = "协议期满自然到期"
+	elif _trigger == "supply_default":
 		_a["status"] = "defaulted"
 		_a["renegotiation_reason"] = "供货断供违约，通行/收费权立即失效"
 	elif _trigger == "alternative_buyer":
 		_a["status"] = "renegotiating"
 		_a["renegotiation_reason"] = "出现更优替代买家，原条款须重新议价"
-	elif _today > int(_a.get("end_day", 0)):
-		_a["status"] = "expired"
-		_a["renegotiation_reason"] = "协议期满自然到期"
+	else:
+		return {"ok": false, "reason": "unknown_trigger"}
 	return {"ok": true, "accord_id": _accord_id, "status": str(_a["status"]), "reason": str(_a["renegotiation_reason"])}
 
 
@@ -1561,7 +1586,14 @@ static func build_legacy_successor_world_copy(_orig_player: Dictionary, _orig_ec
 	_new_player["fief_list"] = []
 	_new_player["reputation"] = 0
 	# 清除原主私有情报簿与私人订单，但完整保留世界市场、路桥工程、店主交班与城库债务
-	_new_econ.erase("intel")
+	for key in [EconomyIntelUtils.DATA_KEY_INTEL, EconomyIntelUtils.DATA_KEY_RECEIPTS,
+			EconomyIntelUtils.DATA_KEY_KNOWN_MARKETS, EconomyIntelUtils.DATA_KEY_COST_BASIS,
+			EconomyIntelUtils.DATA_KEY_COST_QTY]:
+		_new_econ.erase(key)
+	# 前任的店铺与存货保存在世界副本中，新角色需自行租铺。
+	if _new_econ.has(EconomyShopConstants.DATA_KEY_SHOPS):
+		_new_econ["predecessor_shops"] = _new_econ[EconomyShopConstants.DATA_KEY_SHOPS]
+		_new_econ.erase(EconomyShopConstants.DATA_KEY_SHOPS)
 	_new_econ.erase("orders")
 	_new_econ.erase("consign")
 	_new_econ.erase(EconomyConsignUtils.DATA_KEY_CONSIGNMENTS)
@@ -1575,6 +1607,14 @@ static func build_legacy_successor_world_copy(_orig_player: Dictionary, _orig_ec
 				fact["mentioned_once"] = false
 				fact["ask_count"] = 0
 		var finance: Dictionary = get_stage6_readonly(_mbg)
+		# 保留城库债务，后续偿还进入前任的独立账户。
+		for polity: Dictionary in finance.get("polities", {}).values():
+			if polity.get("war_debt_lender") == "player" and int(polity.get("war_debt", 0)) > 0:
+				polity["war_debt_lender"] = "legacy_predecessor"
+		for node: Dictionary in _mbg.get("nodes", {}).values():
+			var mint: Dictionary = node.get("mint", {})
+			for flag in ["rush", "wood", "fund"]:
+				mint.erase(flag)
 		for key in ["transit_pacts", "peace_accords"]:
 			for pact: Dictionary in finance.get(key, {}).values():
 				if pact.get("payer_id") == "player" and pact.get("status") in ["active", "renegotiating"]:

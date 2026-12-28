@@ -187,12 +187,22 @@ func _test_delivery5_peace_accords_mercs_and_four_way_war() -> void:
 		and S6.get_live_route_trade_effect(_st, C.LOC_KRISTALA, C.LOC_DELA, C.GOODS_LINEN, 100, 20, true).exempt_by_pact
 		and not S6.get_live_route_trade_effect(_st, C.LOC_KRISTALA, C.LOC_DELA, C.GOODS_WAX, 100, 20, true).exempt_by_pact
 		and not S6.get_live_route_trade_effect(_st, C.LOC_KRISTALA, C.LOC_DELA, C.GOODS_LINEN, 100, 32, true).exempt_by_pact)
+	var cash_before := WSData.get_player_money()
+	var duplicate := S6.negotiate_peaceful_trade_accord(_st, {
+		"authorized_signers_agreed": true, "city_a": C.LOC_DELA, "city_b": C.LOC_KRISTALA,
+		"grant_type": "open_transit", "fee_cash": 100, "start_day": 31, "duration_days": 2,
+	})
+	_check("协议最后一天反向签同一商路不会重复收费",
+		duplicate.get("reason") == "already_under_accord" and WSData.get_player_money() == cash_before)
 	var _aid: String = str(_acc.get("accord_id", ""))
 	var _alt: Dictionary = S6.renegotiate_peaceful_accord(_st, _aid, "alternative_buyer", 23)
 	var _def: Dictionary = S6.renegotiate_peaceful_accord(_st, _aid, "supply_default", 24)
 	_check("交付5·不占城和平谈判换共同开市，替代买家触发重议、断供立即违约失效且守恒",
 		bool(_acc.get("ok", false)) and str(_alt.get("status", "")) == "renegotiating"
 		and str(_def.get("status", "")) == "defaulted" and bool(BG.verify_invariants(_st)["ok"]))
+
+	var retry := S6.renegotiate_peaceful_accord(_st, _aid, "alternative_buyer", 25)
+	_check("违约终止后不得用旧请求重启协议", not retry.ok and _acc.accord.status == "defaulted")
 
 	# 2. 雇佣兵与常备兵同口径全期成本对照（高价定位 + 展示全期总价与下次发饷日）
 	var _merc_offer: Dictionary = S4.get_v2_offer("mercenary_soldier_0002", 4, 60, {})

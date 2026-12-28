@@ -1369,7 +1369,7 @@ func _append_stage6_fiscal_card(row: Container, state: Dictionary) -> void:
     elif is_city and not local_pol.is_empty():
         if int(local_pol.get("war_debt", 0)) <= 0:
             _partner_button(card, "盟商垫资 200 · 14 日", "s6_advance", local_pid, 200)
-        elif today >= int(local_pol.get("war_debt_due_day", -1)) and int(local_pol.get("available_cash", 0)) > 30:
+        elif local_pol.get("war_debt_lender") == "player" and today >= int(local_pol.get("war_debt_due_day", -1)) and int(local_pol.get("available_cash", 0)) > 30:
             _partner_button(card, "申请收回到期垫款", "s6_repay", local_pid)
     if accord_city != "":
         _partner_button(card, "与%s通商 · %d德里" % [MarketNames.LOCATION_LABEL[accord_city], accord_fee], "s6_accord", accord_city, accord_fee)

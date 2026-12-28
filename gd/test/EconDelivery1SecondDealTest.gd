@@ -331,3 +331,11 @@ func _test_local_trades_recheck_stock_and_carrier(snapshot: Dictionary) -> void:
 	blue.status = "suspended_exit"
 	_check("歇业后商队退出本地交易", not BG.carrier_available(state, C.ACTOR_BLUE_BANNER)
 		and BG.get_offers_for_location(C.LOC_KRISTALA).is_empty())
+
+	var depot_offer := {"kind": "kristala_canopy_split", "buyer_actor": C.ACTOR_KRISTALA_DEPOT, "loc": C.LOC_KRISTALA,
+		"partner_actor": C.ACTOR_BLUE_BANNER, "need": {C.GOODS_LINEN: 2}, "total_payout": 600}
+	blue.cash = 1000
+	state.actors[C.ACTOR_KRISTALA_HH].stock[C.GOODS_LINEN] = 8
+	var terms := BG._local_trade_terms(state, depot_offer, 20)
+	_check("歇业商队不能借总部代购参与合交，也不能被战时征用",
+		terms.get("actor") != C.ACTOR_BLUE_BANNER and not S6.requisition_civilian_transport(state, C.ACTOR_BLUE_BANNER, "pol_test", 20).ok)
