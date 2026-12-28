@@ -10,6 +10,7 @@
 class_name EconomyMarketBgUtils
 extends RefCounted
 
+const Mint = preload("res://gd/util/EconomyMintMarket.gd")
 const Partnership = preload("res://gd/util/EconomyPartnershipUtils.gd")
 const C = preload("res://gd/constant/EconomyMarketBgConstants.gd")
 const Stage6Utils = preload("res://gd/util/EconomyStage6StateFinanceWarUtils.gd")
@@ -329,6 +330,8 @@ static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
 	var _nodes: Dictionary = _state["nodes"]
 	for _loc: String in C.ALL_NODES:
 		_nodes[_loc]["daily_traded"] = _make_zero_stock()
+		if _nodes[_loc].has("mint"):
+			Mint.open_day(_state, _loc, _day)
 
 	EconomyStage2MarketUtils.publish_closing_quotes(_state, _day - 1)
 	_step1_settle_arrivals_loans_and_expiries(_state, _day)
@@ -342,6 +345,9 @@ static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
 		Partnership.on_market(_state, _day, false)
 	EconomyStage5IndustryProjectsUtils.settle_workshops(_state, _day)
 	_step5_autonomous_merchants(_state, _day)
+	for city in C.CITY_LOCATIONS:
+		if _nodes[city].has("mint"):
+			Mint.close_day(_nodes[city], _day)
 	_step6_update_offers_and_rumors(_state, _day)
 	EconomyMarketPilot1BUtils.update_village_market_messages(_state, _day)
 	compact_state_for_save(_state, _day)
@@ -724,6 +730,8 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 				var _bid_s: String = str(_buyer_id)
 				var _buyer: Dictionary = _actors[_bid_s]
 				var _buy_qty: int = _compute_buyer_willing_qty(_state, _bid_s, _buyer, _loc, _uid, _ask_price, _avail)
+				if _buy_qty <= 0 and _node.has("mint") and _node.mint.has("until"):
+					_buy_qty = Mint.advance(_state, _loc, _bid_s, _uid, _ask_price, _day)
 				if _buy_qty <= 0:
 					continue
 				var _total_cost: int = _buy_qty * _ask_price
@@ -739,6 +747,10 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 							shipment.rival = _carrier_id
 		if _liquidating and _get_total_actor_stock(_carrier) <= 0:
 			_carrier["status"] = "active"
+
+	for city in C.CITY_LOCATIONS:
+		if _nodes[city].has("mint"):
+			Mint.worker_meal(_state, city, _day)
 
 	# 4.2 克里斯塔拉本地市民余货向车场微调撮合
 	var _khh: Dictionary = _actors[C.ACTOR_KRISTALA_HH]
@@ -782,6 +794,8 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 		elif _buyer_cash > 1650:
 			_cash_soft_bp = 300
 
+		if _node.has("mint"):
+			_cash_soft_bp += 100 * int(_node.mint.heat)
 		var _loc_supply: Dictionary = _supply_map[_loc]
 		var _node_def: Dictionary = _node["deferred_need"]
 		var _node_bp: Dictionary = _node["price_bp"]
@@ -827,6 +841,8 @@ static func _price_batch(state: Dictionary, supply: Dictionary) -> bool:
 		var bp: Dictionary = market.price_bp
 		var cash := _get_location_consumer_cash(state, loc)
 		var adjustment := -650 if cash < 500 else (300 if cash > 1650 else 0)
+		if market.has("mint"):
+			adjustment += 100 * int(market.mint.heat)
 		for uid in C.CORE_GOODS:
 			rows[i + 2] = int(stock.get(uid, 0))
 			rows[i + 3] = int(needs.get(uid, 0))

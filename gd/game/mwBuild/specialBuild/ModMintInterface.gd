@@ -27,7 +27,13 @@ extends Control
 #
 # 兼容性注意(同原版面板): 锚点用裸枚举; 不写 Control.SIDE_*; 不用 set_anchors 空参数
 
+signal mint_policy(key: String)
 signal contract_changed(mode: int, keep: int)
+var _market_tab: Button
+var _market_box: VBoxContainer
+var _staff_box: VBoxContainer
+var _city_status: Label
+var _policy_buttons := {}
 var _ledger: Button
 var _contract: Dictionary
 var _book: PanelContainer
@@ -150,7 +156,7 @@ func update_status(_data: Dictionary) -> void:
 		return
 	_contract = _data.get("contract", {})
 	if not _contract.is_empty():
-		_ledger.text = "委托 · " + str(_contract.chapter)
+		_ledger.text = "经营 · " + str(_contract.chapter)
 		_refresh_story()
 	var _level: String = str(_data.get("level", ""))
 	if _level == "big":
@@ -192,6 +198,8 @@ func update_status(_data: Dictionary) -> void:
 			+ ") 绿框=木材燃料(上限" + str(_cap_wd) + ") 金框=产出\n手动：铜矿石→烧成铜锭→取出→再投白框→烧成德里"
 		if _contract.get("mode", 0) > 0:
 			_legend_label.text = "委托中 · 成锭次日回炉，铸款自动汇入。\n" + str(_contract.report)
+		if _contract.get("available", false) and _contract.get("room", 1) == 0:
+			_legend_label.text = "本城铸额用完，铜锭保留至额度恢复。\n点经营查看市场或授权急铸。"
 	# 槽位缓存
 	_slot_infos = _data.get("slots", [])
 	if _slot_infos.is_empty():
@@ -444,32 +452,43 @@ func _on_wood_put() -> void:
 
 # ==================== 数字取出 ====================
 func _on_take_ore() -> void:
-	slot_take_ore_sign.emit(_selected_idx, _parse_amount(_take_ore_edit))
+	var qty := _parse_amount(_take_ore_edit)
+	if qty >= 0:
+		slot_take_ore_sign.emit(_selected_idx, qty)
 
 
 func _on_take_ingot() -> void:
-	slot_take_ingot_sign.emit(_selected_idx, _parse_amount(_take_ingot_edit))
+	var qty := _parse_amount(_take_ingot_edit)
+	if qty >= 0:
+		slot_take_ingot_sign.emit(_selected_idx, qty)
 
 
 func _on_take_wood() -> void:
-	slot_take_wood_sign.emit(_selected_idx, _parse_amount(_take_wood_edit))
+	var qty := _parse_amount(_take_wood_edit)
+	if qty >= 0:
+		slot_take_wood_sign.emit(_selected_idx, qty)
 
 
 func _on_take_prodingot() -> void:
-	slot_take_product_ingot_sign.emit(_selected_idx, _parse_amount(_take_prodingot_edit))
+	var qty := _parse_amount(_take_prodingot_edit)
+	if qty >= 0:
+		slot_take_product_ingot_sign.emit(_selected_idx, qty)
 
 
 func _on_take_money() -> void:
-	slot_take_money_sign.emit(_selected_idx, _parse_amount(_take_money_edit))
+	var qty := _parse_amount(_take_money_edit)
+	if qty >= 0:
+		slot_take_money_sign.emit(_selected_idx, qty)
 
 
 func _parse_amount(_edit: LineEdit) -> int:
 	var _t: String = _edit.text.strip_edges()
 	if _t == "":
 		return 0
-	if _t.is_valid_int():
-		return maxi(int(_t), 0)
-	return 0
+	if _t.length() <= 15 and _t.is_valid_int() and int(_t) > 0:
+		return int(_t)
+	show_feedback("请填正整数，留空才会全部取出", "err")
+	return -1
 
 
 # ==================== 静态UI ====================
@@ -517,6 +536,7 @@ func _build_static_ui() -> void:
 	_build_book()
 	_ledger.pressed.connect(func():
 		_reserve.button_pressed = _contract.get("keep", 10) > 0
+		_select_page(false)
 		_book.show()
 	)
 	var _close_btn: Button = _mk_btn("✕ 关闭", 78, 30, 13)
@@ -790,20 +810,37 @@ func _build_book() -> void:
 	box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	box.add_theme_constant_override("separation", 10)
 	scroll.add_child(box)
+	_market_tab = _mk_btn("市场与铸额", 260, 38, 16)
+	_market_tab.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_market_tab.pressed.connect(func(): _select_page(not _market_box.visible))
+	box.add_child(_market_tab)
+	_market_box = VBoxContainer.new()
+	_market_box.add_theme_constant_override("separation", 9)
+	box.add_child(_market_box)
+	_city_status = _book_label("")
+	_book_label("足色每锭450。每天恢复24锭，本地每成交一件多补3锭，最多加15。急铸只限本城下一炉，每锭510，最多30锭，另计额度。物价压力最高加12个百分点，恢复前少补铸额且不能再急铸。")
+	_policy_button("rush")
+	_book_label("委托汇款可留180给本城家户垫一件货的差额。余款退回，7天后有余钱才付本息，利息一成。21天后可能坏账。")
+	_policy_button("fund")
+	_book_label("全托管缺木时，每城每天最多按市价买一份。最多付135，留足1000德里，家户留三份木。")
+	_policy_button("wood")
+	_staff_box = VBoxContainer.new()
+	_staff_box.add_theme_constant_override("separation", 8)
+	box.add_child(_staff_box)
 	_story = Label.new()
 	_story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_story.add_theme_color_override("font_color", MOD_C_TEXT)
-	box.add_child(_story)
+	_staff_box.add_child(_story)
 	_reserve = CheckBox.new()
-	_reserve.text = "全托管时给矿场和林场各留十份（取消则可用尽）"
+	_reserve.text = "给矿场和林场各留十份"
 	_reserve.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(_reserve)
+	_staff_box.add_child(_reserve)
 	for i in range(3):
 		var btn := _mk_btn(["收回印信 · 全部手动", "委托回炉和汇款 · 自备铜木", "签全托管契约 · 达标后自动调料"][i], 280, 38, 15)
 		btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		btn.pressed.connect(_sign.bind(i))
-		box.add_child(btn)
+		_staff_box.add_child(btn)
 	var back := _mk_btn("返回炉房", 180, 36, 14)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	back.pressed.connect(_book.hide)
@@ -817,6 +854,12 @@ func _sign(mode: int) -> void:
 
 func _refresh_story() -> void:
 	var c := _contract
+	_market_tab.visible = c.get("available", false)
+	_city_status.text = c.get("market", "") + "\n" + str(c.report)
+	_policy_buttons.rush.text = "撤回急铸令" if c.get("rush", false) else "下一炉急铸"
+	_policy_buttons.rush.disabled = int(c.get("heat", 0)) > 0
+	_policy_buttons.wood.text = "停止买木" if c.get("wood_order", false) else "允许缺木时买木"
+	_policy_buttons.fund.text = "停止新垫款 · 退未用款" if c.get("fund", false) else "允许家户赊购"
 	var scenes := [
 		"学徒阿洛捧着空模子。『师傅，先带我开一次炉吧。』\n投铜矿与木材。建议备30矿、2木，首批成锭后学徒接手回炉。",
 		"阿洛把冷锭按重量码好。『明早我来回炉，您去忙吧。』\n留足木材，第一次铸出德里便由账房接手汇款。",
@@ -829,3 +872,27 @@ func _refresh_story() -> void:
 	chapters.append(scenes[c.stage].get_slice("\n", 1))
 	_story.text = "炉火传人 · %s　｜　%s\n%s\n\n一次签约适用全部自有铸钱厂，按业绩逐步生效，旧账也算。\n委托汇款从新铸款拨5%%给市场工匠。手动取款免收。\n累计铸款%d / 13500 · 场存铜矿%d、木材%d　｜　本厂上次日结 · %s" % [
 		c.chapter, ["手动", "回炉汇款", "全托管契约"][c.mode], "\n".join(chapters), c.gross, c.copper, c.wood, c.report]
+
+
+func _select_page(market: bool) -> void:
+	_market_box.visible = market
+	_staff_box.visible = not market
+	_market_tab.text = "返回炉火传人" if market else "市场与铸额"
+
+
+func _book_label(caption: String) -> Label:
+	var label := Label.new()
+	label.text = caption
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_color_override("font_color", MOD_C_TEXT)
+	_market_box.add_child(label)
+	return label
+
+
+func _policy_button(key: String) -> void:
+	var button := _mk_btn("", 260, 38, 15)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.pressed.connect(func(): mint_policy.emit(key))
+	_market_box.add_child(button)
+	_policy_buttons[key] = button

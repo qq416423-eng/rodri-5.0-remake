@@ -1,0 +1,243 @@
+extends RefCounted
+
+# 每个市场一份铸额，旧档、未开厂地区不预建账本。与铸厂的熔炉库存分开。
+const C = preload("res://gd/constant/EconomyMarketBgConstants.gd")
+const CAP := 60
+const BASE := 24
+const BONUS := 3
+const MAX_TRADE := 5
+const EMERGENCY := 510
+const STANDARD := 450
+const FLOAT_LIMIT := 180
+const WOOD_LIMIT := 135
+const CASH_FLOOR := 1000
+
+
+static func city_for(loc: String) -> String:
+	var city: String = C.LOCATION_TO_NODE.get(loc, "")
+	return C.LOC_KRISTALA if city in [C.LOC_LIGHT_VILLAGE, C.LOC_WING_VILLAGE] else city
+
+
+static func active(state: Dictionary, city: String) -> bool:
+	return C.FEATURE_ENABLED and city in C.CITY_LOCATIONS and state.get("enabled", false) and state.get("nodes", {}).has(city) and EconomyStage5IndustryProjectsUtils.is_enabled(state)
+
+
+static func book(state: Dictionary, city: String) -> Dictionary:
+	return state.get("nodes", {}).get(city, {}).get("mint", {})
+
+
+static func _ensure(state: Dictionary, city: String) -> Dictionary:
+	var node: Dictionary = state.nodes[city]
+	if not node.has("mint"):
+		node.mint = {"room": CAP, "heat": 0}
+	return node.mint
+
+
+static func _refill(b: Dictionary) -> int:
+	return BASE + BONUS * mini(MAX_TRADE, int(b.get("sold", 0))) - int(b.get("heat", 0))
+
+
+static func describe(state: Dictionary, city: String) -> String:
+	if not active(state, city):
+		return "市场未启用，沿用手动铸价"
+	var b := book(state, city)
+	var msg := "%s · 同城余量%d/%d锭 · 预计补%d（上次成交%d件）\n信用%d · 物价压力＋%d%%" % [
+		C.LOCATION_LABEL[city], b.get("room", CAP), CAP, _refill(b), b.get("sold", 0),
+		100 - int(b.get("heat", 0)) * 3, b.get("heat", 0)]
+	if b.has("rush"):
+		msg += " · 下炉急铸"
+	if b.has("due"):
+		msg += " · 家户欠款%d，第%d天到期" % [b.due, b.start + 7]
+	elif b.has("until"):
+		msg += " · 周转金待用至第%d天" % b.until
+	if b.has("meal"):
+		msg += "\n" + str(b.meal)
+	if b.has("event"):
+		msg += "\n" + str(b.event)
+	return msg
+
+
+static func toggle(state: Dictionary, city: String, key: String) -> bool:
+	if not active(state, city) or key not in ["rush", "fund", "wood"]:
+		return false
+	var b := _ensure(state, city)
+	if b.erase(key):
+		if key == "fund":
+			_refund(state, city, b)
+		return true
+	if key == "rush" and int(b.heat) > 0:
+		return false
+	b[key] = true
+	return true
+
+
+# 急铸只授权下一炉，透支市场信用。足色铸额用尽时留锭停火，不吞燃料。
+static func strike(b: Dictionary, qty: int) -> int:
+	if qty <= 0:
+		return 0
+	if b.is_empty():
+		return qty * STANDARD
+	if b.erase("rush"):
+		b.heat = mini(12, ceili(float(qty) * 0.4))
+		return qty * EMERGENCY
+	b.room -= qty
+	return qty * STANDARD
+
+
+static func limit(b: Dictionary) -> int:
+	return 30 if b.is_empty() or b.has("rush") else int(b.room)
+
+
+static func _wallets(state: Dictionary) -> Dictionary:
+	return EconomyStage5IndustryProjectsUtils.ensure_stage5_state(state).escrow_wallets
+
+
+# 只从当日新铸款截留，钱匣旧款、玩家钱包不补款。每城同时一笔。
+static func deposit(state: Dictionary, city: String, day: int, net: int) -> int:
+	var b := book(state, city)
+	if net < FLOAT_LIMIT or not b.has("fund") or b.has("due") or b.has("until") or int(b.heat) > 0 or day < int(b.get("retry", 0)):
+		return 0
+	var wallets := _wallets(state)
+	wallets["mint_" + city] = FLOAT_LIMIT
+	state.player_net_cash_out += FLOAT_LIMIT
+	b.until = day + 5
+	return FLOAT_LIMIT
+
+
+static func _pay_player(state: Dictionary, amount: int) -> void:
+	if amount <= 0:
+		return
+	WSData.update_money(amount, false)
+	state.player_net_cash_out -= amount
+	EconomyUtils.record_income(amount)
+
+
+static func _refund(state: Dictionary, city: String, b: Dictionary) -> void:
+	if not b.erase("until"):
+		return
+	var wallets := _wallets(state)
+	_pay_player(state, int(wallets.get("mint_" + city, 0)))
+	wallets.erase("mint_" + city)
+
+
+# 在既有商队当场交货路径里仅补一件的现金缺口。拒绝替无需求、超报价、已能付款的买家垫资。
+static func advance(state: Dictionary, city: String, buyer_id: String, uid: String, price: int, day: int) -> int:
+	var b := book(state, city)
+	if not active(state, city) or not b.has("until") or day > b.until or buyer_id != C.NODE_PRIMARY_ACTOR[city] or price <= 0:
+		return 0
+	var buyer: Dictionary = state.actors[buyer_id]
+	var need := EconomyMarketBgUtils.get_buyer_demand(state, buyer_id, buyer, city, uid, price)
+	var gap := price - int(need.spendable)
+	if need.need < 1 or price > need.limit or gap < 1 or gap > FLOAT_LIMIT:
+		return 0
+	var test := buyer.duplicate()
+	test.cash += gap
+	if EconomyMarketBgUtils.get_buyer_demand(state, buyer_id, test, city, uid, price).payable < 1:
+		return 0
+	var wallets := _wallets(state)
+	if wallets.get("mint_" + city, 0) != FLOAT_LIMIT:
+		return 0
+	wallets["mint_" + city] -= gap
+	buyer.cash += gap
+	_refund(state, city, b)
+	b.due = gap + gap / 10
+	b.start = day
+	b.event = "第%d天垫%d，家户购入%s" % [day, gap, C.GOODS_LABEL[uid]]
+	return 1
+
+
+# 日结前归还，只动用家户安全线以上、未预留的现钱。逾期两周核销，不给玩家虚补。
+static func open_day(state: Dictionary, city: String, day: int) -> void:
+	var b := book(state, city)
+	if b.is_empty() or int(b.get("day", -1)) >= day:
+		return
+	b.day = day
+	if b.has("until") and day > b.until:
+		_refund(state, city, b)
+		b.retry = day + 2
+	if not b.has("due") or day < b.start + 7:
+		return
+	var buyer: Dictionary = state.actors[C.NODE_PRIMARY_ACTOR[city]]
+	var safe := C.HH_KRISTALA_SAFETY_CASH if city == C.LOC_KRISTALA else C.HH_SAFETY_CASH
+	var paid := mini(int(b.due), EconomyMarketPilot1AUtils.get_actor_spendable_cash(buyer, safe))
+	if paid > 0:
+		buyer.cash -= paid
+		b.due -= paid
+		_pay_player(state, paid)
+		b.event = "第%d天家户还款%d" % [day, paid]
+	if b.due == 0 or day >= b.start + 21:
+		if b.due > 0:
+			b.event = "第%d天坏账%d，暂停垫款" % [day, b.due]
+			b.erase("fund")
+		b.erase("due")
+		b.erase("start")
+
+
+static func close_day(node: Dictionary, day: int) -> void:
+	var b: Dictionary = node.mint
+	if int(b.get("closed", -1)) >= day:
+		return
+	b.closed = day
+	var sold := 0
+	for qty in node.daily_traded.values():
+		sold += int(qty)
+	b.sold = sold
+	b.room = mini(CAP, int(b.room) + _refill(b))
+	b.heat = maxi(0, int(b.heat) - 2)
+
+
+# 市集兜底采购只在本城有实物余量时启用，每城每日一木，成交即烧。
+static func buy_wood(state: Dictionary, city: String, day: int) -> int:
+	var b := book(state, city)
+	if not active(state, city) or not b.has("wood") or int(b.get("bought", -1)) >= day:
+		return 0
+	var id: String = C.NODE_PRIMARY_ACTOR[city]
+	var price := EconomyMarketBgUtils.get_node_unit_price(state, city, C.GOODS_TIMBER)
+	if price > WOOD_LIMIT or WSData.get_player_money() - price < CASH_FLOOR:
+		return 0
+	if EconomyStage2MarketUtils.get_sellable_stock(state, id, C.GOODS_TIMBER) <= 3:
+		return 0
+	if not WSData.update_money(-price, false):
+		return 0
+	var seller: Dictionary = state.actors[id]
+	seller.cash += price
+	state.player_net_cash_out += price
+	EconomyUtils.record_spend(price)
+	EconomyMarketBgUtils._consume_stock(state, seller, C.GOODS_TIMBER, 1)
+	EconomyStage6StateFinanceWarUtils.collect_settled_market_levy(state, city, id, price, day)
+	b.bought = day
+	return price
+
+
+# 工匠有铸款工资才开伙。先让家户成交，再买在场车队的余粮或家户第四份粮。
+static func worker_meal(state: Dictionary, city: String, day: int) -> void:
+	var b := book(state, city)
+	if not b.has("shift") or not active(state, city) or int(b.shift) > day or int(b.get("meal_day", -1)) >= day:
+		return
+	if day > int(b.shift) + 2:
+		b.erase("shift")
+		return
+	var price := EconomyMarketBgUtils.get_node_unit_price(state, city, C.GOODS_BREAD)
+	var key := "artisan_bench_" + city
+	var wallets := _wallets(state)
+	if int(wallets.get(key, 0)) < price or price > 140:
+		return
+	var sellers := C.CARRIER_ACTORS.duplicate()
+	sellers.append(C.NODE_PRIMARY_ACTOR[city])
+	for id: String in sellers:
+		var merchant := id in C.CARRIER_ACTORS
+		var actor: Dictionary = state.actors[id]
+		if merchant and (actor.loc != city or not EconomyMarketBgUtils.carrier_available(state, id)):
+			continue
+		if EconomyStage2MarketUtils.get_sellable_stock(state, id, C.GOODS_BREAD) <= (0 if merchant else 3):
+			continue
+		wallets[key] -= price
+		actor.cash += price
+		EconomyMarketBgUtils._consume_stock(state, actor, C.GOODS_BREAD, 1)
+		EconomyMarketBgUtils._record_node_traded(state.nodes[city], C.GOODS_BREAD, 1)
+		EconomyStage6StateFinanceWarUtils.collect_settled_market_levy(state, city, id, price, day)
+		b.meal_day = day
+		b.meals = int(b.get("meals", 0)) + 1
+		b.erase("shift")
+		b.meal = "第%d天工匠向%s买粮，付%d" % [day, C.CARRIER_NAME.get(id, "家户"), price]
+		return

@@ -1241,6 +1241,10 @@ func _refresh_partner_page() -> void:
     _append_stage5_industry_card(ops_row, state)
     _append_stage5_chain_card(ops_row, state)
     _append_stage6_fiscal_card(ops_row, state)
+    var mint_city := EconomyMarketBgUtils.Mint.city_for(location_code)
+    if not EconomyMarketBgUtils.Mint.book(state, mint_city).is_empty():
+        _partner_card(ops_row, "铸钱厂 · 市场信用", [EconomyMarketBgUtils.Mint.describe(state, mint_city),
+            "本地成交每件多补3锭，最多加15。到自有铸钱厂调整委托。"], ICON_MINT)
     var count := ops_row.get_child_count()
     ops_row.columns = 1 if narrow else (2 if count == 4 else clampi(count, 1, 3))
     if count == 0:

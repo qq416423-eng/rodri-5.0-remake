@@ -31,6 +31,7 @@ func _ready() -> void:
 	w._mod_mine_ore_stock.copper = 48.5
 	w._mod_lumber_mill_wood = 15.5
 	w._mint_run_day(LOC, 13)
+	EconomyMarketBgUtils.step_days(market, 3)
 	_check("无产权不动库存", w._mod_mine_ore_stock.copper == 48.5)
 	w._mod_mine_owned = true
 	w._mod_lumber_mill_owned = true
@@ -42,6 +43,7 @@ func _ready() -> void:
 	w._mod_mine_ore_stock.copper = 99
 	w._mod_mint_slots[0].ingot = 1
 	w._mod_mint_slots[0].wood = 1
+	EconomyMarketBgUtils.step_days(market, 3)
 	w._mint_run_day(LOC, 16)
 	_check("手动模式保留钱匣", w._mod_mine_ore_stock.copper == 99 and w._mod_mint_slots[0].money == 450)
 	w._mint_contract.mode = 2
