@@ -132,4 +132,5 @@ func _run_all() -> void:
 		_check("arrival_sells_existing_cargo",selling.total_profit>0 and int(selling.owned_cargo.get(C.GOODS_WAX,0))==0)
 		_check("sale_conserves_market", B.verify_invariants(_state).ok)
 	WSData.set_player_team_node(null)
+	_dlg.free()
 	_team.free()

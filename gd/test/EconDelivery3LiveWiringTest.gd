@@ -131,4 +131,5 @@ func _run_all() -> void:
 	_menu.navigate({"market_action": "local_evolution_stop"})
 	_check("delegation_refunds_net_proceeds",WSData.get_player_money()==wallet_before+20 and B.verify_invariants(_state).ok)
 	WSData.set_player_team_node(null)
+	_dlg.free()
 	_team.free()
