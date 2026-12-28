@@ -50,7 +50,11 @@ func _run_all() -> void:
 	GlobalTempData.set_current_location_code(C.LOC_LIGHT_VILLAGE)
 
 	# 模拟招募墨言 (mod_hero_0002)
-	MoyanUtils.set_moyan_status(_state, true, true)
+	var moyan: Dictionary = SoldierUtils.get_json_by_hero_uid("mod_hero_0002")
+	var old_flag: String = str(moyan.get("current_dialogue_flag", "FIRST_MEET"))
+	moyan["current_dialogue_flag"] = "ARRIVED"
+	_check("story_unlocks_moyan", MoyanUtils.sync_moyan_unlock_from_ws(_state))
+	moyan["current_dialogue_flag"] = old_flag
 
 	# 2. 验证墨言隐匿矿洞对话菜单包含「军师指挥令」及 4 档全军姿态
 	var _cmd_menu: Dictionary = MoyanDlg._T_MOYAN_COMMAND_MENU()
@@ -80,13 +84,19 @@ func _run_all() -> void:
 
 	# 5. 验证 MarketDialogueMenu 地方生计与 30 天静默托管 + 每日钩子步进
 	var _menu = MarketMenu.new()
+	var wallet_before: int = WSData.get_player_money()
 	var _del_page: Dictionary = _menu.navigate({"market_action": "local_evolution_delegate"})
 	_check("market_menu_start_30d_delegation", str(_del_page.get("option_content", "")).find("30 天静默托管") != -1)
+
+	_check("delegation_reserves_800_and_balances",WSData.get_player_money()==wallet_before-800 and B.verify_invariants(_state).ok)
+	_menu.navigate({"market_action":"local_evolution_delegate"})
+	_check("cannot_debit_twice",WSData.get_player_money()==wallet_before-800)
 
 	# 连续推进 3 天真实每日钩子（MWorldScene 每日链同款调用）
 	for _d in range(3):
 		WSData.system_counter += 1
 		MoyanUtils.on_day_pass(_state)
+		EvoUtils.on_day_pass(_state)
 		EvoUtils.on_day_pass(_state)
 
 	var _summary: String = EvoUtils.get_location_evolution_summary(C.LOC_LIGHT_VILLAGE, _state)
@@ -96,5 +106,29 @@ func _run_all() -> void:
 		_summary
 	)
 
+	var active: Dictionary = EvoUtils.ensure_evolution_state(_state).active_delegations[C.LOC_LIGHT_VILLAGE]
+	_check("day_hook_is_idempotent_and_no_fictional_spend",int(active.days_run)==3 and int(active.spent)==0)
 	var _stop_page: Dictionary = _menu.navigate({"market_action": "local_evolution_stop"})
-	_check("market_menu_stop_delegation_receipt", str(_stop_page.get("option_content", "")).find("累计静默运行 3 天") != -1)
+	_check("market_menu_stop_delegation_receipt", str(_stop_page.get("option_content", "")).find("累计运行 3 天") != -1)
+
+	_menu.navigate({"market_action": "local_evolution_stop"})
+	_check("unused_budget_returned_once",WSData.get_player_money()==wallet_before and B.verify_invariants(_state).ok)
+	# 翼村有余蜡且杂货摊有真实采购预算时，托管才发生买卖。
+	var loc := C.LOC_WING_VILLAGE
+	_team.in_location_code = loc
+	GlobalTempData.set_current_location_code(loc)
+	var ledger := DirectUtils.ensure_local_ledger(_state, loc)
+	var producer: Dictionary = ledger.buyers.wax_maker
+	var shop: Dictionary = ledger.buyers.shop
+	var source: Dictionary = _state.actors[C.ACTOR_WING_VILLAGE]
+	source.cash -= 250
+	shop.cash += 250
+	DirectUtils.register_or_update_demand(_state,loc,"delegation_wax","shop",C.GOODS_WAX,1,120)
+	_menu.navigate({"market_action": "local_evolution_delegate"})
+	WSData.system_counter += 1
+	EvoUtils.on_day_pass(_state)
+	_check("delegation_trade_uses_real_stock",producer.stock[C.GOODS_WAX]==1 and shop.stock[C.GOODS_WAX]==1)
+	_menu.navigate({"market_action": "local_evolution_stop"})
+	_check("delegation_refunds_net_proceeds",WSData.get_player_money()==wallet_before+20 and B.verify_invariants(_state).ok)
+	WSData.set_player_team_node(null)
+	_team.free()

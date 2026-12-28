@@ -7441,7 +7441,9 @@ static func econ_caravan_hero_status_text(_hero_uid: String) -> String:
 
 static func econ_caravan_assign_hero(_hero_uid: String) -> void:
     const CaravanUtils = preload("res://gd/util/EconomySelfCaravanUtils.gd")
-    CaravanUtils.assign_hero_uid_to_caravan(_hero_uid)
+    var result := CaravanUtils.assign_hero_uid_to_caravan(_hero_uid)
+    if not result.ok:
+        GlobalMessageInterface.show_center_message("请让空闲分队和待发商队先在出发地会合。", 3.0)
 
 
 static func econ_caravan_handoff_to_hired(_hero_uid: String) -> void:

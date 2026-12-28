@@ -439,8 +439,23 @@ static func recruit_from_village_pool_to_ws(
 	_state: Dictionary = {}
 ) -> Dictionary:
 	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
-	if not bool(_st.get("enabled", false)):
-		return {"ok": false, "reason": "market_disabled", "recruited": 0, "spent": 0}
+	if _location_code.is_empty() or _location_code != D1.current_trade_location() or not D1.is_village_code(_location_code):
+		return {"ok": false, "reason": "not_at_village"}
+	var team = WSData.get_player_team_node()
+	var free: int = team.get_nop_limit() - WSData.get_player_team_simple_json_list().size()
+	if free <= 0:
+		return {"ok": false, "reason": "team_full"}
+	_want_count = mini(_want_count, free)
+	var village: Dictionary = WSLocationData.get_city_data(_location_code)
+	if village.is_empty() or not _st.get("enabled", false):
+		return {"ok": false, "reason": "market_disabled"}
+	var config: Dictionary = LocationUtils._get_recruit_config(village)
+	var options := []
+	for uid in config.get("common", {}):
+		if GlobalSoldierInfo.get_star(uid) == 1:
+			options.append(uid)
+	if options.is_empty():
+		return {"ok": false, "reason": "no_local_troops"}
 	var _wallet: Dictionary = {"cash": WSData.get_player_money()}
 	var _res: Dictionary = consume_village_recruit_quota(_st, _location_code, _troop_uid, _want_count, _wallet, _unit_cost)
 	if not bool(_res.get("ok", false)):
@@ -450,6 +465,11 @@ static func recruit_from_village_pool_to_ws(
 		var _key: String = "%s::%s" % [_location_code, _troop_uid]
 		_st["village_recruit_pools"][_key] = int(_st["village_recruit_pools"][_key]) + int(_res.get("recruited", 0))
 		return {"ok": false, "reason": "ws_deduct_failed", "recruited": 0, "spent": 0}
+	var recruits := []
+	for index in range(int(_res.recruited)):
+		recruits.append(SoldierUtils.generate_repair_simple_json(options.pick_random()))
+	WSData.add_soldier(recruits)
+	WSData.refresh_field_wages()
 	return _res
 
 
@@ -473,35 +493,11 @@ static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
 			var _j: Dictionary = _node.json
 			if str(_j.get("appointed_leader_uid", "")).is_empty():
 				continue
-			if not _j.has("econ_supply_state") or not (_j["econ_supply_state"] is Dictionary):
-				_j["econ_supply_state"] = {
-					"rations": 24,
-					"cash": 120,
-					"price_cap_food": 35,
-				}
-			var _sup: Dictionary = _j["econ_supply_state"]
-			var _troops: int = maxi(int(_j.get("soldier_count", _j.get("troop_count", 6))), 1)
-			var _prisoners: int = maxi(int(_j.get("prisoner_count", 0)), 0)
-			var _party: Dictionary = {
-				"headcount": _troops,
-				"prisoner_count": _prisoners,
-				"food_units": float(_sup.get("rations", 24)),
-				"rations": int(_sup.get("rations", 24)),
-				"cash": int(_sup.get("cash", 120)),
-			}
-			consume_party_food_step(_party, 2)
-			var _ret: Dictionary = evaluate_return_trip_rations(
-				_troops + _prisoners, float(_party.get("food_units", _party.get("rations", 0))), 1.0, 1.0, 1.0
-			)
-			if bool(_ret.get("must_turn_back", false)) or int(_ret.get("shortfall_units", 0)) > 0:
-				var _loc: String = str(_j.get("nearest_location_code", EconomyMarketBgConstants.LOC_KRISTALA))
-				var _buy: Dictionary = auto_buy_rations_at_location(
-					_st, _loc, _party, maxi(int(_ret.get("shortfall_units", 4)), 4), int(_sup.get("price_cap_food", 35))
-				)
-				if bool(_buy.get("ok", false)) and int(_buy.get("bought", 0)) > 0:
-					_auto_buys += 1
-			_sup["rations"] = int(round(float(_party.get("food_units", _party.get("rations", 0)))))
-			_sup["cash"] = int(_party.get("cash", 0))
-			_sup["need_return"] = bool(_ret.get("must_turn_back", false))
+			# 实际耗粮仍由 MWTeam 昼夜结算，抵达买粮仍使用 1C 随队款。
+			if _node.team_info == null:
+				continue
+			var daily: float = _node.team_info.get_npc_food_consume_day()
+			var rations: float = float(_j.get("food_stock_value", 0.0))
+			_j["econ_supply_state"] = {"rations": rations, "need_return": daily > 0.0 and rations < daily}
 			_processed += 1
-	return {"ok": true, "teams_processed": _processed, "auto_buys": _auto_buys}
+	return {"ok": true, "teams_processed": _processed, "auto_buys": 0}

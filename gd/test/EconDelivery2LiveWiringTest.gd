@@ -11,6 +11,8 @@ const DirectUtils = preload("res://gd/util/EconomyLocalDirectTradeUtils.gd")
 class MarketTeam extends MWTeamPlayer:
 	func get_combat_power() -> int:
 		return 100
+	func get_nop_limit() -> int:
+		return 10
 
 var _pass_count: int = 0
 var _fail_count: int = 0
@@ -70,42 +72,64 @@ func _run_all() -> void:
 	_check("appointed_dlg_shows_takeover", str(_opt1.get("oname", "")) == "接管自建商队", str(_opt1.get("oname", "")))
 
 	DialogueCustomUtils.econ_caravan_assign_hero("hero_live_test_01")
-	_check("hero_is_now_leading_caravan", DialogueCustomUtils.econ_caravan_hero_is_leading("hero_live_test_01"))
+	_check("missing_squad_cannot_take_over", not DialogueCustomUtils.econ_caravan_hero_is_leading("hero_live_test_01"))
 
-	var _opt2: Dictionary = _dlg._econ_caravan_entry_option()
-	_check("appointed_dlg_shows_leading_and_handoff", str(_opt2.get("oname", "")) == "自建商队（带队中）", str(_opt2.get("oname", "")))
-
-	# 4. 触发真实每日钩子（MWorldScene 每日链同款调用）
+	# 玩家钱款与商队入账同时变化。货物等到实际行程到站日才结算。
 	var _day_caravan: Dictionary = CaravanUtils.on_day_pass()
 	var _day_squad: Dictionary = SquadUtils.on_day_pass()
-	_check(
-		"daily_hooks_step_caravan_and_skar",
-		bool(_day_caravan.get("ok", false)) and int(_day_caravan.get("stepped", 0)) == 1 and bool(_day_squad.get("ok", false)) and _state.has("skar_local_source"),
-		"stepped=%d has_skar=%s" % [int(_day_caravan.get("stepped", 0)), str(_state.has("skar_local_source"))]
-	)
-
-	# 5. 交接回雇佣领队，英雄恢复自由
-	DialogueCustomUtils.econ_caravan_handoff_to_hired("hero_live_test_01")
-	_check(
-		"hero_handoff_back_to_hired",
-		not DialogueCustomUtils.econ_caravan_hero_is_leading("hero_live_test_01") and DialogueCustomUtils.econ_caravan_has_hired_available()
-	)
+	var cart := CaravanUtils.find_first_hired_caravan()
+	_check("daily_hooks_step_caravan_and_skar",
+		_day_caravan.stepped == 1 and _day_squad.ok and _state.has("skar_local_source"))
+	_check("departure_loads_existing_item",cart.status == "en_route" and int(cart.owned_cargo.get(C.GOODS_WAX,0))==1)
+	_check("same_day_not_repeated", CaravanUtils.on_day_pass().stepped == 0)
+	_check("caravan_purchase_conserves_funds_and_goods", B.verify_invariants(_state).ok)
 
 	# 6. 村庄共享募兵池真实菜单点击与扣款/扣配额
 	var _m_rec_before: int = WSData.get_player_money()
+	var _soldier_count := WSData.get_player_team_simple_json_list().size()
 	var _rec_page: Dictionary = _menu.navigate({"market_action": "village_recruit_commit"})
 	var _pool_info: Dictionary = SquadUtils.get_village_recruit_pool_status(_state, C.LOC_LIGHT_VILLAGE)
 	_check(
 		"market_menu_village_recruit_pool",
-		WSData.get_player_money() == _m_rec_before - 50 and int(_pool_info.get("remaining_pool", -1)) == 6 and str(_rec_page.get("option_content", "")).find("已招募 2 人") != -1,
+		WSData.get_player_money() == _m_rec_before - 50 and WSData.get_player_team_simple_json_list().size() == _soldier_count + 2 and int(_pool_info.get("remaining_pool", -1)) == 6 and str(_rec_page.get("option_content", "")).find("已招募 2 人") != -1,
 		"rem=%d" % int(_pool_info.get("remaining_pool", -1))
 	)
 
+	_team.is_in_location = false
+	_menu.navigate({"market_action": "village_recruit_commit"})
+	_check("remote_recruit_rejected", WSData.get_player_money() == _m_rec_before - 50)
+	_team.is_in_location = true
+
 	# 7. 召回全部自建商队并返还余款到玩家真实钱包
 	var _m_recall_before: int = WSData.get_player_money()
+	_menu.navigate({"market_action": "self_caravan_recall_all"})
+	_check("recall_does_not_teleport_goods", WSData.get_player_money() == _m_recall_before)
+	WSData.system_counter = int(cart.arrival_day)
+	CaravanUtils.on_day_pass()
+	WSData.system_counter = int(cart.arrival_day)
+	CaravanUtils.on_day_pass()
 	var _recall_page: Dictionary = _menu.navigate({"market_action": "self_caravan_recall_all"})
 	_check(
 		"market_menu_recall_all_caravans",
-		WSData.get_player_money() > _m_recall_before and str(_recall_page.get("option_content", "")).find("已召回 1 支商队") != -1,
+		WSData.get_player_money() > _m_recall_before and str(_recall_page.get("option_content", "")).find("已召回 1 支") != -1,
 		"before=%d after=%d" % [_m_recall_before, WSData.get_player_money()]
 	)
+
+	_check("returned_cargo_received", B._count_bag_goods(C.GOODS_WAX) == 1)
+	_check("recall_conserves_market", B.verify_invariants(_state).ok)
+	# 第二趟测试不召回，核对到站后才从目的地买家收款。
+	var wings: Dictionary = _state.actors[C.ACTOR_WING_VILLAGE]
+	wings.stock[C.GOODS_WAX] -= 1
+	_state.actors[C.ACTOR_LIGHT_VILLAGE].stock[C.GOODS_WAX] += 1
+	WSData.system_counter += 1
+	_menu.navigate({"market_action": "self_caravan_hire"})
+	var selling := CaravanUtils.find_first_hired_caravan()
+	CaravanUtils.on_day_pass()
+	_check("no_revenue_before_arrival",selling.total_profit==0 and selling.status=="en_route")
+	if selling.status == "en_route":
+		WSData.system_counter = int(selling.arrival_day)
+		CaravanUtils.on_day_pass()
+		_check("arrival_sells_existing_cargo",selling.total_profit>0 and int(selling.owned_cargo.get(C.GOODS_WAX,0))==0)
+		_check("sale_conserves_market", B.verify_invariants(_state).ok)
+	WSData.set_player_team_node(null)
+	_team.free()

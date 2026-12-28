@@ -916,6 +916,14 @@ func _refresh_market_page() -> void :
             sell.pressed.connect(_sell_local.bind(direct_menu,option))
             sales.add_child(sell)
 
+    if location_code == EconomyLocalDirectTradeUtils.current_trade_location():
+        var management := EconomyUiKit.make_button("商队与托管", Vector2(175, 44))
+        var panel := VBoxContainer.new()
+        panel.hide()
+        management.pressed.connect(_show_local_management.bind(panel, direct_menu, "overview"))
+        _root.add_child(management)
+        _root.add_child(panel)
+
     # 水晶之河现场见闻羊皮纸条（只读真实后台事实，绝不二次结算，不改变 get_market_card_count）
     var _story_ribbon: Control = _build_live_story_ribbon(EconomyMarketBgUtils.get_state())
     if _story_ribbon != null:
@@ -1970,3 +1978,40 @@ func _sell_local(menu, option: Dictionary) -> void:
     var result: String = menu.sell_quote(option)
     refresh()
     CommonUtils.set_text(hint_node, result)
+
+
+func _show_local_management(panel: VBoxContainer, menu, action: String) -> void:
+    for child in panel.get_children():
+        panel.remove_child(child)
+        child.queue_free()
+    if location_code != EconomyLocalDirectTradeUtils.current_trade_location():
+        panel.hide()
+        return
+    panel.show()
+    var result: Dictionary
+    if action == "overview":
+        var choices: Array = [
+            {"oname": "自建商队", "market_action": "self_caravan"},
+            {"oname": "地方生计与托管", "market_action": "local_evolution"}
+        ]
+        if EconomyLocalDirectTradeUtils.is_village_code(location_code):
+            choices.append({"oname": "本地募兵池", "market_action": "village_recruit"})
+        result = {"option_list": choices}
+    else:
+        result = menu.navigate({"market_action": action})
+    var body: String = result.get("option_content", "")
+    if not body.is_empty():
+        panel.add_child(_build_card_row(body))
+    var row := HFlowContainer.new()
+    panel.add_child(row)
+    for option in result.get("option_list", []):
+        var next: String = option.get("market_action", "")
+        if not (next.begins_with("self_caravan") or next.begins_with("local_evolution") or next.begins_with("village_recruit")):
+            continue
+        var button := EconomyUiKit.make_button(option.oname, Vector2(180, 44))
+        button.pressed.connect(_show_local_management.bind(panel, menu, next))
+        row.add_child(button)
+    if action != "overview":
+        var back := EconomyUiKit.make_button("返回", Vector2(92, 44))
+        back.pressed.connect(_show_local_management.bind(panel, menu, "overview"))
+        row.add_child(back)

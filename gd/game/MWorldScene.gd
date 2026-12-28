@@ -3350,6 +3350,10 @@ func _change_to_battle_scene_ani(_battle_id: String) -> void :
     GlobalNode.game_root.change_to_battle_scene_ani(_battle_id)
 
 func _player_move_land(_target_position):
+    var mode := _mod_moyan_active_mode()
+    if not mode.is_empty():
+        _mod_close_moyan_map_mode()
+        return
     GlobalSoundManager.play_sfx(SoundConstants.SFX_NAME.CLICK_LEFT)
 
     m_world_left_info_area_node.run_button()
@@ -3372,6 +3376,9 @@ func _location_turn_off_light():
 
 
 func _choose_location(_location_node: MWLocationBase):
+    if not view_func_root_node.show_mode and not _mod_moyan_active_mode().is_empty():
+        _mod_moyan_order_patrol(_location_node)
+        return
 
 
 
@@ -3407,6 +3414,18 @@ func _choose_location(_location_node: MWLocationBase):
     _click_effect(_location_node.get_near_entrance_position(player_team_node.global_position))
 
 func _choose_team(_team_node: MWTeam, _is_left_click: bool = true):
+    var mode := _mod_moyan_active_mode()
+    if _is_left_click and not view_func_root_node.show_mode and not mode.is_empty():
+        if _team_node.is_appointed_squad():
+            var hero_uid: String = _team_node.json.appointed_leader_uid
+            if EconomyMoyanCommandUtils.is_squad_locked(EconomyMarketBgUtils.get_state(), hero_uid):
+                _mod_msg("这支分队已锁定。", 2.0, false)
+            else:
+                mode.selected_squad_uid = hero_uid
+                _mod_msg("已选分队。点击同区域城村可派队巡逻，点击空地取消。", 3.0, false)
+        else:
+            _mod_msg("请先点选自己的分队，或点空地取消军师令。", 3.0, false)
+        return
 
 
 
@@ -12133,5 +12152,40 @@ func _mod_init_moyan_command_hud() -> void:
 
 func _mod_on_moyan_command_btn_pressed() -> void:
     var _res: Dictionary = EconomyMoyanCommandUtils.toggle_map_command_mode_from_ws()
+    if _res.get("active", false):
+        _mod_msg("军师令已开启。点选自己的分队，再选择巡逻地点。", 3.0, false)
+    elif not _res.get("ok", false):
+        _mod_msg("救治墨言并安顿后可使用军师令。", 3.0, false)
     if is_instance_valid(_mod_moyan_cmd_btn):
         _mod_moyan_cmd_btn.text = str(_res.get("label", "军师令"))
+
+
+func _mod_moyan_active_mode() -> Dictionary:
+    var market: Dictionary = WSData.economy_data.get(EconomyMarketBgConstants.DATA_KEY, {})
+    var state: Dictionary = market.get(EconomyMoyanCommandUtils.MOYAN_KEY, {})
+    var mode: Dictionary = state.get("map_cmd_mode", {})
+    return mode if mode.get("active", false) else {}
+
+
+func _mod_close_moyan_map_mode() -> void:
+    EconomyMoyanCommandUtils.exit_map_command_mode(EconomyMarketBgUtils.get_state())
+    if is_instance_valid(_mod_moyan_cmd_btn):
+        _mod_moyan_cmd_btn.text = "军师令"
+
+
+func _mod_moyan_order_patrol(location: MWLocationBase) -> void:
+    var hero_uid: String = _mod_moyan_active_mode().get("selected_squad_uid", "")
+    if hero_uid.is_empty():
+        _mod_msg("先点选要派出的分队。", 2.0, false)
+        return
+    var squad = DialogueCustomUtils._get_appointed_team_node(hero_uid)
+    if not is_instance_valid(squad) or not squad.available_for_squad_battle() or EconomyMoyanCommandUtils.is_squad_locked(EconomyMarketBgUtils.get_state(), hero_uid):
+        _mod_msg("分队离场、锁定或正在交战。请重新选择。", 3.0, false)
+        return
+    if (squad.global_position.y > 4000.0) != (location.global_position.y > 4000.0):
+        _mod_msg("分队与目标隔海，无法直接前往。", 3.0, false)
+        return
+    DialogueCustomUtils.start_patrol_appointed_team(hero_uid)
+    squad.json.behavior_data["patrol_origin_position"] = location.global_position
+    _mod_close_moyan_map_mode()
+    _mod_msg("已命令分队前往目标附近巡逻。", 2.0, false)

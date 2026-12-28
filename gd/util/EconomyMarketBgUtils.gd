@@ -2299,6 +2299,11 @@ static func get_total_cash(_state: Dictionary) -> int:
 			_sum += int(buyer.cash) + int(buyer.get("worker_cash",0))
 	for order in _state.get("multi_household_buy_orders",{}).get("orders",{}).values():
 		_sum += int(order.escrow_cash)
+	for cart in _state.get("player_self_caravans", {}).get("list", {}).values():
+		if cart.get("accounted_live", false):
+			_sum += int(cart.working_cash)
+	for delegation in _state.get(EconomyLocalEvolutionUtils.EVO_KEY, {}).get("active_delegations", {}).values():
+		_sum += int(delegation.get("cash", 0))
 	_sum += EconomyMarketPilot1AUtils.get_pilot_extra_cash(_state)
 	_sum += EconomyMarketPilot1BUtils.get_1b_extra_cash(_state)
 	_sum += EconomyStage2MarketUtils.get_stage2_extra_cash(_state)
@@ -2337,6 +2342,10 @@ static func get_total_goods(_state: Dictionary) -> Dictionary:
 	for order in _state.get("multi_household_buy_orders",{}).get("orders",{}).values():
 		_sum[order.goods_uid] += int(order.filled_qty) - int(order.picked_up_qty)
 	for cart in _state.get("player_self_caravans",{}).get("list",{}).values():
+		if cart.get("accounted_live", false):
+			for uid in cart.owned_cargo:
+				if _sum.has(uid):
+					_sum[uid] += int(cart.owned_cargo[uid])
 		for lot in cart.consigned_cargo:
 			_sum[lot.uid] += int(lot.qty)
 	var _pilot_extra: Dictionary = EconomyMarketPilot1AUtils.get_pilot_extra_goods(_state)

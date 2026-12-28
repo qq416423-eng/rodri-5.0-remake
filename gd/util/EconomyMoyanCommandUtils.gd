@@ -522,19 +522,11 @@ static func replenish_squad_by_template(_squad: Dictionary, _template: Dictionar
 
 # 同步原版墨言招募状态（mod_hero_0002 在队或安顿隐匿矿洞即一次全开全部军师权限，不分级解锁）
 static func sync_moyan_unlock_from_ws(_state: Dictionary) -> bool:
-	var _recruited: bool = false
-	if WSData != null:
-		if WSData.has_method("get_player_team_json"):
-			var _tj = WSData.get_player_team_json()
-			if _tj is Dictionary:
-				for _h in _tj.get("hero_list", []):
-					if _h is Dictionary and str(_h.get("uid", "")) == "mod_hero_0002":
-						_recruited = true
-						break
-		if not _recruited and WSData.has_method("get_hero_by_uid"):
-			var _mh = WSData.get_hero_by_uid("mod_hero_0002")
-			if _mh is Dictionary and not _mh.is_empty() and bool(_mh.get("is_recruited", false)):
-				_recruited = true
+	var hero: Dictionary = SoldierUtils.get_json_by_hero_uid("mod_hero_0002") if GlobalSoldierInfo.hero_dic.has("mod_hero_0002") else {}
+	var _recruited: bool = (
+		WSData.has_hero_in_team("mod_hero_0002")
+		or hero.get("current_dialogue_flag", "") in ["ARRIVED", "CHATTING"]
+	)
 	if _recruited:
 		set_moyan_status(_state, true, true)
 	return is_moyan_unlocked(_state)
@@ -621,7 +613,7 @@ static func advance_chained_order_on_event(_state: Dictionary, _squad_uid: Strin
 
 
 
-static func toggle_map_command_mode_from_ws(_selected_squad_uid: String = "default_squad", _state: Dictionary = {}) -> Dictionary:
+static func toggle_map_command_mode_from_ws(_selected_squad_uid: String = "", _state: Dictionary = {}) -> Dictionary:
 	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
 	if not is_moyan_unlocked(_st):
 		sync_moyan_unlock_from_ws(_st)
@@ -678,8 +670,11 @@ static func get_moyan_command_summary_text(_state: Dictionary = {}) -> String:
 	var _unlocked: bool = is_moyan_unlocked(_st)
 	var _stance: String = str(_m.get("army_stance", STANCE_PROTECT_TRADE_FIEF))
 	var _mode_on: bool = bool(_m.get("map_cmd_mode", {}).get("active", false))
-	var _batches: int = _m.get("temp_muster_batches", {}).size()
-	var _chains: int = _m.get("chained_orders", {}).size()
+	var _batches: int = int(_m.get("muster_batches", {}).size())
+	var _chains: int = 0
+	for order in _m.get("chains", {}).values():
+		if order.get("status") == "active":
+			_chains += 1
 	return "墨言全能指挥[%s] | 当前全军姿态:%s | 地图军师令:%s | 活跃连环令:%d | 临时点兵批次:%d" % [
 		"已解锁" if _unlocked else "待招募", _stance,
 		"开启" if _mode_on else "关闭", _chains, _batches
@@ -692,12 +687,5 @@ static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
 		return {"ok": false, "unlocked": false}
 	if not is_moyan_unlocked(_st):
 		sync_moyan_unlock_from_ws(_st)
-	var _unlocked: bool = is_moyan_unlocked(_st)
-	var _m: Dictionary = ensure_moyan_state(_st)
-	var _advanced: int = 0
-	var _chains: Dictionary = _m.get("chained_orders", {})
-	for _sq_uid in _chains.keys():
-		var _res: Dictionary = advance_chained_order_on_event(_st, str(_sq_uid), {"event_type": "day_pass", "day": int(WSData.system_counter)})
-		if bool(_res.get("ok", false)):
-			_advanced += 1
-	return {"ok": true, "unlocked": _unlocked, "chains_advanced": _advanced}
+	# 时间流逝不能替代行动完成，只有实际交付/到达事件推进命令。
+	return {"ok": true, "unlocked": is_moyan_unlocked(_st), "chains_advanced": 0}

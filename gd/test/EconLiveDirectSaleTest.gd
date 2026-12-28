@@ -50,6 +50,8 @@ func _ready():
 	await get_tree().process_frame
 	check(board.press_market_button_by_text("卖给 "+opts[0].oname),"board button")
 	check(board.cards_root_node.get_child_count()==1,"single market")
+	check(board.press_market_button_by_text("商队与托管"),"management entry")
+	check(board.press_market_button_by_text("地方生计与托管"),"delegation entry")
 	board.queue_free()
 	menu.sell_quote(opts[0])
 	check(WSData.get_player_money()==cash+410 and D._count_ws_bag_goods(C.GOODS_WAX)==0,"sale")

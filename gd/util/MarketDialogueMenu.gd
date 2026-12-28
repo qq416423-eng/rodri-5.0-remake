@@ -141,7 +141,8 @@ func _questions() -> Dictionary:
     if not EconomyLocalDirectTradeUtils.current_trade_location().is_empty():
         options.append(_button("我有东西要卖", "direct_sell"))
         options.append(_button("自建商队", "self_caravan"))
-        options.append(_button("本地募兵池", "village_recruit"))
+        if Direct.is_village_code(Direct.current_trade_location()):
+            options.append(_button("本地募兵池", "village_recruit"))
         options.append(_button("地方生计与托管", "local_evolution"))
     options.append(_button("返回", "back"))
     return {"option_content": title, "option_list": options}
@@ -242,11 +243,15 @@ func _hire_self_caravan() -> String:
 
 func _recall_all_caravans() -> String:
     var res := CaravanUtils.recall_all_caravans_to_ws()
-    return "已召回 %d 支商队，返还余款 %d 德里。" % [int(res.get("recalled_count", 0)), int(res.get("total_returned_cash", 0))]
+    return "已召回 %d 支，领回 %d 德里。另有 %d 支待返程或交接，请在出发地领取。" % [
+        int(res.recalled_count), int(res.total_returned_cash), int(res.pending)
+    ]
 
 
 func _village_recruit_page() -> Dictionary:
     var loc := Direct.current_trade_location()
+    if loc.is_empty() or not Direct.is_village_code(loc):
+        return _summary_page("本地招募", "请在村庄内办理招募。")
     var state := EconomyMarketBgUtils.get_state()
     var info := SquadSupplyUtils.get_village_recruit_pool_status(state, loc)
     var rem := int(info.get("remaining_pool", 0))
@@ -265,7 +270,11 @@ func _commit_village_recruit() -> String:
     var loc := Direct.current_trade_location()
     var res := SquadSupplyUtils.recruit_from_village_pool_to_ws(loc, 2, 25)
     if not bool(res.get("ok", false)):
-        return "本地募兵池已空或现金不足。"
+        match str(res.get("reason", "")):
+            "not_at_village": return "请在村庄内办理招募。"
+            "team_full": return "队伍已满。"
+            "no_local_troops": return "这里暂时没有可招募的新兵。"
+        return "本地募兵池已空、现金不足或市场未开放。"
     return "已招募 %d 人，花费 %d 德里，本地剩余配额 %d。" % [
         int(res.get("recruited", 0)), int(res.get("spent", 0)), int(res.get("remaining_pool", 0))
     ]
@@ -300,4 +309,6 @@ func _stop_local_delegation() -> String:
     var res := EvoUtils.stop_location_delegation_from_ws(loc)
     if not bool(res.get("ok", false)):
         return "当前据点没有正在运行的托管。"
-    return "已停用托管：累计静默运行 %d 天，共支出 %d 德里。" % [int(res.get("days_run", 0)), int(res.get("spent", 0))]
+    return "已停用托管。累计运行 %d 天，进货支出 %d 德里，返还余额 %d 德里。" % [
+        int(res.days_run), int(res.spent), int(res.refund)
+    ]

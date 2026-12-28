@@ -464,7 +464,7 @@ static func preview_direct_sell(
 		_total_payout += _pay
 		_allocations.append({
 			"buyer_id": _bid,
-			"buyer_name": str(_buyer.get("name", _bid)),
+			"buyer_name": _get_local_buyer_name(_location_code, _bid, _buyer),
 			"buyer_role": str(_buyer.get("role", "")),
 			"purpose_id": str(_c["purpose_id"]),
 			"label": str(_c["demand"].get("label", "")),
@@ -586,8 +586,9 @@ static func commit_direct_sell(
 
 	if sync:
 		WSData.update_money(_payout_total)
-	_state.player_net_cash_out -= _payout_total
-	_state.stats.player_net_sold[_goods_uid] = int(_state.stats.player_net_sold.get(_goods_uid,0)) + _delivered_total
+	if not _opts.get("internal_transfer", false):
+		_state.player_net_cash_out -= _payout_total
+		_state.stats.player_net_sold[_goods_uid] = int(_state.stats.player_net_sold.get(_goods_uid,0)) + _delivered_total
 
 	if not _tx_id.is_empty():
 		_tx_ids.append(_tx_id)
@@ -596,7 +597,10 @@ static func commit_direct_sell(
 		_ledger["tx_ids"] = _tx_ids
 
 	var _summary_line: String = _build_commit_summary_line(_location_code, _goods_uid, _allocs)
-	_append_local_event(_ledger, _today, _summary_line)
+	_append_local_event(_ledger, _today, _summary_line, {
+		"goods_uid": _goods_uid, "quantity": _delivered_total,
+		"caravan_id": str(_opts.get("caravan_id", "")),
+	})
 
 	return {
 		"ok": true,
@@ -611,6 +615,19 @@ static func commit_direct_sell(
 	}
 
 
+static func _get_local_buyer_name(location: String, id: String, buyer: Dictionary) -> String:
+	if buyer.has("name"):
+		return str(buyer.name)
+	match id:
+		"public_granary": return "城里公仓" if is_city_code(location) else "村里公仓"
+		"shop": return "街角杂货铺" if is_city_code(location) else "村口杂货摊"
+		"depot": return "大车场"
+		"weaver": return "光村织户"
+		"wax_maker": return "翼村蜡户"
+		"households": return "本地家户"
+	return "本地买家"
+
+
 static func _build_commit_summary_line(_loc: String, _uid: String, _allocs: Array) -> String:
 	var _gname: String = str(C.GOODS_LABEL.get(_uid, _uid))
 	var _parts: PackedStringArray = []
@@ -619,9 +636,11 @@ static func _build_commit_summary_line(_loc: String, _uid: String, _allocs: Arra
 	return "；".join(_parts)
 
 
-static func _append_local_event(_ledger: Dictionary, _day: int, _text: String) -> void:
+static func _append_local_event(_ledger: Dictionary, _day: int, _text: String, details: Dictionary = {}) -> void:
 	var _ev: Array = _ledger.get("events", [])
-	_ev.append({"day": _day, "text": _text})
+	var event := details.duplicate()
+	event.merge({"day": _day, "text": _text}, true)
+	_ev.append(event)
 	while _ev.size() > MAX_LOCAL_EVENTS:
 		_ev.pop_front()
 	_ledger["events"] = _ev

@@ -109,6 +109,12 @@ func _ready() -> void:
     _check("接触后双方进入同一场战斗", WSData.has_battle_id(battle_id) and other.get_current_battle_id() == battle_id and squad.get_status() == active)
     _check("成功接战才记录战利品", squad.json.has("_pending_loot_enemy_team"))
     _check("重复碰撞不能重建战斗", TeamUtils.join_battle(other, squad).is_empty() and squad.get_current_battle_id() == battle_id)
+    var market := EconomyMarketBgUtils.get_state()
+    EconomyMoyanCommandUtils.set_moyan_status(market,true,true)
+    _mworld._mod_on_moyan_command_btn_pressed()
+    _check("军师令可进入点选模式",not _mworld._mod_moyan_active_mode().is_empty())
+    _mworld._player_move_land(player.global_position)
+    _check("空地点按退出军师令",_mworld._mod_moyan_active_mode().is_empty())
     print("SQUAD_CONTACT_TEST pass=", _pass, " fail=", _fail)
     get_tree().quit(0 if _fail == 0 else 1)
 

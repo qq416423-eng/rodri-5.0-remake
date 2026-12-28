@@ -175,6 +175,16 @@ func _mod_handle_replenish() -> void:
     # 生成一个士兵并加入队伍
     var _soldier_uid: String = _mod_generate_local_soldier(mod_replenish_target, _is_captured)
     if _soldier_uid != "":
+        var market := EconomyMarketBgUtils.get_state()
+        if market.get("enabled", false):
+            var wallet := {"cash": WSData.get_player_money()}
+            var allocation := EconomySquadSupplyUtils.consume_village_recruit_quota(
+                market, mod_replenish_target, "militia", 1, wallet, 25
+            )
+            if not allocation.ok:
+                _mod_finish_replenish()
+                return
+            WSData.update_money(-int(allocation.spent))
         var _simple_json: Dictionary = SoldierUtils.generate_repair_simple_json(_soldier_uid)
         add_soldier([_simple_json])
         refresh_nop_info()

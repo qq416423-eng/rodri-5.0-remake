@@ -361,8 +361,12 @@ static func create_hired_caravan_from_assets(_state: Dictionary, _source_assets:
 static func compute_caravan_net_profit(_caravan: Dictionary, _days_elapsed: int = 1, _raid_loss_value: int = 0) -> Dictionary:
 	var _rev: int = int(_caravan.get("total_profit", 0))
 	var _buy_cost: int = int(_caravan.get("purchase_cost", 0))
+	_buy_cost += int(_caravan.get("goods_cost", 0))
 	var _wages: int = int(_caravan.get("daily_wage", 12)) * maxi(_days_elapsed, 0)
 	var _food_cost: int = int(_caravan.get("guards", 0)) * 2 * maxi(_days_elapsed, 0)
+	if _caravan.get("accounted_live", false):
+		_wages = int(_caravan.get("paid_expenses", 0))
+		_food_cost = 0
 	var _net: int = _rev - _buy_cost - _wages - _food_cost - maxi(_raid_loss_value, 0)
 	_caravan["sales_revenue"] = _rev
 	_caravan["operating_expenses"] = _wages + _food_cost
@@ -392,7 +396,11 @@ static func create_hired_caravan_from_ws(
 	var _state: Dictionary = EconomyMarketBgUtils.get_state()
 	if not bool(_state.get("enabled", false)):
 		return {"ok": false, "reason": "market_disabled"}
+	if _origin_code != D1.current_trade_location() or _origin_code.is_empty() or _origin_code == D1.LOC_SKAR:
+		return {"ok": false, "reason": "invalid_origin"}
 	var _dest: String = _dest_code if not _dest_code.is_empty() else _default_dest_for(_origin_code)
+	if _dest == _origin_code or not EconomyMarketBgConstants.CITY_LOCATIONS.has(_dest):
+		return {"ok": false, "reason": "invalid_destination"}
 	var _goods: String = _goods_uid if not _goods_uid.is_empty() else EconomyMarketBgConstants.GOODS_WAX
 	var _cart_fee: int = maxi(_carts, 1) * 50
 	var _total_cost: int = maxi(_capital, 100) + _cart_fee
@@ -419,6 +427,10 @@ static func create_hired_caravan_from_ws(
 	var _c: Dictionary = _res["caravan"]
 	_c["goods_uid"] = _goods
 	_c["days_elapsed"] = 0
+	_c["accounted_live"] = true
+	_c["goods_cost"] = 0
+	_c["paid_expenses"] = 0
+	_state.player_net_cash_out += int(_c.working_cash)
 	return _res
 
 
@@ -455,8 +467,17 @@ static func assign_hero_uid_to_caravan(
 		if _first.is_empty():
 			return {"ok": false, "reason": "no_hired_caravan"}
 		_cid = str(_first.get("caravan_id", ""))
-	var _squad: Dictionary = {"hero_uid": _hero_uid, "uid": _hero_uid, "status": "idle"}
-	return assign_hero_squad_to_caravan(_st, _cid, _squad, _directive)
+	var caravan: Dictionary = ensure_caravans_store(_st).list.get(_cid, {})
+	var squad = DialogueCustomUtils._get_appointed_team_node(_hero_uid)
+	if caravan.is_empty() or not is_instance_valid(squad) or find_caravan_by_hero_uid(_hero_uid, _st).size() > 0:
+		return {"ok": false, "reason": "squad_unavailable"}
+	if caravan.get("leader_type") != "hired" or caravan.get("status") != "idle" or squad.get_status() != MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.IDLE:
+		return {"ok": false, "reason": "squad_or_caravan_busy"}
+	var loc := D1.current_trade_location()
+	if loc != caravan.origin_loc or (squad.in_location_code != loc and squad.global_position.distance_to(GlobalLocationData.get_location_point(loc)) > 32.0):
+		return {"ok": false, "reason": "must_meet_at_origin"}
+	var assignment := {"hero_uid": _hero_uid, "status": "idle"}
+	return assign_hero_squad_to_caravan(_st, _cid, assignment, _directive)
 
 
 static func handoff_hero_uid_from_caravan(
@@ -475,11 +496,36 @@ static func handoff_hero_uid_from_caravan(
 
 static func recall_all_caravans_to_ws(_state: Dictionary = {}) -> Dictionary:
 	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
-	var _res: Dictionary = recall_all_caravans(_st, {})
-	var _returned_cash: int = int(_res.get("total_returned_cash", 0))
-	if _returned_cash > 0:
-		WSData.update_money(_returned_cash, true)
-	return _res
+	var result := {"ok": true, "recalled_count": 0, "total_returned_cash": 0, "pending": 0}
+	var loc := D1.current_trade_location()
+	for cart in ensure_caravans_store(_st).list.values():
+		if cart.get("recalled_settled", false):
+			continue
+		if not loc.is_empty() and loc == cart.origin_loc and cart.status in ["idle", "parked", "arrived"] and cart.current_loc == loc:
+			var returned := _collect_caravan(_st, cart)
+			if returned.ok:
+				result.recalled_count += 1
+				result.total_returned_cash += int(returned.returned_cash)
+		else:
+			cart["recall_requested"] = true
+			result.pending += 1
+	return result
+
+
+static func _collect_caravan(state: Dictionary, cart: Dictionary) -> Dictionary:
+	var result := recall_caravan(state, cart.caravan_id)
+	if not result.ok:
+		return result
+	WSData.update_money(int(result.returned_cash))
+	if cart.get("accounted_live", false):
+		state.player_net_cash_out -= int(result.returned_cash)
+	for uid in result.returned_cargo:
+		var quantity := int(result.returned_cargo[uid])
+		EconomyMarketBgUtils._add_goods_to_bag(uid, quantity)
+		if cart.get("accounted_live", false):
+			state.stats.player_net_sold[uid] -= quantity
+	return result
+
 
 
 static func get_active_caravans_summary(_state: Dictionary = {}) -> String:
@@ -504,25 +550,85 @@ static func get_active_caravans_summary(_state: Dictionary = {}) -> String:
 
 
 static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
-	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
-	if not bool(_st.get("enabled", false)):
+	var state := _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	if not state.get("enabled", false):
 		return {"ok": false, "stepped": 0}
-	var _list: Dictionary = ensure_caravans_store(_st)["list"]
-	var _stepped: int = 0
-	for _cid in _list.keys():
-		var _c: Dictionary = _list[_cid]
-		if not _is_caravan_active(_c):
+	var day: int = int(WSData.system_counter)
+	var stepped := 0
+	for cart in state.get(CARAVANS_KEY, {}).get("list", {}).values():
+		if not _is_caravan_active(cart) or cart.status == "raided" or int(cart.get("last_run_day", -1)) >= day:
 			continue
-		_c["days_elapsed"] = int(_c.get("days_elapsed", 0)) + 1
-		var _orig: String = str(_c.get("origin_loc", EconomyMarketBgConstants.LOC_LIGHT_VILLAGE))
-		var _dest: String = str(_c.get("dest_loc", _default_dest_for(_orig)))
-		var _goods: String = str(_c.get("goods_uid", EconomyMarketBgConstants.GOODS_WAX))
-		run_caravan_trip(_st, str(_cid), {
-			"buy_location": _orig,
-			"sell_location": _dest,
-			"goods_uid": _goods,
-			"qty": 1,
-		})
-		compute_caravan_net_profit(_c, int(_c.get("days_elapsed", 1)), 0)
-		_stepped += 1
-	return {"ok": true, "stepped": _stepped}
+		if not cart.get("accounted_live", false):
+			# 旧版玩家商队本金已从主队扣除。迁移时登记一次入账。
+			state.player_net_cash_out += int(cart.working_cash)
+			for uid in cart.owned_cargo:
+				if state.stats.player_net_sold.has(uid):
+					state.stats.player_net_sold[uid] += int(cart.owned_cargo[uid])
+			cart["accounted_live"] = true
+		cart["last_run_day"] = day
+		_step_live_caravan(state, cart, day)
+		stepped += 1
+	return {"ok": true, "stepped": stepped}
+
+
+static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) -> void:
+	var origin: String = cart.origin_loc
+	var destination: String = cart.dest_loc
+	var goods: String = cart.get("goods_uid", C.GOODS_WAX)
+	var origin_market := D1.get_reference_market_code(origin)
+	var source: Dictionary = state.actors.get(C.NODE_PRIMARY_ACTOR.get(origin_market, ""), {})
+	if cart.status == "returning":
+		if day >= int(cart.get("arrival_day", day)):
+			cart.current_loc = origin
+			cart.status = "idle"
+		return
+	if cart.status == "en_route":
+		if day < int(cart.arrival_day):
+			return
+		if EconomyMarketPilot1BUtils.is_route_disrupted(state, origin_market, destination, day):
+			cart.last_report = "道路中断，带货返程。"
+		elif not cart.get("recall_requested", false):
+			# 路线按实际买方余额与库存结算。英雄接管沿用相同底价。
+			var quote := D1.preview_direct_sell(state, destination, goods, int(cart.owned_cargo.get(goods, 0)))
+			if not quote.allocations.is_empty() and int(quote.allocations[0].unit_price) >= int(cart.price_floor):
+				var buyer: String = quote.allocations[0].buyer_id
+				var sale := D1.commit_direct_sell(state, destination, goods, 1, {}, buyer, "%s_live_%d" % [cart.caravan_id, day], {"internal_transfer": true, "caravan_id": cart.caravan_id})
+				if sale.ok:
+					cart.owned_cargo[goods] -= int(sale.delivered_qty)
+					cart.working_cash += int(sale.payout)
+					cart.total_profit += int(sale.payout)
+					cart.last_report = sale.summary_line
+			else:
+				cart.last_report = "抵达后没有达到底价的买家，余货带回。"
+		cart.current_loc = destination
+		cart.status = "returning"
+		cart.arrival_day = day + EconomyMarketBgUtils._get_route_days(destination, origin_market, state)
+		return
+	if cart.get("recall_requested", false):
+		return
+	if source.is_empty() or not C.CORE_GOODS.has(goods) or EconomyMarketPilot1BUtils.is_route_disrupted(state, origin_market, destination, day):
+		cart.last_report = "没有可用的货源或商路。"
+		return
+	var travel_days := EconomyMarketBgUtils._get_route_days(origin_market, destination, state)
+	var operating := (int(cart.daily_wage) + int(cart.guards) * 2) * (travel_days + EconomyMarketBgUtils._get_route_days(destination, origin_market, state))
+	var price := int(C.REF_PRICE[goods])
+	var buy := int(cart.owned_cargo.get(goods, 0)) == 0
+	var expense := operating + (price if buy else 0)
+	if buy and int(source.stock.get(goods, 0)) <= 1:
+		cart.last_report = "产地暂无可售余货。"
+		return
+	if int(cart.working_cash) - int(cart.return_reserve_cash) < expense:
+		cart.last_report = "周转款不足，商队停在出发地。"
+		return
+	if buy:
+		source.stock[goods] -= 1
+		cart.owned_cargo[goods] = 1
+		cart.goods_cost = int(cart.get("goods_cost", 0)) + price
+	source.cash += expense
+	cart.working_cash -= expense
+	cart.paid_expenses = int(cart.get("paid_expenses", 0)) + operating
+	cart.days_elapsed = int(cart.get("days_elapsed", 0)) + travel_days
+	cart.current_loc = origin
+	cart.arrival_day = day + travel_days
+	cart.status = "en_route"
+	cart.last_report = "商队已装货上路。"

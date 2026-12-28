@@ -185,22 +185,34 @@ static func record_real_market_day_observation(_state: Dictionary, _location_cod
 	var _buyers: Dictionary = _ledger.get("buyers", {})
 	var _weaver: Dictionary = _buyers.get("weaver", {})
 	var _depot: Dictionary = _buyers.get("depot", {})
-	var _cloth_out: int = int(_weaver.get("new_cloth_produced", 0))
-	var _tx_count: int = _ledger.get("tx_ids", []).size()
-	var _wage_paid: bool = bool(_depot.get("worker_paid", false)) or (not bool(_weaver.get("loom_broken", true)))
+	var cloth_delivered := 0
+	var caravans := {}
+	for event in _ledger.get("events", []):
+		if int(event.get("day", -1)) != _day - 1:
+			continue
+		if event.get("goods_uid") == C.GOODS_LINEN:
+			cloth_delivered += int(event.get("quantity", 0))
+		var caravan_id: String = event.get("caravan_id", "")
+		if not caravan_id.is_empty():
+			caravans[caravan_id] = true
+	var _wage_paid := int(_depot.get("worker_cash", 0)) > 0 or int(_weaver.get("worker_cash", 0)) > 0
 	var _obs: Dictionary = {
 		"day": _day,
-		"cloth_orders_filled": _cloth_out,
+		"cloth_orders_filled": cloth_delivered,
 		"apprentice_paid": _wage_paid,
-		"caravans_stopped": _tx_count,
-		"return_freight": 1 if _tx_count >= 2 else 0,
-		"net_profit": (_cloth_out * 20 + _tx_count * 15) if (_cloth_out > 0 or _tx_count > 0) else 0,
+		"caravans_stopped": caravans.size(),
 	}
 	if not _evo.has("real_history"):
 		_evo["real_history"] = {}
 	if not _evo["real_history"].has(_location_code):
 		_evo["real_history"][_location_code] = []
-	_evo["real_history"][_location_code].append(_obs)
+	var history: Array = _evo["real_history"][_location_code]
+	if not history.is_empty() and int(history.back().day) == _day:
+		history[-1] = _obs
+	else:
+		history.append(_obs)
+	if history.size() > 12:
+		history.pop_front()
 	return _obs
 
 
@@ -261,9 +273,19 @@ static func enable_location_delegation_from_ws(
 	var _ev: Dictionary = ensure_evolution_state(_st)
 	if not _ev.has("active_delegations") or not (_ev["active_delegations"] is Dictionary):
 		_ev["active_delegations"] = {}
+	if _location_code.is_empty() or _location_code != D1.current_trade_location():
+		return {"ok": false, "reason": "请在据点内操作"}
+	if _ev["active_delegations"].get(_location_code, {}).get("active", false):
+		return {"ok": false, "reason": "此地已有托管"}
+	var budget := maxi(_budget, 100)
+	if not WSData.update_money(-budget):
+		return {"ok": false, "reason": "现金不足"}
+	_st.player_net_cash_out += budget
 	_ev["active_delegations"][_location_code] = {
 		"active": true,
 		"budget": maxi(_budget, 100),
+		"cash": maxi(_budget, 100),
+		"earned": 0,
 		"spent": 0,
 		"days_left": maxi(_days, 1),
 		"days_run": 0,
@@ -277,12 +299,11 @@ static func stop_location_delegation_from_ws(_location_code: String, _state: Dic
 	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
 	var _ev: Dictionary = ensure_evolution_state(_st)
 	var _dels: Dictionary = _ev.get("active_delegations", {})
-	if not _dels.has(_location_code):
+	if _location_code.is_empty() or _location_code != D1.current_trade_location() or not _dels.get(_location_code, {}).get("active", false):
 		return {"ok": false, "reason": "no_active_delegation"}
 	var _d: Dictionary = _dels[_location_code]
-	_d["active"] = false
-	_d["stop_reason"] = "player_stopped"
-	return {"ok": true, "days_run": int(_d.get("days_run", 0)), "spent": int(_d.get("spent", 0))}
+	var refund := _close_live_delegation(_st, _d, "player_stopped")
+	return {"ok": true, "days_run": int(_d.get("days_run", 0)), "spent": int(_d.get("spent", 0)), "refund": refund}
 
 
 static func get_location_evolution_summary(_location_code: String, _state: Dictionary = {}) -> String:
@@ -292,7 +313,7 @@ static func get_location_evolution_summary(_location_code: String, _state: Dicti
 	var _branch: String = "观察期（累计 %d 个集日记录）" % _hist.size()
 	if _hist.size() >= 3:
 		var _eval: Dictionary = evaluate_village_evolution(_st, _location_code, _hist)
-		_branch = str(_eval.get("branch", "observing"))
+		_branch = str(_eval.get("landmark", "")) if _eval.get("outcome") != "unchanged" else "经营结构暂未变化"
 	var _del: Dictionary = _ev.get("active_delegations", {}).get(_location_code, {})
 	var _del_txt: String = "未开启 30 天托管"
 	if not _del.is_empty():
@@ -315,6 +336,9 @@ static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
 	if not _ev.has("market_day_history") or not (_ev["market_day_history"] is Dictionary):
 		_ev["market_day_history"] = {}
 	var _day: int = int(WSData.system_counter)
+	if _day <= int(_ev.get("last_live_day", -1)):
+		return {"ok": true, "observed": 0, "delegations_stepped": 0}
+	_ev["last_live_day"] = _day
 	var _observed: int = 0
 	var _ledgers: Dictionary = _st.get("local_ledgers", {})
 	for _loc in _ledgers.keys():
@@ -333,16 +357,59 @@ static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
 			continue
 		var _days_left: int = int(_d.get("days_left", 0))
 		if _days_left <= 0:
-			_d["active"] = false
-			_d["stop_reason"] = "completed_30_days"
+			_close_live_delegation(_st, _d, "completed_30_days")
 			continue
-		var _obs_list: Array = _ev["market_day_history"].get(_loc, [])
-		var _latest_tx: int = int(_obs_list[_obs_list.size() - 1].get("tx_count", 0)) if not _obs_list.is_empty() else 0
+		if _d.has("cash"):
+			_trade_live_delegation(_st, str(_loc), _d, _day)
+		elif int(_d.get("spent", 0)) > 0:
+			# 旧记账只有估值，没有实际托管余额。
+			_d["spent"] = 0
 		_d["days_left"] = _days_left - 1
 		_d["days_run"] = int(_d.get("days_run", 0)) + 1
-		if _latest_tx > 0:
-			var _rem_budget: int = int(_d.get("budget", 0)) - int(_d.get("spent", 0))
-			if _rem_budget >= 25:
-				_d["spent"] = int(_d.get("spent", 0)) + 25
+		if _days_left == 1:
+			_close_live_delegation(_st, _d, "completed_30_days")
 		_stepped += 1
 	return {"ok": true, "observed": _observed, "delegations_stepped": _stepped}
+
+
+static func _close_live_delegation(state: Dictionary, delegation: Dictionary, reason: String) -> int:
+	var refund := int(delegation.get("cash", 0))
+	if refund > 0:
+		WSData.update_money(refund)
+		state.player_net_cash_out -= refund
+	delegation["cash"] = 0
+	delegation["active"] = false
+	delegation["stop_reason"] = reason
+	return refund
+
+
+static func _trade_live_delegation(state: Dictionary, location: String, delegation: Dictionary, day: int) -> void:
+	var ledger: Dictionary = state.get("local_ledgers", {}).get(location, {})
+	if ledger.is_empty():
+		return
+	var buyers: Dictionary = ledger.buyers
+	for seller_id in buyers:
+		var seller: Dictionary = buyers[seller_id]
+		if seller.get("role") != "producer" or not seller.get("present", false):
+			continue
+		for uid in seller.stock:
+			if int(seller.stock[uid]) <= 1 or not C.REF_PRICE.has(uid):
+				continue
+			var cost: int = C.REF_PRICE[uid]
+			if cost > int(delegation.cash) or int(delegation.spent) + cost > int(delegation.budget):
+				continue
+			var quote := D1.preview_direct_sell(state, location, uid, 1)
+			if quote.allocations.is_empty():
+				continue
+			var allocation: Dictionary = quote.allocations[0]
+			if allocation.buyer_id == seller_id or int(allocation.payout) <= cost:
+				continue
+			var transaction := D1.commit_direct_sell(state, location, uid, 1, quote, allocation.buyer_id,
+				"steward_%d" % day, {"internal_transfer": true})
+			if transaction.ok:
+				seller.stock[uid] -= 1
+				seller.cash += cost
+				delegation.cash += int(transaction.payout) - cost
+				delegation.spent += cost
+				delegation.earned += int(transaction.payout)
+				return
