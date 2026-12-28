@@ -74,6 +74,12 @@ func navigate(option: Dictionary) -> Dictionary:
             return _self_caravan_page()
         "self_caravan_hire":
             return _summary_page("自建商队结果", _hire_self_caravan())
+        "self_caravan_assign":
+            var hero_uid := str(option.get("hero_uid", ""))
+            var cart_id := str(option.get("caravan_id", ""))
+            if not cart_id.is_empty() and CaravanUtils.assign_hero_uid_to_caravan(hero_uid, cart_id, "steady_profit", {}, true).ok:
+                return _summary_page("自建商队", "已由分队接管。交接或结回商队后恢复原巡逻。")
+            return _summary_page("自建商队", "未接管。请确认分队与待发商队仍在出发地，且没有其他差事。")
         "self_caravan_repeat":
             var enabled := CaravanUtils.enable_repeat_here(str(option.get("caravan_id", "")))
             return _summary_page("自建商队", "已安排按原路线常跑。" if enabled else "请在出发地确认商队已经返回且尚未召回。")
@@ -224,6 +230,15 @@ func _self_caravan_page() -> Dictionary:
     var opts := [_button("雇佣领队发一趟商队（350德里含车马）", "self_caravan_hire")]
     var loc := Direct.current_trade_location()
     for cart in EconomyMarketBgUtils.get_state().get(CaravanUtils.CARAVANS_KEY, {}).get("list", {}).values():
+        if cart.status == "idle" and cart.leader_type == "hired" and cart.origin_loc == loc:
+            for squad in WSData.team_node_info.values():
+                if not is_instance_valid(squad) or not squad is MWTeam or not CaravanUtils.can_take_over_here(cart, squad, loc, true):
+                    continue
+                var label := "暂停巡逻并接管" if squad.json.get("behavior_data", {}).get("patrol_radius", 0) > 0 else "接管"
+                var assign := _button("%s%s商队 %s" % [squad.json.get("team_name", "分队"), label, cart.caravan_id], "self_caravan_assign")
+                assign.caravan_id = cart.caravan_id
+                assign.hero_uid = squad.json.appointed_leader_uid
+                opts.append(assign)
         if CaravanUtils.can_repeat_here(cart, loc):
             var button := _button("照这趟常跑（%s · 余款%d）" % [cart.caravan_id, cart.working_cash], "self_caravan_repeat")
             button.caravan_id = cart.caravan_id

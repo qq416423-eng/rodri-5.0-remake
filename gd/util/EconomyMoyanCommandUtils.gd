@@ -24,6 +24,13 @@ const STANCE_PICK_ISOLATED: String = "pick_isolated"              # 只打落单
 const STANCE_PIN_AND_REINFORCE: String = "pin_and_wait_reinforce" # 遇强敌先牵制等援
 const STANCE_PROTECT_TRADE_FIEF: String = "protect_trade_fief"    # 优先保商路与领地
 
+const STANCE_NAMES := {
+	STANCE_CONVERGE_ASSAULT: "围杀强敌",
+	STANCE_PICK_ISOLATED: "专挑落单",
+	STANCE_PIN_AND_REINFORCE: "缠敌待援",
+	STANCE_PROTECT_TRADE_FIEF: "护商保地",
+}
+
 const ALL_STANCES: Array[String] = [
 	STANCE_CONVERGE_ASSAULT,
 	STANCE_PICK_ISOLATED,
@@ -44,25 +51,23 @@ const MOYAN_PILLAR_ORDERS: Array[String] = [
 
 
 static func ensure_moyan_state(_state: Dictionary) -> Dictionary:
-	if not _state.has(MOYAN_KEY) or not (_state[MOYAN_KEY] is Dictionary):
-		_state[MOYAN_KEY] = {
-			"unlocked": false,
-			"on_duty": false,
-			"army_stance": STANCE_PROTECT_TRADE_FIEF,
-			"locked_squads": {},       # squad_uid -> true
-			"chains": {},              # squad_uid -> {chain_id, steps: [...], current_idx, stop_condition, status}
-			"scout_reports": {},       # target_uid -> {loc, power, day, in_sight, stale}
-			"muster_batches": {},      # batch_id -> {target_squad_uid, day, soldiers: [...]}
-			"next_batch_id": 1,
-			"next_chain_id": 1,
-		}
-	return _state[MOYAN_KEY]
+	if not (_state.get(MOYAN_KEY) is Dictionary):
+		_state[MOYAN_KEY] = {}
+	var m: Dictionary = _state[MOYAN_KEY]
+	m.merge({"unlocked": false, "on_duty": false, "army_stance": STANCE_PROTECT_TRADE_FIEF,
+		"next_batch_id": 1, "next_chain_id": 1})
+	for key in ["locked_squads", "chains", "scout_reports", "muster_batches", "map_cmd_mode"]:
+		if not (m.get(key) is Dictionary):
+			m[key] = {}
+	return m
 
 
 static func set_moyan_status(_state: Dictionary, _unlocked: bool, _on_duty: bool = true) -> Dictionary:
 	var _m: Dictionary = ensure_moyan_state(_state)
 	_m["unlocked"] = _unlocked
 	_m["on_duty"] = _unlocked and _on_duty
+	if not _unlocked:
+		exit_map_command_mode(_state)
 	return _m
 
 
@@ -399,7 +404,20 @@ static func commit_temp_muster(_state: Dictionary, _source_pools_by_id: Dictiona
 	var fresh := preview_temp_muster(_state,pools,str(_preview.get("troop_uid","")),int(_preview.get("planned_total",0)),free)
 	if fresh.planned_total <= 0 or fresh.allocations != _preview.allocations:
 		return {"ok":false,"reason":"muster_changed"}
+	# 按实例编号移动，确认前先确保选中的每个编号只对应一人。
+	var counts := {}
+	for pool in pools + [_target_squad]:
+		for soldier in pool.get("soldiers", []):
+			var sid := str(soldier.get("soldier_instance_id", ""))
+			counts[sid] = int(counts.get(sid, 0)) + 1
+	for allocation in fresh.allocations:
+		for sid in allocation.planned_ids:
+			if counts.get(sid, 0) != 1:
+				return {"ok": false, "reason": "ambiguous_soldier"}
 	var _bid: String = "muster_%d" % int(_m["next_batch_id"])
+	while _m.muster_batches.has(_bid):
+		_m.next_batch_id += 1
+		_bid = "muster_%d" % int(_m.next_batch_id)
 	_m["next_batch_id"] = int(_m["next_batch_id"]) + 1
 
 	var _moved: Array = []
@@ -458,20 +476,20 @@ static func return_temp_troops_to_origin(_state: Dictionary, _batch_id: String, 
 			_kept_in_target.append(_s)
 			continue
 		var _orig_id: String = str(_s.get("origin_pool_id", ""))
-		if not _origin_pools_by_id.has(_orig_id):
+		var origin: Dictionary = _origin_pools_by_id.get(_orig_id, {})
+		if origin.get("pool_id") != _orig_id or not (origin.get("soldiers") is Array):
 			_pending_return.append({"soldier_instance_id": str(_s.get("soldier_instance_id", "")), "origin_pool_id": _orig_id, "reason": "origin_absent_or_disbanded"})
 			_kept_in_target.append(_s)
 			continue
-		var _orig_pool: Dictionary = _origin_pools_by_id[_orig_id]
-		var _cap: int = int(_orig_pool.get("max_capacity", 999))
-		if _orig_pool.get("soldiers", []).size() >= _cap:
+		var _cap: int = int(origin.get("max_capacity", 999))
+		if origin.soldiers.size() >= _cap:
 			_pending_return.append({"soldier_instance_id": str(_s.get("soldier_instance_id", "")), "origin_pool_id": _orig_id, "reason": "origin_full"})
 			_kept_in_target.append(_s)
 			continue
 
 		_s.erase("lend_batch_id")
 		_s.erase("origin_pool_id")
-		_orig_pool["soldiers"].append(_s)
+		origin.soldiers.append(_s)
 		_returned_by_pool[_orig_id] = int(_returned_by_pool.get(_orig_id, 0)) + 1
 
 	_target_squad["soldiers"] = _kept_in_target
@@ -546,15 +564,24 @@ static func exit_map_command_mode(_state: Dictionary) -> void:
 	_m["map_cmd_mode"] = {"active": false, "selected_squad_uid": ""}
 
 
-static func handle_map_tap_in_command_mode(_state: Dictionary, _target_type: String, _target_uid: String = "") -> Dictionary:
+static func handle_map_tap_in_command_mode(_state: Dictionary, _target_type: String, _target_uid: String = "", live_map: bool = false) -> Dictionary:
 	var _m: Dictionary = ensure_moyan_state(_state)
 	var _mode: Dictionary = _m.get("map_cmd_mode", {})
-	if not bool(_mode.get("active", false)):
+	if not _m.unlocked or not bool(_mode.get("active", false)):
 		return {"handled_by_moyan": false, "passthrough_to_player_move": true}
 	if _target_type == "blank" or _target_type.is_empty():
 		exit_map_command_mode(_state)
 		return {"handled_by_moyan": true, "cancelled": true, "actions": []}
 	var _actions: Array = get_map_tap_actions(_state, _target_type)
+	# 大地图只显示实体分队已能执行的动作。
+	if live_map:
+		match _target_type:
+			"visible_enemy":
+				_actions = [{"id": "pursue", "label": "追击这支敌队"}, {"id": "patrol", "label": "巡逻敌队当前位置"}]
+			"location_or_chokepoint":
+				_actions = [{"id": "patrol", "label": "在此附近巡逻"}, {"id": "avoid_lords", "label": "巡逻，避开领主"}]
+			_:
+				_actions = []
 	return {
 		"handled_by_moyan": true,
 		"cancelled": false,
@@ -645,11 +672,15 @@ static func apply_army_stance_from_ws(_stance: String, _state: Dictionary = {}) 
 				continue
 			var _j: Dictionary = _node.json
 			var _huid: String = str(_j.get("appointed_leader_uid", ""))
-			if _huid.is_empty():
+			if _huid.is_empty() or EconomySelfCaravanUtils.is_leading_live(_huid) or EconomyDispatchUtils.hero_has_dispatch(_huid):
 				continue
 			_squads.append({"squad_uid": _huid, "applied_stance": str(_j.get("econ_stance", STANCE_PROTECT_TRADE_FIEF)), "_json_ref": _j})
 	var _res: Dictionary = set_army_stance(_st, _stance, _squads)
+	if not _res.ok:
+		return _res
 	for _sq in _squads:
+		if _sq.squad_uid not in _res.updated_squads:
+			continue
 		var _ref: Dictionary = _sq.get("_json_ref", {})
 		_ref["econ_stance"] = str(_sq.get("applied_stance", _stance))
 	return _res
@@ -676,7 +707,7 @@ static func get_moyan_command_summary_text(_state: Dictionary = {}) -> String:
 		if order.get("status") == "active":
 			_chains += 1
 	return "墨言全能指挥[%s] | 当前全军姿态:%s | 地图军师令:%s | 活跃连环令:%d | 临时点兵批次:%d" % [
-		"已解锁" if _unlocked else "待招募", _stance,
+		"已解锁" if _unlocked else "待招募", STANCE_NAMES.get(_stance, "未设置"),
 		"开启" if _mode_on else "关闭", _chains, _batches
 	]
 

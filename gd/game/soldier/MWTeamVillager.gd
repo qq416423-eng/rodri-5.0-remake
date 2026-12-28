@@ -51,6 +51,9 @@ func _custom_physics_process(delta):
 
 # 分团系统：任命队伍的行为逻辑
 func status_thinking_action() -> void :
+    if is_appointed_squad() and EconomySelfCaravanUtils.is_leading_live(json.appointed_leader_uid):
+        change_status_to_idle()
+        return
     var _behavior_data: Dictionary = json.get("behavior_data", {})
     # BUGFIX-分队卡死: 补搬 v60x 的 FOLLOWING 分支——重制版只搬了 start_follow 里「清 patrol_radius」
     # 前一半, 没搬这个分支: 清成0后巡逻分支判假→落到 super(MWTeamTrade)→TRADE 任务无 match 分支→
@@ -349,7 +352,9 @@ func get_dialogue_template(
         _dialogue_node.set_b_team_dialogue_info(_b_team_dialogue_info)
         _dialogue_node.appointed_hero_uid = json.appointed_leader_uid
         _dialogue_node.is_in_battle = (get_status() == MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.ATTACK)
-        return _dialogue_node.get_current_dialogue_template()
+        var template: Dictionary = _dialogue_node.get_current_dialogue_template()
+        _dialogue_node.free()
+        return template
 
     if get_status() == MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.ATTACK:
         return TempDialogue.COMMON_BATTLE_0001
@@ -437,7 +442,13 @@ func _combat_follow_scan_enemies() -> void :
 func _scan_squad_enemies() -> void:
     if not is_appointed_squad() or not available_for_squad_battle():
         return
-    # 初次扫描和后续换敌使用同一警戒列表和距离限制。
+    # 已下达姿态的分队从第一次扫描起就按同一规则选敌。
+    if json.has("econ_stance"):
+        var target := get_pursue_target_node()
+        if target != null:
+            set_move_target_node(target)
+            change_status_to_pursue()
+        return
     for node in warning_team_list:
         if can_target_squad_enemy(node):
             set_move_target_node(node)

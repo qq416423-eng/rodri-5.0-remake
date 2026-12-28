@@ -3222,6 +3222,9 @@ static func split_soldiers_to_appointed_team(_hero_uid: String) -> void :
 
 # 从已任命英雄处：归队（英雄和士兵返回玩家队伍）
 static func return_appointed_hero_to_player(_hero_uid: String) -> void :
+    if EconomySelfCaravanUtils.is_leading_live(_hero_uid):
+        GlobalMessageInterface.show_center_message("请先交接自建商队，再让领队归队。", 3.0)
+        return
     var _player_node = WSData.get_player_team_node()
     if _player_node == null or not is_instance_valid(_player_node):
         return
@@ -3292,12 +3295,18 @@ static func recall_appointed_hero() -> void :
 
     # 收集所有已任命的分队（避免在遍历时修改字典）
     var _to_recall: Array = []
+    var skipped_caravan := false
     for _uid in WSData.team_node_info:
         var _node = WSData.team_node_info[_uid]
         if _node is MWTeam and _node.json.get("appointed_leader_uid", "") != "":
             if is_instance_valid(_node) and not _node.is_queued_for_deletion():
+                if EconomySelfCaravanUtils.is_leading_live(_node.json.appointed_leader_uid):
+                    skipped_caravan = true
+                    continue
                 _to_recall.append({"node": _node, "uid": _uid, "hero_uid": _node.json.appointed_leader_uid})
 
+    if skipped_caravan:
+        GlobalMessageInterface.show_center_message("已保留带领自建商队的分队。交接后可召回。", 3.0)
     if _to_recall.is_empty():
         return
 
@@ -7419,7 +7428,7 @@ static func econ_alan_reunion_choice(_choice: String, _location_code: String = E
 # 交付二：英雄分队接管自建商队 / 交接给雇佣领队恢复自由分队
 static func econ_caravan_hero_is_leading(_hero_uid: String) -> bool:
     const CaravanUtils = preload("res://gd/util/EconomySelfCaravanUtils.gd")
-    return not CaravanUtils.find_caravan_by_hero_uid(_hero_uid).is_empty()
+    return CaravanUtils.is_leading_live(_hero_uid)
 
 
 static func econ_caravan_has_hired_available() -> bool:
@@ -7434,21 +7443,28 @@ static func econ_caravan_hero_status_text(_hero_uid: String) -> String:
         return "我目前没有带自建商队。"
     var _np: Dictionary = CaravanUtils.compute_caravan_net_profit(_c, maxi(int(_c.get("days_elapsed", 1)), 1), 0)
     return "我正带着商队跑 %s -> %s，车队现金 %d 德里，当前净利 %d 德里。" % [
-        str(_c.get("origin", "")), str(_c.get("destination", "")),
-        int(_c.get("cash", 0)), int(_np.get("net_profit", 0))
+        EconomyLocalDirectTradeUtils.get_location_display_name(str(_c.get("origin_loc", ""))),
+        EconomyLocalDirectTradeUtils.get_location_display_name(str(_c.get("dest_loc", ""))),
+        int(_c.get("working_cash", 0)), int(_np.get("net_profit", 0))
     ]
 
 
 static func econ_caravan_assign_hero(_hero_uid: String) -> void:
     const CaravanUtils = preload("res://gd/util/EconomySelfCaravanUtils.gd")
     var result := CaravanUtils.assign_hero_uid_to_caravan(_hero_uid)
-    if not result.ok:
+    if result.ok:
+        GlobalMessageInterface.show_center_message("分队已接管自建商队。", 3.0)
+    else:
         GlobalMessageInterface.show_center_message("请让空闲分队和待发商队先在出发地会合。", 3.0)
 
 
 static func econ_caravan_handoff_to_hired(_hero_uid: String) -> void:
     const CaravanUtils = preload("res://gd/util/EconomySelfCaravanUtils.gd")
-    CaravanUtils.handoff_hero_uid_from_caravan(_hero_uid)
+    var result := CaravanUtils.handoff_hero_uid_from_caravan(_hero_uid)
+    if not result.ok:
+        GlobalMessageInterface.show_center_message("交接未完成，请检查商队状态和可用周转金。", 3.0)
+    else:
+        GlobalMessageInterface.show_center_message("雇佣领队已接手，分队恢复待命。", 3.0)
 
 
 # 交付三：墨言全能军师指挥令、全军姿态、单队锁定与大地图军师令开关回调
@@ -7464,7 +7480,10 @@ static func econ_moyan_set_stance(_stance: String) -> void:
 
 static func econ_moyan_toggle_map_mode() -> void:
     const MoyanUtils = preload("res://gd/util/EconomyMoyanCommandUtils.gd")
-    MoyanUtils.toggle_map_command_mode_from_ws()
+    if is_instance_valid(GlobalNode.mworld_scene) and GlobalNode.mworld_scene.has_method("_mod_on_moyan_command_btn_pressed"):
+        GlobalNode.mworld_scene._mod_on_moyan_command_btn_pressed()
+    else:
+        MoyanUtils.toggle_map_command_mode_from_ws()
 
 
 static func econ_moyan_is_squad_locked(_hero_uid: String) -> bool:

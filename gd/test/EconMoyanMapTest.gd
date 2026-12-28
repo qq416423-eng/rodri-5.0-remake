@@ -1,0 +1,183 @@
+extends "res://gd/test/EconDispatchRaidTest.gd"
+
+const M = preload("res://gd/util/EconomyMoyanCommandUtils.gd")
+
+
+func _ready() -> void:
+    await _setup_world()
+    await get_tree().physics_frame
+    var first := EconomyDispatchRaidUtils.spawn_gang("moyan-map", _village_code)
+    if not first.ok:
+        push_error("未能创建测试匪队")
+        get_tree().quit(1)
+        return
+    var enemy := WSData.get_team_node(first.team_uid)
+    _create_squad(enemy.global_position - Vector2(40, 0))
+    var squad: MWTeamVillager = _squad_node
+    for node in [squad, enemy]:
+        node.status_machine_node.stop()
+        node.set_physics_process(false)
+    var village := GlobalLocationData.get_location_node(_village_code)
+    var market := EconomyMarketBgUtils.get_state()
+    M.set_moyan_status(market, true)
+    var hud: Button = _mworld._mod_moyan_cmd_btn
+    var root: Control = _mworld.button_root_node
+    var menu: Control = root.get_node("RTSpace/MainMenuButton")
+    _check("军师令在右侧主菜单下方", hud.anchor_right == 1 and hud.get_global_rect().position.y >= menu.get_global_rect().end.y)
+    var food: float = squad.json.food_stock_value
+    EconomySquadSupplyUtils.on_day_pass(market)
+    EconomySquadSupplyUtils.on_day_pass(market)
+    _check("重复同步读取实粮，不重复扣除", squad.json.econ_supply_state.rations == food and squad.json.food_stock_value == food)
+    DialogueCustomUtils.econ_moyan_toggle_map_mode()
+    _check("对话开关同步到大地图", hud.text == "军师令: 开")
+    _mworld._choose_team(squad)
+    _check("选中我方分队", _mworld._mod_moyan_active_mode().get("selected_squad_uid") == SQUAD_HERO_UID)
+    M.set_squad_locked(market, SQUAD_HERO_UID, true)
+    _mworld._choose_team(squad)
+    _check("改选锁定分队时清除旧选择", _mworld._mod_moyan_active_mode().get("selected_squad_uid") == "")
+    squad.json.erase("econ_stance")
+    M.apply_army_stance_from_ws(M.STANCE_CONVERGE_ASSAULT)
+    _check("锁定分队不写入默认姿态", not squad.json.has("econ_stance"))
+    M.set_squad_locked(market, SQUAD_HERO_UID, false)
+    M.apply_army_stance_from_ws("unknown")
+    _check("无效姿态不修改分队", not squad.json.has("econ_stance"))
+    _auto_targets(squad, enemy)
+    var before: Dictionary = squad.json.behavior_data.duplicate(true)
+    _mworld._choose_team(squad)
+    _mworld._choose_location(village)
+    _check("城村弹窗不立即发令", is_instance_valid(_mworld._mod_moyan_actions) and squad.json.behavior_data == before)
+    var stale = _button("patrol")
+    _mworld._player_move_land(Vector2.ZERO)
+    if is_instance_valid(stale):
+        stale.pressed.emit()
+    _check("空地取消后旧按钮失效", squad.json.behavior_data == before and _mworld._mod_moyan_actions == null)
+    hud.pressed.emit()
+    _mworld._choose_team(squad)
+    _mworld._choose_location(village)
+    M.set_squad_locked(market, SQUAD_HERO_UID, true)
+    _press("patrol")
+    _check("确认前再验锁定状态", squad.json.behavior_data == before and _mworld._mod_moyan_active_mode().is_empty())
+    M.set_squad_locked(market, SQUAD_HERO_UID, false)
+    hud.pressed.emit()
+    _mworld._choose_team(squad)
+    _mworld._choose_location(village)
+    _press("avoid_lords")
+    _check("避开领主的巡逻以目标村为中心", squad.json.behavior_data.get("no_attack_lords", false) and squad.json.behavior_data.patrol_origin_position == village.global_position)
+    hud.pressed.emit()
+    _mworld._choose_team(squad)
+    enemy.show_or_hide_body_and_detect(false, true, true, false)
+    _mworld._choose_team(enemy)
+    _check("视野外的敌队不可点选", _mworld._mod_moyan_actions == null)
+    enemy.show_or_hide_body_and_detect(true, true, true, false)
+    _mworld._choose_team(enemy)
+    _check("可见敌队提供两个动作", _button("pursue") != null and _button("patrol") != null)
+    _press("cancel")
+    _check("菜单取消后退出点选", _mworld._mod_moyan_active_mode().is_empty() and _mworld._mod_moyan_actions == null)
+    hud.pressed.emit()
+    _mworld._choose_team(squad)
+    _mworld._choose_team(enemy)
+    enemy.is_in_location = true
+    _press("pursue")
+    _check("目标进城后不再追击", squad.move_target_node != enemy)
+    enemy.is_in_location = false
+    _mworld._choose_team(enemy)
+    _press("pursue")
+    _check("追击绑定真实敌队并退出点选", squad.move_target_node == enemy and squad.move_type == MWTeamConstants.MOVE_TYPE_ENUM.PURSUE and _mworld._mod_moyan_active_mode().is_empty())
+    squad.warning_team_list = []
+    var pursuit = squad.status_machine_node.get_node("Move/Pursue")
+    pursuit.action()
+    _check("首帧选敌不丢失指定目标", squad.move_target_node == enemy and squad.moyan_pursuit)
+    enemy.show_or_hide_body_and_detect(false, true, true, false)
+    pursuit.action()
+    _check("敌队离开视野时停止指令追击", not squad.moyan_pursuit and squad.move_target_node == null)
+    hud.pressed.emit()
+    M.set_moyan_status(market, false)
+    _check("失去军师令后不拦截主队移动", _mworld._mod_moyan_active_mode().is_empty())
+    _market_assignment(squad)
+    print("MOYAN_MAP pass=", _pass, " fail=", _fail)
+    get_tree().quit(0 if _fail == 0 else 1)
+
+
+func _button(id: String) -> Button:
+    var panel = _mworld._mod_moyan_actions
+    if not is_instance_valid(panel):
+        return null
+    return panel.find_child(id, true, false) as Button
+
+
+func _press(id: String) -> void:
+    var button := _button(id)
+    if button != null:
+        button.pressed.emit()
+    else:
+        _check("缺少地图按钮 " + id, false)
+
+
+func _auto_targets(squad: MWTeam, enemy: MWTeam) -> void:
+    var second := EconomyDispatchRaidUtils.spawn_gang("moyan-other", _village_code)
+    if not second.ok:
+        _check("第二支敌队生成", false)
+        return
+    var other := WSData.get_team_node(second.team_uid)
+    other.status_machine_node.stop()
+    other.set_physics_process(false)
+    other.global_position = squad.global_position + Vector2(60, 0)
+    squad.team_info.combat_power = 600
+    enemy.team_info.combat_power = 100
+    other.team_info.combat_power = 300
+    squad.warning_team_list = [enemy, other]
+    M.apply_army_stance_from_ws(M.STANCE_CONVERGE_ASSAULT)
+    _check("围杀优先选可接战的强敌", squad.get_pursue_target_node() == other)
+    other.team_info.combat_power = 510
+    _check("不会自动追击战力不足以压制的目标", squad.get_pursue_target_node() == enemy)
+    other.team_info.combat_power = 300
+    M.apply_army_stance_from_ws(M.STANCE_PICK_ISOLATED)
+    _check("专挑落单时跳过结伴敌人", squad.get_pursue_target_node() == null)
+    other.global_position = squad.global_position - Vector2(75, 0)
+    _check("两队分开后可追击近处落单目标", squad.get_pursue_target_node() == enemy)
+    squad.json.behavior_data.patrol_origin_position = other.global_position
+    M.apply_army_stance_from_ws(M.STANCE_PROTECT_TRADE_FIEF)
+    _check("护商保地优先巡逻中心附近目标", squad.get_pursue_target_node() == other)
+    var player: MWTeam = WSData.get_player_team_node()
+    var old_pos := player.global_position
+    var inside := player.is_in_location
+    player.is_in_location = false
+    player.global_position = enemy.global_position
+    M.apply_army_stance_from_ws(M.STANCE_PIN_AND_REINFORCE)
+    _check("缠敌待援优先靠近主队的目标", squad.get_pursue_target_node() == enemy)
+    player.global_position = old_pos
+    player.is_in_location = inside
+    squad.warning_team_list = []
+    other.queue_free()
+
+
+func _market_assignment(squad: MWTeam) -> void:
+    const Cart = preload("res://gd/util/EconomySelfCaravanUtils.gd")
+    const Menu = preload("res://gd/util/MarketDialogueMenu.gd")
+    const Place = EconomyMarketBgConstants.LOC_LIGHT_VILLAGE
+    var player: MWTeam = WSData.get_player_team_node()
+    WSData.update_money(5000 - WSData.get_player_money(), true)
+    player.is_in_location = true
+    player.in_location_code = Place
+    GlobalTempData.set_current_location_code(Place)
+    squad.global_position = GlobalLocationData.get_location_point(Place)
+    squad.reset_move_target_node()
+    squad.change_status_to_idle()
+    var hire := Cart.create_hired_caravan_from_ws(Place)
+    var menu := Menu.new()
+    var option := {}
+    for button in menu.navigate({"market_action":"self_caravan"}).option_list:
+        if button.market_action == "self_caravan_assign":
+            option = button
+    _check("在出发地可从商队菜单接管", hire.ok and not option.is_empty())
+    if option.is_empty():
+        return
+    squad.global_position += Vector2(500, 0)
+    menu.navigate(option)
+    _check("分队离场后旧接管按钮失效", hire.caravan.leader_type == "hired")
+    squad.global_position = GlobalLocationData.get_location_point(Place)
+    menu.navigate(option)
+    _check("带队后暂停原巡逻与接战", Cart.is_leading_live(SQUAD_HERO_UID) and not squad.available_for_squad_battle())
+    DialogueCustomUtils.recall_appointed_hero()
+    _check("召回分队不撤走商队领队", WSData.get_team_node(_squad_uid) == squad and not squad.is_queued_for_deletion())
+    _check("交班后可再次接战", Cart.handoff_hero_uid_from_caravan(SQUAD_HERO_UID).ok and squad.available_for_squad_battle())

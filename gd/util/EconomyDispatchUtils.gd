@@ -322,14 +322,18 @@ static func _clear_fail_text() -> void:
     _fail_text = ""
 # ------------------------------------------------------------------ 能不能派
 
-# "" = 可以派；否则是定稿 §3 的那句说明（按 §3 的顺序取第一条成立的）
+static func hero_has_dispatch(hero_uid: String) -> bool:
+    return not hero_uid.is_empty() and str(get_active_dispatch().get(EconomyDispatchConstants.FIELD_HERO_UID, "")) == hero_uid
+
+
+# 空字符串表示可派，否则提供第一条阻止派遣的原因。
 static func get_block_reason(_hero_uid: String, _kind: String) -> String:
     if not EconomyDispatchConstants.KIND_LIST.has(_kind):
         return ""
 
-    var _active: Dictionary = get_active_dispatch()
-    if not _active.is_empty() \
-            and str(_active.get(EconomyDispatchConstants.FIELD_HERO_UID, "")) != _hero_uid:
+    if EconomySelfCaravanUtils.is_leading_live(_hero_uid):
+        return "请先交接自建商队。"
+    if not get_active_dispatch().is_empty():
         return EconomyDispatchTextConstants.BLOCK_BUSY
 
     var _node = get_hero_team_node(_hero_uid)

@@ -283,6 +283,7 @@ static func enable_location_delegation_from_ws(
 	_st.player_net_cash_out += budget
 	_ev["active_delegations"][_location_code] = {
 		"active": true,
+		"created_day": int(WSData.system_counter),
 		"budget": maxi(_budget, 100),
 		"cash": maxi(_budget, 100),
 		"earned": 0,
@@ -328,14 +329,14 @@ static func get_location_evolution_summary(_location_code: String, _state: Dicti
 	return "地方演进：%s | %s" % [_branch, _del_txt]
 
 
-static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
+static func on_day_pass(_state: Dictionary = {}, simulation_day: int = -1) -> Dictionary:
 	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
 	if not bool(_st.get("enabled", false)):
 		return {"ok": false, "observed": 0, "delegations_stepped": 0}
 	var _ev: Dictionary = ensure_evolution_state(_st)
 	if not _ev.has("market_day_history") or not (_ev["market_day_history"] is Dictionary):
 		_ev["market_day_history"] = {}
-	var _day: int = int(WSData.system_counter)
+	var _day: int = simulation_day if simulation_day >= 0 else int(WSData.system_counter)
 	if _day <= int(_ev.get("last_live_day", -1)):
 		return {"ok": true, "observed": 0, "delegations_stepped": 0}
 	_ev["last_live_day"] = _day
@@ -353,7 +354,7 @@ static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
 	var _dels: Dictionary = _ev.get("active_delegations", {})
 	for _loc in _dels.keys():
 		var _d: Dictionary = _dels[_loc]
-		if not bool(_d.get("active", false)):
+		if not bool(_d.get("active", false)) or _day < int(_d.get("created_day", -1)):
 			continue
 		var _days_left: int = int(_d.get("days_left", 0))
 		if _days_left <= 0:

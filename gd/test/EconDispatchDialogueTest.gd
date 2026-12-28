@@ -824,6 +824,7 @@ func _test_structure() -> void :
     # 分队长 uid 空着时模板是空字典（不崩）
     var _dialogue = CommonUtils.load_gd("res://gd/game/dialogue/AppointedHeroDialogue.gd")
     _check("分队长 uid 空着时模板是空字典", _dialogue.get_current_dialogue_template().is_empty())
+    _dialogue.free()
 
 
 func _collect_func_names(_node, _out: Array) -> void :
@@ -860,6 +861,13 @@ func _test_text_fit() -> void :
     _rent_any_shop()
     var _step: Dictionary = _template()
     var _own_names: Array = _option_names(_step)
+    var market := EconomyMarketBgUtils.get_state()
+    EconomyMoyanCommandUtils.set_moyan_status(market, true)
+    var unlocked := _option_names(_template())
+    _check("墨言到岗后分队菜单可锁定", "锁定分队" in unlocked)
+    _own_names.append_array(unlocked)
+    EconomyMoyanCommandUtils.set_squad_locked(market, SQUAD_HERO_UID, true)
+    _own_names.append_array(_option_names(_template()))
     var _sub: Dictionary = _next_step(_option(_step, T_DISPATCH))
     _own_names.append_array(_option_names(_sub))
     var _over: Array = []

@@ -42,43 +42,48 @@ func _T_ROOT_MENU(_with_dispatch_blocks: bool) -> Dictionary:
             "next": _T_LOOT_COLLECTED(), 
         })
 
-    _option_list.append({
-        "otype": OPTION_TYPE_ENUM.TALK, 
-        "oname": "行动指令", 
-        "turn": DialogueConstants.SPEAKER_ENUM.A, 
-        "content": [{"clist": ["我有新的指令给你。"]}], 
-        "next": _T_ACTION_SUB_MENU(), 
-    })
-    # 经营支柱 M7：派遣入口，插在「行动指令」后面
-    _option_list.append(_econ_dispatch_entry_option(_with_dispatch_blocks))
+    var leading := DialogueCustomUtils.econ_caravan_hero_is_leading(appointed_hero_uid)
+    if not leading:
+        _option_list.append({
+            "otype": OPTION_TYPE_ENUM.TALK,
+            "oname": "行动指令",
+            "turn": DialogueConstants.SPEAKER_ENUM.A,
+            "content": [{"clist": ["我有新的指令给你。"]}],
+            "next": _T_ACTION_SUB_MENU(),
+        })
+        # 经营支柱 M7：派遣入口，插在「行动指令」后面
+        _option_list.append(_econ_dispatch_entry_option(_with_dispatch_blocks))
     # 交付二：自建商队领队接管 / 交接入口
     var _caravan_opt: Dictionary = _econ_caravan_entry_option()
     if not _caravan_opt.is_empty():
         _option_list.append(_caravan_opt)
     # 交付三：单队锁定（不受墨言全军一键姿态覆盖）
-    _option_list.append(_econ_moyan_lock_option())
-    _option_list.append_array([
-        {
-            "otype": OPTION_TYPE_ENUM.TALK, 
-            "oname": "兵力调配", 
-            "turn": DialogueConstants.SPEAKER_ENUM.A, 
-            "content": [{"clist": ["我们来调整一下兵力分配。"]}], 
-            "next": _T_TROOP_SUB_MENU(), 
-        }, 
-        {
-            "otype": OPTION_TYPE_ENUM.TALK, 
-            "oname": "分队驻扎", 
-            "turn": DialogueConstants.SPEAKER_ENUM.A, 
-            "content": [{"clist": ["选择你的驻扎方式。"]}], 
-            "next": _T_GARRISON_SUB_MENU(), 
-        }, 
-        {
-            "otype": OPTION_TYPE_ENUM.LEAVE, 
-            "turn": DialogueConstants.SPEAKER_ENUM.A, 
-            "oname": "离开", 
-            "content": [{"clist": ["继续执行你的任务。"]}], 
-        }
-    ])
+    var market: Dictionary = WSData.economy_data.get(EconomyMarketBgConstants.DATA_KEY, {})
+    if market.get(EconomyMoyanCommandUtils.MOYAN_KEY, {}).get("unlocked", false):
+        _option_list.append(_econ_moyan_lock_option())
+    if not leading:
+        _option_list.append_array([
+            {
+                "otype": OPTION_TYPE_ENUM.TALK,
+                "oname": "兵力调配",
+                "turn": DialogueConstants.SPEAKER_ENUM.A,
+                "content": [{"clist": ["我们来调整一下兵力分配。"]}],
+                "next": _T_TROOP_SUB_MENU(),
+            },
+            {
+                "otype": OPTION_TYPE_ENUM.TALK,
+                "oname": "分队驻扎",
+                "turn": DialogueConstants.SPEAKER_ENUM.A,
+                "content": [{"clist": ["选择你的驻扎方式。"]}],
+                "next": _T_GARRISON_SUB_MENU(),
+            },
+        ])
+    _option_list.append({
+        "otype": OPTION_TYPE_ENUM.LEAVE,
+        "turn": DialogueConstants.SPEAKER_ENUM.A,
+        "oname": "离开",
+        "content": [{"clist": ["继续执行你的任务。"]}],
+    })
 
     return {
         "step_type": STEP_TYPE_ENUM.OPTION, 
@@ -976,13 +981,13 @@ func _econ_caravan_entry_option() -> Dictionary:
                         "option_list": [
                             {
                                 "otype": OPTION_TYPE_ENUM.TALK,
-                                "oname": "交接给普通领队，恢复自由分队",
+                                "oname": "交接给普通领队",
                                 "turn": DialogueConstants.SPEAKER_ENUM.A,
                                 "custom_func": {
                                     "func_name": "econ_caravan_handoff_to_hired",
                                     "params": [appointed_hero_uid],
                                 },
-                                "content": [{"clist": ["车货已交接给雇佣领队，商队继续按原线跑商，我的分队已恢复自由待命。"]}],
+                                "content": [{"clist": ["我这就核对车货和交接费用。"]}],
                             },
                             {
                                 "otype": OPTION_TYPE_ENUM.LEAVE,
@@ -995,7 +1000,7 @@ func _econ_caravan_entry_option() -> Dictionary:
                 }
             ],
         }
-    if DialogueCustomUtils.econ_caravan_has_hired_available():
+    if not EconomyDispatchUtils.hero_has_dispatch(appointed_hero_uid) and DialogueCustomUtils.econ_caravan_has_hired_available():
         return {
             "otype": OPTION_TYPE_ENUM.TALK,
             "oname": "接管自建商队",
@@ -1004,7 +1009,7 @@ func _econ_caravan_entry_option() -> Dictionary:
                 "func_name": "econ_caravan_assign_hero",
                 "params": [appointed_hero_uid],
             },
-            "content": [{"clist": ["明白，我这就接管这支自建商队，亲自开路护运。"]}],
+            "content": [{"clist": ["我先确认分队和商队能否在出发地会合。"]}],
         }
     return {}
 
@@ -1014,7 +1019,7 @@ func _econ_moyan_lock_option() -> Dictionary:
     var _locked: bool = DialogueCustomUtils.econ_moyan_is_squad_locked(appointed_hero_uid)
     return {
         "otype": OPTION_TYPE_ENUM.TALK,
-        "oname": "解锁分队（恢复跟随全军姿态）" if _locked else "锁定分队（不受全军姿态覆盖）",
+        "oname": "解锁分队" if _locked else "锁定分队",
         "turn": DialogueConstants.SPEAKER_ENUM.A,
         "custom_func": {
             "func_name": "econ_moyan_toggle_squad_lock",

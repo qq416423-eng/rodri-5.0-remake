@@ -93,6 +93,8 @@ static func assign_hero_squad_to_caravan(_state: Dictionary, _caravan_id: String
 	var _hero_uid: String = str(_squad.get("hero_uid", ""))
 	if _hero_uid.is_empty():
 		return {"ok": false, "reason": "invalid_hero_uid"}
+	if _caravan.get("accounted_live", false) and EconomyDispatchUtils.hero_has_dispatch(_hero_uid):
+		return {"ok": false, "reason": "squad_busy_must_handoff_first"}
 	if _caravan.status != "idle" or _caravan.leader_type != "hired" or _caravan.get("recall_requested", false):
 		return {"ok": false, "reason": "caravan_unavailable"}
 	if not find_caravan_by_hero_uid(_hero_uid, _state).is_empty():
@@ -464,15 +466,23 @@ static func create_hired_caravan_from_ws(
 	_c["goods_uid"] = _goods
 	_c["days_elapsed"] = 0
 	_c["accounted_live"] = true
+	_c["created_day"] = int(WSData.system_counter)
 	_c["goods_cost"] = 0
 	_c["paid_expenses"] = 0
 	_state.player_net_cash_out += int(_c.working_cash)
 	return _res
 
 
+static func is_leading_live(hero_uid: String) -> bool:
+	if hero_uid.is_empty():
+		return false
+	var state: Dictionary = WSData.economy_data.get(C.DATA_KEY, {})
+	return state.has(CARAVANS_KEY) and not find_caravan_by_hero_uid(hero_uid, state).is_empty()
+
+
 static func find_caravan_by_hero_uid(_hero_uid: String, _state: Dictionary = {}) -> Dictionary:
 	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
-	var _list: Dictionary = ensure_caravans_store(_st)["list"]
+	var _list: Dictionary = _st.get(CARAVANS_KEY, {}).get("list", {})
 	for _cid in _list.keys():
 		var _c: Dictionary = _list[_cid]
 		if _is_caravan_active(_c) and str(_c.get("leader_type", "")) == "hero" and str(_c.get("leader_uid", "")) == _hero_uid:
@@ -494,7 +504,8 @@ static func assign_hero_uid_to_caravan(
 	_hero_uid: String,
 	_caravan_id: String = "",
 	_directive: String = "steady_profit",
-	_state: Dictionary = {}
+	_state: Dictionary = {},
+	pause_patrol: bool = false
 ) -> Dictionary:
 	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
 	var _cid: String = _caravan_id
@@ -512,12 +523,48 @@ static func assign_hero_uid_to_caravan(
 	var squad = DialogueCustomUtils._get_appointed_team_node(_hero_uid)
 	if caravan.is_empty() or not is_instance_valid(squad) or find_caravan_by_hero_uid(_hero_uid, _st).size() > 0:
 		return {"ok": false, "reason": "squad_unavailable"}
-	if caravan.get("leader_type") != "hired" or caravan.get("status") != "idle" or squad.get_status() != MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.IDLE:
+	if not can_take_over_here(caravan, squad, loc, pause_patrol):
 		return {"ok": false, "reason": "squad_or_caravan_busy"}
-	if loc != caravan.origin_loc or caravan.current_loc != loc or (squad.in_location_code != loc and squad.global_position.distance_to(GlobalLocationData.get_location_point(loc)) > 32.0):
-		return {"ok": false, "reason": "must_meet_at_origin"}
-	var assignment := {"hero_uid": _hero_uid, "status": "idle"}
-	return assign_hero_squad_to_caravan(_st, _cid, assignment, _directive)
+	var assignment := {"hero_uid": _hero_uid, "hero_name": squad.json.get("team_name", _hero_uid), "status": "idle"}
+	var result := assign_hero_squad_to_caravan(_st, _cid, assignment, _directive)
+	if result.ok:
+		squad.reset_move_target_node()
+		squad.change_status_to_idle()
+	return result
+
+
+static func can_take_over_here(cart: Dictionary, squad: MWTeam, loc: String, pause_patrol: bool) -> bool:
+	if loc.is_empty() or cart.get("origin_loc") != loc or cart.get("current_loc") != loc \
+			or cart.get("leader_type") != "hired" or cart.get("status") != "idle" or cart.get("recall_requested", false):
+		return false
+	if not is_instance_valid(squad) or squad.is_queued_for_deletion() or not squad.is_appointed_squad() or squad.get_current_battle_id() != "":
+		return false
+	var hero_uid: String = squad.json.appointed_leader_uid
+	if is_leading_live(hero_uid) or EconomyDispatchUtils.hero_has_dispatch(hero_uid):
+		return false
+	var behavior: Dictionary = squad.json.get("behavior_data", {})
+	if behavior.get("appointed_state") in ["FOLLOWING", "COMBAT_FOLLOW"] or behavior.get("patrol_mode") == "replenish":
+		return false
+	var status := squad.get_status()
+	var patrol: bool = behavior.get("patrol_radius", 0) > 0
+	if patrol and not pause_patrol:
+		return false
+	if status != MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.IDLE:
+		if not patrol or (status != MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.THINKING \
+				and not (status == MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.MOVE and squad.move_type == MWTeamConstants.MOVE_TYPE_ENUM.FIXED)):
+			return false
+	if squad.is_in_location:
+		return squad.in_location_code == loc
+	var place: MWLocationBase = GlobalLocationData.get_location_node(loc)
+	return is_instance_valid(place) and (squad.global_position.distance_to(place.global_position) <= 32.0 \
+		or squad.global_position.distance_to(place.get_near_entrance_position(squad.global_position)) <= 32.0)
+
+
+static func _resume_patrol(hero_uid: String) -> void:
+	var squad = DialogueCustomUtils._get_appointed_team_node(hero_uid)
+	if is_instance_valid(squad) and squad.get_status() == MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.IDLE \
+			and squad.json.get("behavior_data", {}).get("patrol_radius", 0) > 0:
+		squad.change_status_to_thinking()
 
 
 static func handoff_hero_uid_from_caravan(
@@ -531,7 +578,10 @@ static func handoff_hero_uid_from_caravan(
 		return {"ok": false, "reason": "hero_not_leading"}
 	var _cid: String = str(_c.get("caravan_id", ""))
 	var _squad: Dictionary = {"hero_uid": _hero_uid, "uid": _hero_uid, "status": "lead_caravan", "caravan_id": _cid}
-	return handoff_hero_to_hired_leader(_st, _cid, _squad, _new_leader_name)
+	var result := handoff_hero_to_hired_leader(_st, _cid, _squad, _new_leader_name)
+	if result.ok:
+		_resume_patrol(_hero_uid)
+	return result
 
 
 static func can_repeat_here(cart: Dictionary, loc: String) -> bool:
@@ -579,6 +629,8 @@ static func _collect_caravan(state: Dictionary, cart: Dictionary) -> Dictionary:
 	var result := _settle_recall(state, cart.caravan_id, {}, true)
 	if not result.ok:
 		return result
+	if cart.get("leader_type") == "hero":
+		_resume_patrol(str(cart.leader_uid))
 	WSData.update_money(int(result.returned_cash))
 	if cart.get("accounted_live", false):
 		state.player_net_cash_out -= int(result.returned_cash)
@@ -614,14 +666,16 @@ static func get_active_caravans_summary(_state: Dictionary = {}) -> String:
 	return "；".join(_lines)
 
 
-static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
+static func on_day_pass(_state: Dictionary = {}, simulation_day: int = -1) -> Dictionary:
 	var state := _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
 	if not state.get("enabled", false):
 		return {"ok": false, "stepped": 0}
-	var day: int = int(WSData.system_counter)
+	var day: int = simulation_day if simulation_day >= 0 else int(WSData.system_counter)
 	var stepped := 0
 	for cart in state.get(CARAVANS_KEY, {}).get("list", {}).values():
-		if not _is_caravan_active(cart) or cart.status == "raided" or int(cart.get("last_run_day", -1)) >= day:
+		if day < int(cart.get("created_day", -1)) or int(cart.get("last_run_day", -1)) >= day:
+			continue
+		if not _is_caravan_active(cart) or cart.status == "raided":
 			continue
 		if cart.status == "idle" and (cart.get("recall_requested", false) or (cart.get("trip_completed", false) and not cart.get("standing_loop", false))):
 			continue

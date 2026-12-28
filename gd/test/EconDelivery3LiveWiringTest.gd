@@ -61,6 +61,12 @@ func _run_all() -> void:
 	var _opts: Array = _cmd_menu.get("next", {}).get("option_list", [])
 	_check("moyan_dlg_command_menu_has_stances_and_toggle", _opts.size() == 6, "opts=%d" % _opts.size())
 
+	for i in range(4):
+		var option: Dictionary = _opts[i]
+		var stance: String = option.custom_func.params[0]
+		DialogueCustomUtils.econ_moyan_set_stance(stance)
+		_check("对话姿态 " + option.oname, MoyanUtils.STANCE_NAMES.get(stance) == option.oname and MoyanUtils.get_army_stance_from_ws(_state) == stance)
+
 	# 3. 验证全军姿态切换回调 + 单队锁定开关（AppointedHeroDialogue）
 	DialogueCustomUtils.econ_moyan_set_stance("converge_assault")
 	_check("moyan_set_stance_converge", MoyanUtils.get_army_stance_from_ws(_state) == "converge_assault")

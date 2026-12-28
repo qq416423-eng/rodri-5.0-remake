@@ -52,6 +52,7 @@ var flee_speed_boost_counter: = 0
 var move_target: = Vector2.ZERO
 
 var move_target_node: MWTeam
+var moyan_pursuit := false
 
 var current_target_location_code: = ""
 var team_info: TeamInfo
@@ -519,6 +520,8 @@ func available_for_squad_battle() -> bool:
         return false
     if get_status() == MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.ATTACK or get_current_battle_id() != "":
         return false
+    if is_appointed_squad() and EconomySelfCaravanUtils.is_leading_live(str(json.appointed_leader_uid)):
+        return false
     # 和进入 ATTACK 时的参战名单一致，不依赖可能尚未刷新的面板人数。
     for member in json.get("team", []):
         if member.get("living_status") == BSSoldierConstants.LIVING_STATUS_ENUM.ACTIVE:
@@ -563,6 +566,9 @@ func get_pursue_target_node() -> MWTeam:
     if ArrayUtils.is_empty(_pursue_node_list):
         return null
 
+    if is_appointed_squad() and json.has("econ_stance"):
+        return _squad_stance_target(_pursue_node_list)
+
     var _pursue_target_node
     var _nearest_distance_square = pow(100000, 2)
     var _distance_square
@@ -574,6 +580,35 @@ func get_pursue_target_node() -> MWTeam:
 
     return _pursue_target_node
 
+
+
+# 姿态仅影响自动选敌，不替代实距、免战和接触后的战力判断。
+func _squad_stance_target(candidates: Array) -> MWTeam:
+    var stance: String = json.econ_stance
+    var center: Vector2 = global_position
+    if stance == EconomyMoyanCommandUtils.STANCE_PROTECT_TRADE_FIEF:
+        center = json.get("behavior_data", {}).get("patrol_origin_position", global_position)
+    elif stance == EconomyMoyanCommandUtils.STANCE_PIN_AND_REINFORCE:
+        var player: MWTeam = WSData.get_player_team_node()
+        if is_instance_valid(player) and not player.is_in_location:
+            center = player.global_position
+    var chosen: MWTeam = null
+    var best := INF
+    for enemy: MWTeam in candidates:
+        var score := center.distance_squared_to(enemy.global_position)
+        if stance == EconomyMoyanCommandUtils.STANCE_CONVERGE_ASSAULT:
+            score = -float(enemy.get_combat_power())
+        if score < best:
+            chosen = enemy
+            best = score
+    return chosen
+
+
+func _squad_enemy_is_isolated(enemy: MWTeam, threats: Array) -> bool:
+    for other: MWTeam in threats:
+        if other != enemy and other.global_position.distance_squared_to(enemy.global_position) <= SQUAD_SCAN_DISTANCE_SQ:
+            return false
+    return true
 
 
 func get_danger_node_list(
@@ -612,6 +647,11 @@ func get_danger_node_list(
         if _node._is_village_garrison() and not is_player and not is_appointed_squad():
             continue
 
+        if _is_power_than and is_appointed_squad() and json.has("econ_stance"):
+            if get_combat_power() <= _node.get_combat_power() * 1.2:
+                continue
+            if json.econ_stance == EconomyMoyanCommandUtils.STANCE_PICK_ISOLATED and not _squad_enemy_is_isolated(_node, _node_list):
+                continue
         if _is_power_than and TeamUtils.is_power_than(self, _node):
             # 强寇领主追击其他领主时，要求至少2倍战力才敢追
             if _is_villain_boss and _node.get_team_role() == MWTeamConstants.TEAM_ROLE_ENUM.LORD:

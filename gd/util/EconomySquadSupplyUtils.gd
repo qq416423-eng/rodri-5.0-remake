@@ -256,6 +256,20 @@ static func evaluate_deputy_synergy(_captain: Dictionary, _deputies: Array, _con
 
 # ------------------------------------------------------------------ 5. 多户凑单留价收购（交付二：8匹布多户单）
 
+static func _payer_present(state: Dictionary, payer_id: String, location: String) -> bool:
+	if state.get("actors", {}).get(payer_id, {}).get("loc") != location:
+		return false
+	return payer_id not in C.CARRIER_ACTORS or EconomyMarketBgUtils.carrier_available(state, payer_id)
+
+
+static func settle_expired_buy_orders(state: Dictionary, day: int) -> void:
+	var orders: Dictionary = state.get(BUY_ORDERS_KEY, {}).get("orders", {})
+	for id in orders:
+		var order: Dictionary = orders[id]
+		if order.status == "open" and day >= int(order.expiry_day) and state.actors.has(order.payer):
+			settle_buy_order_end_of_day(state, id, day)
+
+
 static func create_multi_household_buy_order(
 	_state: Dictionary,
 	_location_code: String,
@@ -267,8 +281,10 @@ static func create_multi_household_buy_order(
 	payer_id: String = ""
 ) -> Dictionary:
 	var payer: Dictionary = _state.get("actors",{}).get(payer_id,{})
-	if payer.is_empty() or _target_qty <= 0 or _unit_price <= 0 or _target_qty > int(payer.cash) / _unit_price or not C.CORE_GOODS.has(_goods_uid) or _expiry_day < int(_state.last_sim_day):
+	if payer.is_empty() or _target_qty <= 0 or _unit_price <= 0 or _target_qty > EconomyMarketPilot1AUtils.get_actor_spendable_cash(payer) / _unit_price or not C.CORE_GOODS.has(_goods_uid) or _expiry_day < int(_state.last_sim_day):
 		return {"ok":false,"reason":"invalid_order_or_insufficient_funds"}
+	if not _state.get("local_ledgers", {}).has(_location_code) or not _payer_present(_state, payer_id, _location_code):
+		return {"ok": false, "reason": "payer_absent"}
 	if _pickup_location_code != _location_code:
 		return {"ok":false,"reason":"transport_required"}
 	payer.cash -= _target_qty * _unit_price
@@ -306,7 +322,7 @@ static func deliver_to_buy_order(_state: Dictionary, _order_id: String, _seller_
 	var _o: Dictionary = _orders[_order_id]
 	if str(_o["status"]) != "open":
 		return {"ok": false, "reason": "order_not_open"}
-	if _day > int(_o["expiry_day"]):
+	if maxi(_day, int(_state.last_sim_day)) > int(_o["expiry_day"]):
 		return {"ok": false, "reason": "order_past_expiry"}
 	var _rem: int = maxi(int(_o["target_qty"]) - int(_o["filled_qty"]), 0)
 	var _take: int = mini(maxi(_qty, 0), _rem)
@@ -385,7 +401,7 @@ static func pickup_buy_order_goods(_state: Dictionary, _order_id: String, _at_lo
 	if _avail <= 0:
 		return {"ok": false, "reason": "nothing_to_pickup"}
 	var payer: Dictionary = _state.actors[_o.payer]
-	if payer.loc != _at_location_code:
+	if not _payer_present(_state, _o.payer, _at_location_code):
 		return {"ok":false,"reason":"payer_absent"}
 	payer.stock[_o.goods_uid] = int(payer.stock.get(_o.goods_uid,0)) + _avail
 	_o["picked_up_qty"] = int(_o["picked_up_qty"]) + _avail

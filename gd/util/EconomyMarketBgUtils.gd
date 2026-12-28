@@ -299,8 +299,13 @@ static func on_day_pass() -> int:
 	var _steps: int = 0
 	for _d in range(_start_day, _today + 1):
 		_simulate_single_day(_state, _d)
+		_state["last_sim_day"] = _d
+		# 实机补算逐日使用当日行情。独立推演 step_days 不动主队钱包。
+		if _state.has(EconomySelfCaravanUtils.CARAVANS_KEY):
+			EconomySelfCaravanUtils.on_day_pass(_state, _d)
+		if _state.has("local_ledgers") or _state.has(EconomyLocalEvolutionUtils.EVO_KEY):
+			EconomyLocalEvolutionUtils.on_day_pass(_state, _d)
 		_steps += 1
-	_state["last_sim_day"] = _today
 	if before in ["road", "wait"]:
 		var trip: Dictionary = _state.partnership.active
 		if trip.phase in ["sold", "stalled"]:
@@ -359,6 +364,8 @@ static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
 	EconomyStage5IndustryProjectsUtils.on_daily_tick(_state, _day)
 	Stage6Utils.on_daily_tick(_state, _day)
 	StoryUtils.on_daily_tick(_state, _day)
+	if _state.has(EconomySquadSupplyUtils.BUY_ORDERS_KEY):
+		EconomySquadSupplyUtils.settle_expired_buy_orders(_state, _day)
 
 
 # ------------------------------------------------------------------ Step 1: 在途到货、到期垫资奉还、过期机会清理
