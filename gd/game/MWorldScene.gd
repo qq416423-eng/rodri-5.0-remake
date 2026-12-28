@@ -12255,12 +12255,20 @@ func _mod_moyan_target(target: Node2D, kind: String, uid: String) -> void:
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     title.clip_text = true
     box.add_child(title)
+    var action_root: Control = box
+    if tap.actions.size() > 4:
+        var scroll := ScrollContainer.new()
+        scroll.custom_minimum_size = Vector2(300, minf(340, get_viewport_rect().size.y * 0.55))
+        box.add_child(scroll)
+        action_root = VBoxContainer.new()
+        action_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        scroll.add_child(action_root)
     for action in tap.actions + [{"id": "cancel", "label": "取消军师令"}]:
         var button := Button.new()
         button.name = action.id
         button.text = action.label
         button.custom_minimum_size = Vector2(250, 48)
-        box.add_child(button)
+        action_root.add_child(button)
         button.pressed.connect(_mod_moyan_confirm.bind(panel, squad, tap.selected_squad_uid, target, action.id))
 
 
@@ -12274,7 +12282,7 @@ func _mod_moyan_confirm(panel, squad, hero_uid: String, target, action: String) 
     var current := _mod_moyan_validate_target(hero_uid, target)
     if current == null or current != squad:
         return
-    if action in ["support", "supply", "relieve", "rest", "lend", "return"]:
+    if action in ["support", "supply", "relieve", "rotate", "rest", "lend", "return"]:
         if not current is MWTeamVillager or not current.issue_field_order(action, target):
             _mod_msg("无法交接，请检查双方任务、巡区和返程粮。", 3.0, false)
         else:
@@ -12326,6 +12334,21 @@ func _open_squad_roster(hero_uid: String = "") -> void:
     rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     scroll.add_child(rows)
     if hero_uid.is_empty():
+        var captions := {"rest":"驻点休整", "resume_post":"返回原岗", "rotate":"前往替岗", "relieve":"接防", "support":"接应", "supply":"送粮", "lend":"借兵", "return":"归建"}
+        for node in WSData.team_node_info.values():
+            if not is_instance_valid(node) or not node is MWTeamVillager or node.is_queued_for_deletion() or not node.is_appointed_squad():
+                continue
+            var active: MWTeamVillager = node
+            var task: String = captions.get(active.json.get("field_order", {}).get("action", ""), "在外")
+            if active.json.get("behavior_data", {}).has("cover_for"):
+                task = "替岗中"
+            if EconomySelfCaravanUtils.is_leading_live(active.json.appointed_leader_uid):
+                task = "带商队"
+            if active.get_current_battle_id() != "":
+                task = "接战中"
+            var line := Label.new()
+            line.text = "%s · %s · 伤%d · 粮%.1f天" % [active.json.team_name, task, active.team_info.hurt_nop, float(active.json.food_stock_value) / maxf(0.01, active.team_info.get_npc_food_consume_day())]
+            rows.add_child(line)
         for entry in DialogueCustomUtils.get_appointable_hero_list():
             _roster_choice(rows, entry.name, _open_squad_roster.bind(entry.uid))
         if rows.get_child_count() == 0:

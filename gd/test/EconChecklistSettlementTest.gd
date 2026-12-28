@@ -19,6 +19,7 @@ func _ready() -> void:
 	_orders()
 	_leader()
 	_muster_and_legacy()
+	_local_growth()
 	WSData.set_player_team_node(null)
 	team.free()
 	print("CHECKLIST_SETTLEMENT pass=", _pass_count, " fail=", _fail_count)
@@ -118,3 +119,34 @@ func _muster_and_legacy() -> void:
 	_check("原队映射失配时保留待归建人员", pending.pending_return.size() == 1 and wrong.soldiers.is_empty() and squad.soldiers.size() == 1)
 	var returned := M.return_temp_troops_to_origin(loaded, result.batch_id, squad, {"home":pool})
 	_check("原队恢复后可归建一次", returned.ok and squad.soldiers.is_empty() and pool.soldiers.size() == 1)
+
+
+func _local_growth() -> void:
+	var cart := _hire()
+	var seller: Dictionary = state.actors[C.NODE_PRIMARY_ACTOR[DEST]]
+	seller.stock[C.GOODS_BREAD] = 6
+	state.stats.initial_goods = B.get_total_goods(state)
+	var cash: int = cart.working_cash
+	CaravanUtils._load_backhaul(state, cart, 10)
+	_check("回程实付进货", cart.has("backhaul") and cart.working_cash < cash and B.verify_invariants(state).ok)
+	if cart.has("backhaul"):
+		CaravanUtils._finish_backhaul(state, cart, 11)
+		_check("回程实际交割", not cart.has("backhaul") and cart.working_cash > cash and B.verify_invariants(state).ok)
+	_hire()
+	var ledger: Dictionary = state.local_ledgers[HOME]
+	var local: Dictionary = state.actors[SELLER]
+	local.stock[WAX] -= 1
+	ledger.buyers.weaver.stock[WAX] += 1
+	local.stock[C.GOODS_LINEN] = 0
+	# 模拟商人带来订单预款，先从实际城镇余额转出，保留无钱时停工的约束。
+	state.actors[C.ACTOR_KRISTALA_HH].cash -= 700
+	local.cash += 700
+	state.stats.initial_goods = B.get_total_goods(state)
+	for day in range(11, 21):
+		DirectUtils.advance_local_settlement_day(state, HOME, day)
+		Evo.on_day_pass(state, day)
+	_check("实际订单和发薪推动织棚", ledger.get("landmark") == "weaving_shed" and ledger.buyers.weaver.worker_cash > 55, str(ledger.get("landmark")))
+	_check("织棚交货守恒", B.verify_invariants(state).ok)
+	var before: int = ledger.buyers.weaver.worker_cash
+	DirectUtils.advance_local_settlement_day(state, HOME, 20)
+	_check("重进不重付", ledger.buyers.weaver.worker_cash == before)

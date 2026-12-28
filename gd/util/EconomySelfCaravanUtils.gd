@@ -252,6 +252,7 @@ static func handoff_hero_to_hired_leader(_state: Dictionary, _caravan_id: String
 	var _verified: Dictionary = _caravan.get("verified_route", {})
 	if not str(_verified.get("backup_loc", "")).is_empty():
 		_caravan["backup_loc"] = str(_verified["backup_loc"])
+	_caravan.erase("map_team_uid")
 	_caravan["leader_type"] = "hired"
 	_caravan["leader_uid"] = "hired_%s_handoff" % _caravan_id
 	_caravan["leader_name"] = _new_leader_name.strip_edges()
@@ -533,6 +534,7 @@ static func assign_hero_uid_to_caravan(
 	var assignment := {"hero_uid": _hero_uid, "hero_name": squad.json.get("team_name", _hero_uid), "status": "idle"}
 	var result := assign_hero_squad_to_caravan(_st, _cid, assignment, _directive)
 	if result.ok:
+		caravan.map_team_uid = squad.json.uid
 		squad.reset_move_target_node()
 		squad.change_status_to_idle()
 	return result
@@ -585,6 +587,10 @@ static func handoff_hero_uid_from_caravan(
 	var _squad: Dictionary = {"hero_uid": _hero_uid, "uid": _hero_uid, "status": "lead_caravan", "caravan_id": _cid}
 	var result := handoff_hero_to_hired_leader(_st, _cid, _squad, _new_leader_name)
 	if result.ok:
+		var released = DialogueCustomUtils._get_appointed_team_node(_hero_uid)
+		if is_instance_valid(released) and released.get_current_battle_id() == "":
+			released.reset_move_target_node()
+			released.change_status_to_thinking()
 		_resume_patrol(_hero_uid)
 	return result
 
@@ -692,7 +698,12 @@ static func on_day_pass(_state: Dictionary = {}, simulation_day: int = -1) -> Di
 					state.stats.player_net_sold[uid] += int(cart.owned_cargo[uid])
 			cart["accounted_live"] = true
 		cart["last_run_day"] = day
+		if cart.has("map_team_uid") and not _at_waypoint(cart):
+			cart.last_report = "等领队实际到站，尚未结算。"
+			continue
 		_step_live_caravan(state, cart, day)
+		if cart.has("map_team_uid"):
+			_at_waypoint(cart)
 		stepped += 1
 	return {"ok": true, "stepped": stepped}
 
@@ -713,10 +724,13 @@ static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) ->
 			if EconomyMarketPilot1BUtils.is_route_disrupted(state, destination, origin_market, day):
 				cart.last_report = "返程道路中断，等待通行。"
 				return
+			if cart.has("backhaul") and not cart.get("recall_requested", false):
+				_finish_backhaul(state, cart, day)
 			cart.current_loc = origin
 			cart.status = "idle"
 			cart.trip_completed = true
-			cart.last_report = "已回到出发地。"
+			cart.last_report = "已回到出发地。" + str(cart.get("return_report", ""))
+			cart.erase("return_report")
 		return
 	if cart.status == "en_route":
 		if day < int(cart.arrival_day):
@@ -737,6 +751,8 @@ static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) ->
 					cart.working_cash += int(sale.payout)
 					cart.total_profit += int(sale.payout)
 					cart.last_report = sale.summary_line
+					if cart.get("shared_route", false) and cart.leader_type == "hero" and cart.owned_cargo.values().all(func(q): return q == 0):
+						_load_backhaul(state, cart, day)
 			else:
 				cart.last_report = "抵达后没有达到底价的买家，余货带回。"
 		cart.current_loc = destination
@@ -745,6 +761,11 @@ static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) ->
 		return
 	if cart.get("recall_requested", false):
 		return
+	if cart.has("backhaul"):
+		_finish_backhaul(state, cart, day)
+		if cart.has("backhaul"):
+			cart.last_report = "返程货暂时无人收购，可在出发地召回取货。"
+			return
 	if source.is_empty() or not C.CORE_GOODS.has(goods) or EconomyMarketPilot1BUtils.is_route_disrupted(state, origin_market, destination, day):
 		cart.last_report = "没有可用的货源或商路。"
 		return
@@ -838,3 +859,87 @@ static func _choose_hero_route(state: Dictionary, cart: Dictionary, day: int) ->
 				best = score
 				cart.dest_loc = dest
 				cart.goods_uid = uid
+
+# 仅实机接管绑定原分队，普通车夫继续按旅程日结。读档后重查实体距离。
+static func _at_waypoint(cart: Dictionary) -> bool:
+	var team := WSData.get_team_node(cart.map_team_uid) as MWTeamVillager
+	if not is_instance_valid(team) or team.is_queued_for_deletion() or team.json.get("appointed_leader_uid") != cart.leader_uid or team.get_current_battle_id() != "":
+		return false
+	var code: String = cart.dest_loc if cart.status == "en_route" else cart.origin_loc
+	var location := GlobalLocationData.get_location_node(code) as MWLocationBase
+	if not is_instance_valid(location):
+		team.change_status_to_idle()
+		return false
+	if team.is_in_location:
+		return team.in_location_code == code
+	var point := team.global_position
+	if point.distance_to(location.global_position) <= 32 or point.distance_to(location.get_near_entrance_position(point)) <= 32:
+		if team.get_status() != MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.IDLE:
+			team.change_status_to_idle()
+		return true
+	if team.get_status() != MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.MOVE or team.current_target_location_code != code or team.move_type != MWTeamConstants.MOVE_TYPE_ENUM.LOCATION:
+		team.move_to_location(code, false, false)
+	return false
+
+static func _load_backhaul(state: Dictionary, cart: Dictionary, day: int) -> void:
+	var home := D1.get_reference_market_code(cart.origin_loc)
+	if home == cart.dest_loc or EconomyMarketPilot1BUtils.is_route_disrupted(state, cart.dest_loc, home, day):
+		return
+	var actor: String = C.NODE_PRIMARY_ACTOR.get(cart.dest_loc, "")
+	var seller: Dictionary = state.actors.get(actor, {})
+	if seller.is_empty():
+		return
+	var depot: bool = state.get("local_ledgers", {}).get(cart.origin_loc, {}).get("landmark") == "freight_depot"
+	for uid in C.CORE_GOODS:
+		if uid == cart.goods_uid:
+			continue
+		var free := EconomyStage2MarketUtils.get_sellable_stock(state, actor, uid) - 2
+		var qty := mini(mini(free, cart.capacity), 2 if depot else 1)
+		if qty <= 0:
+			continue
+		var price := int(C.REF_PRICE[uid] * 0.85)
+		var tariff := EconomyStage6StateFinanceWarUtils.get_live_route_trade_effect(state, cart.dest_loc, home, uid, price, day, true)
+		if tariff.blocked or price > cart.buy_cap:
+			continue
+		var quote := D1.preview_direct_sell(state, cart.origin_loc, uid, qty)
+		qty = int(quote.deliverable_qty)
+		var duty := int(tariff.tariff_per_unit) * qty
+		var cost := qty * price + duty
+		if qty <= 0 or quote.total_payout <= cost or cart.working_cash - cost < cart.return_reserve_cash:
+			continue
+		seller.stock[uid] -= qty
+		seller.cash += price * qty
+		cart.working_cash -= cost
+		cart.goods_cost += price * qty
+		cart.paid_expenses += duty
+		EconomyStage6StateFinanceWarUtils.settle_route_tariffs(state, tariff.get("levies", []), duty)
+		cart.backhaul = uid
+		cart.owned_cargo[uid] = qty
+		cart.last_report += " 返程带回%s×%d。" % [C.GOODS_LABEL[uid], qty]
+		return
+
+static func _finish_backhaul(state: Dictionary, cart: Dictionary, day: int) -> void:
+	var uid: String = cart.backhaul
+	var qty: int = cart.owned_cargo.get(uid, 0)
+	if qty <= 0:
+		cart.erase("backhaul")
+		return
+	var quote := D1.preview_direct_sell(state, cart.origin_loc, uid, qty)
+	if quote.deliverable_qty <= 0 or quote.total_payout < int(C.REF_PRICE[uid] * 0.85) * int(quote.deliverable_qty):
+		return
+	var sale := D1.commit_direct_sell(state, cart.origin_loc, uid, qty, quote, "", "%s_return_%d" % [cart.caravan_id, day], {"internal_transfer":true,"caravan_id":cart.caravan_id})
+	if not sale.ok:
+		return
+	cart.working_cash += sale.payout
+	cart.total_profit += sale.payout
+	cart.owned_cargo[uid] -= sale.delivered_qty
+	cart.return_report = sale.summary_line
+	if cart.owned_cargo[uid] == 0:
+		cart.erase("backhaul")
+	var ledger: Dictionary = state.local_ledgers[cart.origin_loc]
+	if ledger.get("backhaul_day", -1) != day:
+		ledger.backhaul_day = day
+		ledger.backhaul_qty = 0
+		ledger.returned_carts = {}
+	ledger.backhaul_qty += sale.delivered_qty
+	ledger.returned_carts[cart.caravan_id] = true

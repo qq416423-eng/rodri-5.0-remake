@@ -577,7 +577,7 @@ static func handle_map_tap_in_command_mode(_state: Dictionary, _target_type: Str
 	if live_map:
 		match _target_type:
 			"friendly_squad":
-				_actions = [{"id":"support","label":"支援并护卫一天"}, {"id":"supply","label":"送粮后复位"}, {"id":"relieve","label":"接防该队巡区"}, {"id":"lend","label":"借出至多五兵 · 留五兵"}, {"id":"return","label":"归还向该队借的兵"}]
+				_actions = [{"id":"support","label":"支援并护卫一天"}, {"id":"supply","label":"送粮后复位"}, {"id":"relieve","label":"接防该队巡区"}, {"id":"rotate","label":"替岗 → 养伤 → 换回"}, {"id":"lend","label":"借出至多五兵 · 留五兵"}, {"id":"return","label":"归还向该队借的兵"}]
 			"visible_enemy":
 				_actions = [{"id": "pursue", "label": "追击这支敌队"}, {"id": "patrol", "label": "巡逻敌队当前位置"}]
 			"location_or_chokepoint":
@@ -759,7 +759,7 @@ static func _coordinate_reserves(state: Dictionary) -> void:
 		if not hungry and not ally.check_danger():
 			continue
 		for reserve in ready:
-			if reserve == ally or reserve.json.behavior_data.get("patrol_radius", 0) <= 0 or reserve.json.behavior_data.has("patrol_mode"):
+			if reserve == ally or reserve.json.behavior_data.has("cover_for") or reserve.json.behavior_data.get("patrol_radius", 0) <= 0 or reserve.json.behavior_data.has("patrol_mode"):
 				continue
 			if reserve.check_danger() or reserve.json.food_stock_value <= reserve.team_info.get_npc_food_consume_day() * 3:
 				continue

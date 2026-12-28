@@ -31,7 +31,7 @@ func _custom_init():
 func _custom_physics_process(delta):
     # MOD: 墨言跟随到驻兵点检测
     _check_garrison_arrival()
-    if json.has("field_order"):
+    if json.has("field_order") or (is_appointed_squad() and EconomySelfCaravanUtils.is_leading_live(json.appointed_leader_uid)):
         return
     # MOD: 补兵巡逻模式下，兵力低于最大15%时优先补兵，不扫描敌人
     var _behavior_data: Dictionary = json.get("behavior_data", {})
@@ -54,6 +54,11 @@ func _custom_physics_process(delta):
 # 分团系统：任命队伍的行为逻辑
 func status_thinking_action() -> void :
     if is_appointed_squad() and EconomySelfCaravanUtils.is_leading_live(json.appointed_leader_uid):
+        var cart := EconomySelfCaravanUtils.find_caravan_by_hero_uid(json.appointed_leader_uid)
+        if cart.get("map_team_uid", "") == json.uid and cart.status in ["en_route", "returning"]:
+            if EconomySelfCaravanUtils._at_waypoint(cart):
+                change_status_to_idle()
+            return
         change_status_to_idle()
         return
     var _behavior_data: Dictionary = json.get("behavior_data", {})
@@ -529,12 +534,28 @@ func issue_field_order(action: String, target: Node2D) -> bool:
     var order := {"action": action, "deadline": WSData.get_system_counter() + 4}
     if action == "rest" and target is MWLocationBase:
         order.location = target.get_location_code()
-    elif target is MWTeamVillager and target.is_appointed_squad() and action in ["support", "supply", "relieve", "lend", "return"]:
+    elif target is MWTeamVillager and target.is_appointed_squad() and action in ["support", "supply", "relieve", "rotate", "lend", "return"]:
         if target.json.has("field_order") or not target.available_for_squad_battle():
             return false
         if action in ["lend", "return"] and _field_troops(target, action).is_empty():
             return false
-        if action == "relieve" and target.json.behavior_data.get("patrol_radius", 0) <= 0:
+        if action == "rotate":
+            var camps := []
+            for code in EconomyMarketBgConstants.LOCATION_TO_NODE:
+                if not str(code).begins_with("MWVillage"):
+                    continue
+                var village: MWLocationBase = GlobalLocationData.get_location_node(code)
+                if not is_instance_valid(village) or (village.global_position.y > 4000) != (target.global_position.y > 4000):
+                    continue
+                if CountryUtils.get_player_country_rel_value(WSLocationData.get_belong_country(code)) >= 0:
+                    camps.append(code)
+            if camps.is_empty():
+                return false
+            order.camp = GlobalLocationData.get_nearest_location_code_by_location_code_list(target.global_position, camps, 900.0 * 900.0)
+            if order.camp == "":
+                return false
+            order.previous = json.behavior_data.duplicate(true)
+        if action in ["relieve", "rotate"] and target.json.behavior_data.get("patrol_radius", 0) <= 0:
             return false
         if action == "supply" and json.get("food_stock_value", 0.0) <= team_info.get_npc_food_consume_day() * 2.0:
             return false
@@ -563,6 +584,9 @@ func _field_step() -> bool:
     if order.action == "rest":
         if order.get("arrived", false):
             if team_info.hurt_nop <= 0 or json.food_stock_value <= team_info.get_npc_food_consume_day():
+                if order.has("replacement") and team_info.hurt_nop <= 0 and json.food_stock_value > team_info.get_npc_food_consume_day():
+                    json.field_order = {"action":"resume_post", "target":order.replacement, "previous":order.previous, "deadline":day + 4}
+                    return _field_step()
                 json.erase("field_order")
                 return false
             change_status_to_idle()
@@ -574,6 +598,9 @@ func _field_step() -> bool:
         return true
     var ally := WSData.get_team_node(order.target) as MWTeamVillager
     if not is_instance_valid(ally) or not ally.is_appointed_squad() or ally.is_queued_for_deletion() or ally.is_in_location or EconomySelfCaravanUtils.is_leading_live(ally.json.appointed_leader_uid):
+        json.erase("field_order")
+        return false
+    if order.action == "resume_post" and ally.json.behavior_data.get("cover_for") != json.uid:
         json.erase("field_order")
         return false
     if global_position.distance_squared_to(ally.global_position) >= TEAM_CONTACT_DISTANCE_SQ:
@@ -621,9 +648,19 @@ func _field_step() -> bool:
             ally.json.food_stock_value = FoodUtils.take_squad_rations(dest, ally.json, ally.json.food_stock_value + sent)
             team_info.refresh_morale()
             ally.team_info.refresh_morale()
-    elif order.action == "relieve" and ally.json.behavior_data.get("patrol_radius", 0) > 0 and not ally.json.has("field_order") and not EconomyDispatchUtils.hero_has_dispatch(ally.json.appointed_leader_uid) and not EconomyMoyanCommandUtils.is_squad_locked(EconomyMarketBgUtils.get_state(), ally.json.appointed_leader_uid):
+    elif order.action in ["relieve", "rotate", "resume_post"] and ally.json.behavior_data.get("patrol_radius", 0) > 0 and not ally.json.has("field_order") and not EconomyDispatchUtils.hero_has_dispatch(ally.json.appointed_leader_uid) and not EconomyMoyanCommandUtils.is_squad_locked(EconomyMarketBgUtils.get_state(), ally.json.appointed_leader_uid):
+        if order.action == "rotate":
+            if not is_instance_valid(GlobalLocationData.get_location_node(order.camp)) or CountryUtils.get_player_country_rel_value(WSLocationData.get_belong_country(order.camp)) < 0:
+                json.erase("field_order")
+                return false
         json.behavior_data = ally.json.behavior_data.duplicate(true)
+        json.behavior_data.erase("cover_for")
         ally.json.behavior_data = {"appointed_state":"FOLLOWING", "patrol_radius":0}
+        if order.action == "rotate":
+            json.behavior_data.cover_for = ally.json.uid
+            ally.json.field_order = {"action":"rest", "location":order.camp, "deadline":day + 6, "previous":order.previous, "replacement":json.uid}
+        elif order.action == "resume_post":
+            ally.json.behavior_data = order.previous
         ally.mod_replenish_state = "none"
         ally.change_status_to_thinking()
     json.erase("field_order")

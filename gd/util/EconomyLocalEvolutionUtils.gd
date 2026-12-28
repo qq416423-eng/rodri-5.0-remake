@@ -198,9 +198,10 @@ static func record_real_market_day_observation(_state: Dictionary, _location_cod
 	var _wage_paid := int(_ledger.get("wage_day", -1)) == _day
 	var _obs: Dictionary = {
 		"day": _day,
-		"cloth_orders_filled": cloth_delivered,
+		"cloth_orders_filled": cloth_delivered + (int(_ledger.get("cloth_shipped", 0)) if int(_ledger.get("shipment_day", -1)) == _day else 0),
+		"return_freight": int(_ledger.get("backhaul_qty", 0)) if int(_ledger.get("backhaul_day", -1)) == _day else 0,
 		"apprentice_paid": _wage_paid,
-		"caravans_stopped": caravans.size(),
+		"caravans_stopped": maxi(caravans.size(), _ledger.get("returned_carts", {}).size() if int(_ledger.get("backhaul_day", -1)) == _day else 0),
 	}
 	if not _evo.has("real_history"):
 		_evo["real_history"] = {}
@@ -316,6 +317,16 @@ static func get_location_evolution_summary(_location_code: String, _state: Dicti
 	if _hist.size() >= 3:
 		var _eval: Dictionary = evaluate_village_evolution(_st, _location_code, _hist)
 		_branch = str(_eval.get("landmark", "")) if _eval.get("outcome") != "unchanged" else "经营结构暂未变化"
+	var weaving := 0
+	var freight := 0
+	for observation in _hist:
+		if observation.get("cloth_orders_filled", 0) >= 2 and observation.get("apprentice_paid", false):
+			weaving += 1
+		if observation.get("return_freight", 0) > 0 and observation.get("caravans_stopped", 0) >= 2:
+			freight += 1
+	if _location_code == C.LOC_LIGHT_VILLAGE:
+		_branch += " · 交布并发薪 %d/3 天" % mini(3, weaving)
+	_branch += " · 多车到站且有回货 %d/3 天" % mini(3, freight)
 	var _del: Dictionary = _ev.get("active_delegations", {}).get(_location_code, {})
 	var _del_txt: String = "未开启 30 天托管"
 	if not _del.is_empty():
@@ -352,6 +363,8 @@ static func on_day_pass(_state: Dictionary = {}, simulation_day: int = -1) -> Di
 		_ev["market_day_history"][_loc].append(_obs)
 		if _ev["market_day_history"][_loc].size() > 12:
 			_ev["market_day_history"][_loc].pop_front()
+		var result := evaluate_village_evolution(_st, _loc, _ev.market_day_history[_loc])
+		_ledgers[_loc].landmark = result.outcome
 		_observed += 1
 	var _stepped: int = 0
 	var _dels: Dictionary = _ev.get("active_delegations", {})

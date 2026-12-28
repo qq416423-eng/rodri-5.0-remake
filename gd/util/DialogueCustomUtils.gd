@@ -2260,7 +2260,7 @@ static func start_follow_to_garrison() -> void :
     if _mod_team_node == null:
         for _uid in WSData.team_node_info:
             var _node = WSData.team_node_info[_uid]
-            if _node is MWTeam and _node.json.get("leader_uid", "") == _mod_hero_uid:
+            if is_instance_valid(_node) and _node is MWTeam and _node.json.get("leader_uid", "") == _mod_hero_uid:
                 _mod_team_node = _node
                 break
 
@@ -3281,7 +3281,7 @@ static func return_appointed_hero_to_player(_hero_uid: String) -> void :
 static func has_appointed_team() -> bool:
     for _uid in WSData.team_node_info:
         var _node = WSData.team_node_info[_uid]
-        if _node is MWTeam and _node.json.get("appointed_leader_uid", "") != "":
+        if is_instance_valid(_node) and _node is MWTeam and _node.json.get("appointed_leader_uid", "") != "":
             if is_instance_valid(_node) and not _node.is_queued_for_deletion():
                 return true
     return false
@@ -3298,7 +3298,7 @@ static func recall_appointed_hero() -> void :
     var skipped_caravan := false
     for _uid in WSData.team_node_info:
         var _node = WSData.team_node_info[_uid]
-        if _node is MWTeam and _node.json.get("appointed_leader_uid", "") != "":
+        if is_instance_valid(_node) and _node is MWTeam and _node.json.get("appointed_leader_uid", "") != "":
             if is_instance_valid(_node) and not _node.is_queued_for_deletion():
                 if EconomySelfCaravanUtils.is_leading_live(_node.json.appointed_leader_uid):
                     skipped_caravan = true
@@ -3426,7 +3426,7 @@ static func _merge_squad_money_goods_to_player(_squad_json: Dictionary, _main_js
 static func _get_appointed_team_node(_hero_uid: String):
     for _uid in WSData.team_node_info:
         var _node = WSData.team_node_info[_uid]
-        if _node is MWTeam and _node.json.get("appointed_leader_uid", "") == _hero_uid:
+        if is_instance_valid(_node) and _node is MWTeam and _node.json.get("appointed_leader_uid", "") == _hero_uid:
             if is_instance_valid(_node) and not _node.is_queued_for_deletion():
                 return _node
     return null
@@ -3442,7 +3442,7 @@ static func has_lost_appointed_heroes() -> bool:
     var _active_uids: Array = []
     for _uid in WSData.team_node_info:
         var _node = WSData.team_node_info[_uid]
-        if _node is MWTeam and is_instance_valid(_node) and not _node.is_queued_for_deletion():
+        if is_instance_valid(_node) and _node is MWTeam and not _node.is_queued_for_deletion():
             var _leader_uid: String = _node.json.get("appointed_leader_uid", "")
             if _leader_uid != "":
                 _active_uids.append(_leader_uid)
@@ -3476,7 +3476,7 @@ static func recover_lost_appointed_heroes() -> void:
     var _active_uids: Array = []
     for _uid in WSData.team_node_info:
         var _node = WSData.team_node_info[_uid]
-        if _node is MWTeam and is_instance_valid(_node) and not _node.is_queued_for_deletion():
+        if is_instance_valid(_node) and _node is MWTeam and not _node.is_queued_for_deletion():
             var _leader_uid: String = _node.json.get("appointed_leader_uid", "")
             if _leader_uid != "":
                 _active_uids.append(_leader_uid)

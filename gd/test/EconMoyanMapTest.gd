@@ -24,6 +24,9 @@ func _ready() -> void:
     var root: Control = _mworld.button_root_node
     var menu: Control = root.get_node("RTSpace/MainMenuButton")
     _check("军师令在右侧主菜单下方", hud.anchor_right == 1 and hud.get_global_rect().position.y >= menu.get_global_rect().end.y)
+    _mworld._open_squad_roster()
+    _check("军册可显示在外分队", is_instance_valid(_mworld._mod_moyan_actions))
+    _mworld._mod_hide_moyan_actions()
     _field_orders(squad, village)
     var food: float = squad.json.food_stock_value
     EconomySquadSupplyUtils.on_day_pass(market)
@@ -94,7 +97,7 @@ func _ready() -> void:
     hud.pressed.emit()
     M.set_moyan_status(market, false)
     _check("失去军师令后不拦截主队移动", _mworld._mod_moyan_active_mode().is_empty())
-    _market_assignment(squad)
+    await _market_assignment(squad)
     print("MOYAN_MAP pass=", _pass, " fail=", _fail)
     get_tree().quit(0 if _fail == 0 else 1)
 
@@ -179,6 +182,30 @@ func _market_assignment(squad: MWTeam) -> void:
     squad.global_position = GlobalLocationData.get_location_point(Place)
     menu.navigate(option)
     _check("带队后暂停原巡逻与接战", Cart.is_leading_live(SQUAD_HERO_UID) and not squad.available_for_squad_battle())
+    var cart: Dictionary = hire.caravan
+    var market := EconomyMarketBgUtils.get_state()
+    var day := int(WSData.system_counter)
+    Cart.on_day_pass(market, day)
+    _check("原分队接到实体行程", cart.status == "en_route" and squad.current_target_location_code == cart.dest_loc)
+    if cart.status == "en_route":
+        var start := squad.global_position
+        squad.set_physics_process(true)
+        squad.status_machine_node.start()
+        for tick in range(180):
+            await get_tree().physics_frame
+        squad.status_machine_node.stop()
+        squad.set_physics_process(false)
+        _check("领队实际沿地图移动", squad.global_position.distance_to(start) > 1.0)
+        Cart.on_day_pass(market, int(cart.arrival_day))
+        _check("预计到达但仍在路上不能交货", cart.status == "en_route" and cart.total_profit == 0)
+        squad.global_position = GlobalLocationData.get_location_point(cart.dest_loc)
+        Cart.on_day_pass(market, int(cart.arrival_day) + 1)
+        _check("实体到站后返程", cart.status == "returning" and squad.current_target_location_code == Place)
+        Cart.on_day_pass(market, int(cart.arrival_day))
+        _check("未回到出发地不能结回", cart.status == "returning")
+        squad.global_position = GlobalLocationData.get_location_point(Place)
+        Cart.on_day_pass(market, int(cart.arrival_day) + 1)
+        _check("回到原地完成行程", cart.status == "idle" and EconomyMarketBgUtils.verify_invariants(market).ok)
     DialogueCustomUtils.recall_appointed_hero()
     _check("召回分队不撤走商队领队", WSData.get_team_node(_squad_uid) == squad and not squad.is_queued_for_deletion())
     _check("交班后可再次接战", Cart.handoff_hero_uid_from_caravan(SQUAD_HERO_UID).ok and squad.available_for_squad_battle())
@@ -223,6 +250,15 @@ func _field_orders(squad: MWTeamVillager, village: MWLocationBase) -> void:
     squad._end_field_order()
     M.on_day_pass()
     _check("一天不重复调度", not squad.json.has("field_order"))
+    ally.json.food_stock_value = 50.0
+    var initial: Dictionary = squad.json.behavior_data.duplicate(true)
+    _check("轮换先会合", squad.issue_field_order("rotate", ally))
+    squad._field_step()
+    _check("替班后原队休整", ally.json.get("field_order", {}).get("action") == "rest")
+    if ally.json.has("field_order"):
+        ally.json.field_order.arrived = true
+        ally._field_step()
+        _check("养好伤重逢后换回原岗", squad.json.behavior_data == initial and not ally.json.has("field_order"))
     _check("可接防", squad.issue_field_order("relieve", ally))
     squad._field_step()
     _check("原队归随", ally.json.behavior_data.get("appointed_state") == "FOLLOWING")

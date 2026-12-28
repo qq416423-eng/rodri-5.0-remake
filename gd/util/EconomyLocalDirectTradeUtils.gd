@@ -808,6 +808,25 @@ static func advance_local_settlement_day(
 			_weaver["new_cloth_produced"] = int(_weaver.get("new_cloth_produced", 0)) + 1
 			_changes.append("light_weaver_regular_cloth_output")
 
+		# 商户按实际余款补布，付过工钱的两匹订单才形成织棚履历。
+		if _day % 3 == 0 and not _weaver.loom_broken:
+			var local: Dictionary = _state.actors.get(C.NODE_PRIMARY_ACTOR.get(_ledger.ref_market_code, ""), {})
+			var size := 3 if _ledger.get("landmark") == "weaving_shed" else 2
+			var qty := mini(size, int(_weaver.stock.get(C.GOODS_LINEN, 0)) - 1)
+			if not local.is_empty() and qty >= 2 and local.stock.get(C.GOODS_LINEN, 0) + qty <= 12:
+				var bill := qty * 115
+				var wage := qty * 25
+				if local.cash >= C.HH_SAFETY_CASH + bill:
+					local.cash -= bill
+					local.stock[C.GOODS_LINEN] = int(local.stock.get(C.GOODS_LINEN, 0)) + qty
+					_weaver.stock[C.GOODS_LINEN] -= qty
+					_weaver.cash += bill - wage
+					_weaver.worker_cash = int(_weaver.get("worker_cash", 0)) + wage
+					_ledger.wage_day = _day
+					_ledger.shipment_day = _day
+					_ledger.cloth_shipped = qty
+					_changes.append("paid_cloth_order")
+
 	# 每四天本地买家供应区域工人，现金从收货方扣除。一次性工程不重开。
 	if _day % 4 == 0:
 		var market: Dictionary = _state.actors.get(C.NODE_PRIMARY_ACTOR.get(_ledger.ref_market_code, ""), {})
