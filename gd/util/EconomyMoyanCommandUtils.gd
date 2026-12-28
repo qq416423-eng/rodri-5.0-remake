@@ -516,3 +516,105 @@ static func replenish_squad_by_template(_squad: Dictionary, _template: Dictionar
 		if int(_need_by_uid[_u]) > 0:
 			_still_short[_u] = int(_need_by_uid[_u])
 	return {"ok": true, "added": _added, "still_short": _still_short}
+
+
+# ------------------------------------------------------------------ 7. 剧情招募同步、手机端大地图军师点令模式开关、安全轻骑缠敌与事件驱动连环令
+
+# 同步原版墨言招募状态（mod_hero_0002 在队或安顿隐匿矿洞即一次全开全部军师权限，不分级解锁）
+static func sync_moyan_unlock_from_ws(_state: Dictionary) -> bool:
+	var _recruited: bool = false
+	if WSData != null:
+		if WSData.has_method("get_player_team_json"):
+			var _tj = WSData.get_player_team_json()
+			if _tj is Dictionary:
+				for _h in _tj.get("hero_list", []):
+					if _h is Dictionary and str(_h.get("uid", "")) == "mod_hero_0002":
+						_recruited = true
+						break
+		if not _recruited and WSData.has_method("get_hero_by_uid"):
+			var _mh = WSData.get_hero_by_uid("mod_hero_0002")
+			if _mh is Dictionary and not _mh.is_empty() and bool(_mh.get("is_recruited", false)):
+				_recruited = true
+	if _recruited:
+		set_moyan_status(_state, true, true)
+	return is_moyan_unlocked(_state)
+
+
+# 手机端大地图【军师令】点选模式开关（彻底避免与主角普通点击移动/对话误触冲突）
+static func enter_map_command_mode(_state: Dictionary, _selected_squad_uid: String) -> Dictionary:
+	if not is_moyan_unlocked(_state):
+		return {"ok": false, "reason": "moyan_required"}
+	var _m: Dictionary = ensure_moyan_state(_state)
+	_m["map_cmd_mode"] = {"active": true, "selected_squad_uid": _selected_squad_uid}
+	return {"ok": true, "active": true, "selected_squad_uid": _selected_squad_uid, "banner": "军师令模式：请点选地图目标（点空白取消）"}
+
+
+static func exit_map_command_mode(_state: Dictionary) -> void:
+	var _m: Dictionary = ensure_moyan_state(_state)
+	_m["map_cmd_mode"] = {"active": false, "selected_squad_uid": ""}
+
+
+static func handle_map_tap_in_command_mode(_state: Dictionary, _target_type: String, _target_uid: String = "") -> Dictionary:
+	var _m: Dictionary = ensure_moyan_state(_state)
+	var _mode: Dictionary = _m.get("map_cmd_mode", {})
+	if not bool(_mode.get("active", false)):
+		return {"handled_by_moyan": false, "passthrough_to_player_move": true}
+	if _target_type == "blank" or _target_type.is_empty():
+		exit_map_command_mode(_state)
+		return {"handled_by_moyan": true, "cancelled": true, "actions": []}
+	var _actions: Array = get_map_tap_actions(_state, _target_type)
+	return {
+		"handled_by_moyan": true,
+		"cancelled": false,
+		"selected_squad_uid": str(_mode.get("selected_squad_uid", "")),
+		"target_type": _target_type,
+		"target_uid": _target_uid,
+		"actions": _actions,
+	}
+
+
+# 安全轻骑缠敌（大地图减速牵制，不强插 AI-vs-AI 战斗状态机；重步到达合围圈后同时开战并只结一次战利品）
+static func evaluate_safe_pin_and_simultaneous_engage(_light_cav: Dictionary, _heavy_inf: Dictionary, _enemy: Dictionary) -> Dictionary:
+	if bool(_enemy.get("in_town", false)) or not bool(_enemy.get("alive", true)):
+		return {"phase": "cancelled", "enemy_speed_mult": 1.0, "start_joint_battle": false}
+	var _d_cav: float = float(_light_cav.get("distance_to_target", 999.0))
+	var _d_heavy: float = float(_heavy_inf.get("distance_to_target", 999.0))
+	if _d_cav > ENGAGEMENT_RANGE:
+		return {"phase": "cav_approaching", "enemy_speed_mult": 1.0, "start_joint_battle": false}
+	if _d_heavy > ENGAGEMENT_RANGE:
+		# 轻骑大地图咬住减速，暂不切入结算，等重步合围
+		return {"phase": "cav_pinning_slow", "enemy_speed_mult": 0.65, "start_joint_battle": false, "loot_settlements": 0}
+	var _combined: float = float(_light_cav.get("power", 0.0)) + float(_heavy_inf.get("power", 0.0))
+	var _ep: float = maxf(float(_enemy.get("power", 1.0)), 1.0)
+	if _combined < _ep * 1.2 and not bool(_light_cav.get("force_attack_confirmed", false)):
+		return {"phase": "hold_needs_confirm", "enemy_speed_mult": 0.65, "start_joint_battle": false}
+	return {
+		"phase": "simultaneous_joint_battle",
+		"enemy_speed_mult": 0.0,
+		"start_joint_battle": true,
+		"combined_power": _combined,
+		"participants": [str(_light_cav.get("squad_uid", "")), str(_heavy_inf.get("squad_uid", ""))],
+		"loot_settlements": 1,
+	}
+
+
+# 事件驱动连环令推进（仅匹配实际完成事件才前进，并实时校验收手条件）
+static func advance_chained_order_on_event(_state: Dictionary, _squad_uid: String, _event: Dictionary) -> Dictionary:
+	var _m: Dictionary = ensure_moyan_state(_state)
+	if not _m["chains"].has(_squad_uid):
+		return {"ok": false, "reason": "no_active_chain"}
+	var _ch: Dictionary = _m["chains"][_squad_uid]
+	if str(_ch["status"]) != "active":
+		return {"ok": false, "reason": "chain_not_active", "status": str(_ch["status"])}
+	if is_squad_locked(_state, _squad_uid):
+		_ch["status"] = "cancelled"
+		return {"ok": false, "reason": "squad_locked_aborted"}
+	# 实时校验收手条件（如粮剩<=1.5天返航、目标失联等）
+	if bool(_event.get("stop_condition_triggered", false)):
+		_ch["status"] = "stopped_by_condition"
+		return {"ok": true, "stopped": true, "reason": str(_event.get("stop_reason", _ch.get("stop_condition", "")))}
+	var _idx: int = int(_ch["current_idx"])
+	var _cur_step: Dictionary = _ch["steps"][_idx]
+	if str(_event.get("act", "")) != str(_cur_step.get("act", "")):
+		return {"ok": false, "reason": "event_mismatch_current_step", "expected_act": str(_cur_step.get("act", ""))}
+	return advance_chained_order(_state, _squad_uid)

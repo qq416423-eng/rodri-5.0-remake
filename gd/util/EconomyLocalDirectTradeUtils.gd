@@ -859,3 +859,73 @@ static func quote_state(state: Dictionary) -> Dictionary:
 	copy["actors"] = state.actors.duplicate(true)
 	copy[LEDGERS_KEY] = state.get(LEDGERS_KEY, {}).duplicate(false)
 	return copy
+
+
+# 斯卡城独立本地周转金初始化（绝不从大陆城市隔空抽款，同时纳入总账守恒）
+static func ensure_skar_local_source(_state: Dictionary, _initial_cash: int = 360) -> Dictionary:
+	if not _state.has("skar_local_source") or not (_state["skar_local_source"] is Dictionary):
+		_state["skar_local_source"] = {
+			"cash": maxi(_initial_cash, 0),
+			"stock": {C.GOODS_BREAD: 4, C.GOODS_SALT: 6, C.GOODS_WAX: 2, C.GOODS_LINEN: 2, C.GOODS_TIMBER: 2},
+			"cross_sea_npc_blocked": true,
+		}
+		_state["invariant_initial_cash"] = int(_state.get("invariant_initial_cash", 0)) + maxi(_initial_cash, 0)
+		if _state.has("stats") and _state["stats"] is Dictionary and _state["stats"].has("initial_goods"):
+			var _ig: Dictionary = _state["stats"]["initial_goods"]
+			for _u in _state["skar_local_source"]["stock"].keys():
+				_ig[_u] = int(_ig.get(_u, 0)) + int(_state["skar_local_source"]["stock"][_u])
+	return _state["skar_local_source"]
+
+
+# 无损压实地方账本（供 EconomyMarketBgUtils.compact_state_for_save 调用）
+# 策略：删去零划拨且无交易的空村账本；剪除全零稀疏库存、静态文案与冗余零字段，严格保持总账现金与实物守恒不变
+static func compact_local_ledgers(_state: Dictionary, _today: int = -1) -> Dictionary:
+	if not _state.has(LEDGERS_KEY) or not (_state[LEDGERS_KEY] is Dictionary):
+		return {"kept": 0, "pruned_empty": 0}
+	var _ledgers: Dictionary = _state[LEDGERS_KEY]
+	var _to_erase: Array = []
+	for _loc in _ledgers.keys():
+		var _l = _ledgers[_loc]
+		if not (_l is Dictionary):
+			_to_erase.append(_loc)
+			continue
+		var _buyers: Dictionary = _l.get("buyers", {})
+		var _total_cash: int = 0
+		var _total_stock: int = 0
+		for _bid in _buyers.keys():
+			var _b: Dictionary = _buyers[_bid]
+			_total_cash += int(_b.get("cash", 0)) + int(_b.get("worker_cash", 0))
+			var _st: Dictionary = _b.get("stock", {})
+			for _uk in _st.keys():
+				if int(_st[_uk]) <= 0:
+					_st.erase(_uk)
+				else:
+					_total_stock += int(_st[_uk])
+			var _em: Dictionary = _b.get("earmarked", {})
+			for _ek in _em.keys():
+				if int(_em[_ek]) <= 0:
+					_em.erase(_ek)
+			# 剥离固定可重建字段与空字典，显著降低存档体积
+			_b.erase("managed_goods")
+			_b.erase("name")
+			for _dk in ["last_buy_day", "last_sell_day", "relief_bought_by"]:
+				if _b.has(_dk) and _b[_dk] is Dictionary and _b[_dk].is_empty():
+					_b.erase(_dk)
+			for _zk in ["locked_cash", "due_cash", "wage_due", "resold_wax_count", "lamp_wax_drawn"]:
+				if _b.has(_zk) and int(_b[_zk]) == 0:
+					_b.erase(_zk)
+		for _dm in _l.get("demands", []):
+			if _dm is Dictionary:
+				_dm.erase("label")
+		var _txs: Array = _l.get("tx_ids", [])
+		while _txs.size() > 4:
+			_txs.pop_front()
+		var _evs: Array = _l.get("events", [])
+		while _evs.size() > 2:
+			_evs.pop_front()
+		# 若某普通村既无划拨现金、无实物库存、也无历史交易，可安全剪除（下次访问按需懒建）
+		if _total_cash == 0 and _total_stock == 0 and _txs.is_empty() and _loc not in [C.LOC_KRISTALA, C.LOC_LIGHT_VILLAGE, C.LOC_WING_VILLAGE, LOC_SKAR]:
+			_to_erase.append(_loc)
+	for _k in _to_erase:
+		_ledgers.erase(_k)
+	return {"kept": _ledgers.size(), "pruned_empty": _to_erase.size()}

@@ -335,3 +335,36 @@ static func recall_all_caravans(_state: Dictionary, _squads_by_uid: Dictionary =
 			_total_cash += int(_r["returned_cash"])
 			_recalled_ids.append(_cid)
 	return {"ok": true, "recalled_count": _recalled_ids.size(), "recalled_ids": _recalled_ids, "total_returned_cash": _total_cash}
+
+
+# 从玩家/主队真实资产实扣车马与周转款组建商队（任一校验失败全额回滚），并区分回款与净利
+static func create_hired_caravan_from_assets(_state: Dictionary, _source_assets: Dictionary, _params: Dictionary) -> Dictionary:
+	var _need_carts: int = maxi(int(_params.get("carts", 1)), 0)
+	var _need_cash: int = maxi(int(_params.get("working_cash", 0)), 0)
+	var _have_carts: int = int(_source_assets.get("carts", 0))
+	var _have_cash: int = int(_source_assets.get("cash", 0))
+	if _have_carts < _need_carts or _have_cash < _need_cash:
+		return {"ok": false, "reason": "insufficient_source_assets", "have_carts": _have_carts, "have_cash": _have_cash}
+	var _res: Dictionary = create_hired_caravan(_state, _params)
+	if not bool(_res.get("ok", false)):
+		return _res
+	_source_assets["carts"] = _have_carts - _need_carts
+	_source_assets["cash"] = _have_cash - _need_cash
+	var _c: Dictionary = _res["caravan"]
+	_c["purchase_cost"] = maxi(int(_params.get("purchase_cost", 0)), 0)
+	_c["sales_revenue"] = 0
+	_c["operating_expenses"] = 0
+	_c["net_profit"] = 0
+	return _res
+
+
+static func compute_caravan_net_profit(_caravan: Dictionary, _days_elapsed: int = 1, _raid_loss_value: int = 0) -> Dictionary:
+	var _rev: int = int(_caravan.get("total_profit", 0))
+	var _buy_cost: int = int(_caravan.get("purchase_cost", 0))
+	var _wages: int = int(_caravan.get("daily_wage", 12)) * maxi(_days_elapsed, 0)
+	var _food_cost: int = int(_caravan.get("guards", 0)) * 2 * maxi(_days_elapsed, 0)
+	var _net: int = _rev - _buy_cost - _wages - _food_cost - maxi(_raid_loss_value, 0)
+	_caravan["sales_revenue"] = _rev
+	_caravan["operating_expenses"] = _wages + _food_cost
+	_caravan["net_profit"] = _net
+	return {"sales_revenue": _rev, "purchase_cost": _buy_cost, "wages": _wages, "food_cost": _food_cost, "raid_loss": _raid_loss_value, "net_profit": _net}

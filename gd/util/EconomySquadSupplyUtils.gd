@@ -58,7 +58,7 @@ static func is_basic_order_allowed(_order_type: String) -> bool:
 
 # 昼夜半天结粮（主队与分队完全同一套公式，保留小数零头，确保拆队前后总消耗完全一致）
 static func consume_party_food_step(_party: Dictionary, _half_days: int = 1) -> Dictionary:
-	var _headcount: int = maxi(int(_party.get("headcount", 0)) + int(_party.get("wounded_count", 0)), 0)
+	var _headcount: int = maxi(int(_party.get("headcount", 0)) + int(_party.get("wounded_count", 0)) + int(_party.get("prisoner_count", 0)), 0)
 	if _headcount <= 0 or _half_days <= 0:
 		return {"consumed_units": 0, "exact_cost": 0.0, "starving": false}
 
@@ -390,3 +390,32 @@ static func pickup_buy_order_goods(_state: Dictionary, _order_id: String, _at_lo
 	payer.stock[_o.goods_uid] = int(payer.stock.get(_o.goods_uid,0)) + _avail
 	_o["picked_up_qty"] = int(_o["picked_up_qty"]) + _avail
 	return {"ok": true, "picked_up": _avail}
+
+
+# ------------------------------------------------------------------ 6. 同村共享兵源征兵（两队同村共用额度，按实招扣款，读档不恢复）
+
+static func consume_village_recruit_quota(
+	_state: Dictionary,
+	_village_code: String,
+	_troop_uid: String,
+	_want_count: int,
+	_buyer_wallet: Dictionary,
+	_unit_cost: int,
+	_default_pool_size: int = 8
+) -> Dictionary:
+	if not _state.has("village_recruit_pools") or not (_state["village_recruit_pools"] is Dictionary):
+		_state["village_recruit_pools"] = {}
+	var _pools: Dictionary = _state["village_recruit_pools"]
+	var _key: String = "%s::%s" % [_village_code, _troop_uid]
+	if not _pools.has(_key):
+		_pools[_key] = maxi(_default_pool_size, 0)
+	var _avail: int = maxi(int(_pools[_key]), 0)
+	var _cash: int = maxi(int(_buyer_wallet.get("cash", 0)), 0)
+	var _affordable: int = _cash / maxi(_unit_cost, 1)
+	var _recruited: int = mini(mini(maxi(_want_count, 0), _avail), _affordable)
+	if _recruited <= 0:
+		return {"ok": false, "recruited": 0, "spent": 0, "remaining_pool": _avail, "reason": "no_recruits_or_cash"}
+	var _spent: int = _recruited * maxi(_unit_cost, 1)
+	_pools[_key] = _avail - _recruited
+	_buyer_wallet["cash"] = _cash - _spent
+	return {"ok": true, "recruited": _recruited, "spent": _spent, "remaining_pool": int(_pools[_key])}

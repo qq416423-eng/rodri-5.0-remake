@@ -2292,6 +2292,8 @@ static func get_total_cash(_state: Dictionary) -> int:
 		var _a = _actors[_id]
 		if _a is Dictionary:
 			_sum += int(_a.get("cash", 0))
+	if _state.has("skar_local_source") and _state["skar_local_source"] is Dictionary:
+		_sum += int(_state["skar_local_source"].get("cash", 0))
 	for ledger in _state.get("local_ledgers",{}).values():
 		for buyer in ledger.buyers.values():
 			_sum += int(buyer.cash) + int(buyer.get("worker_cash",0))
@@ -2316,6 +2318,10 @@ static func get_total_goods(_state: Dictionary) -> Dictionary:
 			var _st: Dictionary = _a.get("stock", {})
 			for _uid: String in C.CORE_GOODS:
 				_sum[_uid] = int(_sum[_uid]) + int(_st.get(_uid, 0))
+	if _state.has("skar_local_source") and _state["skar_local_source"] is Dictionary:
+		var _sks: Dictionary = _state["skar_local_source"].get("stock", {})
+		for _uid: String in C.CORE_GOODS:
+			_sum[_uid] = int(_sum[_uid]) + int(_sks.get(_uid, 0))
 	for ledger in _state.get("local_ledgers",{}).values():
 		for buyer in ledger.buyers.values():
 			for uid in buyer.stock:
@@ -2753,6 +2759,7 @@ static func compact_state_for_save(_state: Dictionary, _today: int = -1) -> void
 	EconomyStage5IndustryProjectsUtils.compact_stage5_state(_state, _day)
 	Stage6Utils.compact_stage6_state(_state, _day)
 	StoryUtils.compact_story_state(_state, _day)
+	EconomyLocalDirectTradeUtils.compact_local_ledgers(_state, _day)
 	var _p1a_c = _state.get("pilot_1a")
 	if _p1a_c is Dictionary:
 		_prune_zero_ints(_p1a_c.get("stats_lost", {}))

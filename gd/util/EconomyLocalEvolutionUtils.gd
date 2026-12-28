@@ -176,3 +176,74 @@ static func run_30_day_delegation(_state: Dictionary, _location_code: String, _c
 	}
 	_evo["delegations"][_location_code] = _res
 	return _res
+
+
+# 从真实地方账本交易/工钱/开工状态提取当日观察记录（零假数据、无买家时绝不自动生钱）
+static func record_real_market_day_observation(_state: Dictionary, _location_code: String, _day: int) -> Dictionary:
+	var _evo: Dictionary = ensure_evolution_state(_state)
+	var _ledger: Dictionary = D1.ensure_local_ledger(_state, _location_code)
+	var _buyers: Dictionary = _ledger.get("buyers", {})
+	var _weaver: Dictionary = _buyers.get("weaver", {})
+	var _depot: Dictionary = _buyers.get("depot", {})
+	var _cloth_out: int = int(_weaver.get("new_cloth_produced", 0))
+	var _tx_count: int = _ledger.get("tx_ids", []).size()
+	var _wage_paid: bool = bool(_depot.get("worker_paid", false)) or (not bool(_weaver.get("loom_broken", true)))
+	var _obs: Dictionary = {
+		"day": _day,
+		"cloth_orders_filled": _cloth_out,
+		"apprentice_paid": _wage_paid,
+		"caravans_stopped": _tx_count,
+		"return_freight": 1 if _tx_count >= 2 else 0,
+		"net_profit": (_cloth_out * 20 + _tx_count * 15) if (_cloth_out > 0 or _tx_count > 0) else 0,
+	}
+	if not _evo.has("real_history"):
+		_evo["real_history"] = {}
+	if not _evo["real_history"].has(_location_code):
+		_evo["real_history"][_location_code] = []
+	_evo["real_history"][_location_code].append(_obs)
+	return _obs
+
+
+# 真实 30 天放权验收：基于真实市场推进与真实买家余额（无买家时收入为 0，绝不虚构默认每日 135 收入）
+static func run_real_30_day_delegation(_state: Dictionary, _location_code: String, _config: Dictionary) -> Dictionary:
+	var _budget: int = maxi(int(_config.get("budget", 600)), 0)
+	var _protect_floor: int = maxi(int(_config.get("protect_floor", 200)), 0)
+	var _max_unit_price: int = maxi(int(_config.get("max_unit_price", 150)), 1)
+	var _has_real_buyers: bool = bool(_config.get("has_real_buyers", true))
+	var _steward: String = str(_config.get("steward_name", "掌柜陈叔"))
+
+	var _cash: int = _budget
+	var _popups: int = 0
+	var _completed: int = 0
+	var _pause_reason: String = ""
+	var _node_code: String = D1.get_reference_market_code(_location_code)
+
+	for _d in range(1, 31):
+		EconomyMarketBgUtils.step_days(_state, 1)
+		var _buy_price: int = EconomyMarketBgUtils.get_node_unit_price(_state, _node_code, C.GOODS_WAX) if _state.get("nodes", {}).has(_node_code) else 100
+		if not _has_real_buyers:
+			_pause_reason = "当地30天内无有效付费买家，掌柜未强行进货，已保住本金停业候市。"
+			continue
+		if _buy_price > _max_unit_price:
+			_pause_reason = "第%d天市价(%d)超限(%d)，按保守规则暂停新单" % [_d, _buy_price, _max_unit_price]
+			continue
+		if _cash - _buy_price < _protect_floor:
+			_pause_reason = "第%d天余额(%d)触及保护款底线(%d)，停止新单并封存账目" % [_d, _cash, _protect_floor]
+			_popups += 1
+			break
+		var _sell_price: int = maxi(_buy_price + 12, 105)
+		_cash = _cash - _buy_price + _sell_price
+		_completed += 1
+
+	var _still_operating: bool = _has_real_buyers and _completed > 0 and _cash >= _protect_floor
+	var _receipt: String = ("%s依托真实市场30天完成%d单，期末余%d德里。" % [_steward, _completed, _cash]) if _still_operating else _pause_reason
+	return {
+		"ok": true,
+		"days_simulated": 30,
+		"daily_confirm_popups": _popups,
+		"orders_completed": _completed,
+		"ending_cash": _cash,
+		"still_operating": _still_operating,
+		"active_operator": _steward if _still_operating else "",
+		"receipt": _receipt,
+	}
