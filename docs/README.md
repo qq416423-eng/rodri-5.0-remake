@@ -15,10 +15,12 @@
 
 ## 经营设计
 
+**[当前经营开发与验收清单](./经营支柱-v3/00-经营支柱与市场总任务清单.md)**　·　2026-12-28 14:43 北京时间更新。以下版本资料按原日期保留。
+
 | 阅读目的 | 文档 |
 |---|---|
 | 核对已有机制 | [第十八轮与 6.1 现状](./经营支柱-当前版本设计-2026-12-17.md) · [6.1 内测说明](./说明-6.1内测重置版.md) |
-| 讨论下一步，尚未实装 | [v3 总纲](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营支柱-v3) → [两匹布的故事](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营支柱-v3/01-阿岚和最后两匹布-2026-12-23-0023-UTC8.md) → [收支试算](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营支柱-v3/02-市场运转与收支试算-2026-12-23-0023-UTC8.md) → [v3.1 后台生计与玩家利益取舍](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营支柱-v3/03-后台生计与玩家利益取舍-2026-12-23-0048-UTC8.md) |
+| 历史设计讨论稿 | [v3 总纲](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营支柱-v3) → [两匹布的故事](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营支柱-v3/01-阿岚和最后两匹布-2026-12-23-0023-UTC8.md) → [收支试算](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营支柱-v3/02-市场运转与收支试算-2026-12-23-0023-UTC8.md) → [v3.1 后台生计与玩家利益取舍](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营支柱-v3/03-后台生计与玩家利益取舍-2026-12-23-0048-UTC8.md) |
 | 追溯早期思路 | [同行系统](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营思路-01-同行系统-2026-12-19-2257-UTC8.md) · [v2 草案与 132 款游戏参考](https://github.com/qq416423-eng/rodri-5.0-remake/tree/codex/m11-mobile-save-fixes/docs/经营支柱-v2) |
 
 ## 开发交接与历史分支
