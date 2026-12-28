@@ -70,6 +70,16 @@ func navigate(option: Dictionary) -> Dictionary:
             return _direct_sell_page()
         "direct_sell_commit":
             return _summary_page("本地直卖结果", sell_quote(option))
+        "self_caravan":
+            return _self_caravan_page()
+        "self_caravan_hire":
+            return _summary_page("自建商队结果", _hire_self_caravan())
+        "self_caravan_recall_all":
+            return _summary_page("召回全部商队", _recall_all_caravans())
+        "village_recruit":
+            return _village_recruit_page()
+        "village_recruit_commit":
+            return _summary_page("本地募兵结果", _commit_village_recruit())
     return _questions()
 
 
@@ -124,6 +134,8 @@ func _questions() -> Dictionary:
     options.append(_button("问最近缺什么", "shortage"))
     if not EconomyLocalDirectTradeUtils.current_trade_location().is_empty():
         options.append(_button("我有东西要卖", "direct_sell"))
+        options.append(_button("自建商队", "self_caravan"))
+        options.append(_button("本地募兵池", "village_recruit"))
     options.append(_button("返回", "back"))
     return {"option_content": title, "option_list": options}
 
@@ -191,3 +203,62 @@ func sell_quote(option: Dictionary) -> String:
         return msg
     state.local_ledgers[pv.location_code]["serial"] = serial + 1
     return "已卖出%d件，收到%d德里。" % [result.delivered_qty,result.payout]
+
+
+const CaravanUtils = preload("res://gd/util/EconomySelfCaravanUtils.gd")
+const SquadSupplyUtils = preload("res://gd/util/EconomySquadSupplyUtils.gd")
+
+func _self_caravan_page() -> Dictionary:
+    var summary := CaravanUtils.get_active_caravans_summary()
+    return {
+        "option_content": "【自建商队】无需英雄也能雇佣领队发车；也可让已任命英雄接管或交接。\n" + summary,
+        "option_list": [
+            _button("雇佣领队发一趟商队（350德里含车马）", "self_caravan_hire"),
+            _button("召回全部自建商队并结回余款", "self_caravan_recall_all"),
+            _button("返回上一层", "questions"),
+            _button("返回", "back"),
+        ],
+    }
+
+
+func _hire_self_caravan() -> String:
+    var loc := Direct.current_trade_location()
+    if loc.is_empty():
+        return "当前不在可发车的城村据点。"
+    var res := CaravanUtils.create_hired_caravan_from_ws(loc)
+    if not bool(res.get("ok", false)):
+        if str(res.get("reason", "")) == "insufficient_cash":
+            return "现金不足（需要 %d 德里，当前 %d 德里）。" % [int(res.get("need", 350)), int(res.get("have", 0))]
+        return "未能组建商队：%s" % str(res.get("reason", "unknown"))
+    return "已由雇佣领队从 %s 发车，本金 300 德里，将自动按日跑商并核算净利。" % loc
+
+
+func _recall_all_caravans() -> String:
+    var res := CaravanUtils.recall_all_caravans_to_ws()
+    return "已召回 %d 支商队，返还余款 %d 德里。" % [int(res.get("recalled_count", 0)), int(res.get("total_returned_cash", 0))]
+
+
+func _village_recruit_page() -> Dictionary:
+    var loc := Direct.current_trade_location()
+    var state := EconomyMarketBgUtils.get_state()
+    var info := SquadSupplyUtils.get_village_recruit_pool_status(state, loc)
+    var rem := int(info.get("remaining_pool", 0))
+    var opts := []
+    if rem > 0:
+        opts.append(_button("招募 2 名本地乡勇（50德里 · 剩余配额 %d）" % rem, "village_recruit_commit"))
+    opts.append(_button("返回上一层", "questions"))
+    opts.append(_button("返回", "back"))
+    return {
+        "option_content": "【本地共享募兵池】主队与分队共用此处剩余名额（当前剩余 %d 人），存读档不重置。" % rem,
+        "option_list": opts,
+    }
+
+
+func _commit_village_recruit() -> String:
+    var loc := Direct.current_trade_location()
+    var res := SquadSupplyUtils.recruit_from_village_pool_to_ws(loc, 2, 25)
+    if not bool(res.get("ok", false)):
+        return "本地募兵池已空或现金不足。"
+    return "已招募 %d 人，花费 %d 德里，本地剩余配额 %d。" % [
+        int(res.get("recruited", 0)), int(res.get("spent", 0)), int(res.get("remaining_pool", 0))
+    ]

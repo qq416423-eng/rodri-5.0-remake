@@ -51,6 +51,10 @@ func _T_ROOT_MENU(_with_dispatch_blocks: bool) -> Dictionary:
     })
     # 经营支柱 M7：派遣入口，插在「行动指令」后面
     _option_list.append(_econ_dispatch_entry_option(_with_dispatch_blocks))
+    # 交付二：自建商队领队接管 / 交接入口
+    var _caravan_opt: Dictionary = _econ_caravan_entry_option()
+    if not _caravan_opt.is_empty():
+        _option_list.append(_caravan_opt)
     _option_list.append_array([
         {
             "otype": OPTION_TYPE_ENUM.TALK, 
@@ -952,3 +956,52 @@ func _T_DISPATCH_BUSY_MENU():
             }
         ]
     }
+
+
+# ================================================================ 交付二：自建商队领队接管与交接
+func _econ_caravan_entry_option() -> Dictionary:
+    if DialogueCustomUtils.econ_caravan_hero_is_leading(appointed_hero_uid):
+        return {
+            "otype": OPTION_TYPE_ENUM.TALK,
+            "oname": "自建商队（带队中）",
+            "turn": DialogueConstants.SPEAKER_ENUM.A,
+            "content": [
+                {
+                    "clist": [DialogueCustomUtils.econ_caravan_hero_status_text(appointed_hero_uid)],
+                    "next": {
+                        "step_type": STEP_TYPE_ENUM.OPTION,
+                        "option_content": "要把这支商队交接给普通领队续跑吗？",
+                        "option_list": [
+                            {
+                                "otype": OPTION_TYPE_ENUM.TALK,
+                                "oname": "交接给普通领队，恢复自由分队",
+                                "turn": DialogueConstants.SPEAKER_ENUM.A,
+                                "custom_func": {
+                                    "func_name": "econ_caravan_handoff_to_hired",
+                                    "params": [appointed_hero_uid],
+                                },
+                                "content": [{"clist": ["车货已交接给雇佣领队，商队继续按原线跑商，我的分队已恢复自由待命。"]}],
+                            },
+                            {
+                                "otype": OPTION_TYPE_ENUM.LEAVE,
+                                "oname": "继续带队跑商",
+                                "turn": DialogueConstants.SPEAKER_ENUM.A,
+                                "content": [{"clist": ["明白，我会照看好这批车货。"]}],
+                            },
+                        ],
+                    },
+                }
+            ],
+        }
+    if DialogueCustomUtils.econ_caravan_has_hired_available():
+        return {
+            "otype": OPTION_TYPE_ENUM.TALK,
+            "oname": "接管自建商队",
+            "turn": DialogueConstants.SPEAKER_ENUM.A,
+            "custom_func": {
+                "func_name": "econ_caravan_assign_hero",
+                "params": [appointed_hero_uid],
+            },
+            "content": [{"clist": ["明白，我这就接管这支自建商队，亲自开路护运。"]}],
+        }
+    return {}

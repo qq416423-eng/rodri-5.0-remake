@@ -368,3 +368,161 @@ static func compute_caravan_net_profit(_caravan: Dictionary, _days_elapsed: int 
 	_caravan["operating_expenses"] = _wages + _food_cost
 	_caravan["net_profit"] = _net
 	return {"sales_revenue": _rev, "purchase_cost": _buy_cost, "wages": _wages, "food_cost": _food_cost, "raid_loss": _raid_loss_value, "net_profit": _net}
+
+
+
+
+static func _default_dest_for(_origin_code: String) -> String:
+	if _origin_code == EconomyMarketBgConstants.LOC_KRISTALA:
+		return EconomyMarketBgConstants.LOC_DELA
+	return EconomyMarketBgConstants.LOC_KRISTALA
+
+
+static func _is_caravan_active(_c: Dictionary) -> bool:
+	return not (str(_c.get("status", "idle")) in ["recalled", "parked"])
+
+
+static func create_hired_caravan_from_ws(
+	_origin_code: String,
+	_dest_code: String = "",
+	_goods_uid: String = "",
+	_capital: int = 300,
+	_carts: int = 1
+) -> Dictionary:
+	var _state: Dictionary = EconomyMarketBgUtils.get_state()
+	if not bool(_state.get("enabled", false)):
+		return {"ok": false, "reason": "market_disabled"}
+	var _dest: String = _dest_code if not _dest_code.is_empty() else _default_dest_for(_origin_code)
+	var _goods: String = _goods_uid if not _goods_uid.is_empty() else EconomyMarketBgConstants.GOODS_WAX
+	var _cart_fee: int = maxi(_carts, 1) * 50
+	var _total_cost: int = maxi(_capital, 100) + _cart_fee
+	var _have_cash: int = WSData.get_player_money()
+	if _have_cash < _total_cost:
+		return {"ok": false, "reason": "insufficient_cash", "need": _total_cost, "have": _have_cash}
+	var _assets: Dictionary = {"carts": maxi(_carts, 1), "cash": _have_cash}
+	var _res: Dictionary = create_hired_caravan_from_assets(_state, _assets, {
+		"origin_loc": _origin_code,
+		"dest_loc": _dest,
+		"goods_uid": _goods,
+		"working_cash": maxi(_capital, 100),
+		"carts": maxi(_carts, 1),
+		"guards": 2,
+		"leader_name": "雇佣大车头",
+		"purchase_cost": _cart_fee,
+	})
+	if not bool(_res.get("ok", false)):
+		return _res
+	if not WSData.update_money(-_total_cost, true):
+		var _store: Dictionary = ensure_caravans_store(_state)
+		_store["list"].erase(str(_res.get("caravan_id", "")))
+		return {"ok": false, "reason": "ws_deduct_failed"}
+	var _c: Dictionary = _res["caravan"]
+	_c["goods_uid"] = _goods
+	_c["days_elapsed"] = 0
+	return _res
+
+
+static func find_caravan_by_hero_uid(_hero_uid: String, _state: Dictionary = {}) -> Dictionary:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	var _list: Dictionary = ensure_caravans_store(_st)["list"]
+	for _cid in _list.keys():
+		var _c: Dictionary = _list[_cid]
+		if _is_caravan_active(_c) and str(_c.get("leader_type", "")) == "hero" and str(_c.get("leader_uid", "")) == _hero_uid:
+			return _c
+	return {}
+
+
+static func find_first_hired_caravan(_state: Dictionary = {}) -> Dictionary:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	var _list: Dictionary = ensure_caravans_store(_st)["list"]
+	for _cid in _list.keys():
+		var _c: Dictionary = _list[_cid]
+		if _is_caravan_active(_c) and str(_c.get("leader_type", "")) == "hired":
+			return _c
+	return {}
+
+
+static func assign_hero_uid_to_caravan(
+	_hero_uid: String,
+	_caravan_id: String = "",
+	_directive: String = "steady_profit",
+	_state: Dictionary = {}
+) -> Dictionary:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	var _cid: String = _caravan_id
+	if _cid.is_empty():
+		var _first: Dictionary = find_first_hired_caravan(_st)
+		if _first.is_empty():
+			return {"ok": false, "reason": "no_hired_caravan"}
+		_cid = str(_first.get("caravan_id", ""))
+	var _squad: Dictionary = {"hero_uid": _hero_uid, "uid": _hero_uid, "status": "idle"}
+	return assign_hero_squad_to_caravan(_st, _cid, _squad, _directive)
+
+
+static func handoff_hero_uid_from_caravan(
+	_hero_uid: String,
+	_new_leader_name: String = "雇佣大车头",
+	_state: Dictionary = {}
+) -> Dictionary:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	var _c: Dictionary = find_caravan_by_hero_uid(_hero_uid, _st)
+	if _c.is_empty():
+		return {"ok": false, "reason": "hero_not_leading"}
+	var _cid: String = str(_c.get("caravan_id", ""))
+	var _squad: Dictionary = {"hero_uid": _hero_uid, "uid": _hero_uid, "status": "lead_caravan", "caravan_id": _cid}
+	return handoff_hero_to_hired_leader(_st, _cid, _squad, _new_leader_name)
+
+
+static func recall_all_caravans_to_ws(_state: Dictionary = {}) -> Dictionary:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	var _res: Dictionary = recall_all_caravans(_st, {})
+	var _returned_cash: int = int(_res.get("total_returned_cash", 0))
+	if _returned_cash > 0:
+		WSData.update_money(_returned_cash, true)
+	return _res
+
+
+static func get_active_caravans_summary(_state: Dictionary = {}) -> String:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	var _list: Dictionary = ensure_caravans_store(_st)["list"]
+	var _lines: Array = []
+	for _cid in _list.keys():
+		var _c: Dictionary = _list[_cid]
+		if not _is_caravan_active(_c):
+			continue
+		var _ltype: String = "英雄领队" if str(_c.get("leader_type", "")) == "hero" else "雇佣领队"
+		var _orig: String = str(_c.get("origin_loc", ""))
+		var _dest: String = str(_c.get("dest_loc", _default_dest_for(_orig)))
+		var _np: Dictionary = compute_caravan_net_profit(_c, maxi(int(_c.get("days_elapsed", 1)), 1), 0)
+		_lines.append("%s(%s): %s->%s 现金%d 净利%d" % [
+			str(_c.get("leader_name", _ltype)), _ltype, _orig, _dest,
+			int(_c.get("working_cash", 0)), int(_np.get("net_profit", 0))
+		])
+	if _lines.is_empty():
+		return "目前没有在途自建商队。"
+	return "；".join(_lines)
+
+
+static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	if not bool(_st.get("enabled", false)):
+		return {"ok": false, "stepped": 0}
+	var _list: Dictionary = ensure_caravans_store(_st)["list"]
+	var _stepped: int = 0
+	for _cid in _list.keys():
+		var _c: Dictionary = _list[_cid]
+		if not _is_caravan_active(_c):
+			continue
+		_c["days_elapsed"] = int(_c.get("days_elapsed", 0)) + 1
+		var _orig: String = str(_c.get("origin_loc", EconomyMarketBgConstants.LOC_LIGHT_VILLAGE))
+		var _dest: String = str(_c.get("dest_loc", _default_dest_for(_orig)))
+		var _goods: String = str(_c.get("goods_uid", EconomyMarketBgConstants.GOODS_WAX))
+		run_caravan_trip(_st, str(_cid), {
+			"buy_location": _orig,
+			"sell_location": _dest,
+			"goods_uid": _goods,
+			"qty": 1,
+		})
+		compute_caravan_net_profit(_c, int(_c.get("days_elapsed", 1)), 0)
+		_stepped += 1
+	return {"ok": true, "stepped": _stepped}

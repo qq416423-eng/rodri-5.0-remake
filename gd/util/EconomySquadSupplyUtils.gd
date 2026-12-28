@@ -419,3 +419,89 @@ static func consume_village_recruit_quota(
 	_pools[_key] = _avail - _recruited
 	_buyer_wallet["cash"] = _cash - _spent
 	return {"ok": true, "recruited": _recruited, "spent": _spent, "remaining_pool": int(_pools[_key])}
+
+
+static func get_village_recruit_pool_status(_state: Dictionary, _location_code: String, _troop_uid: String = "militia", _default_pool_size: int = 8) -> Dictionary:
+	if not _state.has("village_recruit_pools") or not (_state["village_recruit_pools"] is Dictionary):
+		_state["village_recruit_pools"] = {}
+	var _pools: Dictionary = _state["village_recruit_pools"]
+	var _key: String = "%s::%s" % [_location_code, _troop_uid]
+	if not _pools.has(_key):
+		_pools[_key] = maxi(_default_pool_size, 0)
+	return {"location_code": _location_code, "troop_uid": _troop_uid, "remaining_pool": maxi(int(_pools[_key]), 0)}
+
+
+static func recruit_from_village_pool_to_ws(
+	_location_code: String,
+	_want_count: int = 2,
+	_unit_cost: int = 25,
+	_troop_uid: String = "militia",
+	_state: Dictionary = {}
+) -> Dictionary:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	if not bool(_st.get("enabled", false)):
+		return {"ok": false, "reason": "market_disabled", "recruited": 0, "spent": 0}
+	var _wallet: Dictionary = {"cash": WSData.get_player_money()}
+	var _res: Dictionary = consume_village_recruit_quota(_st, _location_code, _troop_uid, _want_count, _wallet, _unit_cost)
+	if not bool(_res.get("ok", false)):
+		return _res
+	var _spent: int = int(_res.get("spent", 0))
+	if _spent > 0 and not WSData.update_money(-_spent, true):
+		var _key: String = "%s::%s" % [_location_code, _troop_uid]
+		_st["village_recruit_pools"][_key] = int(_st["village_recruit_pools"][_key]) + int(_res.get("recruited", 0))
+		return {"ok": false, "reason": "ws_deduct_failed", "recruited": 0, "spent": 0}
+	return _res
+
+
+
+static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	if not bool(_st.get("enabled", false)):
+		return {"ok": false, "teams_processed": 0}
+	# 确保斯卡尔(MWCity0009)本地本金隔离且守恒同步
+	if _st.has("local_ledgers") and (_st["local_ledgers"] is Dictionary) and _st["local_ledgers"].has("MWCity0009"):
+		D1.ensure_skar_local_source(_st)
+	var _processed: int = 0
+	var _auto_buys: int = 0
+	if WSData.team_node_info is Dictionary:
+		for _uid in WSData.team_node_info.keys():
+			var _node = WSData.team_node_info[_uid]
+			if _node == null or not is_instance_valid(_node):
+				continue
+			if not ("json" in _node) or not (_node.json is Dictionary):
+				continue
+			var _j: Dictionary = _node.json
+			if str(_j.get("appointed_leader_uid", "")).is_empty():
+				continue
+			if not _j.has("econ_supply_state") or not (_j["econ_supply_state"] is Dictionary):
+				_j["econ_supply_state"] = {
+					"rations": 24,
+					"cash": 120,
+					"price_cap_food": 35,
+				}
+			var _sup: Dictionary = _j["econ_supply_state"]
+			var _troops: int = maxi(int(_j.get("soldier_count", _j.get("troop_count", 6))), 1)
+			var _prisoners: int = maxi(int(_j.get("prisoner_count", 0)), 0)
+			var _party: Dictionary = {
+				"headcount": _troops,
+				"prisoner_count": _prisoners,
+				"food_units": float(_sup.get("rations", 24)),
+				"rations": int(_sup.get("rations", 24)),
+				"cash": int(_sup.get("cash", 120)),
+			}
+			consume_party_food_step(_party, 2)
+			var _ret: Dictionary = evaluate_return_trip_rations(
+				_troops + _prisoners, float(_party.get("food_units", _party.get("rations", 0))), 1.0, 1.0, 1.0
+			)
+			if bool(_ret.get("must_turn_back", false)) or int(_ret.get("shortfall_units", 0)) > 0:
+				var _loc: String = str(_j.get("nearest_location_code", EconomyMarketBgConstants.LOC_KRISTALA))
+				var _buy: Dictionary = auto_buy_rations_at_location(
+					_st, _loc, _party, maxi(int(_ret.get("shortfall_units", 4)), 4), int(_sup.get("price_cap_food", 35))
+				)
+				if bool(_buy.get("ok", false)) and int(_buy.get("bought", 0)) > 0:
+					_auto_buys += 1
+			_sup["rations"] = int(round(float(_party.get("food_units", _party.get("rations", 0)))))
+			_sup["cash"] = int(_party.get("cash", 0))
+			_sup["need_return"] = bool(_ret.get("must_turn_back", false))
+			_processed += 1
+	return {"ok": true, "teams_processed": _processed, "auto_buys": _auto_buys}

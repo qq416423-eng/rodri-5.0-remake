@@ -7414,3 +7414,36 @@ static func econ_alan_reunion_choice(_choice: String, _location_code: String = E
         return
     const StoryUtils = preload("res://gd/util/EconomyCrystalRiverStoryUtils.gd")
     StoryUtils.record_alan_reunion_choice(EconomyMarketBgUtils.get_state(), _choice, _location_code)
+
+
+# 交付二：英雄分队接管自建商队 / 交接给雇佣领队恢复自由分队
+static func econ_caravan_hero_is_leading(_hero_uid: String) -> bool:
+    const CaravanUtils = preload("res://gd/util/EconomySelfCaravanUtils.gd")
+    return not CaravanUtils.find_caravan_by_hero_uid(_hero_uid).is_empty()
+
+
+static func econ_caravan_has_hired_available() -> bool:
+    const CaravanUtils = preload("res://gd/util/EconomySelfCaravanUtils.gd")
+    return not CaravanUtils.find_first_hired_caravan().is_empty()
+
+
+static func econ_caravan_hero_status_text(_hero_uid: String) -> String:
+    const CaravanUtils = preload("res://gd/util/EconomySelfCaravanUtils.gd")
+    var _c: Dictionary = CaravanUtils.find_caravan_by_hero_uid(_hero_uid)
+    if _c.is_empty():
+        return "我目前没有带自建商队。"
+    var _np: Dictionary = CaravanUtils.compute_caravan_net_profit(_c, maxi(int(_c.get("days_elapsed", 1)), 1), 0)
+    return "我正带着商队跑 %s -> %s，车队现金 %d 德里，当前净利 %d 德里。" % [
+        str(_c.get("origin", "")), str(_c.get("destination", "")),
+        int(_c.get("cash", 0)), int(_np.get("net_profit", 0))
+    ]
+
+
+static func econ_caravan_assign_hero(_hero_uid: String) -> void:
+    const CaravanUtils = preload("res://gd/util/EconomySelfCaravanUtils.gd")
+    CaravanUtils.assign_hero_uid_to_caravan(_hero_uid)
+
+
+static func econ_caravan_handoff_to_hired(_hero_uid: String) -> void:
+    const CaravanUtils = preload("res://gd/util/EconomySelfCaravanUtils.gd")
+    CaravanUtils.handoff_hero_uid_from_caravan(_hero_uid)
