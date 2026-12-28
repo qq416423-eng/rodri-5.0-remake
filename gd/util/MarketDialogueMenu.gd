@@ -66,6 +66,10 @@ func navigate(option: Dictionary) -> Dictionary:
             return _summary_page("这一路的行情", DialogueCustomUtils.market_route_summary_text(entry.market_source))
         "shortage":
             return _summary_page("最近紧缺的货", DialogueCustomUtils.market_shortage_summary_text(entry.market_source))
+        "direct_sell":
+            return _direct_sell_page()
+        "direct_sell_commit":
+            return _direct_sell_commit(str(option.get("goods", "")))
     return _questions()
 
 
@@ -118,5 +122,48 @@ func _questions() -> Dictionary:
         options.append(_button("问指定货（换件货）", "list"))
     options.append(_button("问这一路", "route"))
     options.append(_button("问最近缺什么", "shortage"))
+    options.append(_button("我有东西要卖（卖给本城/本村）", "direct_sell"))
     options.append(_button("返回", "back"))
     return {"option_content": title, "option_list": options}
+
+
+func _direct_sell_page() -> Dictionary:
+    var _loc: String = str(WSData.current_location_code) if WSData != null else ""
+    if _loc.is_empty():
+        return _summary_page("本地直卖", "当前不在可交易的城村范围内。")
+    var _bag_counts: Dictionary = {}
+    if WSData != null and WSData.has_method("get_my_goods"):
+        for _g in WSData.get_my_goods():
+            if _g is Dictionary:
+                var _u: String = str(_g.get("uid", ""))
+                _bag_counts[_u] = int(_bag_counts.get(_u, 0)) + maxi(int(_g.get("count", 1)), 1)
+    var _menu: Dictionary = EconomyLocalDirectTradeUtils.build_dialogue_direct_sell_menu(
+        EconomyMarketBgUtils.get_state(), _loc, _bag_counts
+    )
+    var _opts: Array = []
+    var _lines: PackedStringArray = [str(_menu.get("title", "本地直卖"))]
+    for _it in _menu.get("items", []):
+        var _u: String = str(_it.get("goods_uid", ""))
+        var _nm: String = str(_it.get("goods_name", _u))
+        var _dq: int = int(_it.get("deliverable_qty", 0))
+        var _pay: int = int(_it.get("total_payout", 0))
+        if _dq > 0:
+            _opts.append(_button("本地全卖 %s ×%d（%d德里）" % [_nm, _dq, _pay], "direct_sell_commit", _u))
+        var _rumor: String = str(_it.get("remote_rumor", ""))
+        if not _rumor.is_empty():
+            _lines.append(_rumor)
+    if _opts.is_empty():
+        _lines.append("背包里暂无本地买家急收的货物。")
+    _opts.append(_button("返回上一层", "questions"))
+    _opts.append(_button("返回", "back"))
+    return {"option_content": "\n".join(_lines), "option_list": _opts}
+
+
+func _direct_sell_commit(_uid: String) -> Dictionary:
+    var _loc: String = str(WSData.current_location_code) if WSData != null else ""
+    var _qty: int = EconomyLocalDirectTradeUtils._count_ws_bag_goods(_uid)
+    var _res: Dictionary = EconomyLocalDirectTradeUtils.commit_direct_sell(
+        EconomyMarketBgUtils.get_state(), _loc, _uid, _qty, {}, "", "", {"sync_ws_player": true}
+    )
+    var _msg: String = str(_res.get("summary_line", "交易未成交。")) if bool(_res.get("ok", false)) else "本地买家当前余额或库存不足，未成交。"
+    return _summary_page("本地直卖结果", _msg)

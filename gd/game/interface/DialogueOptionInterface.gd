@@ -60,14 +60,32 @@ func init(
         self.position.y = init_position_y + 24
 
     var _option_list = _dialogue_json.option_list
+    var _matched_options: Array = []
     for _option_json in _option_list:
+        var _is_match: bool = true if owner == null else owner.condition_match(_option_json)
+        if _is_match:
+            _matched_options.append(_option_json)
 
-        var _is_match: bool = owner.condition_match(_option_json)
-        if not _is_match:
-            continue
+    # 交付二小屏修复：当候选英雄/兵种超过 6 项时自动启用 ScrollContainer，解决第 9 人及以上点不到的问题
+    var _target_parent: Control = v_box_container_node
+    if _matched_options.size() > 6:
+        var _scroll := ScrollContainer.new()
+        _scroll.name = "OptionScrollContainer"
+        _scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+        _scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+        var _vp_h: float = get_viewport_rect().size.y if get_viewport() != null else 720.0
+        _scroll.custom_minimum_size = Vector2(360.0, clampf(_vp_h * 0.58, 280.0, 520.0))
+        var _inner_vbox := VBoxContainer.new()
+        _inner_vbox.name = "ScrollOptionVBox"
+        _inner_vbox.add_theme_constant_override("separation", 12)
+        _inner_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        _scroll.add_child(_inner_vbox)
+        v_box_container_node.add_child(_scroll)
+        _target_parent = _inner_vbox
 
+    for _option_json in _matched_options:
         var dialogue_option_button_instance = dialogue_option_button_node.instantiate() as DialogueOptionButton
-        v_box_container_node.add_child(dialogue_option_button_instance)
+        _target_parent.add_child(dialogue_option_button_instance)
         dialogue_option_button_instance.init(_option_json)
         if not _option_json.has("market_source") and not _option_json.has("market_action"):
             dialogue_option_button_instance.connect("pressed_retract_finish", chide)

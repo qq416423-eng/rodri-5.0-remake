@@ -1,0 +1,178 @@
+# 经营支柱终极总方案 · 交付三核心：铁匠联坊/牧户合供/佣兵争雇 + 地方长期演变三条历史 + 30天放权验收
+#
+# 职责：
+#   1. 铁匠联坊（原料与炉位争用）、牧户合供（役畜调走代价）、佣兵团争雇与护运（护卫离岗代价）
+#   2. 和平自愈商路 vs 追击匪队/战争征用/战后复业对照
+#   3. 同一村走三条长期历史：常驻织棚 / 货栈 / 短暂繁荣后缩回（基于近3个集日真实缺口观察，非刷进度条）
+#   4. 设一次预算离开 30 天放权验收（日常订单零弹窗，仅越界请示；回来必有继续经营者或清晰停业收据）
+class_name EconomyLocalEvolutionUtils
+extends RefCounted
+
+const C = preload("res://gd/constant/EconomyMarketBgConstants.gd")
+const D1 = preload("res://gd/util/EconomyLocalDirectTradeUtils.gd")
+
+const EVO_KEY: String = "local_evolution"
+
+
+static func ensure_evolution_state(_state: Dictionary) -> Dictionary:
+	if not _state.has(EVO_KEY) or not (_state[EVO_KEY] is Dictionary):
+		_state[EVO_KEY] = {
+			"villages": {},
+			"guilds": {
+				"blacksmith_forge_slots": 4,
+				"blacksmith_iron_stock": 8,
+				"herder_draft_animals": 6,
+				"merc_company_guards": 12,
+			},
+			"delegations": {},
+		}
+	return _state[EVO_KEY]
+
+
+# ------------------------------------------------------------------ 1. 铁匠联坊 / 牧户合供 / 佣兵争雇资源争用
+
+static func request_blacksmith_guild_batch(_state: Dictionary, _swords_qty: int, _civil_tool_orders: int) -> Dictionary:
+	var _evo: Dictionary = ensure_evolution_state(_state)
+	var _g: Dictionary = _evo["guilds"]
+	var _slots: int = int(_g.get("blacksmith_forge_slots", 4))
+	var _iron: int = int(_g.get("blacksmith_iron_stock", 8))
+	var _slots_needed: int = ceili(float(_swords_qty) / 5.0) + _civil_tool_orders
+	var _iron_needed: int = _swords_qty + _civil_tool_orders
+	var _slot_conflict: bool = _slots_needed > _slots
+	var _iron_conflict: bool = _iron_needed > _iron
+	# 保留已有修车/农具槽位优先，军事大单吃紧时显式报出争用代价
+	var _actual_swords: int = mini(_swords_qty, maxi(_iron - _civil_tool_orders, 0))
+	var _actual_swords_by_slot: int = maxi(_slots - _civil_tool_orders, 0) * 5
+	_actual_swords = mini(_actual_swords, _actual_swords_by_slot)
+	_g["blacksmith_iron_stock"] = maxi(_iron - _actual_swords - mini(_civil_tool_orders, _iron), 0)
+	return {
+		"ok": _actual_swords > 0,
+		"delivered_swords": _actual_swords,
+		"slot_conflict": _slot_conflict,
+		"iron_conflict": _iron_conflict,
+		"civil_tools_protected": _civil_tool_orders,
+	}
+
+
+static func divert_herder_draft_animals(_state: Dictionary, _take_horses: int) -> Dictionary:
+	var _evo: Dictionary = ensure_evolution_state(_state)
+	var _g: Dictionary = _evo["guilds"]
+	var _have: int = int(_g.get("herder_draft_animals", 6))
+	var _taken: int = mini(maxi(_take_horses, 0), _have)
+	_g["herder_draft_animals"] = _have - _taken
+	# 役畜低于 3 匹时导致村里耕作/短途运力下降
+	var _farm_penalty: bool = int(_g["herder_draft_animals"]) < 3
+	return {"ok": true, "taken_animals": _taken, "remaining_animals": _g["herder_draft_animals"], "farm_and_cart_penalty": _farm_penalty}
+
+
+static func hire_mercenary_escort_conflict(_state: Dictionary, _guards_needed: int, _existing_road_patrol: int) -> Dictionary:
+	var _evo: Dictionary = ensure_evolution_state(_state)
+	var _g: Dictionary = _evo["guilds"]
+	var _pool: int = int(_g.get("merc_company_guards", 12))
+	var _assigned: int = mini(maxi(_guards_needed, 0), _pool)
+	_g["merc_company_guards"] = _pool - _assigned
+	var _road_left_exposed: bool = int(_g["merc_company_guards"]) < _existing_road_patrol
+	return {
+		"ok": _assigned > 0,
+		"assigned_guards": _assigned,
+		"remaining_pool": _g["merc_company_guards"],
+		"other_route_exposed": _road_left_exposed,
+	}
+
+
+# ------------------------------------------------------------------ 2. 同一村三条长期历史演变（织棚 / 货栈 / 短暂繁荣缩回）
+
+static func evaluate_village_evolution(_state: Dictionary, _location_code: String, _market_days_history: Array) -> Dictionary:
+	var _evo: Dictionary = ensure_evolution_state(_state)
+	var _cloth_orders_met: int = 0
+	var _transit_caravans: int = 0
+	var _sustained_loss_days: int = 0
+	var _one_off_army_buyout: bool = false
+
+	for _d in _market_days_history:
+		if not (_d is Dictionary):
+			continue
+		if int(_d.get("cloth_orders_filled", 0)) >= 2 and bool(_d.get("apprentice_paid", false)):
+			_cloth_orders_met += 1
+		if int(_d.get("caravans_stopped", 0)) >= 2 and int(_d.get("return_freight", 0)) >= 1:
+			_transit_caravans += 1
+		if int(_d.get("net_profit", 0)) < 0:
+			_sustained_loss_days += 1
+		if bool(_d.get("army_one_off_buyout", false)):
+			_one_off_army_buyout = true
+
+	var _outcome: String = "unchanged"
+	var _landmark: String = ""
+	if _one_off_army_buyout and _sustained_loss_days >= 2:
+		_outcome = "boom_then_shrink"
+		_landmark = "临时摊收起（回归常日集市）"
+	elif _cloth_orders_met >= 3 and _sustained_loss_days == 0:
+		_outcome = "weaving_shed"
+		_landmark = "常驻织棚（学徒接班）"
+	elif _transit_caravans >= 3 and _sustained_loss_days == 0:
+		_outcome = "freight_depot"
+		_landmark = "常驻货栈（返程拼车）"
+
+	_evo["villages"][_location_code] = {
+		"outcome": _outcome,
+		"landmark": _landmark,
+		"observed_days": _market_days_history.size(),
+	}
+	return _evo["villages"][_location_code]
+
+
+# ------------------------------------------------------------------ 3. 设一次预算离开 30 天放权验收
+
+static func run_30_day_delegation(_state: Dictionary, _location_code: String, _config: Dictionary) -> Dictionary:
+	var _evo: Dictionary = ensure_evolution_state(_state)
+	var _budget: int = maxi(int(_config.get("budget", 800)), 0)
+	var _protect_floor: int = maxi(int(_config.get("protect_floor", 200)), 0)
+	var _max_unit_price: int = maxi(int(_config.get("max_unit_price", 150)), 1)
+	var _daily_price_series: Array = _config.get("daily_prices", [])
+	var _daily_revenue_series: Array = _config.get("daily_revenues", [])
+	var _subsidy_stopped: bool = bool(_config.get("subsidy_stopped", false))
+
+	var _cash: int = _budget
+	var _popups_triggered: int = 0
+	var _orders_completed: int = 0
+	var _paused_reason: String = ""
+	var _active_operator: String = str(_config.get("steward_name", "掌柜陈叔"))
+
+	for _day in range(1, 31):
+		var _p: int = int(_daily_price_series[_day - 1]) if (_day - 1) < _daily_price_series.size() else 120
+		var _rev: int = int(_daily_revenue_series[_day - 1]) if (_day - 1) < _daily_revenue_series.size() else 135
+
+		# 价格超限：不弹日常确认，按保守原则暂停新单
+		if _p > _max_unit_price:
+			_paused_reason = "第%d天市价(%d)超过最高到仓价(%d)，已按保守规则暂停新单" % [_day, _p, _max_unit_price]
+			continue
+		# 触及保护款底线：停止新单并生成清晰停业收据（仅此真正越界才记 1 次请示）
+		if _cash - _p < _protect_floor:
+			_paused_reason = "第%d天余额(%d)触及保护款底线(%d)，已停止新单并封存账目" % [_day, _cash, _protect_floor]
+			_popups_triggered += 1
+			break
+
+		_cash -= _p
+		_cash += _rev
+		_orders_completed += 1
+
+	var _still_operating: bool = _orders_completed > 0 and _cash >= _protect_floor and (not _subsidy_stopped or _cash >= _budget)
+	var _receipt: String = ""
+	if _still_operating:
+		_receipt = "%s在30天内独立完成%d笔补货经营，期末余额%d德里，无须每日确认。" % [_active_operator, _orders_completed, _cash]
+	else:
+		_receipt = _paused_reason if not _paused_reason.is_empty() else "停补后当地订单不足，已按约结清旧单并暂停营业。"
+
+	var _res: Dictionary = {
+		"ok": true,
+		"location_code": _location_code,
+		"days_simulated": 30,
+		"daily_confirm_popups": _popups_triggered,
+		"orders_completed": _orders_completed,
+		"ending_cash": _cash,
+		"still_operating": _still_operating,
+		"active_operator": _active_operator if _still_operating else "",
+		"receipt": _receipt,
+	}
+	_evo["delegations"][_location_code] = _res
+	return _res

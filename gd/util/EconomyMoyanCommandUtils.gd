@@ -1,0 +1,490 @@
+# 经营支柱终极总方案 · 交付三核心：墨言全能大地图军师指挥体系 + 隐匿矿洞临时点兵与战后归建
+#
+# 能力分层：
+#   - 无墨言：仅开放开局基础分队单队令（跟随/巡逻/驻守/护商/带商队/召回）
+#   - 招到墨言后解锁五大指挥积木 + 手机端大地图点选联动 + 2~3步连环令 + 4档全军一键姿态 + 单队锁定 + 临时点兵归建
+#
+# 三条硬边界：
+#   1. 支援与合击必须走到现场（距离 <= 接战范围），绝不隔空参战或凭军报加战力
+#   2. 敢打也要听令（自主接敌 1.2 倍门槛；强攻确认仍须校验敌对、免战、实距与目标有效性）
+#   3. 常规休整、不做野外躲藏疗伤（伤兵恢复沿用原版进城/常规规则，无野外隐身回血或百分比死等）
+class_name EconomyMoyanCommandUtils
+extends RefCounted
+
+const C = preload("res://gd/constant/EconomyMarketBgConstants.gd")
+const D1 = preload("res://gd/util/EconomyLocalDirectTradeUtils.gd")
+const SQUAD = preload("res://gd/util/EconomySquadSupplyUtils.gd")
+
+const MOYAN_KEY: String = "moyan_command"
+const ENGAGEMENT_RANGE: float = 80.0
+const RENDEZVOUS_RANGE: float = 60.0
+
+const STANCE_CONVERGE_ASSAULT: String = "converge_assault"        # 全军靠拢总攻
+const STANCE_PICK_ISOLATED: String = "pick_isolated"              # 只打落单不碰硬茬
+const STANCE_PIN_AND_REINFORCE: String = "pin_and_wait_reinforce" # 遇强敌先牵制等援
+const STANCE_PROTECT_TRADE_FIEF: String = "protect_trade_fief"    # 优先保商路与领地
+
+const ALL_STANCES: Array[String] = [
+	STANCE_CONVERGE_ASSAULT,
+	STANCE_PICK_ISOLATED,
+	STANCE_PIN_AND_REINFORCE,
+	STANCE_PROTECT_TRADE_FIEF,
+]
+
+const MOYAN_PILLAR_ORDERS: Array[String] = [
+	# 1. 协同作战与战术机动
+	"pincer_attack", "pin_and_slow", "block_chokepoint", "decoy_lure", "siege_assist", "relief_fief", "area_sweep",
+	# 2. 后勤输血与兵源运转
+	"resupply_squad", "reinforce_frontline", "escort_loot_prisoners",
+	# 3. 侦查、盯梢与预警网
+	"shadow_track", "picket_watch",
+	# 4. 商路护航与敌后破交
+	"escort_convoy", "interdict_enemy_trade",
+]
+
+
+static func ensure_moyan_state(_state: Dictionary) -> Dictionary:
+	if not _state.has(MOYAN_KEY) or not (_state[MOYAN_KEY] is Dictionary):
+		_state[MOYAN_KEY] = {
+			"unlocked": false,
+			"on_duty": false,
+			"army_stance": STANCE_PROTECT_TRADE_FIEF,
+			"locked_squads": {},       # squad_uid -> true
+			"chains": {},              # squad_uid -> {chain_id, steps: [...], current_idx, stop_condition, status}
+			"scout_reports": {},       # target_uid -> {loc, power, day, in_sight, stale}
+			"muster_batches": {},      # batch_id -> {target_squad_uid, day, soldiers: [...]}
+			"next_batch_id": 1,
+			"next_chain_id": 1,
+		}
+	return _state[MOYAN_KEY]
+
+
+static func set_moyan_status(_state: Dictionary, _unlocked: bool, _on_duty: bool = true) -> Dictionary:
+	var _m: Dictionary = ensure_moyan_state(_state)
+	_m["unlocked"] = _unlocked
+	_m["on_duty"] = _unlocked and _on_duty
+	return _m
+
+
+static func is_moyan_unlocked(_state: Dictionary) -> bool:
+	return bool(ensure_moyan_state(_state).get("unlocked", false))
+
+
+static func is_order_available(_state: Dictionary, _order_type: String) -> bool:
+	if SQUAD.is_basic_order_allowed(_order_type):
+		return true
+	if MOYAN_PILLAR_ORDERS.has(_order_type):
+		return is_moyan_unlocked(_state)
+	return false
+
+
+# ------------------------------------------------------------------ 手机端大地图点选联动（无野外躲藏疗伤）
+
+static func get_map_tap_actions(_state: Dictionary, _target_type: String) -> Array:
+	var _has_moyan: bool = is_moyan_unlocked(_state)
+	match _target_type:
+		"friendly_squad":
+			if not _has_moyan:
+				return [{"id": "follow", "label": "跟随"}]
+			return [
+				{"id": "pincer_attack", "label": "支援合击"},
+				{"id": "resupply_squad", "label": "送粮补给"},
+				{"id": "escort_loot_prisoners", "label": "接走俘虏战利品"},
+				{"id": "garrison", "label": "换防顶班"},
+			]
+		"visible_enemy":
+			if not _has_moyan:
+				return [{"id": "patrol", "label": "巡逻警戒"}]
+			return [
+				{"id": "pincer_attack", "label": "全力进攻"},
+				{"id": "pin_and_slow", "label": "轻骑缠敌等合围"},
+				{"id": "block_chokepoint", "label": "阻击驱离"},
+				{"id": "shadow_track", "label": "只盯梢不接战"},
+			]
+		"caravan_or_cart":
+			if not _has_moyan:
+				return [{"id": "escort_caravan", "label": "护商"}]
+			return [
+				{"id": "escort_convoy", "label": "护送到站"},
+				{"id": "resupply_squad", "label": "中途接手"},
+				{"id": "interdict_enemy_trade", "label": "敌国商队截杀（破交）"},
+			]
+		"location_or_chokepoint":
+			if not _has_moyan:
+				return [{"id": "garrison", "label": "驻守"}, {"id": "patrol", "label": "附近巡逻"}]
+			return [
+				{"id": "garrison", "label": "进城补粮休整"},
+				{"id": "reinforce_frontline", "label": "招兵提兵"},
+				{"id": "block_chokepoint", "label": "关口阻击布哨"},
+				{"id": "siege_assist", "label": "多队集结围城"},
+			]
+	return []
+
+
+# ------------------------------------------------------------------ 1. 协同作战与两条硬边界
+
+# 硬边界1+2：走到现场才参战，禁止隔空锁敌；目标入城/被灭/免战立即清追击
+static func evaluate_coordinated_engagement(_squad: Dictionary, _target: Dictionary, _allied_squads_at_scene: Array = []) -> Dictionary:
+	if bool(_target.get("in_town", false)) or not bool(_target.get("alive", true)) or bool(_target.get("truce_protected", false)):
+		_squad["pursuit_target_uid"] = ""
+		return {"can_engage": false, "clear_pursuit": true, "reason": "target_invalid_or_in_town_or_truce"}
+
+	var _dist: float = float(_squad.get("distance_to_target", 999.0))
+	if _dist > ENGAGEMENT_RANGE:
+		return {"can_engage": false, "clear_pursuit": false, "status": "en_route_to_support", "reason": "must_arrive_physically_no_remote_combat"}
+
+	# 仅统计实际到达现场（distance <= ENGAGEMENT_RANGE）的友军战力，未到场绝不计入！
+	var _combined_power: float = float(_squad.get("power", 0.0))
+	var _joined_allies: Array = []
+	for _ally in _allied_squads_at_scene:
+		if _ally is Dictionary and float(_ally.get("distance_to_target", 999.0)) <= ENGAGEMENT_RANGE and not bool(_ally.get("in_battle", false)):
+			_combined_power += float(_ally.get("power", 0.0))
+			_joined_allies.append(str(_ally.get("squad_uid", "")))
+
+	var _enemy_power: float = maxf(float(_target.get("power", 1.0)), 1.0)
+	var _force_confirmed: bool = bool(_squad.get("force_attack_confirmed", false))
+	var _order: String = str(_squad.get("order", ""))
+	# 轻骑缠敌：允许机动高队伍先拖慢敌军移速，等重步合围
+	if _order == "pin_and_slow" and _joined_allies.is_empty() and _combined_power < _enemy_power * 1.2:
+		return {
+			"can_engage": false,
+			"pinning_enemy": true,
+			"enemy_speed_mult": 0.65,
+			"reason": "light_cav_pinning_waiting_for_heavy_converge",
+		}
+
+	if _combined_power < _enemy_power * 1.2 and not _force_confirmed:
+		return {"can_engage": false, "clear_pursuit": false, "reason": "below_1_2x_power_threshold_needs_confirm"}
+
+	return {
+		"can_engage": true,
+		"combined_power": _combined_power,
+		"joined_allies": _joined_allies,
+		"reason": "engaged_physically_at_scene",
+	}
+
+
+# ------------------------------------------------------------------ 2. 后勤输血（物理会面交割，送粮保留回程粮）
+
+static func execute_logistics_rendezvous(
+	_sender: Dictionary,
+	_receiver: Dictionary,
+	_transfer: Dictionary,
+	_distance: float
+) -> Dictionary:
+	if _distance > RENDEZVOUS_RANGE:
+		return {"ok": false, "reason": "must_rendezvous_physically"}
+
+	# 送粮方必须保留回程粮
+	var _send_food: int = maxi(int(_transfer.get("food_units", 0)), 0)
+	var _sender_reserve_food: int = maxi(int(_sender.get("return_reserve_food", 4)), 0)
+	var _max_give_food: int = maxi(int(_sender.get("food_units", 0)) - _sender_reserve_food, 0)
+	var _actual_food: int = mini(_send_food, _max_give_food)
+
+	var _send_cash: int = mini(maxi(int(_transfer.get("cash", 0)), 0), maxi(int(_sender.get("cash", 0)), 0))
+	var _take_prisoners: int = mini(maxi(int(_transfer.get("pickup_prisoners", 0)), 0), maxi(int(_receiver.get("prisoners", 0)), 0))
+	var _take_loot_value: int = mini(maxi(int(_transfer.get("pickup_loot_value", 0)), 0), maxi(int(_receiver.get("loot_value", 0)), 0))
+
+	_sender["food_units"] = int(_sender.get("food_units", 0)) - _actual_food
+	_receiver["food_units"] = int(_receiver.get("food_units", 0)) + _actual_food
+	_sender["cash"] = int(_sender.get("cash", 0)) - _send_cash
+	_receiver["cash"] = int(_receiver.get("cash", 0)) + _send_cash
+	_receiver["prisoners"] = int(_receiver.get("prisoners", 0)) - _take_prisoners
+	_sender["prisoners"] = int(_sender.get("prisoners", 0)) + _take_prisoners
+	_receiver["loot_value"] = int(_receiver.get("loot_value", 0)) - _take_loot_value
+	_sender["loot_value"] = int(_sender.get("loot_value", 0)) + _take_loot_value
+
+	return {
+		"ok": true,
+		"transferred_food": _actual_food,
+		"transferred_cash": _send_cash,
+		"picked_up_prisoners": _take_prisoners,
+		"picked_up_loot_value": _take_loot_value,
+		"sender_remaining_food": int(_sender["food_units"]),
+	}
+
+
+# ------------------------------------------------------------------ 3. 侦查盯梢（脱离视野只留最后目击点与旧闻）
+
+static func update_scout_shadow_report(_state: Dictionary, _target_uid: String, _in_sight: bool, _loc: String, _power: int, _day: int) -> Dictionary:
+	var _m: Dictionary = ensure_moyan_state(_state)
+	var _reports: Dictionary = _m["scout_reports"]
+	if _in_sight:
+		_reports[_target_uid] = {"loc": _loc, "power": _power, "last_seen_day": _day, "in_sight": true, "stale": false}
+	else:
+		var _prev: Dictionary = _reports.get(_target_uid, {"loc": _loc, "power": _power, "last_seen_day": _day})
+		_prev["in_sight"] = false
+		_prev["stale"] = true
+		_reports[_target_uid] = _prev
+	return _reports[_target_uid].duplicate(true)
+
+
+# ------------------------------------------------------------------ 4. 敌后破交（商战断供，影响敌城物价）
+
+static func execute_trade_interdiction(_state: Dictionary, _enemy_city_loc: String, _goods_uid: String, _intercepted_qty: int) -> Dictionary:
+	if not is_moyan_unlocked(_state):
+		return {"ok": false, "reason": "moyan_required"}
+	var _qty: int = maxi(_intercepted_qty, 0)
+	if _qty <= 0:
+		return {"ok": false, "reason": "zero_qty"}
+	var _nodes: Dictionary = _state.get("nodes", {})
+	var _before_bp: int = C.BP_ONE
+	var _after_bp: int = C.BP_ONE
+	if _nodes.has(_enemy_city_loc) and _nodes[_enemy_city_loc].has("price_bp"):
+		_before_bp = int(_nodes[_enemy_city_loc]["price_bp"].get(_goods_uid, C.BP_ONE))
+		_after_bp = mini(_before_bp + mini(_qty * 250, 1200), C.PRICE_BP_MAX)
+		_nodes[_enemy_city_loc]["price_bp"][_goods_uid] = _after_bp
+	return {"ok": true, "enemy_city": _enemy_city_loc, "intercepted_qty": _qty, "price_bp_before": _before_bp, "price_bp_after": _after_bp}
+
+
+# ------------------------------------------------------------------ 5. 连环令（2~3 步闭环）、全军一键姿态与单队锁定
+
+static func set_squad_locked(_state: Dictionary, _squad_uid: String, _locked: bool) -> void:
+	var _m: Dictionary = ensure_moyan_state(_state)
+	if _locked:
+		_m["locked_squads"][_squad_uid] = true
+	else:
+		_m["locked_squads"].erase(_squad_uid)
+
+
+static func is_squad_locked(_state: Dictionary, _squad_uid: String) -> bool:
+	return bool(ensure_moyan_state(_state).get("locked_squads", {}).get(_squad_uid, false))
+
+
+static func set_army_stance(_state: Dictionary, _stance: String, _squads: Array) -> Dictionary:
+	if not is_moyan_unlocked(_state):
+		return {"ok": false, "reason": "moyan_required"}
+	if not ALL_STANCES.has(_stance):
+		return {"ok": false, "reason": "invalid_stance"}
+	var _m: Dictionary = ensure_moyan_state(_state)
+	_m["army_stance"] = _stance
+	var _updated: Array = []
+	var _skipped_locked: Array = []
+	for _sq in _squads:
+		if not (_sq is Dictionary):
+			continue
+		var _suid: String = str(_sq.get("squad_uid", ""))
+		if is_squad_locked(_state, _suid):
+			_skipped_locked.append(_suid)
+			continue
+		_sq["applied_stance"] = _stance
+		_updated.append(_suid)
+	return {"ok": true, "stance": _stance, "updated_squads": _updated, "skipped_locked": _skipped_locked}
+
+
+static func create_chained_order(_state: Dictionary, _squad_uid: String, _steps: Array, _stop_condition: String = "") -> Dictionary:
+	if not is_moyan_unlocked(_state):
+		return {"ok": false, "reason": "moyan_required"}
+	if _steps.size() < 2 or _steps.size() > 4:
+		return {"ok": false, "reason": "chain_length_must_be_2_to_4"}
+	if is_squad_locked(_state, _squad_uid):
+		return {"ok": false, "reason": "squad_locked_cannot_reassign"}
+	var _m: Dictionary = ensure_moyan_state(_state)
+	var _cid: String = "chain_%d" % int(_m["next_chain_id"])
+	_m["next_chain_id"] = int(_m["next_chain_id"]) + 1
+	var _chain: Dictionary = {
+		"chain_id": _cid,
+		"squad_uid": _squad_uid,
+		"steps": _steps.duplicate(true),
+		"current_idx": 0,
+		"stop_condition": _stop_condition,
+		"status": "active", # active | completed | paused_moyan_off_duty | cancelled
+	}
+	_m["chains"][_squad_uid] = _chain
+	return {"ok": true, "chain_id": _cid, "chain": _chain}
+
+
+static func advance_chained_order(_state: Dictionary, _squad_uid: String) -> Dictionary:
+	var _m: Dictionary = ensure_moyan_state(_state)
+	if not _m["chains"].has(_squad_uid):
+		return {"ok": false, "reason": "no_active_chain"}
+	var _ch: Dictionary = _m["chains"][_squad_uid]
+	if str(_ch["status"]) != "active":
+		return {"ok": false, "reason": "chain_not_active", "status": str(_ch["status"])}
+	var _idx: int = int(_ch["current_idx"])
+	var _steps: Array = _ch["steps"]
+	var _done_step: Dictionary = _steps[_idx]
+	_idx += 1
+	if _idx >= _steps.size():
+		_ch["current_idx"] = _steps.size()
+		_ch["status"] = "completed"
+		return {"ok": true, "completed_step": _done_step, "chain_completed": true, "next_step": {}}
+	# 若墨言离岗，完成当前已确认动作后转待命，不自动启动未确认新步，玩家可手动接管
+	if not bool(_m.get("on_duty", false)):
+		_ch["current_idx"] = _idx
+		_ch["status"] = "paused_moyan_off_duty"
+		return {"ok": true, "completed_step": _done_step, "chain_completed": false, "paused_for_manual_takeover": true, "next_step": _steps[_idx]}
+	_ch["current_idx"] = _idx
+	return {"ok": true, "completed_step": _done_step, "chain_completed": false, "next_step": _steps[_idx]}
+
+
+# ------------------------------------------------------------------ 6. 隐匿矿洞临时点兵与战后按原队归建
+
+# 预览可抽调兵源（保留各队最低留守、排除英雄/重伤/佣兵合约兵/已借出士兵；绝不动兵）
+static func preview_temp_muster(_state: Dictionary, _source_pools: Array, _troop_uid: String, _want_count: int, _target_free_slots: int) -> Dictionary:
+	if not is_moyan_unlocked(_state):
+		return {"ok": false, "reason": "moyan_required"}
+	var _allocations: Array = []
+	var _total_avail: int = 0
+	var _need_left: int = mini(maxi(_want_count, 0), maxi(_target_free_slots, 0))
+
+	for _pool in _source_pools:
+		if not (_pool is Dictionary):
+			continue
+		var _pool_id: String = str(_pool.get("pool_id", ""))
+		var _min_keep: int = maxi(int(_pool.get("min_keep_count", 0)), 0)
+		var _eligible_ids: Array = []
+		for _s in _pool.get("soldiers", []):
+			if not (_s is Dictionary):
+				continue
+			if str(_s.get("troop_uid", "")) != _troop_uid:
+				continue
+			if bool(_s.get("is_hero", false)) or bool(_s.get("severely_wounded", false)) or bool(_s.get("is_mercenary_contract", false)):
+				continue
+			if not str(_s.get("lend_batch_id", "")).is_empty():
+				continue # 已借出者不可二次借调
+			_eligible_ids.append(str(_s.get("soldier_instance_id", "")))
+
+		var _can_give: int = maxi(_eligible_ids.size() - _min_keep, 0)
+		var _take: int = mini(_can_give, _need_left)
+		_allocations.append({
+			"pool_id": _pool_id,
+			"total_matching": _eligible_ids.size(),
+			"min_keep": _min_keep,
+			"max_can_give": _can_give,
+			"planned_take": _take,
+			"planned_ids": _eligible_ids.slice(0, _take),
+		})
+		_total_avail += _can_give
+		_need_left -= _take
+
+	return {
+		"ok": true,
+		"troop_uid": _troop_uid,
+		"requested": _want_count,
+		"planned_total": mini(maxi(_want_count, 0), maxi(_target_free_slots, 0)) - _need_left,
+		"max_available": _total_avail,
+		"allocations": _allocations,
+	}
+
+
+# 确认临时点兵：按原士兵记录转移（保留经验、装备、伤势），打上 origin_pool_id 与 lend_batch_id
+static func commit_temp_muster(_state: Dictionary, _source_pools_by_id: Dictionary, _target_squad: Dictionary, _preview: Dictionary, _day: int) -> Dictionary:
+	if not is_moyan_unlocked(_state):
+		return {"ok": false, "reason": "moyan_required"}
+	var _m: Dictionary = ensure_moyan_state(_state)
+	var _bid: String = "muster_%d" % int(_m["next_batch_id"])
+	_m["next_batch_id"] = int(_m["next_batch_id"]) + 1
+
+	var _moved: Array = []
+	var _target_soldiers: Array = _target_squad.get("soldiers", [])
+	for _alloc in _preview.get("allocations", []):
+		var _pid: String = str(_alloc.get("pool_id", ""))
+		var _ids: Array = _alloc.get("planned_ids", [])
+		if _ids.is_empty() or not _source_pools_by_id.has(_pid):
+			continue
+		var _pool: Dictionary = _source_pools_by_id[_pid]
+		var _kept: Array = []
+		for _s in _pool.get("soldiers", []):
+			var _sid: String = str(_s.get("soldier_instance_id", ""))
+			if _ids.has(_sid):
+				_s["origin_pool_id"] = _pid
+				_s["lend_batch_id"] = _bid
+				_target_soldiers.append(_s)
+				_moved.append({"soldier_instance_id": _sid, "origin_pool_id": _pid})
+			else:
+				_kept.append(_s)
+		_pool["soldiers"] = _kept
+
+	_target_squad["soldiers"] = _target_soldiers
+	_m["muster_batches"][_bid] = {
+		"batch_id": _bid,
+		"target_squad_uid": str(_target_squad.get("squad_uid", "")),
+		"day": _day,
+		"count": _moved.size(),
+		"returned": false,
+	}
+	return {"ok": true, "batch_id": _bid, "moved_count": _moved.size(), "moved": _moved}
+
+
+# 战后按原队归建（保留升级/经验；阵亡不补；失踪/被俘单列不重补；原队不在/已满则留在现队列出待归建；防重复归建）
+static func return_temp_troops_to_origin(_state: Dictionary, _batch_id: String, _target_squad: Dictionary, _origin_pools_by_id: Dictionary) -> Dictionary:
+	var _m: Dictionary = ensure_moyan_state(_state)
+	if not _m["muster_batches"].has(_batch_id):
+		return {"ok": false, "reason": "batch_not_found"}
+	var _batch: Dictionary = _m["muster_batches"][_batch_id]
+	if bool(_batch.get("returned", false)):
+		return {"ok": false, "reason": "batch_already_returned_no_duplicate"}
+
+	var _returned_by_pool: Dictionary = {}
+	var _pending_return: Array = []
+	var _missing_or_captured: Array = []
+	var _kept_in_target: Array = []
+
+	for _s in _target_squad.get("soldiers", []):
+		if str(_s.get("lend_batch_id", "")) != _batch_id:
+			_kept_in_target.append(_s)
+			continue
+		if bool(_s.get("captured", false)) or bool(_s.get("missing", false)):
+			_missing_or_captured.append(str(_s.get("soldier_instance_id", "")))
+			_kept_in_target.append(_s)
+			continue
+		var _orig_id: String = str(_s.get("origin_pool_id", ""))
+		if not _origin_pools_by_id.has(_orig_id):
+			_pending_return.append({"soldier_instance_id": str(_s.get("soldier_instance_id", "")), "origin_pool_id": _orig_id, "reason": "origin_absent_or_disbanded"})
+			_kept_in_target.append(_s)
+			continue
+		var _orig_pool: Dictionary = _origin_pools_by_id[_orig_id]
+		var _cap: int = int(_orig_pool.get("max_capacity", 999))
+		if _orig_pool.get("soldiers", []).size() >= _cap:
+			_pending_return.append({"soldier_instance_id": str(_s.get("soldier_instance_id", "")), "origin_pool_id": _orig_id, "reason": "origin_full"})
+			_kept_in_target.append(_s)
+			continue
+
+		_s.erase("lend_batch_id")
+		_s.erase("origin_pool_id")
+		_orig_pool["soldiers"].append(_s)
+		_returned_by_pool[_orig_id] = int(_returned_by_pool.get(_orig_id, 0)) + 1
+
+	_target_squad["soldiers"] = _kept_in_target
+	if _pending_return.is_empty():
+		_batch["returned"] = true
+	return {
+		"ok": true,
+		"batch_id": _batch_id,
+		"returned_by_pool": _returned_by_pool,
+		"pending_return": _pending_return,
+		"missing_or_captured": _missing_or_captured,
+	}
+
+
+# 单队按原编制补缺（如缺 6 名弓手、营里只有 4 名，则补 4 名并报“仍缺 2 名”，绝不凭空刷兵）
+static func replenish_squad_by_template(_squad: Dictionary, _template: Dictionary, _barracks_pool: Dictionary) -> Dictionary:
+	var _have_by_uid: Dictionary = {}
+	for _s in _squad.get("soldiers", []):
+		var _u: String = str(_s.get("troop_uid", ""))
+		_have_by_uid[_u] = int(_have_by_uid.get(_u, 0)) + 1
+
+	var _added: Dictionary = {}
+	var _still_short: Dictionary = {}
+	var _kept_barracks: Array = []
+	var _need_by_uid: Dictionary = {}
+	for _u in _template.keys():
+		var _short: int = maxi(int(_template[_u]) - int(_have_by_uid.get(_u, 0)), 0)
+		if _short > 0:
+			_need_by_uid[_u] = _short
+
+	for _bs in _barracks_pool.get("soldiers", []):
+		var _u: String = str(_bs.get("troop_uid", ""))
+		if int(_need_by_uid.get(_u, 0)) > 0:
+			_squad["soldiers"].append(_bs)
+			_need_by_uid[_u] = int(_need_by_uid[_u]) - 1
+			_added[_u] = int(_added.get(_u, 0)) + 1
+		else:
+			_kept_barracks.append(_bs)
+	_barracks_pool["soldiers"] = _kept_barracks
+
+	for _u in _need_by_uid.keys():
+		if int(_need_by_uid[_u]) > 0:
+			_still_short[_u] = int(_need_by_uid[_u])
+	return {"ok": true, "added": _added, "still_short": _still_short}
