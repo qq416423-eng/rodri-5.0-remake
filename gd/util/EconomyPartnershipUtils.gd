@@ -171,6 +171,7 @@ static func on_market(state: Dictionary, day: int, opening: bool) -> void:
 	var book: Dictionary = state.partnership
 	if opening:
 		_supply_branches(state, day)
+		_process_branch_auto_dispatch(state, day)
 	var trip: Dictionary = book.get("active", {})
 	if trip.get("phase", "") not in ["road", "wait"] or day < trip.eta or opening != book.branches.has(trip.dest):
 		return
@@ -308,3 +309,42 @@ static func decide(state: Dictionary, action: String, key: String, location: Str
 		{"give": "赠余货", "pickup": "提货", "branch": "开分号", "claim": "收款"}[action], payout - trip.cost]
 	book.erase("active")
 	return true
+
+
+# 批次二：成熟分号自动续发开关（自动收款并在现金充足时续发对应分号城市商路）
+static func set_branch_auto_dispatch(state: Dictionary, city: String, enabled: bool) -> Dictionary:
+	var book: Dictionary = state.get("partnership", {})
+	var branches: Dictionary = book.get("branches", {})
+	if not branches.has(city):
+		return {"ok": false, "reason": "branch_not_found"}
+	branches[city]["auto_dispatch"] = enabled
+	return {"ok": true, "city": city, "auto_dispatch": enabled}
+
+
+static func _process_branch_auto_dispatch(state: Dictionary, day: int) -> void:
+	var book: Dictionary = state.get("partnership", {})
+	var branches: Dictionary = book.get("branches", {})
+	if branches.is_empty():
+		return
+	var trip: Dictionary = book.get("active", {})
+	if not trip.is_empty():
+		if str(trip.get("phase", "")) == "sold" and branches.has(trip.dest) and bool(branches[trip.dest].get("auto_dispatch", false)):
+			decide(state, "claim", str(trip.get("key", "")))
+		else:
+			return
+	if not book.get("active", {}).is_empty():
+		return
+	var auto_cities: Array = []
+	for city in branches.keys():
+		if bool(branches[city].get("auto_dispatch", false)):
+			auto_cities.append(city)
+	if auto_cities.is_empty():
+		return
+	var avail := offers(state, false)
+	for offer in avail:
+		if offer.dest in auto_cities and WSData.get_player_money() >= int(offer.cost) + 300:
+			if start(state, str(offer.key), false):
+				branches[offer.dest]["auto_dispatched_trips"] = int(branches[offer.dest].get("auto_dispatched_trips", 0)) + 1
+				EconomyMarketBgUtils._push_rumor(state, day, "auto_branch_" + offer.dest, offer.dest,
+					"%s分号已按自动续发指令发出%s商队。" % [C.LOCATION_LABEL.get(offer.dest, offer.dest), C.GOODS_LABEL.get(offer.uid, offer.uid)])
+				return

@@ -12238,6 +12238,20 @@ func _mod_init_moyan_command_hud() -> void:
     _mod_moyan_alert_btn = _alert_btn
     _mod_dock_buttons.append(_alert_btn)
 
+    var _comm_icon: Texture2D = EconomyUiKit.small_icon("money_icon_24")
+    var _comm_btn: Button = EconomyUiKit.make_variant_button("商贸", EconomyUiKit.BTN_GOLD, Vector2(132, 40), _comm_icon)
+    _comm_btn.name = "CommerceOverviewBtn"
+    EconomyPixelUiHelper.wire_button_juice(_comm_btn)
+    _comm_btn.pressed.connect(_open_commerce_overview_modal)
+    _parent.add_child(_comm_btn)
+    _comm_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+    _comm_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+    _comm_btn.offset_left = -148
+    _comm_btn.offset_right = -16
+    _comm_btn.offset_top = 392
+    _comm_btn.offset_bottom = 432
+    _mod_dock_buttons.append(_comm_btn)
+
     # 点选和弹窗属于当前场景，重新进图不恢复未确认的命令。
     if not _mod_moyan_active_mode().is_empty():
         _mod_close_moyan_map_mode()
@@ -12711,6 +12725,146 @@ func _open_moyan_advisor_modal() -> void:
             _open_moyan_advisor_modal()
         )
         _batch_row.add_child(_bb)
+
+
+func _open_commerce_overview_modal() -> void:
+    _mod_hide_moyan_actions()
+    if not is_instance_valid(button_root_node):
+        return
+    var _st: Dictionary = EconomyMarketBgUtils.get_state()
+    var _emp: Dictionary = EconomySelfCaravanUtils.get_commercial_empire_summary(_st)
+    var modal := _mod_create_modal_layer(
+        "CommerceOverviewModal",
+        "商贸与财政总览",
+        490.0,
+        _mod_hide_moyan_actions
+    )
+    var box: VBoxContainer = modal.box
+    var _sum_card := PanelContainer.new()
+    _sum_card.add_theme_stylebox_override("panel", EconomyUiKit.wood_inset_style(8.0))
+    box.add_child(_sum_card)
+    var _sum_text := "在役商队 %d 支  ·  托管据点 %d 处  ·  合伙分号 %d 家\n车队管理倍率 %.2fx  ·  商会累进维护费 %d 德里/趟  ·  累计调度费 %d 德里" % [
+        int(_emp.get("active_caravans", 0)),
+        int(_emp.get("active_delegations", 0)),
+        int(_emp.get("active_branches", 0)),
+        float(_emp.get("fleet_overhead_mult", 1.0)),
+        int(_emp.get("progressive_levy_per_trip", 0)),
+        int(_emp.get("total_fleet_overhead", 0)),
+    ]
+    var _sum_lbl := EconomyPixelUiHelper.make_label(_sum_text, 13, Color(0.95, 0.90, 0.78, 1.0), true)
+    _sum_card.add_child(_sum_lbl)
+
+    var _scroll_frame := PanelContainer.new()
+    _scroll_frame.add_theme_stylebox_override("panel", EconomyUiKit.wood_inset_style(8.0))
+    box.add_child(_scroll_frame)
+    var _scroll := ScrollContainer.new()
+    _scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    _scroll.custom_minimum_size = Vector2(440, minf(260, get_viewport_rect().size.y * 0.36))
+    _scroll_frame.add_child(_scroll)
+    var _list := VBoxContainer.new()
+    _list.add_theme_constant_override("separation", 6)
+    _list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _scroll.add_child(_list)
+
+    var _c_list: Dictionary = EconomySelfCaravanUtils.ensure_caravans_store(_st).get("list", {})
+    var _any_row: bool = false
+    for _cid in _c_list.keys():
+        var _c = _c_list[_cid]
+        if not (_c is Dictionary) or not EconomySelfCaravanUtils._is_caravan_active(_c):
+            continue
+        _any_row = true
+        var _card := PanelContainer.new()
+        _card.add_theme_stylebox_override("panel", EconomyUiKit.parchment_card_style(8.0))
+        var _vb := VBoxContainer.new()
+        _vb.add_theme_constant_override("separation", 4)
+        _card.add_child(_vb)
+        var _orig: String = str(EconomyMarketBgConstants.LOCATION_LABEL.get(str(_c.get("origin_loc", "")), str(_c.get("origin_loc", ""))))
+        var _dest: String = str(EconomyMarketBgConstants.LOCATION_LABEL.get(str(_c.get("dest_loc", "")), str(_c.get("dest_loc", ""))))
+        var _gname: String = str(EconomyMarketBgConstants.GOODS_LABEL.get(str(_c.get("goods_uid", "")), "杂货"))
+        var _dir: String = str(_c.get("directive", "steady_profit"))
+        var _dir_lbl: String = EconomySelfCaravanUtils.get_directive_label(_dir)
+        var _loop_on: bool = bool(_c.get("standing_loop", false))
+        var _info := EconomyPixelUiHelper.make_label("商队 %s→%s（%s）· 现金%d · 策略:%s" % [_orig, _dest, _gname, int(_c.get("working_cash", 0)), _dir_lbl], 13, EconomyUiKit.COLOR_DARK_TEXT, true)
+        _vb.add_child(_info)
+        var _btn_row := HFlowContainer.new()
+        _btn_row.add_theme_constant_override("h_separation", 6)
+        _vb.add_child(_btn_row)
+        var _next_dir: String = "express_sprint" if _dir == "steady_profit" else ("safe_convoy" if _dir == "express_sprint" else "steady_profit")
+        var _b_dir := EconomyUiKit.make_variant_button("切换策略", EconomyUiKit.BTN_SLATE, Vector2(104, 30))
+        _b_dir.add_theme_font_size_override("font_size", 12)
+        EconomyPixelUiHelper.wire_button_juice(_b_dir)
+        _b_dir.pressed.connect(func():
+            EconomySelfCaravanUtils.set_caravan_directive(_st, str(_cid), _next_dir)
+            _open_commerce_overview_modal()
+        )
+        _btn_row.add_child(_b_dir)
+        var _b_loop := EconomyUiKit.make_variant_button("自动循环:开" if _loop_on else "自动循环:关", EconomyUiKit.BTN_GOLD if _loop_on else EconomyUiKit.BTN_SLATE, Vector2(114, 30))
+        _b_loop.add_theme_font_size_override("font_size", 12)
+        EconomyPixelUiHelper.wire_button_juice(_b_loop)
+        _b_loop.pressed.connect(func():
+            _c["standing_loop"] = not _loop_on
+            _open_commerce_overview_modal()
+        )
+        _btn_row.add_child(_b_loop)
+        _list.add_child(_card)
+
+    var _ev: Dictionary = _st.get("local_evolution", {})
+    for _loc_k in _ev.get("active_delegations", {}).keys():
+        var _d = _ev["active_delegations"][_loc_k]
+        if not (_d is Dictionary) or not bool(_d.get("active", false)):
+            continue
+        _any_row = true
+        var _card := PanelContainer.new()
+        _card.add_theme_stylebox_override("panel", EconomyUiKit.parchment_card_style(8.0))
+        var _hb := HBoxContainer.new()
+        _hb.add_theme_constant_override("separation", 8)
+        _card.add_child(_hb)
+        var _lname: String = str(EconomyMarketBgConstants.LOCATION_LABEL.get(str(_loc_k), str(_loc_k)))
+        var _ar: bool = bool(_d.get("auto_renew", false))
+        var _lbl := EconomyPixelUiHelper.make_label("托管 %s · 余%d天 · 账面%d" % [_lname, int(_d.get("days_left", 0)), int(_d.get("cash", 0))], 13, EconomyUiKit.COLOR_DARK_TEXT, true)
+        _lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        _hb.add_child(_lbl)
+        var _b_ar := EconomyUiKit.make_variant_button("自动续签:开" if _ar else "自动续签:关", EconomyUiKit.BTN_GOLD if _ar else EconomyUiKit.BTN_SLATE, Vector2(112, 30))
+        _b_ar.add_theme_font_size_override("font_size", 12)
+        EconomyPixelUiHelper.wire_button_juice(_b_ar)
+        _b_ar.pressed.connect(func():
+            EconomyLocalEvolutionUtils.set_delegation_auto_renew(_st, str(_loc_k), not _ar)
+            _open_commerce_overview_modal()
+        )
+        _hb.add_child(_b_ar)
+        _list.add_child(_card)
+
+    var _P = load("res://gd/util/EconomyPartnershipUtils.gd")
+    var _branches: Dictionary = _st.get("partnership", {}).get("branches", {})
+    for _b_city in _branches.keys():
+        var _br = _branches[_b_city]
+        if not (_br is Dictionary):
+            continue
+        _any_row = true
+        var _card := PanelContainer.new()
+        _card.add_theme_stylebox_override("panel", EconomyUiKit.parchment_card_style(8.0))
+        var _hb := HBoxContainer.new()
+        _hb.add_theme_constant_override("separation", 8)
+        _card.add_child(_hb)
+        var _cname: String = str(EconomyMarketBgConstants.LOCATION_LABEL.get(str(_b_city), str(_b_city)))
+        var _ad: bool = bool(_br.get("auto_dispatch", false))
+        var _lbl := EconomyPixelUiHelper.make_label("分号 %s · 营运金%d · 补缺%d次" % [_cname, int(_br.get("fund", 0)), int(_br.get("supplied", 0))], 13, EconomyUiKit.COLOR_DARK_TEXT, true)
+        _lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        _hb.add_child(_lbl)
+        var _b_ad := EconomyUiKit.make_variant_button("自动续发:开" if _ad else "自动续发:关", EconomyUiKit.BTN_GOLD if _ad else EconomyUiKit.BTN_SLATE, Vector2(112, 30))
+        _b_ad.add_theme_font_size_override("font_size", 12)
+        EconomyPixelUiHelper.wire_button_juice(_b_ad)
+        _b_ad.pressed.connect(func():
+            _P.set_branch_auto_dispatch(_st, str(_b_city), not _ad)
+            _open_commerce_overview_modal()
+        )
+        _hb.add_child(_b_ad)
+        _list.add_child(_card)
+
+    if not _any_row:
+        var _empty := EconomyPixelUiHelper.make_label("当前尚无在役商队、地方托管或合伙分号。\n可进入任意城村「市集」组建商队或开通托管。", 13, Color(0.90, 0.85, 0.72, 1.0), true)
+        _empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        _list.add_child(_empty)
 
 
 func _stop_cart_guard(uid: String, cart_id: String) -> void:

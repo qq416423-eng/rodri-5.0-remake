@@ -269,6 +269,10 @@ static func settle_day(state: Dictionary, day: int, live: bool) -> void:
 			continue
 		if day < bid.expire_day:
 			continue
+		if bool(bid.get("auto_renew", false)) and bid.status == "open" and int(bid.get("escrow_cash", 0)) >= int(bid.get("unit_price", 1)):
+			bid.expire_day = day + TERM_DAYS
+			bid["renewed_count"] = int(bid.get("renewed_count", 0)) + 1
+			continue
 		if sync:
 			var refund: int = bid.escrow_cash
 			bid.escrow_cash = 0
@@ -318,3 +322,11 @@ static func list_orders(state: Dictionary) -> Array:
 				rows[key] = {"loc":loc, "uid":uid, "held":0}
 			rows[key].ready = stock[uid]
 	return rows.values()
+
+
+static func set_bid_auto_renew(state: Dictionary, bid_id: String, enabled: bool) -> Dictionary:
+	for bid in _board(state).get("standing_bids", []):
+		if bid is Dictionary and str(bid.get("bid_id", "")) == bid_id and str(bid.get("bidder_id", "")) == "player":
+			bid["auto_renew"] = enabled
+			return {"ok": true, "bid_id": bid_id, "auto_renew": enabled}
+	return {"ok": false, "reason": "bid_not_found"}

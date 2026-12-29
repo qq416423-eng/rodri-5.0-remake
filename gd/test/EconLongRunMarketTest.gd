@@ -157,5 +157,39 @@ func _ready() -> void:
 	var batch := EconomyMoyanCommandUtils.dispatch_batch_order("recall_low_supply", st_a)
 	_check("墨言一键批量调度返回完整中文反馈", batch.has("summary") and not str(batch.summary).is_empty())
 
+	# 9. 批次二专项回归：商队三档真实行期、12日拥堵智能换线、累进商会维持费、收购单自动续签、分号自动续发
+	var d_fast: int = EconomySelfCaravanUtils.get_effective_travel_days(loc_k, loc_d, st_a, {"directive": "express_sprint"})
+	var d_mid: int = EconomySelfCaravanUtils.get_effective_travel_days(loc_k, loc_d, st_a, {"directive": "steady_profit"})
+	var d_safe: int = EconomySelfCaravanUtils.get_effective_travel_days(loc_k, loc_d, st_a, {"directive": "safe_convoy"})
+	_check("商队三档策略产生真实行期差异(急行<=稳健<重卫)", d_fast <= d_mid and d_mid < d_safe, "fast=%d mid=%d safe=%d" % [d_fast, d_mid, d_safe])
+
+	EconomySelfCaravanUtils._record_route_congestion(st_a, loc_k, loc_d, EconomyMarketBgConstants.GOODS_WAX, 369)
+	EconomySelfCaravanUtils._record_route_congestion(st_a, loc_k, loc_d, EconomyMarketBgConstants.GOODS_WAX, 369)
+	EconomySelfCaravanUtils._record_route_congestion(st_a, loc_k, loc_d, EconomyMarketBgConstants.GOODS_WAX, 369)
+	var cong_cnt: int = EconomySelfCaravanUtils.get_route_congestion_count(st_a, loc_k, loc_d, EconomyMarketBgConstants.GOODS_WAX, 369)
+	_check("12日同线拥堵记录准确累计", cong_cnt >= 3, "cong=%d" % cong_cnt)
+	var reroute_cart: Dictionary = {"origin_loc": loc_k, "dest_loc": loc_d, "goods_uid": EconomyMarketBgConstants.GOODS_WAX, "standing_loop": true, "status": "idle", "owned_cargo": {}}
+	var _k_act: Dictionary = st_a.actors[EconomyMarketBgConstants.NODE_PRIMARY_ACTOR[loc_k]]
+	_k_act.stock[EconomyMarketBgConstants.GOODS_LINEN] = maxi(4, int(_k_act.stock.get(EconomyMarketBgConstants.GOODS_LINEN, 0)))
+	var did_reroute: bool = EconomySelfCaravanUtils._smart_reroute_standing_caravan(st_a, reroute_cart, 369)
+	_check("常跑商队遇同线拥堵自动智能换线", did_reroute and (str(reroute_cart.dest_loc) != loc_d or str(reroute_cart.goods_uid) != EconomyMarketBgConstants.GOODS_WAX), "new_dest=%s new_goods=%s" % [str(reroute_cart.dest_loc), str(reroute_cart.goods_uid)])
+
+	var emp_sum: Dictionary = EconomySelfCaravanUtils.get_commercial_empire_summary(st_a)
+	_check("帝国商贸资产>=4触发累进商会维持费防后期通胀", int(emp_sum.get("total_assets", 0)) >= 4 and int(emp_sum.get("progressive_levy_per_trip", 0)) > 0, str(emp_sum))
+
+	var lp = load("res://gd/util/EconomyLocalPurchaseUtils.gd")
+	var bid_board: Dictionary = lp._board(st_a)
+	if not bid_board.has("standing_bids"): bid_board["standing_bids"] = []
+	bid_board["standing_bids"].append({"bid_id": "test_auto_bid", "bidder_id": "player", "loc": loc_k, "goods_uid": EconomyMarketBgConstants.GOODS_WAX, "unit_price": 50, "qty": 4, "filled_qty": 0, "escrow_cash": 200, "created_day": 360, "expire_day": 369, "status": "open", "local_purchase": true})
+	var ar_bid: Dictionary = lp.set_bid_auto_renew(st_a, "test_auto_bid", true)
+	lp.settle_day(st_a, 369, false)
+	var renewed_bid: Dictionary = bid_board["standing_bids"].back()
+	_check("常驻收购单开启auto_renew到期自动续期", ar_bid.ok and int(renewed_bid.get("renewed_count", 0)) == 1 and int(renewed_bid.get("expire_day", 0)) > 369)
+
+	if not st_a.has("partnership"): st_a["partnership"] = {"partners": {}, "branches": {}, "net": 0, "trips": 0}
+	st_a["partnership"]["branches"][loc_d] = {"supplied": 0, "next": 370, "fund": 90, "spent": 0}
+	var br_auto: Dictionary = P.set_branch_auto_dispatch(st_a, loc_d, true)
+	_check("成熟合伙分号支持开启自动续发开关", br_auto.ok and bool(st_a.partnership.branches[loc_d].get("auto_dispatch", false)))
+
 	print("LONG_RUN_MARKET pass=%d fail=%d" % [_pass, _fail])
 	get_tree().quit(0 if _fail == 0 else 1)
