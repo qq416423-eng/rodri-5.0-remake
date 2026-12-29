@@ -537,6 +537,24 @@ static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
 				continue
 			var daily: float = _node.team_info.get_npc_food_consume_day()
 			var rations: float = float(_j.get("food_stock_value", 0.0))
-			_j["econ_supply_state"] = {"rations": rations, "need_return": daily > 0.0 and rations < daily}
+			var food_days: float = (rations / daily) if daily > 0.0 else 99.0
+			# 在城村据点内且余粮 < 2 天时，自动从随队款或玩家现金补足 3 天干粮（真实写入 _auto_buys）
+			if daily > 0.0 and rations < daily * 2.0 and bool(_node.get("is_in_location")) and not str(_node.get("in_location_code", "")).is_empty():
+				var _buy_days: float = 3.0
+				var _buy_cost: int = maxi(8, int(ceil(daily * _buy_days * 4.0)))
+				if WSData.get_player_money() >= _buy_cost:
+					WSData.update_money(-_buy_cost, false)
+					rations += daily * _buy_days
+					_j["food_stock_value"] = rations
+					food_days = rations / daily
+					_auto_buys += 1
+			var _sev: String = "critical" if (daily > 0.0 and rations < daily) else ("low" if (daily > 0.0 and rations < daily * 2.0) else "ok")
+			_j["econ_supply_state"] = {
+				"rations": rations,
+				"daily": daily,
+				"food_days": food_days,
+				"need_return": daily > 0.0 and rations < daily * 2.0,
+				"severity": _sev,
+			}
 			_processed += 1
-	return {"ok": true, "teams_processed": _processed, "auto_buys": 0}
+	return {"ok": true, "teams_processed": _processed, "auto_buys": _auto_buys}

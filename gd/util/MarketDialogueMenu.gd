@@ -175,6 +175,11 @@ func navigate(option: Dictionary) -> Dictionary:
         "self_caravan_repeat":
             var enabled := CaravanUtils.enable_repeat_here(str(option.get("caravan_id", "")))
             return _summary_page("自建商队", "已安排按原路线常跑。" if enabled else "请在出发地确认商队已经返回且尚未召回。")
+        "self_caravan_directive":
+            var _cid := str(option.get("caravan_id", ""))
+            var _ndir := str(option.get("directive", "steady_profit"))
+            var _dres := CaravanUtils.set_caravan_directive(EconomyMarketBgUtils.get_state(), _cid, _ndir)
+            return _summary_page("商队策略", ("已切换为：" + str(_dres.get("label", ""))) if _dres.get("ok", false) else "未能切换策略，请确认商队仍在运转。")
         "self_caravan_recall_all":
             return _summary_page("召回全部商队", _recall_all_caravans())
         "village_recruit":
@@ -187,6 +192,10 @@ func navigate(option: Dictionary) -> Dictionary:
             return _summary_page("30天静默托管", _start_local_delegation(int(option.get("budget", 800))))
         "local_evolution_stop":
             return _summary_page("停用地方托管", _stop_local_delegation())
+        "local_evolution_auto_renew":
+            var _en := bool(option.get("auto_renew", true))
+            var _r := EvoUtils.set_delegation_auto_renew(EconomyMarketBgUtils.get_state(), Direct.current_trade_location(), _en)
+            return _summary_page("托管自动续签", ("已开启到期自动续签 30 天。" if _en else "已关闭到期自动续签。") if _r.get("ok", false) else "此地暂无进行中的托管。")
     return _questions()
 
 
@@ -345,6 +354,13 @@ func _self_caravan_page() -> Dictionary:
             var button := _button("常跑 %s" % rlabel, "self_caravan_repeat")
             button.caravan_id = cart.caravan_id
             opts.append(button)
+        var _cur_dir: String = str(cart.get("directive", "steady_profit"))
+        var _next_dir: String = "express_sprint" if _cur_dir == "steady_profit" else ("safe_convoy" if _cur_dir == "express_sprint" else "steady_profit")
+        var _next_lbl: String = "切急行抢市" if _next_dir == "express_sprint" else ("切重甲稳运" if _next_dir == "safe_convoy" else "切稳健保本")
+        var _dbtn := _button("%s · %s" % [_next_lbl, rlabel], "self_caravan_directive")
+        _dbtn.caravan_id = cart.caravan_id
+        _dbtn["directive"] = _next_dir
+        opts.append(_dbtn)
     opts.append(_button("召回全部商队", "self_caravan_recall_all"))
     opts.append(_button("返回上一层", "questions"))
     opts.append(_button("返回", "back"))
@@ -444,6 +460,12 @@ func _local_evolution_page() -> Dictionary:
     var opt800 := _button("30天托管(预算800)", "local_evolution_delegate")
     opt800["budget"] = 800
     opts.append(opt800)
+    var _cur_del: Dictionary = EvoUtils.ensure_evolution_state(state).get("active_delegations", {}).get(loc, {})
+    if bool(_cur_del.get("active", false)):
+        var _ar_on: bool = bool(_cur_del.get("auto_renew", false))
+        var _ar_btn := _button("关闭到期自动续签" if _ar_on else "开启到期自动续签", "local_evolution_auto_renew")
+        _ar_btn["auto_renew"] = not _ar_on
+        opts.append(_ar_btn)
     var missed_reason: String = str(state.get("local_ledgers", {}).get(loc, {}).get("missed_cloth_reason", ""))
     if loc == Market.LOC_LIGHT_VILLAGE and not missed_reason.is_empty():
         opts.append(_button("买走积布腾仓复工", "bulk_detail", Market.GOODS_LINEN))

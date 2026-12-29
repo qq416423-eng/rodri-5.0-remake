@@ -159,6 +159,8 @@ static func _default_facility_state() -> Dictionary:
         "last_tick_day": -1,
         "total_quick_sold": 0,
         "total_auto_income": 0,
+        "quick_sell_day": -1,
+        "quick_sell_day_count": 0,
         "total_auto_spend": 0,
     }
 
@@ -329,10 +331,19 @@ static func execute_quick_sell(_facility_type: String, _stock, _ratio: float = 1
             "remaining_stock": _stock,
         }
 
-    var _gross_payout: int = int(_calc["payout"])
+    var _st_pre: Dictionary = get_facility_state(_ft)
+    var _cur_day: int = int(WSData.system_counter) if WSData != null else 0
+    if int(_st_pre.get("quick_sell_day", -1)) != _cur_day:
+        _st_pre["quick_sell_day"] = _cur_day
+        _st_pre["quick_sell_day_count"] = 0
+    var _day_cnt: int = int(_st_pre.get("quick_sell_day_count", 0))
+    # 每日快售前 3 笔按全额（80%/90%），超额倾销每笔递减 15%（最低 45%），防止无上限凭空印钱
+    var _dump_mult: float = 1.0 if _day_cnt < 3 else maxf(0.45, 1.0 - 0.15 * float(_day_cnt - 2))
+    var _gross_payout: int = int(round(float(_calc["payout"]) * _dump_mult))
     var _comm_r: float = clampf(_commission_rate, 0.0, 0.5)
     var _commission: int = int(floor(float(_gross_payout) * _comm_r))
     var _net_payout: int = maxi(_gross_payout - _commission, 0)
+    _st_pre["quick_sell_day_count"] = _day_cnt + 1
 
     var _remaining = null
     if _ft == FACILITY_MINE:

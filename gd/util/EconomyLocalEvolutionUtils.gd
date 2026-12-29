@@ -532,7 +532,33 @@ static func on_day_pass(_state: Dictionary = {}, simulation_day: int = -1) -> Di
 	return {"ok": true, "observed": _observed, "delegations_stepped": _stepped}
 
 
+static func set_delegation_auto_renew(state: Dictionary, location: String, enabled: bool) -> Dictionary:
+	var _evo: Dictionary = ensure_evolution_state(state)
+	var _dels: Dictionary = _evo.get("active_delegations", {})
+	if not _dels.has(location) or not (_dels[location] is Dictionary):
+		return {"ok": false, "reason": "no_active_delegation"}
+	_dels[location]["auto_renew"] = enabled
+	return {"ok": true, "auto_renew": enabled}
+
+
 static func _close_live_delegation(state: Dictionary, delegation: Dictionary, reason: String) -> int:
+	# 支持大后期自动续签：到期时若开启 auto_renew 且玩家现钱足以补齐预算，自动续跑 30 天并通知
+	if reason == "completed_30_days" and bool(delegation.get("auto_renew", false)):
+		var _budget: int = int(delegation.get("budget", 0))
+		var _cur_cash: int = int(delegation.get("cash", 0))
+		var _need: int = maxi(0, _budget - _cur_cash)
+		if _budget > 0 and WSData != null and WSData.get_player_money() >= _need:
+			if _need > 0:
+				WSData.update_money(-_need)
+				state.player_net_cash_out = int(state.get("player_net_cash_out", 0)) + _need
+			delegation["cash"] = _cur_cash + _need
+			delegation["days_left"] = 30
+			delegation["spent"] = 0
+			delegation["active"] = true
+			delegation["renewed_count"] = int(delegation.get("renewed_count", 0)) + 1
+			if GlobalMessageInterface != null and GlobalMessageInterface.has_method("show_center_message"):
+				GlobalMessageInterface.show_center_message("地方托管到期已自动续签 30 天（补资 %d 德里）。" % _need, 2.5)
+			return 0
 	var refund := int(delegation.get("cash", 0))
 	if refund > 0:
 		WSData.update_money(refund)
@@ -540,6 +566,8 @@ static func _close_live_delegation(state: Dictionary, delegation: Dictionary, re
 	delegation["cash"] = 0
 	delegation["active"] = false
 	delegation["stop_reason"] = reason
+	if reason == "completed_30_days" and GlobalMessageInterface != null and GlobalMessageInterface.has_method("show_center_message"):
+		GlobalMessageInterface.show_center_message("一处地方托管已满 30 天结清，退回余款 %d 德里。" % refund, 2.5)
 	return refund
 
 
@@ -585,14 +613,21 @@ static func _trade_live_delegation(state: Dictionary, location: String, delegati
 		if available <= 2:
 			continue
 		var bid := D1.preview_direct_sell(state, location, uid, 1)
-		var price := int(C.REF_PRICE[uid] * 0.88)
-		if bid.total_payout <= price or delegation.cash < price or delegation.spent + price > delegation.budget:
+		var _ref_p: int = EconomyMarketBgUtils.get_node_unit_price(state, ledger.ref_market_code, uid)
+		var _freight: int = 6
+		var price: int = maxi(int(C.REF_PRICE[uid] * 0.88), int(round(float(_ref_p) * 0.94)))
+		var total_cost: int = price + _freight
+		if bid.total_payout <= total_cost or delegation.cash < total_cost or delegation.spent + total_cost > delegation.budget:
 			continue
 		var sale := D1.commit_direct_sell(state, location, uid, 1, bid, "", "local_%d" % day, {"internal_transfer":true})
 		if sale.ok:
 			supplier.stock[uid] -= 1
 			supplier.cash += price
-			delegation.cash += int(sale.payout) - price
-			delegation.spent += price
+			delegation.cash += int(sale.payout) - total_cost
+			delegation.spent += total_cost
 			delegation.earned += int(sale.payout)
-			return
+			var _max_daily: int = 2 if int(delegation.get("budget", 0)) >= 500 else 1
+			delegation["_day_trades"] = int(delegation.get("_day_trades", 0)) + 1
+			if int(delegation["_day_trades"]) >= _max_daily:
+				delegation["_day_trades"] = 0
+				return

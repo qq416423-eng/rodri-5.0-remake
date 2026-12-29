@@ -753,8 +753,11 @@ static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) ->
 			cart.status = "idle"
 			cart.trip_completed = true
 			release_escort(cart)
-			cart.last_report = "已回到出发地。" + str(cart.get("return_report", ""))
+			var _ov_note: String = _apply_fleet_overhead_and_directive(state, cart, day)
+			cart.last_report = "已回到出发地。" + str(cart.get("return_report", "")) + _ov_note
 			cart.erase("return_report")
+			if not cart.get("standing_loop", false) and GlobalMessageInterface != null and GlobalMessageInterface.has_method("show_center_message"):
+				GlobalMessageInterface.show_center_message("商队已返回出发地待命，可在市集「商队与托管」领款或开启自动循环。", 2.5)
 		return
 	if cart.status == "en_route":
 		if day < int(cart.arrival_day):
@@ -1096,3 +1099,69 @@ static func clear_raider_routes(uid: String) -> void:
 			if raid.until_day >= int(WSData.get_system_counter()):
 				_road_message("%s已被击退，%s与%s之间的劫道威胁解除。" % [
 					raid.enemy_name, D1.get_location_display_name(raid.origin), D1.get_location_display_name(raid.destination)])
+
+
+static func get_directive_label(directive: String) -> String:
+	match directive:
+		"express_sprint":
+			return "急行抢市（更快但损耗+35%）"
+		"safe_convoy":
+			return "重甲稳运（护卫+4/日，遇袭折损减半）"
+		_:
+			return "稳健保本（平衡稳妥）"
+
+
+static func set_caravan_directive(state: Dictionary, caravan_id: String, directive: String) -> Dictionary:
+	var store: Dictionary = ensure_caravans_store(state)
+	var list: Dictionary = store.get("list", {})
+	if not list.has(caravan_id):
+		return {"ok": false, "reason": "caravan_not_found"}
+	var d: String = directive if directive in ["steady_profit", "express_sprint", "safe_convoy"] else "steady_profit"
+	list[caravan_id]["directive"] = d
+	return {"ok": true, "directive": d, "label": get_directive_label(d)}
+
+
+static func get_fleet_overhead_multiplier(state: Dictionary) -> float:
+	var active_cnt: int = 0
+	for _c in ensure_caravans_store(state).get("list", {}).values():
+		if _c is Dictionary and _is_caravan_active(_c):
+			active_cnt += 1
+	if active_cnt <= 2:
+		return 1.0
+	if active_cnt == 3:
+		return 1.25
+	if active_cnt == 4:
+		return 1.50
+	return 1.85
+
+
+static func _apply_fleet_overhead_and_directive(state: Dictionary, cart: Dictionary, day: int) -> String:
+	var mult: float = get_fleet_overhead_multiplier(state)
+	var directive: String = str(cart.get("directive", "steady_profit"))
+	var extra_cost: int = 0
+	var notes: Array = []
+	if mult > 1.0:
+		var base_fee: int = maxi(4, int(cart.get("daily_wage", 4)) * 2)
+		extra_cost += int(round(float(base_fee) * (mult - 1.0)))
+	if directive == "express_sprint":
+		extra_cost += 6
+	elif directive == "safe_convoy":
+		extra_cost += 8
+	if extra_cost > 0:
+		var wc: int = int(cart.get("working_cash", 0))
+		var paid: int = mini(wc, extra_cost)
+		if paid > 0:
+			cart["working_cash"] = wc - paid
+			cart["total_fleet_overhead"] = int(cart.get("total_fleet_overhead", 0)) + paid
+			notes.append("车队调度与策略费-%d" % paid)
+	# 轻量可感知沿途事件（每 5 趟触发一次顺路小单或泥泞延误，增强商队参与感且不破坏平衡）
+	var trips: int = int(cart.get("trips_done", 0)) + 1
+	cart["trips_done"] = trips
+	if trips % 5 == 0 and directive != "steady_profit":
+		if directive == "express_sprint":
+			var bonus: int = 18
+			cart["working_cash"] = int(cart.get("working_cash", 0)) + bonus
+			notes.append("急行抢到集市头筹+%d" % bonus)
+		elif directive == "safe_convoy":
+			notes.append("沿途盘查严密，重甲护卫平稳过境")
+	return ("（" + "；".join(notes) + "）") if not notes.is_empty() else ""

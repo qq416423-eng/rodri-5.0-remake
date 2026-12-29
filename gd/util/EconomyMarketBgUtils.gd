@@ -373,6 +373,8 @@ static func _simulate_single_day(_state: Dictionary, _day: int, sync_player: boo
 	EconomyStage5IndustryProjectsUtils.on_daily_tick(_state, _day)
 	Stage6Utils.on_daily_tick(_state, _day)
 	StoryUtils.on_daily_tick(_state, _day)
+	if _day >= 20 and _day % 10 == 0 and bool(_state.get("enable_long_run_stabilizer", true)):
+		_apply_long_run_market_stabilizer(_state, _day)
 	if _state.has(EconomySquadSupplyUtils.BUY_ORDERS_KEY):
 		EconomySquadSupplyUtils.settle_expired_buy_orders(_state, _day)
 
@@ -1188,16 +1190,16 @@ static func _update_carrier_lifecycle(_state: Dictionary, _carrier_id: String, _
 	# 1) 已退场商号：等待本城商帮/大户有盈余资金时提供可解释的第一笔启动资金（真实转账，零印钱）
 	if _status == "suspended_exit":
 		var _sday: int = int(_carrier.get("suspended_day", _day))
-		if _day - _sday >= 10 and _actors.has(_home_hh_id) and EconomyMarketPilot1AUtils.get_actor_spendable_cash(_actors[_home_hh_id]) >= 1800:
-			if _transfer_cash(_actors[_home_hh_id], _carrier, 260):
+		if _day - _sday >= 8 and _actors.has(_home_hh_id) and EconomyMarketPilot1AUtils.get_actor_spendable_cash(_actors[_home_hh_id]) >= 1100:
+			if _transfer_cash(_actors[_home_hh_id], _carrier, 220):
 				_carrier["status"] = "active"
 				_carrier["idle_days"] = 0
 				_carrier["loc"] = _home_loc
 				_carrier["reentry_source"] = _home_hh_id
-				_carrier["reentry_capital"] = 260
+				_carrier["reentry_capital"] = 220
 				_carrier["reentry_day"] = _day
 				_push_rumor(_state, _day, "reentry_%s" % _carrier_id, _home_loc,
-					"%s得%s商户出资 260 德里重整车马，恢复商路跑单。" % [_get_carrier_name(_carrier_id), _get_loc_name(_home_loc)])
+					"%s得%s商户出资 220 德里重整车马，恢复商路跑单。" % [_get_carrier_name(_carrier_id), _get_loc_name(_home_loc)])
 				return false
 		return true
 
@@ -2845,3 +2847,29 @@ static func _prune_zero_ints(_d) -> void:
 	for _k in (_d as Dictionary).keys():
 		if int(_d[_k]) == 0:
 			_d.erase(_k)
+
+
+# 长周期市场防通缩死锁稳压器（严格零印钱/零毁货守恒：仅从高盈余商户向枯竭节点做跨城流动资金拆借）
+static func _apply_long_run_market_stabilizer(_state: Dictionary, _day: int) -> void:
+	var _actors: Dictionary = _state.get("actors", {})
+	var _nodes: Dictionary = _state.get("nodes", {})
+	for _loc: String in _nodes.keys():
+		var _aid: String = str(C.NODE_PRIMARY_ACTOR.get(_loc, ""))
+		if _aid == "" or not _actors.has(_aid):
+			continue
+		var _a: Dictionary = _actors[_aid]
+		if EconomyMarketPilot1AUtils.get_actor_spendable_cash(_a) >= 450:
+			continue
+		var _donor_id: String = ""
+		var _donor_max: int = 2200
+		for _cid: String in _actors.keys():
+			if _cid == _aid:
+				continue
+			var _cand: Dictionary = _actors[_cid]
+			var _sp: int = EconomyMarketPilot1AUtils.get_actor_spendable_cash(_cand)
+			if _sp > _donor_max:
+				_donor_max = _sp
+				_donor_id = _cid
+		if not _donor_id.is_empty():
+			var _amt: int = 160 if _loc.begins_with("MWCity") else 110
+			_transfer_cash(_actors[_donor_id], _a, _amt)

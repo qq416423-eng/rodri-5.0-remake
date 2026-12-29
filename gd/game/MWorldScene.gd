@@ -3578,6 +3578,8 @@ func _button_disable(_disable: bool) -> void :
         _mod_squad_roster_btn.disabled = _disable
     if is_instance_valid(_mod_dock_toggle_btn):
         _mod_dock_toggle_btn.disabled = _disable
+    if is_instance_valid(_mod_moyan_alert_btn):
+        _mod_moyan_alert_btn.disabled = _disable
 
 func _follow_up_close_menu():
 
@@ -12155,6 +12157,7 @@ func _mod_facility_on_reserve_toggled(_enabled: bool, _ft: String) -> void:
 var _mod_moyan_cmd_btn: Button = null
 var _mod_squad_roster_btn: Button = null
 var _mod_dock_toggle_btn: Button = null
+var _mod_moyan_alert_btn: Button = null
 var _mod_dock_collapsed: bool = false
 var _mod_dock_buttons: Array = []
 var _mod_moyan_guide_banner: PanelContainer = null
@@ -12219,6 +12222,21 @@ func _mod_init_moyan_command_hud() -> void:
     roster.offset_bottom = 344
     _mod_squad_roster_btn = roster
     _mod_dock_buttons.append(roster)
+
+    var _alert_icon: Texture2D = EconomyUiKit.small_icon("message_common_icon_24")
+    var _alert_btn: Button = EconomyUiKit.make_variant_button("军情", EconomyUiKit.BTN_SLATE, Vector2(132, 40), _alert_icon)
+    _alert_btn.name = "MoyanAlertBtn"
+    EconomyPixelUiHelper.wire_button_juice(_alert_btn)
+    _alert_btn.pressed.connect(_open_moyan_advisor_modal)
+    _parent.add_child(_alert_btn)
+    _alert_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+    _alert_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+    _alert_btn.offset_left = -148
+    _alert_btn.offset_right = -16
+    _alert_btn.offset_top = 348
+    _alert_btn.offset_bottom = 388
+    _mod_moyan_alert_btn = _alert_btn
+    _mod_dock_buttons.append(_alert_btn)
 
     # 点选和弹窗属于当前场景，重新进图不恢复未确认的命令。
     if not _mod_moyan_active_mode().is_empty():
@@ -12562,13 +12580,27 @@ func _open_squad_roster(hero_uid: String = "") -> void:
             card_box.add_theme_constant_override("separation", 6)
             card.add_child(card_box)
             var food_days := float(active.json.food_stock_value) / maxf(0.01, active.team_info.get_npc_food_consume_day())
+            var _huid: String = str(active.json.get("appointed_leader_uid", ""))
+            var _locked: bool = EconomyMoyanCommandUtils.is_squad_locked(EconomyMarketBgUtils.get_state(), _huid)
+            var _top_row := HBoxContainer.new()
+            _top_row.add_theme_constant_override("separation", 6)
+            card_box.add_child(_top_row)
             var line := EconomyPixelUiHelper.make_label(
-                "%s · %s · 伤%d · 粮%.1f天" % [active.json.team_name, task, active.team_info.hurt_nop, food_days],
-                15,
-                EconomyUiKit.COLOR_BAD if food_days < 2.0 else EconomyUiKit.COLOR_TEXT,
+                "%s%s · %s · 伤%d · 粮%.1f天" % ["[锁] " if _locked else "", active.json.team_name, task, active.team_info.hurt_nop, food_days],
+                14,
+                EconomyUiKit.COLOR_BAD if food_days < 2.0 else EconomyUiKit.COLOR_DARK_TEXT,
                 true
             )
-            card_box.add_child(line)
+            line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+            _top_row.add_child(line)
+            var _lock_btn := EconomyUiKit.make_variant_button("解锁" if _locked else "锁定", EconomyUiKit.BTN_SLATE, Vector2(64, 30))
+            _lock_btn.add_theme_font_size_override("font_size", 12)
+            EconomyPixelUiHelper.wire_button_juice(_lock_btn)
+            _lock_btn.pressed.connect(func():
+                EconomyMoyanCommandUtils.toggle_squad_lock_from_ws(_huid)
+                _open_squad_roster()
+            )
+            _top_row.add_child(_lock_btn)
             if active.json.get("field_order", {}).get("action") == "escort" and active.get_current_battle_id() == "":
                 _roster_choice(card_box, "结束护送，恢复原任务", _stop_cart_guard.bind(active.json.uid, active.json.field_order.cart_id), EconomyUiKit.BTN_DANGER)
         for entry in DialogueCustomUtils.get_appointable_hero_list():
@@ -12583,6 +12615,102 @@ func _open_squad_roster(hero_uid: String = "") -> void:
         for entry in DialogueCustomUtils.get_appointable_soldier_list():
             _roster_choice(rows, "%s × %d" % [entry.name, mini(10, entry.count)], _appoint_from_map.bind(hero_uid, entry.uid), EconomyUiKit.BTN_SLATE)
     # 标题栏已有原生 X 关闭键，且支持点击外部遮罩关闭，不再堆叠冗余红色底栏
+
+
+
+func _open_moyan_advisor_modal() -> void:
+    _mod_hide_moyan_actions()
+    if not is_instance_valid(button_root_node):
+        return
+    var _st: Dictionary = EconomyMarketBgUtils.get_state()
+    var modal := _mod_create_modal_layer(
+        "MoyanAdvisorModal",
+        "墨言军情与一键调度",
+        470.0,
+        _mod_hide_moyan_actions
+    )
+    var box: VBoxContainer = modal.box
+    var _cur_stance: String = EconomyMoyanCommandUtils.get_army_stance_from_ws(_st)
+    var _stance_hdr := EconomyPixelUiHelper.make_label("全军姿态（一键切换，未锁定分队同步生效）：", 13, Color(0.92, 0.85, 0.72, 1.0), true)
+    box.add_child(_stance_hdr)
+
+    var _stance_row := HFlowContainer.new()
+    _stance_row.add_theme_constant_override("h_separation", 6)
+    _stance_row.add_theme_constant_override("v_separation", 6)
+    box.add_child(_stance_row)
+    var _stances: Array = [
+        [EconomyMoyanCommandUtils.STANCE_CONVERGE_ASSAULT, "围杀强敌"],
+        [EconomyMoyanCommandUtils.STANCE_PICK_ISOLATED, "专打孤敌"],
+        [EconomyMoyanCommandUtils.STANCE_PIN_AND_REINFORCE, "缠敌待援"],
+        [EconomyMoyanCommandUtils.STANCE_PROTECT_TRADE_FIEF, "护商守土"],
+    ]
+    for _pair in _stances:
+        var _sid: String = str(_pair[0])
+        var _slbl: String = str(_pair[1])
+        var _var: String = EconomyUiKit.BTN_GOLD if _sid == _cur_stance else EconomyUiKit.BTN_SLATE
+        var _sb := EconomyUiKit.make_variant_button(_slbl, _var, Vector2(102, 34))
+        _sb.add_theme_font_size_override("font_size", 13)
+        EconomyPixelUiHelper.wire_button_juice(_sb)
+        _sb.pressed.connect(func():
+            EconomyMoyanCommandUtils.apply_army_stance_from_ws(_sid)
+            _mod_msg("已切换全军姿态为「%s」。" % _slbl, 2.0, false)
+            _open_moyan_advisor_modal()
+        )
+        _stance_row.add_child(_sb)
+
+    var _alerts: Array = EconomyMoyanCommandUtils.collect_tactical_alerts(_st)
+    var _alert_hdr := EconomyPixelUiHelper.make_label("实时军情预警（共 %d 条）：" % _alerts.size(), 13, EconomyUiKit.COLOR_ACCENT, true)
+    box.add_child(_alert_hdr)
+
+    var _scroll_frame := PanelContainer.new()
+    _scroll_frame.add_theme_stylebox_override("panel", EconomyUiKit.wood_inset_style(8.0))
+    box.add_child(_scroll_frame)
+    var _scroll := ScrollContainer.new()
+    _scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    _scroll.custom_minimum_size = Vector2(420, minf(150, get_viewport_rect().size.y * 0.22))
+    _scroll_frame.add_child(_scroll)
+    var _list := VBoxContainer.new()
+    _list.add_theme_constant_override("separation", 6)
+    _list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _scroll.add_child(_list)
+
+    if _alerts.is_empty():
+        var _ok_lbl := EconomyPixelUiHelper.make_label("全境商路与分队运转平稳，暂无紧急军情。", 14, Color(0.90, 0.85, 0.72, 1.0), true)
+        _ok_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        _list.add_child(_ok_lbl)
+    else:
+        for _al in _alerts:
+            var _card := PanelContainer.new()
+            _card.add_theme_stylebox_override("panel", EconomyUiKit.parchment_card_style(8.0))
+            var _c_col: Color = EconomyUiKit.COLOR_BAD if str(_al.get("severity", "")) == "high" else EconomyUiKit.COLOR_DARK_TEXT
+            var _al_lbl := EconomyPixelUiHelper.make_label(str(_al.get("text", "")), 13, _c_col, true)
+            _card.add_child(_al_lbl)
+            _list.add_child(_card)
+
+    var _batch_hdr := EconomyPixelUiHelper.make_label("一键批量军师令（跳过已锁定分队）：", 13, Color(0.92, 0.85, 0.72, 1.0), true)
+    box.add_child(_batch_hdr)
+    var _batch_row := HFlowContainer.new()
+    _batch_row.add_theme_constant_override("h_separation", 8)
+    _batch_row.add_theme_constant_override("v_separation", 6)
+    box.add_child(_batch_row)
+    var _batches: Array = [
+        ["recall_low_supply", "一键补粮休整", EconomyUiKit.BTN_COMPACT_BUY],
+        ["auto_escort_caravans", "一键护航商队", EconomyUiKit.BTN_GOLD],
+        ["rally_all", "一键全军归拢", EconomyUiKit.BTN_SLATE],
+    ]
+    for _bp in _batches:
+        var _bid: String = str(_bp[0])
+        var _blbl: String = str(_bp[1])
+        var _bvar: String = str(_bp[2])
+        var _bb := EconomyUiKit.make_variant_button(_blbl, _bvar, Vector2(134, 38))
+        _bb.add_theme_font_size_override("font_size", 13)
+        EconomyPixelUiHelper.wire_button_juice(_bb)
+        _bb.pressed.connect(func():
+            var _res := EconomyMoyanCommandUtils.dispatch_batch_order(_bid, _st)
+            _mod_msg(str(_res.get("summary", "")), 2.5, false)
+            _open_moyan_advisor_modal()
+        )
+        _batch_row.add_child(_bb)
 
 
 func _stop_cart_guard(uid: String, cart_id: String) -> void:

@@ -724,7 +724,8 @@ static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
 		return {"ok": false, "unlocked": false}
 	if not is_moyan_unlocked(_st):
 		sync_moyan_unlock_from_ws(_st)
-	if is_moyan_unlocked(_st) and get_army_stance_from_ws(_st) == STANCE_PIN_AND_REINFORCE:
+	var _stance_now: String = get_army_stance_from_ws(_st)
+	if is_moyan_unlocked(_st) and _stance_now in [STANCE_PIN_AND_REINFORCE, STANCE_CONVERGE_ASSAULT]:
 		_coordinate_reserves(_st)
 	elif is_moyan_unlocked(_st) and get_army_stance_from_ws(_st) == STANCE_PROTECT_TRADE_FIEF:
 		_coordinate_escorts(_st)
@@ -822,3 +823,116 @@ static func _coordinate_escorts(state: Dictionary) -> void:
 		command.last_action = "%s前往护送%s" % [sender.json.team_name, leader.json.team_name]
 		if GlobalMessageInterface != null and GlobalMessageInterface.has_method("show_center_message"):
 			GlobalMessageInterface.show_center_message("【军师护商】" + command.last_action, 2.6)
+
+
+# ------------------------------------------------------------------ 墨言实时军情预警与一键批量调度
+
+static func collect_tactical_alerts(_state: Dictionary = {}) -> Array:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	var alerts: Array = []
+	if WSData != null and WSData.team_node_info is Dictionary:
+		for node in WSData.team_node_info.values():
+			if not is_instance_valid(node) or not (node is MWTeamVillager) or node.is_queued_for_deletion() or not node.is_appointed_squad():
+				continue
+			var sq: MWTeamVillager = node
+			var sname: String = str(sq.json.get("team_name", "分队"))
+			var suid: String = str(sq.json.get("uid", ""))
+			var h_uid: String = str(sq.json.get("appointed_leader_uid", ""))
+			if sq.get_current_battle_id() != "":
+				alerts.append({
+					"type": "raid", "severity": "high", "team_uid": suid, "hero_uid": h_uid,
+					"text": "【遇袭交战】%s 正在与敌接战，可派邻近分队驰援。" % sname,
+				})
+			if sq.team_info != null:
+				var daily: float = sq.team_info.get_npc_food_consume_day()
+				var food_days: float = (float(sq.json.get("food_stock_value", 0.0)) / daily) if daily > 0.0 else 99.0
+				if daily > 0.0 and food_days < 2.0:
+					alerts.append({
+						"type": "low_food", "severity": "high" if food_days < 1.0 else "medium",
+						"team_uid": suid, "hero_uid": h_uid,
+						"text": "【缺粮预警】%s 仅余 %.1f 天口粮，建议立即回城补粮。" % [sname, food_days],
+					})
+				if sq.team_info.count > 0 and float(sq.team_info.hurt_nop) >= maxf(2.0, float(sq.team_info.count) * 0.40):
+					alerts.append({
+						"type": "wounded", "severity": "medium", "team_uid": suid, "hero_uid": h_uid,
+						"text": "【伤员过多】%s 现有伤兵 %d 人，建议轮换或进村休整。" % [sname, int(sq.team_info.hurt_nop)],
+					})
+	for cart in EconomySelfCaravanUtils.ensure_caravans_store(_st).get("list", {}).values():
+		if not (cart is Dictionary) or not EconomySelfCaravanUtils._is_caravan_active(cart):
+			continue
+		if str(cart.get("status", "")) == "idle" and bool(cart.get("trip_completed", false)) and not bool(cart.get("standing_loop", false)):
+			var loc_name: String = EconomyMarketBgConstants.LOCATION_LABEL.get(str(cart.get("origin_loc", "")), "出发地")
+			alerts.append({
+				"type": "idle_caravan", "severity": "low", "caravan_id": str(cart.get("caravan_id", "")),
+				"text": "【商队待命】%s 商队已返港停歇，可领款或开启自动循环。" % loc_name,
+			})
+	return alerts
+
+
+static func dispatch_batch_order(action: String, _state: Dictionary = {}) -> Dictionary:
+	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
+	if not is_moyan_unlocked(_st):
+		return {"ok": false, "count": 0, "summary": "救治墨言并安顿后可使用军师批量调度。"}
+	var day: int = int(WSData.get_system_counter())
+	var count: int = 0
+	var player: MWTeam = WSData.get_player_team_node()
+	if not (WSData.team_node_info is Dictionary):
+		return {"ok": false, "count": 0, "summary": "暂无可调度分队。"}
+	for node in WSData.team_node_info.values():
+		if not is_instance_valid(node) or not (node is MWTeamVillager) or node.is_queued_for_deletion() or not node.is_appointed_squad():
+			continue
+		var sq: MWTeamVillager = node
+		var h_uid: String = str(sq.json.get("appointed_leader_uid", ""))
+		if is_squad_locked(_st, h_uid) or EconomyDispatchUtils.hero_has_dispatch(h_uid) or sq.get_current_battle_id() != "":
+			continue
+		if action == "recall_low_supply":
+			if sq.team_info == null:
+				continue
+			var daily: float = sq.team_info.get_npc_food_consume_day()
+			var low_food: bool = daily > 0.0 and float(sq.json.get("food_stock_value", 0.0)) < daily * 2.0
+			var wounded: bool = sq.team_info.count > 0 and float(sq.team_info.hurt_nop) >= maxf(2.0, float(sq.team_info.count) * 0.40)
+			if not low_food and not wounded:
+				continue
+			var rest_loc: String = sq._find_nearest_friendly_location_code() if sq.has_method("_find_nearest_friendly_location_code") else ""
+			if rest_loc.is_empty():
+				rest_loc = EconomyMarketBgConstants.LOC_KRISTALA
+			sq.json.field_order = {
+				"action": "rest",
+				"location": rest_loc,
+				"previous": sq.json.get("behavior_data", {}).duplicate(true),
+				"deadline": day + 5,
+			}
+			sq.change_status_to_thinking()
+			count += 1
+		elif action == "rally_all":
+			if is_instance_valid(player) and not player.is_in_location:
+				sq.clear_field_order()
+				sq.json.behavior_data = {
+					"patrol_origin_position": player.global_position,
+					"patrol_radius": 240,
+					"move_distance_interval": [25, 60],
+				}
+				sq.change_status_to_thinking()
+				count += 1
+		elif action == "auto_escort_caravans":
+			if sq.json.has("field_order") or EconomySelfCaravanUtils.is_leading_live(h_uid):
+				continue
+			for target in WSData.team_node_info.values():
+				if not is_instance_valid(target) or target == sq or not (target is MWTeamVillager):
+					continue
+				var cart: Dictionary = EconomySelfCaravanUtils.moving_cart(target)
+				if not cart.is_empty() and not cart.has("escort_uid"):
+					if sq.order_escort(target):
+						count += 1
+						break
+	var msg: String = ""
+	match action:
+		"recall_low_supply":
+			msg = "已令 %d 支缺粮/重伤分队就近回城补给休整。" % count if count > 0 else "当前暂无需要紧急补粮或休整的未锁定分队。"
+		"auto_escort_caravans":
+			msg = "已指派 %d 支空闲分队前往护送在途商队。" % count if count > 0 else "当前暂无空闲分队或无待护航的在途商队。"
+		"rally_all":
+			msg = "已召回 %d 支未锁定分队向主队靠拢。" % count if count > 0 else "当前暂无可归拢的未锁定分队（需主队在大地图上）。"
+		_:
+			msg = "未知批量指令。"
+	return {"ok": count > 0, "count": count, "summary": msg}

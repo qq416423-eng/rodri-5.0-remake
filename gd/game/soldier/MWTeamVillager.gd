@@ -468,9 +468,37 @@ func _combat_follow_scan_enemies() -> void :
     _scan_squad_enemies()
 
 
+func get_effective_scan_radius() -> float:
+    var _base: float = 80.0
+    if not is_appointed_squad():
+        return _base
+    var _uid: String = str(json.get("appointed_leader_uid", ""))
+    var _hinfo: Dictionary = WSData.get_hero_info_by_uid(_uid) if not _uid.is_empty() else {}
+    var _lv: int = int(_hinfo.get("level", 1))
+    var _mg: int = int(_hinfo.get("skill_manage", 0))
+    return _base + minf(40.0, float(_lv) * 2.0 + float(_mg) * 4.0)
+
+
 func _scan_squad_enemies() -> void:
     if not is_appointed_squad() or not available_for_squad_battle():
         return
+    # 英雄智能援护：常规巡逻且兵力/口粮健康时，发现警戒范围内有我方商队或友方分队遇袭，主动驰援拦截
+    if not json.has("field_order") and team_info != null and team_info.count > 0:
+        var _healthy: bool = float(team_info.hurt_nop) < maxf(1.0, float(team_info.count) * 0.45)
+        var _daily: float = team_info.get_npc_food_consume_day()
+        var _fed: bool = _daily <= 0.0 or float(json.get("food_stock_value", 0.0)) >= _daily * 1.5
+        if _healthy and _fed:
+            var _scan_r: float = get_effective_scan_radius() * 2.5
+            for _node in WSData.team_node_info.values():
+                if not is_instance_valid(_node) or _node == self or not (_node is MWTeamVillager):
+                    continue
+                var _ally: MWTeamVillager = _node
+                if not _ally.is_appointed_squad() or _ally.get_current_battle_id() == "":
+                    continue
+                if global_position.distance_to(_ally.global_position) <= _scan_r and _ally.field_battle_enemy() != null:
+                    json.field_order = {"action": "support", "target": _ally.json.uid, "deadline": int(WSData.get_system_counter()) + 2}
+                    _support_battle(_ally)
+                    return
     # 已下达姿态的分队从第一次扫描起就按同一规则选敌。
     if json.has("econ_stance"):
         var target := get_pursue_target_node()
@@ -749,6 +777,13 @@ func _field_step() -> bool:
                 if order.has("replacement") and team_info.hurt_nop <= 0 and json.food_stock_value > team_info.get_npc_food_consume_day():
                     json.field_order = {"action":"resume_post", "target":order.replacement, "previous":order.previous, "deadline":day + 4}
                     return _field_step()
+                # 若因断粮等异常提前中止休整，安全解除替岗分队的 cover_for 防止永久卡死
+                if order.has("replacement"):
+                    var _rep := WSData.get_team_node(str(order.replacement)) as MWTeamVillager
+                    if is_instance_valid(_rep) and _rep.json.get("behavior_data", {}).has("cover_for"):
+                        _rep.json.behavior_data.erase("cover_for")
+                if order.has("previous") and order.previous is Dictionary:
+                    json.behavior_data = order.previous.duplicate(true)
                 json.erase("field_order")
                 return false
             change_status_to_idle()

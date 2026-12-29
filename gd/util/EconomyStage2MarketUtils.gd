@@ -491,11 +491,26 @@ static func apply_player_grocery_trade_damped(
 ) -> void:
 	var _rt: Dictionary = _ensure_rt(_state)
 	var _dpt: Dictionary = _ensure_sub_dict(_rt, "dpt")
-	if int(_dpt.get("day", -1)) != _today:
+	var _prev_day: int = int(_dpt.get("day", -1))
+	if _prev_day != _today:
+		var _carry_net: Dictionary = {}
+		# 隔日保留 50% 交易冲击热度（防「今天买空、明天零点清零立刻原价倒手」套利），隔 2 天以上清零
+		if _prev_day >= 0 and _today == _prev_day + 1 and (_dpt.get("net_buy") is Dictionary):
+			for _k_loc in _dpt["net_buy"].keys():
+				var _sub = _dpt["net_buy"][_k_loc]
+				if _sub is Dictionary:
+					var _decayed: Dictionary = {}
+					for _k_uid in _sub.keys():
+						var _v: int = int(_sub[_k_uid])
+						var _nv: int = int(_v / 2)
+						if _nv != 0:
+							_decayed[_k_uid] = _nv
+					if not _decayed.is_empty():
+						_carry_net[_k_loc] = _decayed
 		_dpt.clear()
 		_dpt["day"] = _today
 		_dpt["base_bp"] = {}
-		_dpt["net_buy"] = {}
+		_dpt["net_buy"] = _carry_net
 	var _base_by_loc: Dictionary = _dpt["base_bp"]
 	var _net_by_loc: Dictionary = _dpt["net_buy"]
 	if not (_base_by_loc.get(_node_code) is Dictionary):
