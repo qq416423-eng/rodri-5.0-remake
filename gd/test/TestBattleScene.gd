@@ -12,9 +12,6 @@ const STRESS_TEST_BUTTONS := preload("res://gd/game/StressTestButtons.gd")
 
 
 const CAVALRY := {"uid":"regular_soldier_0053", "horse":{"uid":"horse_0001"}, "weapon1":{"uid":"oh_lance_0016"}}
-var _stats: Label
-var _last_sample_msec: int
-var _last_sample_frame: int
 
 
 func _ready() -> void :
@@ -23,13 +20,12 @@ func _ready() -> void :
     GlobalNode.battle_scene = battle_scene_node
 
     var _is_stress: bool = STRESS_TEST_BUTTONS.auto_start_battle
-    set_process(_is_stress)
     if _is_stress and STRESS_TEST_BUTTONS.stress_kind == "cavalry":
         # 骑兵场拉开两军距离，给骑枪冲刺留出跑动空间；弓兵场保持默认
         battle_scene_node.init_army_distance = STRESS_TEST_BUTTONS.CAVALRY_ARMY_DISTANCE
 
     battle_scene_node.init_map(B_MAP_PLAIN_0001)
-    if _is_stress and not STRESS_TEST_BUTTONS.group_label.is_empty():
+    if _is_stress and (STRESS_TEST_BUTTONS.stress_kind == "cavalry" or not STRESS_TEST_BUTTONS.group_label.is_empty()):
         seed(20261206)
         battle_scene_node.init(_build_cavalry_team(), _build_cavalry_team())
         WSData.save_player_weather(previous_weather)
@@ -42,7 +38,6 @@ func _ready() -> void :
         battle_scene_node.pause_run_button_node.hide()
         battle_scene_node.back_to_main_menu_button_node.show()
         battle_scene_node.back_to_main_menu_sign.connect(_return_to_menu, CONNECT_DEFERRED | CONNECT_ONE_SHOT)
-        _show_stress_stats()
         if battle_scene_node.scene_mode == BattleConstants.BATTLE_SCENE_MODE_ENUM.FORMATION_MODE:
             _auto_start_battle()
 
@@ -63,45 +58,6 @@ func _return_to_menu() -> void:
     GlobalTimeControl.time_normal()
     STRESS_TEST_BUTTONS.reset()
     get_tree().change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
-
-
-func _show_stress_stats() -> void:
-    _stats = Label.new()
-    _stats.name = "StressStats"
-    _stats.theme = preload("res://tres/fontTheme/font_title.tres")
-    _stats.add_theme_font_size_override("font_size", 24)
-    _stats.add_theme_constant_override("outline_size", 6)
-    _stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    battle_scene_node.canvas_layer_node.add_child(_stats)
-    # 左上角有玩家开启的调试面板时，移至兵力条与返回键之间。
-    if GlobalPlayerConfig.is_show_fps:
-        _stats.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-        _stats.offset_left = -310.0
-        _stats.offset_top = 32.0
-    else:
-        _stats.position = Vector2(72, 32)
-    _last_sample_msec = Time.get_ticks_msec()
-    _last_sample_frame = Engine.get_process_frames()
-    _refresh_stress_stats("--")
-
-
-# 使用真实经过时间，低帧率时也能看到小数，游戏慢速不改变测量窗口。
-func _process(_delta: float) -> void:
-    var now := Time.get_ticks_msec()
-    var elapsed := now - _last_sample_msec
-    if elapsed < 1000:
-        return
-    var frame := Engine.get_process_frames()
-    _refresh_stress_stats("%.1f" % (1000.0 * (frame - _last_sample_frame) / elapsed))
-    _last_sample_msec = now
-    _last_sample_frame = frame
-
-
-func _refresh_stress_stats(fps: String) -> void:
-    var group: String = STRESS_TEST_BUTTONS.group_label
-    _stats.text = ("%s\n" % group if not group.is_empty() else "") + "%s FPS\n存活 %d vs %d" % [
-        fps, battle_scene_node.living_player_soldier_node_list.size(),
-        battle_scene_node.living_enemy_soldier_node_list.size()]
 
 
 # 压力测试入口：士兵全部生成、且「开始战斗」按钮可见后自动按下去；最多等 20 秒，超时也按

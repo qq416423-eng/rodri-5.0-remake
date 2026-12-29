@@ -56,7 +56,6 @@ func _start_cavalry_stress() -> void:
         return
     _launching_stress = true
     _menu_button_disable(true)
-    STRESS_COMPARE.group_label = "A 版"
     STRESS_COMPARE.stress_kind = "cavalry"
     STRESS_COMPARE.auto_start_battle = true
     var result := get_tree().change_scene_to_file("res://tscn/test/TestBattleScene.tscn")
