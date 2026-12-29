@@ -641,6 +641,43 @@ func _support_battle(ally: MWTeamVillager) -> void:
     join_battle(battle, side)
 
 
+const REGION_SPLIT_Y := 4000.0
+
+# 诊断野战指令为何无法下达，避免大地图操作静默失败。
+func diagnose_field_order(action: String, target: Node2D) -> Dictionary:
+    if not is_appointed_squad():
+        return {"ok": false, "reason_cn": "非委任分队，无法接受调遣。"}
+    if not available_for_squad_battle():
+        return {"ok": false, "reason_cn": "该分队正在交战或不可调动。"}
+    if not is_instance_valid(target) or target == self:
+        return {"ok": false, "reason_cn": "目标无效或不能对自己下令。"}
+    if EconomyDispatchUtils.hero_has_dispatch(json.appointed_leader_uid):
+        return {"ok": false, "reason_cn": "领队正执行派遣差事，暂不能接新令。"}
+    if json.get("field_order", {}).get("action") == "escort":
+        return {"ok": false, "reason_cn": "该分队正在护送商队，请先结束护送。"}
+    if action == "escort":
+        if not (target is MWTeamVillager and target.is_appointed_squad()):
+            return {"ok": false, "reason_cn": "护送目标必须是友方商队分队。"}
+        var cart := EconomySelfCaravanUtils.find_caravan_by_hero_uid(target.json.appointed_leader_uid)
+        if not can_guard_cart(target, cart):
+            return {"ok": false, "reason_cn": "口粮不足、已有护卫或该商队状态不支持护送。"}
+        return {"ok": true, "reason_cn": ""}
+    if action == "rest":
+        return {"ok": target is MWLocationBase, "reason_cn": "" if target is MWLocationBase else "请选择一处据点休整。"}
+    if target is MWTeamVillager and target.is_appointed_squad() and action in ["support", "supply", "relieve", "rotate", "lend", "return"]:
+        if not (action == "support" and target.field_battle_enemy() != null):
+            if target.json.has("field_order") or not target.available_for_squad_battle():
+                return {"ok": false, "reason_cn": "目标分队正执行指令或不可交接。"}
+        if action in ["lend", "return"] and _field_troops(target, action).is_empty():
+            return {"ok": false, "reason_cn": "没有可借调或可归还的余兵（本队须留足基本人手）。"}
+        if action in ["relieve", "rotate"] and target.json.behavior_data.get("patrol_radius", 0) <= 0:
+            return {"ok": false, "reason_cn": "目标当前不在常规巡逻岗位，无需换防。"}
+        if action == "supply" and json.get("food_stock_value", 0.0) <= team_info.get_npc_food_consume_day() * 2.0:
+            return {"ok": false, "reason_cn": "本队余粮不足两天，无法分粮支援。"}
+        return {"ok": true, "reason_cn": ""}
+    return {"ok": false, "reason_cn": "当前目标不支持该项调遣。"}
+
+
 # 只保存目标编号，保留原巡逻任务。会合前不得转移物资或替换岗位。
 func issue_field_order(action: String, target: Node2D) -> bool:
     if not is_appointed_squad() or not available_for_squad_battle() or not is_instance_valid(target) or target == self:
@@ -670,7 +707,7 @@ func issue_field_order(action: String, target: Node2D) -> bool:
                 if not str(code).begins_with("MWVillage"):
                     continue
                 var village: MWLocationBase = GlobalLocationData.get_location_node(code)
-                if not is_instance_valid(village) or (village.global_position.y > 4000) != (target.global_position.y > 4000):
+                if not is_instance_valid(village) or (village.global_position.y > REGION_SPLIT_Y) != (target.global_position.y > REGION_SPLIT_Y):
                     continue
                 if CountryUtils.get_player_country_rel_value(WSLocationData.get_belong_country(code)) >= 0:
                     camps.append(code)

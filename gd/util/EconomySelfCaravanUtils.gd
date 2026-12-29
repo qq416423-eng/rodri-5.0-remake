@@ -669,21 +669,33 @@ static func get_active_caravans_summary(_state: Dictionary = {}) -> String:
 		var _c: Dictionary = _list[_cid]
 		if not _is_caravan_active(_c):
 			continue
-		var _ltype: String = "英雄领队" if str(_c.get("leader_type", "")) == "hero" else "雇佣领队"
+		var _ltype: String = "英雄" if str(_c.get("leader_type", "")) == "hero" else "雇佣"
 		var _orig: String = str(_c.get("origin_loc", ""))
 		var _dest: String = str(_c.get("dest_loc", _default_dest_for(_orig)))
 		var _np: Dictionary = compute_caravan_net_profit(_c, maxi(int(_c.get("days_elapsed", 1)), 1), 0)
-		_lines.append("%s(%s): %s->%s 现金%d 净利%d" % [
-			str(_c.get("leader_name", _ltype)), _ltype, D1.get_location_display_name(_orig), D1.get_location_display_name(_dest),
+		var _st_tag := "[在途]"
+		var _raw_status := str(_c.get("status", "idle"))
+		if _raw_status == "raided":
+			_st_tag = "[遇袭]"
+		elif _c.get("recall_requested", false):
+			_st_tag = "[返程]"
+		elif _raw_status == "idle" and _c.get("trip_completed", false) and not _c.get("standing_loop", false):
+			_st_tag = "[可领款]"
+		elif _raw_status == "idle":
+			_st_tag = "[待发]"
+		var _line := "%s %s(%s) %s→%s｜现金%d 净利%d" % [
+			_st_tag, str(_c.get("leader_name", _ltype)), _ltype,
+			D1.get_location_display_name(_orig), D1.get_location_display_name(_dest),
 			int(_c.get("working_cash", 0)), int(_np.get("net_profit", 0))
-		])
+		]
 		if _c.has("escort_uid"):
-			_lines[-1] += " · 有分队护送"
+			_line += " · 护送中"
 		if not str(_c.get("last_report", "")).is_empty():
-			_lines[-1] += " " + str(_c.last_report)
+			_line += "（%s）" % str(_c.last_report)
+		_lines.append(_line)
 	if _lines.is_empty():
 		return "目前没有在途自建商队。"
-	return "；".join(_lines)
+	return "\n".join(_lines)
 
 
 static func on_day_pass(_state: Dictionary = {}, simulation_day: int = -1) -> Dictionary:

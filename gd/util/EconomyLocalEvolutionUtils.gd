@@ -477,19 +477,26 @@ static func get_location_evolution_summary(_location_code: String, _state: Dicti
 	if traffic > 0:
 		_branch += " · 近12天到站%d车，回货%d件" % [traffic, returning]
 	var _del: Dictionary = _ev.get("active_delegations", {}).get(_location_code, {})
+	var _reason_map := {
+		"player_stopped": "你已主动停用",
+		"completed_30_days": "30天期满结清",
+		"completed": "已结清",
+		"budget_exhausted": "预算用尽",
+		"market_disabled": "市场暂未开放",
+		"no_active_delegation": "当前无运行中托管",
+	}
 	var _del_txt: String = "未开启 30 天托管"
 	if not _del.is_empty():
 		if bool(_del.get("active", false)):
-			_del_txt = "30天静默托管中（剩余 %d 天，已用预算 %d/%d，零弹窗）" % [
+			_del_txt = "30天静默托管中（余 %d 天，已用 %d/%d 德里，日常不弹窗）" % [
 				int(_del.get("days_left", 0)), int(_del.get("spent", 0)), int(_del.get("budget", 0))
 			]
 		else:
-			_del_txt = "托管已停止（原因：%s，累计运行 %d 天）" % [
-				str(_del.get("stop_reason", "completed")), int(_del.get("days_run", 0))
-			]
-	if not _del.is_empty():
+			var _raw_reason := str(_del.get("stop_reason", "completed"))
+			var _cn_reason: String = str(_reason_map.get(_raw_reason, "已结束"))
+			_del_txt = "托管已停止（%s，共运行 %d 天）" % [_cn_reason, int(_del.get("days_run", 0))]
 		_del_txt += " · 回款%d · 净收益%d" % [int(_del.get("earned", 0)), int(_del.get("earned", 0)) - int(_del.get("spent", 0))]
-	return "地方演进：%s | %s" % [_branch, _del_txt]
+	return "地方演进：%s\n托管状态：%s" % [_branch, _del_txt]
 
 
 static func on_day_pass(_state: Dictionary = {}, simulation_day: int = -1) -> Dictionary:

@@ -1055,7 +1055,7 @@ static func compact_local_ledgers(_state: Dictionary, _today: int = -1) -> Dicti
 				if _b.has(_zk) and int(_b[_zk]) == 0:
 					_b.erase(_zk)
 		for _dm in _l.get("demands", []):
-			if _dm is Dictionary:
+			if _dm is Dictionary and str(_dm.get("label", "")).is_empty():
 				_dm.erase("label")
 		var _txs: Array = _l.get("tx_ids", [])
 		while _txs.size() > 4:

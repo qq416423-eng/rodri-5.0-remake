@@ -40,9 +40,10 @@ func init(
     clear()
 
 
+    var _content_box_node: Control = null
     if _dialogue_json.has("option_content"):
-        var _dialogue_option_content_box_node: = DIALOGUE_OPTION_CONTENT_BOX_ADAPTIVE.instantiate()
-        v_box_container_node.add_child(_dialogue_option_content_box_node)
+        _content_box_node = DIALOGUE_OPTION_CONTENT_BOX_ADAPTIVE.instantiate()
+        v_box_container_node.add_child(_content_box_node)
 
         var _content: String = _dialogue_json.option_content
         if _dialogue_json.has("str_from_func"):
@@ -53,7 +54,7 @@ func init(
             _content = _content.replace("{color}", "[color=" + DialogueConstants.IMPORTANT_CONTENT_COLOR + "]")
             _content = _content.replace("{/color}", "[/color]")
 
-        _dialogue_option_content_box_node.init(_content)
+        _content_box_node.init(_content)
 
         self.position.y = init_position_y
     else:
@@ -66,21 +67,47 @@ func init(
         if _is_match:
             _matched_options.append(_option_json)
 
-    # 交付二小屏修复：当候选英雄/兵种超过 6 项时自动启用 ScrollContainer，解决第 9 人及以上点不到的问题
+    # 动态安全高度：严格停在底部 DialogueNameFrameRight (vp_h - 256) 上方，绝不砸穿对话框、绝不右溢
+    var _vp_h: float = get_viewport_rect().size.y if get_viewport() != null else 704.0
+    var _header_h: float = 0.0
+    if _content_box_node != null:
+        _header_h = maxf(64.0, _content_box_node.get_combined_minimum_size().y) + 12.0
+    var _safe_bottom: float = _vp_h - 268.0
+    var _avail_h: float = maxf(148.0, _safe_bottom - self.position.y - _header_h - 24.0)
+    var _estimated_list_h: float = float(_matched_options.size()) * 84.0
+    var _need_scroll: bool = _matched_options.size() > 6 or _estimated_list_h > _avail_h
+
     var _target_parent: Control = v_box_container_node
-    if _matched_options.size() > 6:
-        var _scroll := ScrollContainer.new()
-        _scroll.name = "OptionScrollContainer"
-        _scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-        _scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-        var _vp_h: float = get_viewport_rect().size.y if get_viewport() != null else 720.0
-        _scroll.custom_minimum_size = Vector2(360.0, clampf(_vp_h * 0.58, 280.0, 520.0))
+    var _scroll_ref: ScrollContainer = null
+    var _more_hint: Label = null
+    if _need_scroll:
+        _scroll_ref = ScrollContainer.new()
+        _scroll_ref.name = "OptionScrollContainer"
+        _scroll_ref.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+        _scroll_ref.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+        _scroll_ref.scroll_deadzone = 10
+        _scroll_ref.custom_minimum_size = Vector2(336.0, minf(_avail_h, 420.0))
+        _scroll_ref.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
         var _inner_vbox := VBoxContainer.new()
         _inner_vbox.name = "ScrollOptionVBox"
-        _inner_vbox.add_theme_constant_override("separation", 12)
+        _inner_vbox.add_theme_constant_override("separation", 10)
         _inner_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        _scroll.add_child(_inner_vbox)
-        v_box_container_node.add_child(_scroll)
+        _scroll_ref.add_child(_inner_vbox)
+        v_box_container_node.add_child(_scroll_ref)
+
+        _more_hint = EconomyPixelUiHelper.make_label("▼ 下方还有更多选项", 14, EconomyUiKit.COLOR_ACCENT, true)
+        _more_hint.name = "MoreOptionsHint"
+        _more_hint.custom_minimum_size = Vector2(336.0, 20.0)
+        _more_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        v_box_container_node.add_child(_more_hint)
+        var _vbar := _scroll_ref.get_v_scroll_bar()
+        var _sync_hint := func(_v = 0.0):
+            if not is_instance_valid(_more_hint) or not is_instance_valid(_vbar):
+                return
+            _more_hint.visible = (_vbar.max_value - _vbar.page > 2.0) and (_vbar.value < _vbar.max_value - _vbar.page - 2.0)
+        _vbar.value_changed.connect(_sync_hint)
+        _vbar.changed.connect(_sync_hint)
+        _sync_hint.call_deferred()
         _target_parent = _inner_vbox
 
     for _option_json in _matched_options:

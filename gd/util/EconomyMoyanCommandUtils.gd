@@ -770,7 +770,7 @@ static func _coordinate_reserves(state: Dictionary) -> void:
 			if reserve.check_danger() or reserve.json.food_stock_value <= reserve.team_info.get_npc_food_consume_day() * 3:
 				continue
 			var distance := ally.global_position.distance_to(reserve.global_position)
-			if distance > 450 or (ally.global_position.y > 4000) != (reserve.global_position.y > 4000):
+			if distance > 450 or (ally.global_position.y > MWTeamVillager.REGION_SPLIT_Y) != (reserve.global_position.y > MWTeamVillager.REGION_SPLIT_Y):
 				continue
 			var score := distance + (500.0 if hungry else 0.0)
 			if score < best:
@@ -780,6 +780,8 @@ static func _coordinate_reserves(state: Dictionary) -> void:
 				action = "supply" if hungry else "support"
 	if sender != null and sender.issue_field_order(action, receiver):
 		command.last_action = "%s前往%s%s" % [sender.json.team_name, "送粮给" if action == "supply" else "支援", receiver.json.team_name]
+		if GlobalMessageInterface != null and GlobalMessageInterface.has_method("show_center_message"):
+			GlobalMessageInterface.show_center_message("【军师调防】" + command.last_action, 2.6)
 
 
 # 只调动明确采用护商姿态的常规巡逻。已锁定、替岗、急需补给的队伍留在原岗。
@@ -818,3 +820,5 @@ static func _coordinate_escorts(state: Dictionary) -> void:
 				leader = target
 	if sender != null and sender.issue_field_order("escort", leader):
 		command.last_action = "%s前往护送%s" % [sender.json.team_name, leader.json.team_name]
+		if GlobalMessageInterface != null and GlobalMessageInterface.has_method("show_center_message"):
+			GlobalMessageInterface.show_center_message("【军师护商】" + command.last_action, 2.6)

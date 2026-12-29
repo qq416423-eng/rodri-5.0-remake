@@ -1,10 +1,12 @@
 # 经营支柱原生像素 UI 精雕辅助库
-# 统一提供：16-bit 高光立体像素进度条、按钮按下回弹手感、飘字、高光闪动与原版音效
+# 统一提供：原生像素进度条、按钮按下回弹手感、飘字、高光闪动与原版音效
 class_name EconomyPixelUiHelper extends RefCounted
 
 const FLOAT_TEXT_SCENE: PackedScene = preload("res://tscn/game/interface/ws/FloatingText.tscn")
 const FONT_THEME: Theme = preload("res://tres/fontTheme/font_2.tres")
 const FRAME_RED_TEX: Texture2D = preload("res://resource/baseUI/message_red_frame.png")
+const LEVEL_BAR_BG_TEX: Texture2D = preload("res://resource/interface/level_bar_background.png")
+const LEVEL_BAR_FILL_TEX: Texture2D = preload("res://resource/interface/level_bar.png")
 
 
 static func show_action_result(_layer: Control, _button: Button, _ok: bool, _message: String, _has_money_effect: bool) -> void:
@@ -27,22 +29,30 @@ static func make_label(_text: String, _size: int = 16, _color: Color = EconomyUi
     return _lbl
 
 
-static func make_native_btn(_text: String, _min_size: Vector2 = Vector2(80, 40), _font_size: int = 16) -> Button:
+static func make_native_btn(
+    _text: String,
+    _min_size: Vector2 = Vector2(80, 40),
+    _font_size: int = 16,
+    _variant: String = EconomyUiKit.BTN_LEGACY
+) -> Button:
     var _btn: Button = Button.new()
     _btn.text = _text
     _btn.custom_minimum_size = _min_size
     _btn.theme = FONT_THEME
     _btn.add_theme_font_size_override("font_size", _font_size)
-    EconomyUiKit.apply_button_style(_btn)
+    EconomyUiKit.apply_button_variant(_btn, _variant)
     wire_button_juice(_btn)
     return _btn
 
 
 static func wire_button_juice(_btn: Button) -> void:
-    if _btn == null:
+    if _btn == null or not is_instance_valid(_btn):
         return
+    if _btn.has_meta("_econ_juice_wired"):
+        return
+    _btn.set_meta("_econ_juice_wired", true)
     _btn.button_down.connect(func():
-        if not is_instance_valid(_btn) or _btn.disabled:
+        if not is_instance_valid(_btn) or not _btn.is_inside_tree() or _btn.disabled:
             return
         _btn.pivot_offset = _btn.size * 0.5
         var _tw: Tween = _btn.create_tween()
@@ -50,7 +60,7 @@ static func wire_button_juice(_btn: Button) -> void:
         _tw.tween_property(_btn, "scale", Vector2(0.93, 0.93), 0.05)
     )
     _btn.button_up.connect(func():
-        if not is_instance_valid(_btn):
+        if not is_instance_valid(_btn) or not _btn.is_inside_tree():
             return
         _btn.pivot_offset = _btn.size * 0.5
         var _tw: Tween = _btn.create_tween()
@@ -71,7 +81,7 @@ static func play_leather_close() -> void:
 
 
 static func punch(_ctrl: Control, _peak: float = 1.16, _dur: float = 0.18) -> void:
-    if _ctrl == null or not is_instance_valid(_ctrl):
+    if _ctrl == null or not is_instance_valid(_ctrl) or not _ctrl.is_inside_tree():
         return
     _ctrl.pivot_offset = _ctrl.size * 0.5
     var _tw: Tween = _ctrl.create_tween()
@@ -81,7 +91,7 @@ static func punch(_ctrl: Control, _peak: float = 1.16, _dur: float = 0.18) -> vo
 
 
 static func flash(_ctrl: Control, _col: Color) -> void:
-    if _ctrl == null or not is_instance_valid(_ctrl):
+    if _ctrl == null or not is_instance_valid(_ctrl) or not _ctrl.is_inside_tree():
         return
     var _tw: Tween = _ctrl.create_tween()
     _tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
@@ -90,7 +100,7 @@ static func flash(_ctrl: Control, _col: Color) -> void:
 
 
 static func pop_float(_fx_layer: Control, _anchor: Control, _text: String, _trend: int = 1, _offset: Vector2 = Vector2(0, -18)) -> void:
-    if _fx_layer == null or _anchor == null or not is_instance_valid(_anchor):
+    if _fx_layer == null or not is_instance_valid(_fx_layer) or _anchor == null or not is_instance_valid(_anchor):
         return
     var _ft: FloatingText = FLOAT_TEXT_SCENE.instantiate() as FloatingText
     if _ft == null:
@@ -111,18 +121,21 @@ static func red_frame_style(_margin: float = 8.0) -> StyleBoxTexture:
     return _st
 
 
-# 16-bit 立体像素进度条（带顶部 3px 高光、底部 2px 暗棱、25/50/75% 刻度线）
+# 原生像素石板槽进度条（彻底淘汰 StyleBoxFlat，复用 level_bar_background.png + level_bar.png）
 static func make_beveled_bar(_ratio: float, _fill_color: Color, _height: float = 16.0) -> Dictionary:
     var _wrap: PanelContainer = PanelContainer.new()
     _wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    _wrap.custom_minimum_size = Vector2(0, _height)
-    var _bg: StyleBoxFlat = StyleBoxFlat.new()
-    _bg.bg_color = Color(0.08, 0.07, 0.06, 1.0)
-    _bg.border_width_left = 2
-    _bg.border_width_top = 2
-    _bg.border_width_right = 2
-    _bg.border_width_bottom = 2
-    _bg.border_color = Color(0.28, 0.24, 0.19, 1.0)
+    _wrap.custom_minimum_size = Vector2(0, maxf(16.0, _height))
+    var _bg: StyleBoxTexture = StyleBoxTexture.new()
+    _bg.texture = LEVEL_BAR_BG_TEX
+    _bg.texture_margin_left = 12.0
+    _bg.texture_margin_right = 12.0
+    _bg.texture_margin_top = 6.0
+    _bg.texture_margin_bottom = 6.0
+    _bg.content_margin_left = 4.0
+    _bg.content_margin_right = 4.0
+    _bg.content_margin_top = 3.0
+    _bg.content_margin_bottom = 3.0
     _wrap.add_theme_stylebox_override("panel", _bg)
 
     var _track: Control = Control.new()
@@ -137,29 +150,20 @@ static func make_beveled_bar(_ratio: float, _fill_color: Color, _height: float =
     _fill.anchor_bottom = 1.0
     _fill.anchor_right = clampf(_ratio, 0.0, 1.0)
     _fill.color = _fill_color
+    _fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _track.add_child(_fill)
 
-    # 顶部 3px 像素高光带
-    var _hi: ColorRect = ColorRect.new()
-    _hi.anchor_left = 0.0
-    _hi.anchor_right = 1.0
-    _hi.anchor_top = 0.0
-    _hi.anchor_bottom = 0.0
-    _hi.offset_bottom = 3.0
-    _hi.color = Color(1.0, 1.0, 1.0, 0.28)
-    _hi.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    _fill.add_child(_hi)
-
-    # 底部 2px 像素暗棱
-    var _sh: ColorRect = ColorRect.new()
-    _sh.anchor_left = 0.0
-    _sh.anchor_right = 1.0
-    _sh.anchor_top = 1.0
-    _sh.anchor_bottom = 1.0
-    _sh.offset_top = -2.0
-    _sh.color = Color(0.0, 0.0, 0.0, 0.34)
-    _sh.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    _fill.add_child(_sh)
+    var _fill_tex: NinePatchRect = NinePatchRect.new()
+    _fill_tex.texture = LEVEL_BAR_FILL_TEX
+    _fill_tex.patch_margin_left = 4
+    _fill_tex.patch_margin_right = 4
+    _fill_tex.patch_margin_top = 2
+    _fill_tex.patch_margin_bottom = 2
+    _fill_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
+    _fill_tex.self_modulate = Color(1.0, 1.0, 1.0, 0.42)
+    _fill_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    _fill_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _fill.add_child(_fill_tex)
 
     # 25% / 50% / 75% 像素刻度线
     for _t in [0.25, 0.50, 0.75]:
@@ -170,7 +174,7 @@ static func make_beveled_bar(_ratio: float, _fill_color: Color, _height: float =
         _tick.anchor_bottom = 1.0
         _tick.offset_left = -1.0
         _tick.offset_right = 0.0
-        _tick.color = Color(0.0, 0.0, 0.0, 0.26)
+        _tick.color = Color(0.0, 0.0, 0.0, 0.28)
         _tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
         _track.add_child(_tick)
 
@@ -226,7 +230,7 @@ static func facility_hint(auto: Dictionary, mine: bool) -> String:
 static func facility_scroll(parent: PanelContainer, content: VBoxContainer) -> ScrollContainer:
     var scroll := ScrollContainer.new()
     scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-    scroll.scroll_deadzone = 8
+    scroll.scroll_deadzone = 10
     parent.add_child(scroll)
     content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     content.size_flags_vertical = Control.SIZE_EXPAND_FILL

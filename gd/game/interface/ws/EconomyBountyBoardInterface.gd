@@ -64,6 +64,10 @@ var confirm_box_node: ConfirmBox = null
 var current_tab: String = TAB_BOUNTY
 # 等着确认放弃的那张订单
 var _pending_abandon_id: String = ""
+# 市集无损刷新状态（保留滚动位置与本地收购/托管子面板展开态）
+var _market_scroll_y: int = 0
+var _local_drawer_action: String = ""
+var _local_drawer_choice: Dictionary = {}
 
 
 signal close_sign()
@@ -77,7 +81,8 @@ func _ready() -> void :
     close_button_node.text = EconomyBountyTextConstants.BTN_CLOSE
     # 底板是原版木板（Board 节点），面板自己不再画背景
     panel_node.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-    EconomyUiKit.apply_button_style(close_button_node)
+    EconomyUiKit.apply_button_variant(close_button_node, EconomyUiKit.BTN_DANGER)
+    EconomyPixelUiHelper.wire_button_juice(close_button_node)
     notice_root_node = VBoxContainer.new()
     notice_root_node.name = "NoticeRoot"
     notice_root_node.add_theme_constant_override("separation", 4)
@@ -95,6 +100,9 @@ func init(_location_code: String) -> void :
     # 每次打开都从悬赏页开始（订单页只给城市开）
     current_tab = TAB_BOUNTY
     _pending_abandon_id = ""
+    _market_scroll_y = 0
+    _local_drawer_action = ""
+    _local_drawer_choice = {}
     if confirm_box_node != null:
         confirm_box_node.hide()
     _refresh_tabs()
@@ -118,6 +126,11 @@ func _fit_to_screen() -> void :
 # ------------------------------------------------------------------ 刷新
 
 func refresh() -> void :
+    if current_tab == TAB_MARKET:
+        for _child in cards_root_node.get_children():
+            if _child is ScrollContainer:
+                _market_scroll_y = (_child as ScrollContainer).scroll_vertical
+                break
     _clear_cards()
     if current_tab == TAB_PARTNER:
         _refresh_partner_page()
@@ -418,10 +431,23 @@ func _build_tabs() -> void :
 
 
 func _make_tab_button(_text: String, _group: ButtonGroup) -> Button:
-    var _button: Button = EconomyUiKit.make_button(_text, Vector2(120, 40))
+    var _button: Button = EconomyUiKit.make_variant_button(_text, EconomyUiKit.BTN_TAB_INACTIVE, Vector2(120, 40))
     _button.toggle_mode = true
     _button.button_group = _group
+    EconomyPixelUiHelper.wire_button_juice(_button)
     return _button
+
+
+func _sync_tab_visuals() -> void :
+    var _visible_tabs: Array[Button] = []
+    for _tb in [tab_bounty_button, tab_order_button, tab_market_button, tab_partner_button]:
+        if _tb != null and _tb.visible:
+            _visible_tabs.append(_tb)
+    for _i in range(_visible_tabs.size()):
+        var _tb: Button = _visible_tabs[_i]
+        var _pos: String = "left" if _i == 0 else ("right" if _i == _visible_tabs.size() - 1 else "mid")
+        var _var: String = EconomyUiKit.BTN_TAB_ACTIVE if _tb.button_pressed else EconomyUiKit.BTN_TAB_INACTIVE
+        EconomyUiKit.apply_button_variant(_tb, _var, _pos)
 
 
 # 执照条：现在的档位 + 下一档的条件 + 「领执照」按钮
@@ -472,6 +498,7 @@ func _refresh_tabs() -> void :
         tab_market_button.button_pressed = current_tab == TAB_MARKET
     if license_root_node != null:
         license_root_node.visible = current_tab == TAB_ORDER
+    _sync_tab_visuals()
 
 
 func _on_tab_pressed(_tab: String) -> void :
@@ -893,6 +920,9 @@ func _refresh_market_page() -> void :
     empty_hint_node.visible = _offers.is_empty()
 
     var _mscroll: ScrollContainer = ScrollContainer.new()
+    _mscroll.name = "MarketScroll"
+    _mscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    _mscroll.scroll_deadzone = 10
     _mscroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _mscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
     cards_root_node.add_child(_mscroll)
@@ -908,49 +938,95 @@ func _refresh_market_page() -> void :
     var options: Array = direct_menu.sale_options(location_code)
     if not options.is_empty():
         empty_hint_node.visible = false
-        var sales := HFlowContainer.new()
-        sales.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        _root.add_child(sales)
-        for option in options:
-            var sell := EconomyUiKit.make_button("卖给 " + option.oname, Vector2(280,44))
-            sell.pressed.connect(_sell_local.bind(direct_menu,option))
-            sales.add_child(sell)
 
-    if location_code == EconomyLocalDirectTradeUtils.current_trade_location():
-        var actions := HFlowContainer.new()
-        _root.add_child(actions)
-        var purchase := EconomyUiKit.make_button("本地收购与提货", Vector2(200, 44))
-        var management := EconomyUiKit.make_button("商队与托管", Vector2(175, 44))
-        var panel := VBoxContainer.new()
-        panel.hide()
-        management.pressed.connect(_show_local_management.bind(panel, direct_menu, "overview"))
-        purchase.pressed.connect(_show_local_management.bind(panel, direct_menu, "bulk"))
-        actions.add_child(purchase)
-        actions.add_child(management)
-        _root.add_child(panel)
-
-    # 水晶之河现场见闻羊皮纸条（只读真实后台事实，绝不二次结算，不改变 get_market_card_count）
+    # 1. 首屏第一行：水晶之河现场见闻羊皮纸条（绝不被直卖按钮挤出首屏）
     var _story_ribbon: Control = _build_live_story_ribbon(EconomyMarketBgUtils.get_state())
     if _story_ribbon != null:
         _root.add_child(_story_ribbon)
 
-    # 第二阶段：紧凑货行（带原版货品像素图标、涨跌标识与点选明细）
+    # 2. 首屏核心区：本地市集报价卡片（100% 留在首屏可视区）
+    if not _offers.is_empty():
+        var _row: HBoxContainer = HBoxContainer.new()
+        _row.name = "MarketOfferRow"
+        _row.alignment = BoxContainer.ALIGNMENT_CENTER
+        _row.add_theme_constant_override("separation", 12)
+        _root.add_child(_row)
+        var _shown: int = mini(_offers.size(), 3)
+        for _i in range(_shown):
+            _row.add_child(_build_market_offer_card(_offers[_i]))
+
+    # 3. 紧凑货品行情条（HFlowContainer 彻底消除 6 货品横向溢出）
     var _goods_rows: Array = _snap.get("goods_rows", [])
     if not _goods_rows.is_empty():
         _root.add_child(_build_stage2_goods_strip(_goods_rows))
 
-    if _offers.is_empty():
-        if options.is_empty():
-            _root.add_child(_build_empty_signboard())
-        return
+    # 4. 本地操作栏 + 可展开木纹抽屉（紧凑按钮，绝不拉伸成 1000px 通栏巨条）
+    if location_code == EconomyLocalDirectTradeUtils.current_trade_location():
+        _root.add_child(EconomyUiKit.make_divider())
+        var actions := HFlowContainer.new()
+        actions.name = "LocalActionBar"
+        actions.add_theme_constant_override("h_separation", 10)
+        actions.add_theme_constant_override("v_separation", 6)
+        actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        _root.add_child(actions)
 
-    var _row: HBoxContainer = HBoxContainer.new()
-    _row.alignment = BoxContainer.ALIGNMENT_CENTER
-    _row.add_theme_constant_override("separation", 14)
-    _root.add_child(_row)
-    var _shown: int = mini(_offers.size(), 3)
-    for _i in range(_shown):
-        _row.add_child(_build_market_offer_card(_offers[_i]))
+        var buy_icon: Texture2D = EconomyUiKit.small_icon("exchange_goods_icon_24")
+        var purchase := EconomyUiKit.make_variant_button("本地收购与提货", EconomyUiKit.BTN_COMPACT_BUY, Vector2(188, 40), buy_icon)
+        EconomyPixelUiHelper.wire_button_juice(purchase)
+        var management := EconomyUiKit.make_variant_button("商队与托管", EconomyUiKit.BTN_INDIGO, Vector2(160, 40), ICON_FLAG)
+        EconomyPixelUiHelper.wire_button_juice(management)
+
+        var drawer_frame := PanelContainer.new()
+        drawer_frame.name = "LocalDrawerFrame"
+        drawer_frame.add_theme_stylebox_override("panel", EconomyUiKit.wood_inset_style(12.0))
+        drawer_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        drawer_frame.hide()
+        var panel := VBoxContainer.new()
+        panel.name = "LocalDrawerBody"
+        panel.add_theme_constant_override("separation", 8)
+        drawer_frame.add_child(panel)
+
+        management.pressed.connect(_show_local_management.bind(panel, direct_menu, "overview", {}, drawer_frame))
+        purchase.pressed.connect(_show_local_management.bind(panel, direct_menu, "bulk", {}, drawer_frame))
+        actions.add_child(purchase)
+        actions.add_child(management)
+        _root.add_child(drawer_frame)
+
+        # 无损恢复上次展开的抽屉状态
+        if not _local_drawer_action.is_empty():
+            _show_local_management(panel, direct_menu, _local_drawer_action, _local_drawer_choice, drawer_frame)
+
+    # 5. 背包现货直卖区（紧凑胶囊按钮 + 货品图标 + 木纹底板分组）
+    if not options.is_empty():
+        var sell_frame := PanelContainer.new()
+        sell_frame.name = "DirectSellPanel"
+        sell_frame.add_theme_stylebox_override("panel", EconomyUiKit.wood_inset_style(10.0))
+        sell_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        _root.add_child(sell_frame)
+        var sell_box := VBoxContainer.new()
+        sell_box.add_theme_constant_override("separation", 6)
+        sell_frame.add_child(sell_box)
+        var sell_hdr := EconomyPixelUiHelper.make_label("随身货品快速直卖（点击即成交）", 14, EconomyUiKit.COLOR_ACCENT, true)
+        sell_box.add_child(sell_hdr)
+        var sales := HFlowContainer.new()
+        sales.add_theme_constant_override("h_separation", 8)
+        sales.add_theme_constant_override("v_separation", 6)
+        sales.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        sell_box.add_child(sales)
+        for option in options:
+            var gicon: Texture2D = StoryUtils.get_goods_icon(str(option.get("goods", "")))
+            var sell := EconomyUiKit.make_variant_button("卖给 " + option.oname, EconomyUiKit.BTN_COMPACT_SELL, Vector2(216, 38), gicon)
+            EconomyPixelUiHelper.wire_button_juice(sell)
+            sell.pressed.connect(_sell_local.bind(direct_menu, option, sell))
+            sales.add_child(sell)
+
+    if _offers.is_empty() and options.is_empty():
+        _root.add_child(_build_empty_signboard())
+
+    # 无损恢复滚动位置（不再每次交易弹回顶部）
+    var _saved_y := _market_scroll_y
+    if _saved_y > 0:
+        _mscroll.set_deferred("scroll_vertical", _saved_y)
 
 
 func _build_live_story_ribbon(_state: Dictionary) -> Control:
@@ -1057,7 +1133,8 @@ func _build_market_offer_card(_offer: Dictionary) -> Control:
         var _sp: Control = Control.new()
         _sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
         _vbox.add_child(_sp)
-        var _btn: Button = EconomyUiKit.make_button("交货收款", Vector2(140, 38))
+        var _btn: Button = EconomyUiKit.make_variant_button("交货收款", EconomyUiKit.BTN_PRIMARY, Vector2(132, 38))
+        EconomyPixelUiHelper.wire_button_juice(_btn)
         _btn.pressed.connect(_on_market_offer_action.bind(_oid, "deliver"))
         var joint: Dictionary = _offer.get("joint", {})
         if not joint.is_empty():
@@ -1067,7 +1144,8 @@ func _build_market_offer_card(_offer: Dictionary) -> Control:
             _vbox.add_child(_build_card_row("%s出1%s，分%d" % [joint.name, item, joint.share]))
             var buttons := HBoxContainer.new()
             buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-            var join := EconomyUiKit.make_button("合交得 %d" % int(joint.payout), Vector2(112, 38))
+            var join := EconomyUiKit.make_variant_button("合交得 %d" % int(joint.payout), EconomyUiKit.BTN_GOLD, Vector2(112, 38))
+            EconomyPixelUiHelper.wire_button_juice(join)
             join.pressed.connect(_on_market_offer_action.bind(_oid, joint.key))
             _btn.custom_minimum_size.x = 112
             buttons.add_child(_btn)
@@ -1086,7 +1164,8 @@ func _build_market_offer_card(_offer: Dictionary) -> Control:
         var _sp2: Control = Control.new()
         _sp2.size_flags_vertical = Control.SIZE_EXPAND_FILL
         _vbox.add_child(_sp2)
-        var _btn2: Button = EconomyUiKit.make_button("低价扫货", Vector2(140, 38))
+        var _btn2: Button = EconomyUiKit.make_variant_button("低价扫货", EconomyUiKit.BTN_PRIMARY, Vector2(136, 38))
+        EconomyPixelUiHelper.wire_button_juice(_btn2)
         _btn2.pressed.connect(_on_market_offer_action.bind(_oid, "buy"))
         _vbox.add_child(_btn2)
     elif _otype == "carrier_crunch":
@@ -1103,13 +1182,16 @@ func _build_market_offer_card(_offer: Dictionary) -> Control:
         _sp3.size_flags_vertical = Control.SIZE_EXPAND_FILL
         _vbox.add_child(_sp3)
         if _suid != "" and _sqty > 0:
-            var _b1: Button = EconomyUiKit.make_button("折价接盘", Vector2(140, 34))
+            var _b1: Button = EconomyUiKit.make_variant_button("折价接盘", EconomyUiKit.BTN_PRIMARY, Vector2(136, 34))
+            EconomyPixelUiHelper.wire_button_juice(_b1)
             _b1.pressed.connect(_on_market_offer_action.bind(_oid, "buyout"))
             _vbox.add_child(_b1)
-        var _b2: Button = EconomyUiKit.make_button("转介邻城", Vector2(140, 34))
+        var _b2: Button = EconomyUiKit.make_variant_button("转介邻城", EconomyUiKit.BTN_SLATE, Vector2(136, 34))
+        EconomyPixelUiHelper.wire_button_juice(_b2)
         _b2.pressed.connect(_on_market_offer_action.bind(_oid, "redirect"))
         _vbox.add_child(_b2)
-        var _b3: Button = EconomyUiKit.make_button("垫资周转", Vector2(140, 34))
+        var _b3: Button = EconomyUiKit.make_variant_button("垫资周转", EconomyUiKit.BTN_GOLD, Vector2(136, 34))
+        EconomyPixelUiHelper.wire_button_juice(_b3)
         _b3.pressed.connect(_on_market_offer_action.bind(_oid, "advance"))
         _vbox.add_child(_b3)
 
@@ -1162,9 +1244,10 @@ func _build_stage2_goods_strip(_goods_rows: Array) -> Control:
     var _box: VBoxContainer = VBoxContainer.new()
     _box.name = "Stage2GoodsStrip"
     _box.add_theme_constant_override("separation", 4)
-    var _btn_row: HBoxContainer = HBoxContainer.new()
-    _btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
-    _btn_row.add_theme_constant_override("separation", 6)
+    var _btn_row: HFlowContainer = HFlowContainer.new()
+    _btn_row.alignment = FlowContainer.ALIGNMENT_CENTER
+    _btn_row.add_theme_constant_override("h_separation", 6)
+    _btn_row.add_theme_constant_override("v_separation", 6)
     _box.add_child(_btn_row)
     var _detail_lbl: Label = _build_card_row("点选上方货品查看：当前可售、上次价、变化缘由与真实到货记录")
     _detail_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1179,7 +1262,8 @@ func _build_stage2_goods_strip(_goods_rows: Array) -> Control:
         var _lp: int = int(_gr.get("last_unit_price", _p))
         var _sq: int = int(_gr.get("sellable_qty", 0))
         var _arrow: String = "↑" if _p > _lp else ("↓" if _p < _lp else "")
-        var _btn: Button = EconomyUiKit.make_button("%s %d%s(%d)" % [_lbl, _p, _arrow, _sq], Vector2(176, 36))
+        var _btn: Button = EconomyUiKit.make_variant_button("%s %d%s(%d)" % [_lbl, _p, _arrow, _sq], EconomyUiKit.BTN_SLATE, Vector2(150, 34))
+        EconomyPixelUiHelper.wire_button_juice(_btn)
         var _gicon: Texture2D = StoryUtils.get_goods_icon(_uid)
         if _gicon != null:
             _btn.icon = _gicon
@@ -1979,20 +2063,31 @@ func _handle_stage56_partner_action(state: Dictionary, action: String, key: Stri
     if not msg.is_empty():
         GlobalMessageInterface.show_center_message(msg, 2.8)
 
-func _sell_local(menu, option: Dictionary) -> void:
+func _sell_local(menu, option: Dictionary, trigger_btn: Button = null) -> void:
     var result: String = menu.sell_quote(option)
+    var ok: bool = result.begins_with("已卖出")
+    if ok:
+        EconomyPixelUiHelper.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
+    if trigger_btn != null and is_instance_valid(trigger_btn):
+        EconomyPixelUiHelper.pop_float(self, trigger_btn, result, 1 if ok else -1, Vector2(0, -18))
     refresh()
     CommonUtils.set_text(hint_node, result)
 
 
-func _show_local_management(panel: VBoxContainer, menu, action: String, choice: Dictionary = {}) -> void:
+func _show_local_management(panel: VBoxContainer, menu, action: String, choice: Dictionary = {}, drawer_frame: Control = null) -> void:
+    var host: Control = drawer_frame if drawer_frame != null else panel
     for child in panel.get_children():
         panel.remove_child(child)
         child.queue_free()
     if location_code != EconomyLocalDirectTradeUtils.current_trade_location():
-        panel.hide()
+        host.hide()
+        _local_drawer_action = ""
+        _local_drawer_choice = {}
         return
+    host.show()
     panel.show()
+    _local_drawer_action = action
+    _local_drawer_choice = choice.duplicate(true) if not choice.is_empty() else {}
     var result: Dictionary
     if action == "overview":
         var choices: Array = [
@@ -2005,23 +2100,52 @@ func _show_local_management(panel: VBoxContainer, menu, action: String, choice: 
     else:
         # 接管、护送和常跑都必须带回玩家点选的原车和原队编号。
         result = menu.navigate({"market_action": action} if choice.is_empty() else choice)
+        if action in ["bulk_place", "bulk_collect", "bulk_cancel", "self_caravan_hire", "local_evolution_delegate", "village_recruit_commit"]:
+            EconomyPixelUiHelper.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
     var body: String = result.get("option_content", "")
     if not body.is_empty():
         panel.add_child(_build_card_row(body))
+    # 若正在查看挂单中的本地收购详情，附带原生像素收货进度条
+    if action == "bulk_detail" and not str(choice.get("goods", "")).is_empty():
+        var _buy_cls = preload("res://gd/util/EconomyLocalPurchaseUtils.gd")
+        var _p: Dictionary = _buy_cls.preview(EconomyMarketBgUtils.get_state(), location_code, str(choice.get("goods", "")))
+        var _own: Dictionary = _p.get("own", {})
+        if not _own.is_empty() and int(_own.get("qty", 0)) > 0:
+            var _ratio: float = float(_own.get("filled_qty", 0)) / maxf(1.0, float(_own.get("qty", 1)))
+            var _bar := EconomyPixelUiHelper.make_beveled_bar(_ratio, EconomyUiKit.COLOR_GOOD, 16.0)
+            panel.add_child(_bar["wrap"])
     var row := HFlowContainer.new()
+    row.add_theme_constant_override("h_separation", 8)
+    row.add_theme_constant_override("v_separation", 6)
     panel.add_child(row)
     for option in result.get("option_list", []):
         var next: String = option.get("market_action", "")
         if not (next.begins_with("bulk") or next.begins_with("self_caravan") or next.begins_with("local_evolution") or next.begins_with("village_recruit")):
             continue
-        var button := EconomyUiKit.make_button(option.oname, Vector2(180, 44))
-        button.pressed.connect(_show_local_management.bind(panel, menu, next, option))
+        var _var := EconomyUiKit.BTN_SLATE
+        if next in ["bulk_place", "bulk_collect", "self_caravan_hire", "village_recruit_commit", "local_evolution_delegate"]:
+            _var = EconomyUiKit.BTN_PRIMARY
+        elif next in ["bulk_cancel", "self_caravan_recall_all", "local_evolution_stop"]:
+            _var = EconomyUiKit.BTN_DANGER
+        elif next in ["bulk_detail", "bulk_confirm", "bulk_terms"]:
+            _var = EconomyUiKit.BTN_COMPACT_BUY
+        var _icon: Texture2D = StoryUtils.get_goods_icon(str(option.get("goods", ""))) if not str(option.get("goods", "")).is_empty() else null
+        var button := EconomyUiKit.make_variant_button(option.oname, _var, Vector2(168, 40), _icon)
+        EconomyPixelUiHelper.wire_button_juice(button)
+        button.pressed.connect(_show_local_management.bind(panel, menu, next, option, drawer_frame))
         row.add_child(button)
-    if action == "bulk":
-        var close := EconomyUiKit.make_button("收起", Vector2(92, 44))
-        close.pressed.connect(panel.hide)
+    var _close_fn := func():
+        EconomyPixelUiHelper.play_leather_close()
+        host.hide()
+        _local_drawer_action = ""
+        _local_drawer_choice = {}
+    if action in ["bulk", "overview"]:
+        var close := EconomyUiKit.make_variant_button("收起", EconomyUiKit.BTN_DANGER, Vector2(88, 40))
+        EconomyPixelUiHelper.wire_button_juice(close)
+        close.pressed.connect(_close_fn)
         row.add_child(close)
-    elif action != "overview" and not action.begins_with("bulk"):
-        var back := EconomyUiKit.make_button("返回", Vector2(92, 44))
-        back.pressed.connect(_show_local_management.bind(panel, menu, "overview"))
+    elif not action.begins_with("bulk"):
+        var back := EconomyUiKit.make_variant_button("返回", EconomyUiKit.BTN_SLATE, Vector2(88, 40))
+        EconomyPixelUiHelper.wire_button_juice(back)
+        back.pressed.connect(_show_local_management.bind(panel, menu, "overview", {}, drawer_frame))
         row.add_child(back)

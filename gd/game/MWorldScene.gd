@@ -3546,6 +3546,7 @@ func _init_mw_team(_json: Dictionary) -> MWTeam:
     return mw_team_instance
 
 func _hide_button_module_root():
+    _mod_hide_moyan_actions()
     _button_disable(true)
     animation_player_node.play("button_module_disappear")
 
@@ -3571,6 +3572,10 @@ func _button_disable(_disable: bool) -> void :
         items_button_node.cancel_disable()
         main_menu_button_node.cancel_disable()
         m_world_left_info_area_node.disable_button(false)
+    if is_instance_valid(_mod_moyan_cmd_btn):
+        _mod_moyan_cmd_btn.disabled = _disable
+    if is_instance_valid(_mod_squad_roster_btn):
+        _mod_squad_roster_btn.disabled = _disable
 
 func _follow_up_close_menu():
 
@@ -12144,9 +12149,12 @@ func _mod_facility_on_reserve_toggled(_enabled: bool, _ft: String) -> void:
         _mod_lumber_mill_refresh_panel()
 
 
-# ================================================================ 交付三：手机端大地图【军师令】HUD 开关
+# ================================================================ 交付三：手机端大地图【军师令】与分队名册 HUD
 var _mod_moyan_cmd_btn: Button = null
-var _mod_moyan_actions: PanelContainer
+var _mod_squad_roster_btn: Button = null
+var _mod_moyan_hud_box: VBoxContainer = null
+var _mod_moyan_modal_layer: Control = null
+var _mod_moyan_actions: PanelContainer = null
 
 
 func _mod_init_moyan_command_hud() -> void:
@@ -12154,29 +12162,39 @@ func _mod_init_moyan_command_hud() -> void:
         return
     if is_instance_valid(_mod_moyan_cmd_btn):
         return
-    var _btn := Button.new()
+    var _parent: Control = button_root_node.get_node_or_null("RTSpace") as Control
+    if not is_instance_valid(_parent):
+        _parent = button_root_node
+
+    var _flag_icon: Texture2D = EconomyUiKit.icon("marker_flag", "message_common_icon_24")
+    var _btn: Button = EconomyUiKit.make_variant_button("军师令", EconomyUiKit.BTN_GOLD, Vector2(132, 46), _flag_icon)
     _btn.name = "MoyanCommandToggleBtn"
-    _btn.text = "军师令"
-    _btn.custom_minimum_size = Vector2(132, 48)
+    EconomyPixelUiHelper.wire_button_juice(_btn)
     _btn.pressed.connect(_mod_on_moyan_command_btn_pressed)
-    button_root_node.add_child(_btn)
+    _parent.add_child(_btn)
     _btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
     _btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-    _btn.offset_right = -16
+    # 严格位于 ModuleRoot/Tip (1600x720 下 y=84..212) 下方 8px，彻底杜绝顶部提示遮挡
     _btn.offset_left = -148
-    _btn.offset_top = 136
-    _btn.offset_bottom = 184
+    _btn.offset_right = -16
+    _btn.offset_top = 220
+    _btn.offset_bottom = 266
     _mod_moyan_cmd_btn = _btn
-    var roster := Button.new()
+
+    var _squad_icon: Texture2D = EconomyUiKit.small_icon("persion_icon_24")
+    var roster: Button = EconomyUiKit.make_variant_button("分队", EconomyUiKit.BTN_SLATE, Vector2(132, 46), _squad_icon)
     roster.name = "SquadRoster"
-    roster.text = "分队"
-    button_root_node.add_child(roster)
-    roster.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-    roster.offset_left = -292
-    roster.offset_right = -160
-    roster.offset_top = 136
-    roster.offset_bottom = 184
+    EconomyPixelUiHelper.wire_button_juice(roster)
     roster.pressed.connect(_open_squad_roster)
+    _parent.add_child(roster)
+    roster.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+    roster.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+    roster.offset_left = -148
+    roster.offset_right = -16
+    roster.offset_top = 274
+    roster.offset_bottom = 320
+    _mod_squad_roster_btn = roster
+
     # 点选和弹窗属于当前场景，重新进图不恢复未确认的命令。
     if not _mod_moyan_active_mode().is_empty():
         _mod_close_moyan_map_mode()
@@ -12201,10 +12219,79 @@ func _mod_moyan_active_mode() -> Dictionary:
 
 
 func _mod_hide_moyan_actions() -> void:
+    if is_instance_valid(_mod_moyan_modal_layer):
+        _mod_moyan_modal_layer.hide()
+        _mod_moyan_modal_layer.queue_free()
+        _mod_moyan_modal_layer = null
     if is_instance_valid(_mod_moyan_actions):
         _mod_moyan_actions.hide()
         _mod_moyan_actions.queue_free()
         _mod_moyan_actions = null
+
+
+func _mod_create_modal_layer(panel_name: String, title_text: String, min_w: float, on_close: Callable) -> Dictionary:
+    var layer := Control.new()
+    layer.name = panel_name + "Backdrop"
+    layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+    layer.mouse_filter = Control.MOUSE_FILTER_STOP
+    layer.z_index = 60
+    layer.z_as_relative = false
+    button_root_node.add_child(layer)
+    _mod_moyan_modal_layer = layer
+
+    var dim := ColorRect.new()
+    dim.name = "DimMask"
+    dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+    dim.color = Color(0.04, 0.03, 0.02, 0.54)
+    dim.mouse_filter = Control.MOUSE_FILTER_STOP
+    dim.gui_input.connect(func(ev: InputEvent):
+        if (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed):
+            EconomyPixelUiHelper.play_leather_close()
+            on_close.call()
+    )
+    layer.add_child(dim)
+
+    var center := CenterContainer.new()
+    center.set_anchors_preset(Control.PRESET_FULL_RECT)
+    center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    layer.add_child(center)
+
+    var panel := PanelContainer.new()
+    panel.name = panel_name
+    panel.custom_minimum_size = Vector2(min_w, 0)
+    panel.mouse_filter = Control.MOUSE_FILTER_STOP
+    panel.add_theme_stylebox_override("panel", EconomyUiKit.frame_style(18.0))
+    center.add_child(panel)
+    _mod_moyan_actions = panel
+
+    var root_box := VBoxContainer.new()
+    root_box.add_theme_constant_override("separation", 10)
+    panel.add_child(root_box)
+
+    var header_bar := PanelContainer.new()
+    header_bar.add_theme_stylebox_override("panel", EconomyUiKit.title_bar_style(12.0, 6.0))
+    root_box.add_child(header_bar)
+
+    var header_row := HBoxContainer.new()
+    header_row.add_theme_constant_override("separation", 8)
+    header_bar.add_child(header_row)
+
+    var title := EconomyPixelUiHelper.make_label(title_text, 18, EconomyUiKit.COLOR_ACCENT, true)
+    title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.clip_text = true
+    header_row.add_child(title)
+
+    var close_btn := EconomyUiKit.make_close_button()
+    close_btn.custom_minimum_size = Vector2(36, 36)
+    close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    close_btn.pressed.connect(func():
+        EconomyPixelUiHelper.play_leather_close()
+        on_close.call()
+    )
+    header_row.add_child(close_btn)
+
+    return {"layer": layer, "panel": panel, "box": root_box, "title": title}
 
 
 func _mod_reset_moyan_ui() -> void:
@@ -12219,9 +12306,7 @@ func _mod_close_moyan_map_mode() -> void:
 
 
 func _mod_moyan_squad_ready(squad: MWTeam, hero_uid: String) -> bool:
-    return is_instance_valid(squad) and squad.available_for_squad_battle() \
-        and not EconomyDispatchUtils.hero_has_dispatch(hero_uid) \
-        and not EconomyMoyanCommandUtils.is_squad_locked(EconomyMarketBgUtils.get_state(), hero_uid)
+    return is_instance_valid(squad) and squad.available_for_squad_battle()         and not EconomyDispatchUtils.hero_has_dispatch(hero_uid)         and not EconomyMoyanCommandUtils.is_squad_locked(EconomyMarketBgUtils.get_state(), hero_uid)
 
 
 func _mod_friendly_target_kind(target: MWTeam) -> String:
@@ -12257,13 +12342,15 @@ func _mod_moyan_validate_target(hero_uid: String, target) -> MWTeam:
     if not ready:
         _mod_msg("目标已离场或当前不可追击，请重新选择。", 2.0, false)
         return null
-    if (squad.global_position.y > 4000.0) != (target.global_position.y > 4000.0):
+    if (squad.global_position.y > MWTeamVillager.REGION_SPLIT_Y) != (target.global_position.y > MWTeamVillager.REGION_SPLIT_Y):
         _mod_msg("分队与目标隔海，无法直接前往。", 3.0, false)
         return null
     return squad
 
 
 func _mod_moyan_target(target: Node2D, kind: String, uid: String) -> void:
+    if not is_instance_valid(button_root_node):
+        return
     _mod_hide_moyan_actions()
     var tap := EconomyMoyanCommandUtils.handle_map_tap_in_command_mode(EconomyMarketBgUtils.get_state(), kind, uid, true)
     if not tap.handled_by_moyan or tap.actions.is_empty():
@@ -12271,35 +12358,30 @@ func _mod_moyan_target(target: Node2D, kind: String, uid: String) -> void:
     var squad := _mod_moyan_validate_target(tap.selected_squad_uid, target)
     if squad == null:
         return
-    var panel := PanelContainer.new()
-    panel.name = "MoyanActions"
-    _mod_moyan_actions = panel
-    button_root_node.add_child(panel)
-    panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-    panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-    panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-    var box := VBoxContainer.new()
-    panel.add_child(box)
-    var title := Label.new()
-    title.text = "军师令 · " + str(squad.json.get("team_name", "分队"))
-    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    title.clip_text = true
-    box.add_child(title)
+    var modal := _mod_create_modal_layer("MoyanActions", "军师令 · " + str(squad.json.get("team_name", "分队")), 320.0, _mod_close_moyan_map_mode)
+    var panel: PanelContainer = modal.panel
+    var box: VBoxContainer = modal.box
     var action_root: Control = box
     if tap.actions.size() > 4:
         var scroll := ScrollContainer.new()
-        scroll.custom_minimum_size = Vector2(300, minf(340, get_viewport_rect().size.y * 0.55))
+        scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+        scroll.scroll_deadzone = 10
+        scroll.custom_minimum_size = Vector2(288, minf(320, get_viewport_rect().size.y * 0.50))
         box.add_child(scroll)
         action_root = VBoxContainer.new()
+        action_root.add_theme_constant_override("separation", 8)
         action_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         scroll.add_child(action_root)
+    var idx := 0
     for action in tap.actions + [{"id": "cancel", "label": "取消军师令"}]:
-        var button := Button.new()
+        var variant := EconomyUiKit.BTN_DANGER if action.id == "cancel" else (EconomyUiKit.BTN_PRIMARY if idx == 0 else EconomyUiKit.BTN_SLATE)
+        var button := EconomyUiKit.make_variant_button(action.label, variant, Vector2(260, 44))
         button.name = action.id
-        button.text = action.label
-        button.custom_minimum_size = Vector2(250, 48)
+        button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        EconomyPixelUiHelper.wire_button_juice(button)
         action_root.add_child(button)
         button.pressed.connect(_mod_moyan_confirm.bind(panel, squad, tap.selected_squad_uid, target, action.id))
+        idx += 1
 
 
 func _mod_moyan_confirm(panel, squad, hero_uid: String, target, action: String) -> void:
@@ -12316,7 +12398,9 @@ func _mod_moyan_confirm(panel, squad, hero_uid: String, target, action: String) 
         if action == "escort" and EconomySelfCaravanUtils.moving_cart(target).is_empty():
             _mod_msg("车队已到站，请重新选择。", 3.0, false)
         elif not current is MWTeamVillager or not current.issue_field_order(action, target):
-            _mod_msg("请检查已有护卫、分队任务、巡区和返程粮。", 3.0, false)
+            var diag: Dictionary = current.diagnose_field_order(action, target) if current is MWTeamVillager else {}
+            var reason_cn: String = str(diag.get("reason_cn", ""))
+            _mod_msg(reason_cn if not reason_cn.is_empty() else "请检查已有护卫、分队任务、巡区和返程粮。", 3.0, false)
         else:
             _mod_msg("分队已出发，到达后执行军令。", 2.0, false)
         _mod_close_moyan_map_mode()
@@ -12344,30 +12428,41 @@ func _mod_moyan_confirm(panel, squad, hero_uid: String, target, action: String) 
         _mod_msg("已命令分队前往目标附近巡逻。", 2.0, false)
     _mod_close_moyan_map_mode()
 
+
 func _open_squad_roster(hero_uid: String = "") -> void:
-    _mod_close_moyan_map_mode()
+    # 仅关闭旧弹窗，不再误销毁正在进行中的军师令点选状态
+    _mod_hide_moyan_actions()
+    if not is_instance_valid(button_root_node):
+        return
     if not is_instance_valid(player_team_node) or player_team_node.is_in_location or player_team_node.get_current_battle_id() != "":
         _mod_msg("请在大地图安全处整队。", 2.0, false)
         return
-    var panel := PanelContainer.new()
-    _mod_moyan_actions = panel
-    button_root_node.add_child(panel)
-    panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-    panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-    panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-    var box := VBoxContainer.new()
-    panel.add_child(box)
-    var title := Label.new()
-    title.text = "任命分队长" if hero_uid.is_empty() else "选择随行士兵 · 最多十人"
-    box.add_child(title)
+    var modal := _mod_create_modal_layer(
+        "SquadRosterModal",
+        "分队名册与任命" if hero_uid.is_empty() else "选择随行士兵 · 最多十人",
+        420.0,
+        _mod_hide_moyan_actions
+    )
+    var box: VBoxContainer = modal.box
+    var title: Label = modal.title
+
+    var scroll_frame := PanelContainer.new()
+    scroll_frame.add_theme_stylebox_override("panel", EconomyUiKit.wood_inset_style(10.0))
+    box.add_child(scroll_frame)
+
     var scroll := ScrollContainer.new()
-    scroll.custom_minimum_size = Vector2(380, minf(340, get_viewport_rect().size.y * 0.48))
-    box.add_child(scroll)
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    scroll.scroll_deadzone = 10
+    scroll.custom_minimum_size = Vector2(380, minf(250, get_viewport_rect().size.y * 0.36))
+    scroll_frame.add_child(scroll)
+
     var rows := VBoxContainer.new()
+    rows.add_theme_constant_override("separation", 8)
     rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     scroll.add_child(rows)
+
     if hero_uid.is_empty():
-        var captions := {"escort":"随车护送", "rest":"驻点休整", "resume_post":"返回原岗", "rotate":"前往替岗", "relieve":"接防", "support":"接应", "supply":"送粮", "lend":"借兵", "return":"归建"}
+        var captions := {"escort": "随车护送", "rest": "驻点休整", "resume_post": "返回原岗", "rotate": "前往替岗", "relieve": "接防", "support": "接应", "supply": "送粮", "lend": "借兵", "return": "归建"}
         for node in WSData.team_node_info.values():
             if not is_instance_valid(node) or not node is MWTeamVillager or node.is_queued_for_deletion() or not node.is_appointed_squad():
                 continue
@@ -12379,20 +12474,35 @@ func _open_squad_roster(hero_uid: String = "") -> void:
                 task = "带商队"
             if active.get_current_battle_id() != "":
                 task = "接战中"
-            var line := Label.new()
-            line.text = "%s · %s · 伤%d · 粮%.1f天" % [active.json.team_name, task, active.team_info.hurt_nop, float(active.json.food_stock_value) / maxf(0.01, active.team_info.get_npc_food_consume_day())]
-            rows.add_child(line)
+            var card := PanelContainer.new()
+            card.add_theme_stylebox_override("panel", EconomyUiKit.parchment_card_style(10.0))
+            rows.add_child(card)
+            var card_box := VBoxContainer.new()
+            card_box.add_theme_constant_override("separation", 6)
+            card.add_child(card_box)
+            var food_days := float(active.json.food_stock_value) / maxf(0.01, active.team_info.get_npc_food_consume_day())
+            var line := EconomyPixelUiHelper.make_label(
+                "%s · %s · 伤%d · 粮%.1f天" % [active.json.team_name, task, active.team_info.hurt_nop, food_days],
+                15,
+                EconomyUiKit.COLOR_BAD if food_days < 2.0 else EconomyUiKit.COLOR_TEXT,
+                true
+            )
+            card_box.add_child(line)
             if active.json.get("field_order", {}).get("action") == "escort" and active.get_current_battle_id() == "":
-                _roster_choice(rows, "结束护送，恢复原任务", _stop_cart_guard.bind(active.json.uid, active.json.field_order.cart_id))
+                _roster_choice(card_box, "结束护送，恢复原任务", _stop_cart_guard.bind(active.json.uid, active.json.field_order.cart_id), EconomyUiKit.BTN_DANGER)
         for entry in DialogueCustomUtils.get_appointable_hero_list():
-            _roster_choice(rows, entry.name, _open_squad_roster.bind(entry.uid))
+            _roster_choice(rows, "任命 · " + str(entry.name), _open_squad_roster.bind(entry.uid), EconomyUiKit.BTN_PRIMARY)
         if rows.get_child_count() == 0:
             title.text = "需要一名可独立带队的随行英雄"
+            var empty_lbl := EconomyPixelUiHelper.make_label("暂无在外分队或可任命随行英雄。", 15, Color(0.95, 0.90, 0.78), true)
+            empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+            rows.add_child(empty_lbl)
     else:
-        _roster_choice(rows, "单独出发", _appoint_from_map.bind(hero_uid, ""))
+        _roster_choice(rows, "单独出发", _appoint_from_map.bind(hero_uid, ""), EconomyUiKit.BTN_GOLD)
         for entry in DialogueCustomUtils.get_appointable_soldier_list():
-            _roster_choice(rows, "%s × %d" % [entry.name, mini(10, entry.count)], _appoint_from_map.bind(hero_uid, entry.uid))
-    _roster_choice(box, "取消", _mod_hide_moyan_actions)
+            _roster_choice(rows, "%s × %d" % [entry.name, mini(10, entry.count)], _appoint_from_map.bind(hero_uid, entry.uid), EconomyUiKit.BTN_SLATE)
+    _roster_choice(box, "关闭", _mod_hide_moyan_actions, EconomyUiKit.BTN_DANGER)
+
 
 func _stop_cart_guard(uid: String, cart_id: String) -> void:
     var guard := WSData.get_team_node(uid) as MWTeamVillager
@@ -12401,12 +12511,13 @@ func _stop_cart_guard(uid: String, cart_id: String) -> void:
     _open_squad_roster()
 
 
-func _roster_choice(parent: Control, caption: String, callback: Callable) -> void:
-    var button := Button.new()
-    button.text = caption
-    button.custom_minimum_size.y = 48
+func _roster_choice(parent: Control, caption: String, callback: Callable, variant: String = EconomyUiKit.BTN_SLATE) -> void:
+    var button := EconomyUiKit.make_variant_button(caption, variant, Vector2(220, 44))
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    EconomyPixelUiHelper.wire_button_juice(button)
     parent.add_child(button)
     button.pressed.connect(callback)
+
 
 func _appoint_from_map(hero_uid: String, troop: String) -> void:
     _mod_hide_moyan_actions()

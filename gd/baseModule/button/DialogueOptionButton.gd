@@ -10,8 +10,30 @@ var ani_start_position_x = 0
 var ani_end_position_x = 400
 var option_json
 var type
+const DRAG_THRESHOLD_PX := 12.0
+var _press_pos: Vector2 = Vector2.ZERO
+var _drag_canceled: bool = false
+
+func _gui_input(event: InputEvent) -> void:
+    if event is InputEventScreenTouch:
+        if event.pressed:
+            _press_pos = event.position
+            _drag_canceled = false
+    elif event is InputEventScreenDrag:
+        if event.position.distance_to(_press_pos) > DRAG_THRESHOLD_PX:
+            _drag_canceled = true
+    elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+        if event.pressed:
+            _press_pos = event.position
+            _drag_canceled = false
+    elif event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+        if event.position.distance_to(_press_pos) > DRAG_THRESHOLD_PX:
+            _drag_canceled = true
 
 func _on_pressed():
+    if _drag_canceled:
+        _drag_canceled = false
+        return
     var now: = Time.get_ticks_msec()
     if now - last_pressed_time < cooldown_time:
 
