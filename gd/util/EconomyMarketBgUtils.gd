@@ -82,7 +82,6 @@ static func build_initial_state(_start_day: int = 0, _scenario: String = "defaul
 			"price_bp": _price_bp,
 			"deferred_need": _deferred,
 			"daily_traded": _make_zero_stock(),
-			"last_supply": _make_zero_stock(),
 		}
 
 	var _actors: Dictionary = {
@@ -324,6 +323,8 @@ static func step_days(_state: Dictionary, _days: int) -> int:
 	var _cur: int = int(_state.get("last_sim_day", 0))
 	for _i in range(1, _days + 1):
 		_simulate_single_day(_state, _cur + _i)
+		if _state.has("local_ledgers") or _state.has(EconomyLocalEvolutionUtils.EVO_KEY):
+			EconomyLocalEvolutionUtils.settle_market_history(_state, _cur + _i)
 	_state["last_sim_day"] = _cur + _days
 	return _days
 
@@ -337,7 +338,7 @@ static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
 			_state.road_raids.erase(key)
 	var _nodes: Dictionary = _state["nodes"]
 	for _loc: String in C.ALL_NODES:
-		_nodes[_loc]["daily_traded"] = _make_zero_stock()
+		_nodes[_loc]["daily_traded"] = {}
 		if _nodes[_loc].has("mint"):
 			Mint.open_day(_state, _loc, _day)
 
@@ -391,6 +392,7 @@ static func _step1_settle_arrivals_loans_and_expiries(_state: Dictionary, _day: 
 		# 包括普通商号的在途货。封路期间保留货权和脚钱，恢复后只卸一次。
 		if EconomyMarketPilot1BUtils.is_route_disrupted(_state, _item.get("from", ""), _item.get("to", ""), _day):
 			_item.arrive_day = _day + 1
+			_item.delay_day = _day
 			if _item.has("state_cart"):
 				Stage6Utils.get_stage6_readonly(_state).requisitions[_item.state_cart].release_day = _day + 1
 			continue
@@ -407,6 +409,10 @@ static func _step1_settle_arrivals_loans_and_expiries(_state: Dictionary, _day: 
 			if _qty > 0:
 				_add_stock(_carrier, _uid, _qty)
 				EconomyStage2MarketUtils.record_real_arrival_event(_state, _to_loc, _uid, _qty, _day)
+				if _actor_id in C.CARRIER_ACTORS:
+					var home: String = _carrier.get("last_trading_post", "")
+					EconomyLocalEvolutionUtils.record_freight(_state, _to_loc, _day, _actor_id, _qty, home == _to_loc)
+					_carrier.last_trading_post = _item.get("from", "")
 		if _porter_escrow > 0:
 			var _porter_actor: String = _get_city_hh_for_loc(_to_loc)
 			var _escrow_now: int = int(_state.get("escrow_cash", 0))
@@ -734,6 +740,8 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 		var _node: Dictionary = _nodes[_loc]
 		var _liquidating: bool = str(_carrier.get("status", "")) == "liquidating"
 		for _uid: String in C.CORE_GOODS:
+			if _carrier.stock.get(_uid, 0) <= 0:
+				continue
 			var _avail: int = EconomyStage2MarketUtils.get_sellable_stock(_state, _carrier_id, _uid)
 			if _avail <= 0:
 				continue
@@ -793,12 +801,16 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 			continue
 		var _bucket: Dictionary = _supply_map[_aloc]
 		var stock: Dictionary = _a.get("stock", {})
-		var reserved: Dictionary = holds.get(_aid, {})
-		for _uid: String in C.CORE_GOODS:
-			_bucket[_uid] += maxi(int(stock.get(_uid, 0)) - int(reserved.get(_uid, 0)), 0)
+		if holds.has(_aid):
+			var reserved: Dictionary = holds[_aid]
+			for _uid: String in C.CORE_GOODS:
+				_bucket[_uid] += maxi(int(stock.get(_uid, 0)) - int(reserved.get(_uid, 0)), 0)
+		else:
+			for _uid: String in C.CORE_GOODS:
+				_bucket[_uid] += maxi(int(stock.get(_uid, 0)), 0)
 
 	if GlobalLocationData.world_math != null and _price_batch(_state, _supply_map):
-		EconomyStage2MarketUtils.update_price_reasons_after_step4(_state, _day)
+		EconomyStage2MarketUtils.update_price_reasons_after_step4(_state, _day, _supply_map)
 		EconomyStage2MarketUtils.record_local_market(_state, _day)
 		return
 	for _loc: String in C.ALL_NODES:
@@ -816,10 +828,8 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 		var _loc_supply: Dictionary = _supply_map[_loc]
 		var _node_def: Dictionary = _node["deferred_need"]
 		var _node_bp: Dictionary = _node["price_bp"]
-		var _node_last: Dictionary = _node["last_supply"]
 		for _uid: String in C.CORE_GOODS:
 			var _supply: int = int(_loc_supply[_uid])
-			_node_last[_uid] = _supply
 			var _target: int = int(_target_map[_uid])
 			var _deferred: int = int(_node_def.get(_uid, 0))
 			var _base_bp: int = _get_structural_base_bp(_loc, _uid)
@@ -835,7 +845,7 @@ static func _step4_local_clearing_and_pricing(_state: Dictionary, _day: int) -> 
 			var _cur_bp: int = int(_node_bp[_uid])
 			var _step_delta: int = clampi(_target_bp - _cur_bp, -C.PRICE_BP_MAX_DAILY_STEP, C.PRICE_BP_MAX_DAILY_STEP)
 			_node_bp[_uid] = clampi(_cur_bp + _step_delta, C.PRICE_BP_MIN, C.PRICE_BP_MAX)
-	EconomyStage2MarketUtils.update_price_reasons_after_step4(_state, _day)
+	EconomyStage2MarketUtils.update_price_reasons_after_step4(_state, _day, _supply_map)
 	EconomyStage2MarketUtils.record_local_market(_state, _day)
 
 
@@ -872,10 +882,8 @@ static func _price_batch(state: Dictionary, supply: Dictionary) -> bool:
 	i = 0
 	for loc in C.ALL_NODES:
 		var market: Dictionary = nodes[loc]
-		var last: Dictionary = market.last_supply
 		var bp: Dictionary = market.price_bp
 		for uid in C.CORE_GOODS:
-			last[uid] = rows[i * 6 + 2]
 			bp[uid] = prices[i]
 			i += 1
 	return true
@@ -917,8 +925,17 @@ static func _compute_buyer_willing_qty(
 static func get_buyer_demand(
 	_state: Dictionary, _buyer_id: String, _buyer: Dictionary, _loc: String, _uid: String, _unit_price: int
 ) -> Dictionary:
+	var demand := {}
+	_fill_buyer_demand(_state, _buyer_id, _buyer, _loc, _uid, _unit_price, demand)
+	return demand
+
+
+# 一张收市价单涉及五十种地点/货物组合，计算时重复使用当次的临时结果。
+static func _fill_buyer_demand(
+	_state: Dictionary, _buyer_id: String, _buyer: Dictionary, _loc: String, _uid: String, _unit_price: int, demand: Dictionary
+) -> void:
 	var _cash: int = int(_buyer.get("cash", 0))
-	var _stock_now: int = _get_stock(_buyer, _uid)
+	var _stock_now: int = int(_buyer.stock.get(_uid, 0))
 	var _ref: int = int(C.REF_PRICE.get(_uid, 100))
 	var _deferred: int = int(_state["nodes"][_loc]["deferred_need"].get(_uid, 0))
 
@@ -968,21 +985,29 @@ static func get_buyer_demand(
 			if _cash < _safety_cash + 220:
 				_willing_bp -= 900
 
-	var _willing_price: int = int(round(float(_ref) * float(_willing_bp) / float(C.BP_ONE)))
+	var _willing_price: int = (_ref * _willing_bp + C.BP_ONE / 2) / C.BP_ONE
 	var _spendable: int = maxi(_cash - maxi(int(_buyer.get("reserved_cash", 0)), 0) - _safety_cash, 0)
 	var _payable: int = 0
 	if _want > 0 and _unit_price > 0 and _unit_price <= _willing_price:
 		_payable = mini(_want, _spendable / _unit_price)
-	return {"need": _want, "spendable": _spendable, "payable": _payable, "limit": _willing_price}
+	demand.need = _want
+	demand.spendable = _spendable
+	demand.payable = _payable
+	demand.limit = _willing_price
 
 
 # 买方还价只用于批发交割，零售仍按货架价。多位买家按能共同接受的报价凑批。
 static func wholesale_bid(state: Dictionary, loc: String, uid: String) -> Dictionary:
+	var quote := wholesale_terms(state, loc, uid, {})
+	return {"price": quote.x, "qty": quote.y}
+
+
+static func wholesale_terms(state: Dictionary, loc: String, uid: String, demand: Dictionary) -> Vector2i:
 	var ask := get_node_unit_price(state, loc, uid)
 	var price := ask
 	var qty := 0
 	for buyer_id in _get_local_buyers_for(loc, uid):
-		var demand := get_buyer_demand(state, buyer_id, state.actors[buyer_id], loc, uid, ask)
+		_fill_buyer_demand(state, buyer_id, state.actors[buyer_id], loc, uid, ask, demand)
 		var bid := mini(ask, int(demand.limit))
 		if bid * 100 < ask * 85:
 			continue
@@ -990,7 +1015,7 @@ static func wholesale_bid(state: Dictionary, loc: String, uid: String) -> Dictio
 		if units > 0:
 			price = mini(price, bid)
 			qty += units
-	return {"price": price, "qty": qty}
+	return Vector2i(price, qty)
 
 
 # ------------------------------------------------------------------ Step 5: 4 家商号全大陆自主经营
@@ -2291,7 +2316,7 @@ static func get_top_rumor_for_location(_location_code: String) -> String:
 static func get_node_unit_price(_state: Dictionary, _loc: String, _uid: String) -> int:
 	var _ref: int = int(C.REF_PRICE.get(_uid, 100))
 	var _bp: int = int(_state["nodes"][_loc]["price_bp"].get(_uid, C.BP_ONE))
-	return maxi(int(round(float(_ref) * float(_bp) / float(C.BP_ONE))), 1)
+	return maxi((_ref * _bp + C.BP_ONE / 2) / C.BP_ONE, 1)
 
 
 # ------------------------------------------------------------------ 守恒校验器
@@ -2768,6 +2793,7 @@ static func compact_state_for_save(_state: Dictionary, _today: int = -1) -> void
 	for _nk in _state.get("nodes", {}).keys():
 		var _nd = _state["nodes"][_nk]
 		if _nd is Dictionary:
+			_nd.erase("last_supply") # 旧档中重复的当日供给快照，现由调价步骤直接传递。
 			_prune_zero_ints(_nd.get("daily_traded", {}))
 			_prune_zero_ints(_nd.get("deferred_need", {}))
 	for _ak in _state.get("actors", {}).keys():
@@ -2783,12 +2809,12 @@ static func compact_state_for_save(_state: Dictionary, _today: int = -1) -> void
 	Stage6Utils.compact_stage6_state(_state, _day)
 	StoryUtils.compact_story_state(_state, _day)
 	EconomyLocalDirectTradeUtils.compact_local_ledgers(_state, _day)
-	var _p1a_c = _state.get("pilot_1a")
+	var _p1a_c := EconomyMarketPilot1AUtils.get_pilot_state_readonly(_state)
 	if _p1a_c is Dictionary:
 		_prune_zero_ints(_p1a_c.get("stats_lost", {}))
 		if _p1a_c.get("driver_hh") is Dictionary:
 			_prune_zero_ints(_p1a_c["driver_hh"].get("stock", {}))
-	var _p1b_c = _state.get("pilot_1b")
+	var _p1b_c := EconomyMarketPilot1BUtils.get_1b_readonly(_state)
 	if _p1b_c is Dictionary:
 		_prune_zero_ints(_p1b_c.get("stats_lost", {}))
 		for _svk in _p1b_c.get("subvillages", {}).keys():
@@ -2800,6 +2826,6 @@ static func compact_state_for_save(_state: Dictionary, _today: int = -1) -> void
 static func _prune_zero_ints(_d) -> void:
 	if not (_d is Dictionary):
 		return
-	for _k in (_d as Dictionary).keys().duplicate():
+	for _k in (_d as Dictionary).keys():
 		if int(_d[_k]) == 0:
 			_d.erase(_k)

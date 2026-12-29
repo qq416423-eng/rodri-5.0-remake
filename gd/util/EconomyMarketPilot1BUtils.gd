@@ -440,7 +440,8 @@ static func block_raided_route(state: Dictionary, origin: String, destination: S
 		state.road_raids = {}
 	var key := "%s/%s/%s" % [origin, destination, fight.attacker]
 	state.road_raids[key] = {"origin":origin, "destination":destination, "attacker":fight.attacker,
-		"enemy_name":fight.enemy_name, "start_day":day, "until_day":day + 2}
+		"enemy_name":fight.enemy_name, "start_day":day, "until_day":day + 2,
+		"goods_uid":fight.get("goods_uid", ""), "qty":int(fight.get("qty", 0)), "to":fight.get("to", destination)}
 
 
 static func is_route_disrupted(_state: Dictionary, _from_loc: String, _to_loc: String, _today: int) -> bool:
@@ -978,6 +979,7 @@ static func on_caravan_arrive_dest(_location_code: String, _team_json: Dictionar
 	_trip["gross_proceeds"] = _gross
 	if _sold > 0:
 		EconomyStage2MarketUtils.record_real_arrival_event(_state, _dest, _uid, _sold, _today)
+		EconomyLocalEvolutionUtils.record_freight(_state, _dest, _today, _trip.get("team_uid", _trip_id), _sold)
 	_update_1b_transit_after_dest(_state, _trip_id, _uid, _left, _dest, str(_trip["origin_loc"]), _today)
 
 	# 顺路返程采购：仅用本次代管回款，若目的城有比总部更便宜且有盈余的货，顺手带回 1~2 件
@@ -1093,6 +1095,8 @@ static func on_caravan_return_home(_location_code: String, _team_node_or_json, _
 			var _rq: int = maxi(int(_tr.get("qty", 0)), 0)
 			if _rq > 0:
 				_goods_receiver["stock"][_ruid] = int(_goods_receiver["stock"].get(_ruid, 0)) + _rq
+				if _tr.get("direction", "") == "return":
+					EconomyLocalEvolutionUtils.record_freight(_state, _origin, _today, _trip.get("team_uid", _trip_id), _rq, true)
 			_transit.remove_at(_i)
 
 	# 2) 结清行粮（整份还回，消耗记入 consumed 守恒账）
@@ -1729,6 +1733,7 @@ static func on_subvillage_arrive_dest(_location_code: String, _team_json: Dictio
 
 	_del["dest_settled"] = true
 	_del["status"] = "returning"
+	EconomyLocalEvolutionUtils.record_freight(_state, _dest, _today, _del.get("team_uid", _del_id), _sold)
 	return {"ok": true, "delegation": _del, "sold_qty": _sold, "unsold_qty": _left, "return_bought": int(_del["return_bought_qty"])}
 
 
@@ -1772,6 +1777,8 @@ static func on_subvillage_return_home(_location_code: String, _team_node_or_json
 			var _q: int = maxi(int(_tr.get("qty", 0)), 0)
 			if _q > 0:
 				_owner["stock"][_u] = int(_owner["stock"].get(_u, 0)) + _q
+				if _tr.get("direction", "") == "return":
+					EconomyLocalEvolutionUtils.record_freight(_state, _vcode, _today, _del.get("team_uid", _del_id), _q, true)
 			_transit.remove_at(_i)
 
 	# 结清行粮

@@ -424,7 +424,7 @@ static func _price_change(rt: Dictionary, loc: String, uid: String) -> Vector2i:
 	return Vector2i.ZERO
 
 
-static func update_price_reasons_after_step4(_state: Dictionary, _day: int) -> void:
+static func update_price_reasons_after_step4(_state: Dictionary, _day: int, supply: Dictionary = {}) -> void:
 	var _nodes: Dictionary = _state.get("nodes", {})
 	var _new_px: Dictionary = {}
 	var events: Dictionary = _get_rt(_state).get("ev", {})
@@ -433,7 +433,7 @@ static func update_price_reasons_after_step4(_state: Dictionary, _day: int) -> v
 			continue
 		var _node: Dictionary = _nodes[_loc]
 		var _bp_map: Dictionary = _node.get("price_bp", {})
-		var _last_sup: Dictionary = _node.get("last_supply", {})
+		var _last_sup: Dictionary = supply.get(_loc, _node.get("last_supply", {}))
 		var _def_map: Dictionary = _node.get("deferred_need", {})
 		var _cash: int = EconomyMarketBgUtils._get_location_consumer_cash(_state, _loc)
 		var _loc_px := PackedInt32Array()
@@ -616,11 +616,12 @@ static func _observation_row(quotes: Dictionary, id: String, loc: String, day: i
 # 开市前封存上一轮结市价和可付件数。只保留一张全区价单，不能从当天库存反推外地买盘。
 static func publish_closing_quotes(state: Dictionary, day: int) -> void:
 	var bulletin := PackedInt32Array([day])
+	var demand := {}
 	for loc in C.ALL_NODES:
 		for uid in C.CORE_GOODS:
-			var bid := EconomyMarketBgUtils.wholesale_bid(state, loc, uid)
-			bulletin.append(bid.price)
-			bulletin.append(bid.qty)
+			var bid := EconomyMarketBgUtils.wholesale_terms(state, loc, uid, demand)
+			bulletin.append(bid.x)
+			bulletin.append(bid.y)
 	_ensure_rt(state)["close"] = bulletin
 
 
@@ -725,6 +726,12 @@ static func evaluate_cross_region_decision(_state: Dictionary, _carrier_id: Stri
 	var floor_margin := maxi(1, _min_margin) + mini(C.PORTER_WAGE_PER_UNIT_SHORT, C.PORTER_WAGE_PER_UNIT_LONG)
 	floor_margin += _repair_wear_total / _cap
 
+	# 只预筛昨天确实有买盘的地点。沿用原候选顺序与见闻，不能用异地现货预知机会。
+	if _node_idx_cache.is_empty():
+		_ensure_idx_caches()
+	var closing = _get_rt(_state).get("close")
+	var indexed: bool = (closing is PackedInt32Array or closing is Array) and closing.size() == 1 + 2 * C.ALL_NODES.size() * C.CORE_GOODS.size()
+	var holds: Dictionary = _state.get(STAGE2_KEY, {}).get("reserved_stock", {})
 	for _src: Dictionary in C.ROUTE_SOURCES:
 		var _src_loc: String = str(_src["loc"])
 		if not (_src_loc in _served):
@@ -733,14 +740,18 @@ static func evaluate_cross_region_decision(_state: Dictionary, _carrier_id: Stri
 		if not _actors.has(_src_actor_id):
 			continue
 		var _keep: int = int(_src["keep"])
+		var stock: Dictionary = _actors[_src_actor_id].stock
+		var reserved: Dictionary = holds.get(_src_actor_id, {})
 		for _uid: String in _src["goods"]:
-			var _avail: int = maxi(get_sellable_stock(_state, _src_actor_id, _uid) - _keep, 0)
+			var _avail: int = int(stock.get(_uid, 0)) - maxi(0, int(reserved.get(_uid, 0))) - _keep
 			if _avail <= 0:
 				continue
 			var _buy_price: int = EconomyMarketBgUtils.get_node_unit_price(_state, _src_loc, _uid)
-			for _dest_loc in _served:
-				var _dloc: String = str(_dest_loc)
+			var column := 2 + 2 * int(_goods_idx_cache[_uid])
+			for _dloc: String in _served:
 				if _dloc == _src_loc:
+					continue
+				if indexed and closing[column + 2 * C.CORE_GOODS.size() * int(_node_idx_cache[_dloc])] <= 0:
 					continue
 				var _qinfo := route_quote(_state, _carrier_id, _src_loc, _dloc, _uid, _today, 0 if include_candidates else _buy_price + floor_margin)
 				if _qinfo.is_empty():

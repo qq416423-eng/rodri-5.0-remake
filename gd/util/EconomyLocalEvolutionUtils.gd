@@ -18,12 +18,7 @@ static func ensure_evolution_state(_state: Dictionary) -> Dictionary:
 	if not _state.has(EVO_KEY) or not (_state[EVO_KEY] is Dictionary):
 		_state[EVO_KEY] = {
 			"villages": {},
-			"guilds": {
-				"blacksmith_forge_slots": 4,
-				"blacksmith_iron_stock": 8,
-				"herder_draft_animals": 6,
-				"merc_company_guards": 12,
-			},
+			"guilds": {}, # 各行会首次承接订单时读取默认余量。
 			"delegations": {},
 		}
 	return _state[EVO_KEY]
@@ -178,43 +173,179 @@ static func run_30_day_delegation(_state: Dictionary, _location_code: String, _c
 	return _res
 
 
-# 从真实地方账本交易/工钱/开工状态提取当日观察记录（零假数据、无买家时绝不自动生钱）
-static func record_real_market_day_observation(_state: Dictionary, _location_code: String, _day: int) -> Dictionary:
-	var _evo: Dictionary = ensure_evolution_state(_state)
-	var _ledger: Dictionary = D1.ensure_local_ledger(_state, _location_code)
-	var _buyers: Dictionary = _ledger.get("buyers", {})
-	var _weaver: Dictionary = _buyers.get("weaver", {})
-	var _depot: Dictionary = _buyers.get("depot", {})
-	var cloth_delivered := 0
-	var caravans := {}
-	for event in _ledger.get("events", []):
-		if int(event.get("day", -1)) != _day - 1:
-			continue
-		if event.get("goods_uid") == C.GOODS_LINEN:
-			cloth_delivered += int(event.get("quantity", 0))
-		var caravan_id: String = event.get("caravan_id", "")
-		if not caravan_id.is_empty():
-			caravans[caravan_id] = true
-	var _wage_paid := int(_ledger.get("wage_day", -1)) == _day
-	var _obs: Dictionary = {
-		"day": _day,
-		"cloth_orders_filled": cloth_delivered + (int(_ledger.get("cloth_shipped", 0)) if int(_ledger.get("shipment_day", -1)) == _day else 0),
-		"return_freight": int(_ledger.get("backhaul_qty", 0)) if int(_ledger.get("backhaul_day", -1)) == _day else 0,
-		"apprentice_paid": _wage_paid,
-		"caravans_stopped": maxi(caravans.size(), _ledger.get("returned_carts", {}).size() if int(_ledger.get("backhaul_day", -1)) == _day else 0),
+# 到货时登记实体编号，一辆车分多笔卸货只算一车。日结读取刚结束的一天，
+# 以免白天到站的队伍被漏掉，也不为未到访的地方预支经营本金。
+static func record_freight(state: Dictionary, loc: String, day: int, carrier: String, qty: int, backhaul: bool = false) -> void:
+	if loc.is_empty() or carrier.is_empty() or qty <= 0:
+		return
+	var ev := ensure_evolution_state(state)
+	if not ev.has("traffic"):
+		ev.traffic = {}
+	if not ev.traffic.has(loc):
+		ev.traffic[loc] = {}
+	var days: Dictionary = ev.traffic[loc]
+	for key in days.keys():
+		if int(key) < day - 1:
+			days.erase(key)
+	if not days.has(str(day)):
+		days[str(day)] = {}
+	var arrivals: Dictionary = days[str(day)]
+	# 返程必须是实载回货。未售退回不算另一趟生意。
+	arrivals[carrier] = maxi(int(arrivals.get(carrier, 0)), qty if backhaul else 0)
+
+
+static func record_real_market_day_observation(state: Dictionary, loc: String, day: int) -> Dictionary:
+	var ev := ensure_evolution_state(state)
+	var ledger: Dictionary = state.get("local_ledgers", {}).get(loc, {})
+	var arrivals: Dictionary = ev.get("traffic", {}).get(loc, {}).get(str(day - 1), {}).duplicate()
+	var backhaul := 0
+	for qty in arrivals.values():
+		backhaul += int(qty)
+	# 兼容更新前刚成交的在途车队，和新收据按编号去重。
+	for event in ledger.get("events", []):
+		var uid: String = event.get("caravan_id", "")
+		if not uid.is_empty() and int(event.get("day", -1)) == day - 1 and not arrivals.has(uid):
+			arrivals[uid] = 0
+	if int(ledger.get("backhaul_day", -1)) == day - 1:
+		for uid in ledger.get("returned_carts", {}):
+			if not arrivals.has(uid):
+				arrivals[uid] = 0
+		if backhaul == 0:
+			backhaul = int(ledger.get("backhaul_qty", 0))
+	var was_blocked := false
+	for raid in state.get("road_raids", {}).values():
+		if loc in [raid.origin, raid.destination] and day >= int(raid.start_day) and day <= int(raid.until_day):
+			was_blocked = true
+			break
+	for lot in state.get("in_transit", []):
+		if int(lot.get("delay_day", -1)) == day and loc in [lot.get("from"), lot.get("to")]:
+			was_blocked = true
+			break
+	return {
+		"day": day, "caravans_stopped": arrivals.size(), "return_freight": backhaul,
+		"cloth_orders_filled": int(ledger.get("cloth_shipped", 0)) if int(ledger.get("shipment_day", -1)) == day else 0,
+		"apprentice_paid": int(ledger.get("wage_day", -1)) == day,
+		"road_blocked": was_blocked, "missed_order": int(ledger.get("missed_cloth_day", -1)) == day,
 	}
-	if not _evo.has("real_history"):
-		_evo["real_history"] = {}
-	if not _evo["real_history"].has(_location_code):
-		_evo["real_history"][_location_code] = []
-	var history: Array = _evo["real_history"][_location_code]
-	if not history.is_empty() and int(history.back().day) == _day:
-		history[-1] = _obs
-	else:
-		history.append(_obs)
-	if history.size() > 12:
-		history.pop_front()
-	return _obs
+
+
+# 盛衰只在日结改变。已有织棚或货栈不会因为第十三天挤掉一条老收据就消失。
+static func _settle_landmark(state: Dictionary, loc: String, history: Array, obs: Dictionary) -> void:
+	var ev := ensure_evolution_state(state)
+	var old: Dictionary = ev.villages.get(loc, {})
+	var ledger: Dictionary = state.get("local_ledgers", {}).get(loc, {})
+	var kind: String = old.get("facility", old.get("outcome", ledger.get("landmark", "")))
+	if kind not in ["weaving_shed", "freight_depot"]:
+		var result := evaluate_village_evolution(state, loc, history)
+		kind = result.outcome
+		if kind not in ["weaving_shed", "freight_depot"]:
+			return
+		old = {"last_work":obs.day}
+	var weaving := kind == "weaving_shed"
+	var working := bool(obs.apprentice_paid and obs.cloth_orders_filled >= 2) if weaving else int(obs.return_freight) > 0
+	var paused: bool = old.get("paused", false)
+	var missed := int(old.get("missed", 0))
+	var restored := int(old.get("restored", 0))
+	var last_work := int(old.get("last_work", obs.day))
+	if working:
+		last_work = obs.day
+		missed = 0
+		if paused:
+			restored += 1
+			if restored >= 2:
+				paused = false
+				restored = 0
+	elif (weaving and obs.missed_order) or (not weaving and obs.road_blocked and obs.caravans_stopped == 0):
+		missed += 1
+		restored = 0
+	if not paused and (missed >= (2 if weaving else 3) or obs.day - last_work >= 12):
+		paused = true
+		restored = 0
+	var active := "suspended" if paused else kind
+	ev.villages[loc] = {
+		"outcome":active, "facility":kind, "paused":paused, "last_work":last_work, "missed":missed,
+		"restored":restored, "observed_days":history.size(), "landmark":"常驻织棚" if weaving else "常驻货栈",
+	}
+	if not ledger.is_empty():
+		ledger.landmark = active
+
+
+# 一个有效集日只存四列，依次为日期、实际到站车数、回货件数、付过工钱的布匹数。
+# 路阻与误工当天就结入设施状态。空日不占一条历史，但仍参与停工与十二天过期判断。
+const DAY_COLUMNS := 4
+const HISTORY_DAYS := 12
+
+
+static func _add_day(rows: PackedInt32Array, obs: Dictionary) -> void:
+	var arrivals := int(obs.get("caravans_stopped", 0))
+	var cloth := int(obs.get("cloth_orders_filled", 0)) if obs.get("apprentice_paid", false) else 0
+	if arrivals > 0 or cloth > 0:
+		rows.append(int(obs.day))
+		rows.append(arrivals)
+		rows.append(int(obs.get("return_freight", 0)))
+		rows.append(cloth)
+
+
+static func _history_rows(raw) -> PackedInt32Array:
+	if raw is PackedInt32Array:
+		return raw
+	var rows := PackedInt32Array()
+	if raw is Array:
+		for entry in raw:
+			if entry is Dictionary and entry.has("day"):
+				_add_day(rows, entry)
+			elif entry is int or entry is float:
+				rows.append(int(entry))
+	return rows if rows.size() % DAY_COLUMNS == 0 else PackedInt32Array()
+
+
+static func market_history(ev: Dictionary, loc: String) -> Array:
+	var rows := _history_rows(ev.get("market_day_history", ev.get("real_history", {})).get(loc))
+	var history := []
+	for i in range(0, rows.size(), DAY_COLUMNS):
+		history.append({"day":rows[i], "caravans_stopped":rows[i + 1], "return_freight":rows[i + 2],
+			"cloth_orders_filled":rows[i + 3], "apprentice_paid":rows[i + 3] > 0})
+	return history
+
+
+static func settle_market_history(state: Dictionary, day: int) -> int:
+	var ev := ensure_evolution_state(state)
+	if int(ev.get("last_history_day", -1)) >= day:
+		return 0
+	ev.last_history_day = day
+	if not ev.get("market_day_history") is Dictionary:
+		ev.market_day_history = ev.get("real_history", {})
+	ev.erase("real_history")
+	var locations: Dictionary = state.get("local_ledgers", {}).duplicate(false)
+	locations.merge(ev.get("traffic", {}))
+	locations.merge(ev.get("villages", {}))
+	locations.merge(ev.market_day_history)
+	for loc in locations:
+		var obs := record_real_market_day_observation(state, loc, day)
+		var rows := _history_rows(ev.market_day_history.get(loc))
+		while not rows.is_empty() and rows[0] <= day - HISTORY_DAYS:
+			rows = rows.slice(DAY_COLUMNS)
+		if rows.is_empty() or rows[rows.size() - DAY_COLUMNS] < day:
+			_add_day(rows, obs)
+		if rows.is_empty():
+			ev.market_day_history.erase(loc)
+		else:
+			ev.market_day_history[loc] = rows
+		var existing: Dictionary = ev.villages.get(loc, {})
+		if existing.get("outcome") == "unchanged":
+			ev.villages.erase(loc)
+		var known: bool = ev.villages.has(loc) or state.get("local_ledgers", {}).get(loc, {}).has("landmark")
+		if known or (rows.size() >= 3 * DAY_COLUMNS and (obs.cloth_orders_filled >= 2 or obs.return_freight > 0)):
+			_settle_landmark(state, loc, market_history(ev, loc), obs)
+			if ev.villages.get(loc, {}).get("outcome") == "unchanged":
+				ev.villages.erase(loc)
+		var days: Dictionary = ev.get("traffic", {}).get(loc, {})
+		for key in days.keys():
+			if int(key) < day:
+				days.erase(key)
+		if days.is_empty() and ev.has("traffic"):
+			ev.traffic.erase(loc)
+	return locations.size()
 
 
 # 真实 30 天放权验收：基于真实市场推进与真实买家余额（无买家时收入为 0，绝不虚构默认每日 135 收入）
@@ -311,15 +442,29 @@ static func stop_location_delegation_from_ws(_location_code: String, _state: Dic
 
 static func get_location_evolution_summary(_location_code: String, _state: Dictionary = {}) -> String:
 	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
-	var _ev: Dictionary = ensure_evolution_state(_st)
-	var _hist: Array = _ev.get("market_day_history", {}).get(_location_code, [])
-	var _branch: String = "观察期（累计 %d 个集日记录）" % _hist.size()
-	if _hist.size() >= 3:
-		var _eval: Dictionary = evaluate_village_evolution(_st, _location_code, _hist)
-		_branch = str(_eval.get("landmark", "")) if _eval.get("outcome") != "unchanged" else "经营结构暂未变化"
+	var _ev: Dictionary = _st.get(EVO_KEY, {})
+	var _hist := market_history(_ev, _location_code)
+	var _branch: String = "近12天有 %d 天到货或交布" % _hist.size()
+	var saved: Dictionary = _ev.get("villages", {}).get(_location_code, {})
+	if saved.get("facility", "") != "":
+		_branch = saved.landmark
+		if saved.get("paused", false):
+			var job := "交足两匹布并发薪" if saved.facility == "weaving_shed" else "带货返乡"
+			_branch += "暂歇，%s可复业（%d/2 天）" % [job, saved.restored]
+		elif saved.get("missed", 0) > 0:
+			_branch += " · 近期误工 %d 次" % saved.missed
+	elif _hist.size() >= 3:
+		_branch = "经营结构暂未变化"
+	var shortage: String = _st.get("local_ledgers", {}).get(_location_code, {}).get("missed_cloth_reason", "")
+	if not shortage.is_empty():
+		_branch += " · 上个集日" + shortage
 	var weaving := 0
 	var freight := 0
+	var traffic := 0
+	var returning := 0
 	for observation in _hist:
+		traffic += int(observation.get("caravans_stopped", 0))
+		returning += int(observation.get("return_freight", 0))
 		if observation.get("cloth_orders_filled", 0) >= 2 and observation.get("apprentice_paid", false):
 			weaving += 1
 		if observation.get("return_freight", 0) > 0 and observation.get("caravans_stopped", 0) >= 2:
@@ -327,6 +472,8 @@ static func get_location_evolution_summary(_location_code: String, _state: Dicti
 	if _location_code == C.LOC_LIGHT_VILLAGE:
 		_branch += " · 交布并发薪 %d/3 天" % mini(3, weaving)
 	_branch += " · 多车到站且有回货 %d/3 天" % mini(3, freight)
+	if traffic > 0:
+		_branch += " · 近12天到站%d车，回货%d件" % [traffic, returning]
 	var _del: Dictionary = _ev.get("active_delegations", {}).get(_location_code, {})
 	var _del_txt: String = "未开启 30 天托管"
 	if not _del.is_empty():
@@ -348,24 +495,11 @@ static func on_day_pass(_state: Dictionary = {}, simulation_day: int = -1) -> Di
 	if not bool(_st.get("enabled", false)):
 		return {"ok": false, "observed": 0, "delegations_stepped": 0}
 	var _ev: Dictionary = ensure_evolution_state(_st)
-	if not _ev.has("market_day_history") or not (_ev["market_day_history"] is Dictionary):
-		_ev["market_day_history"] = {}
 	var _day: int = simulation_day if simulation_day >= 0 else int(WSData.system_counter)
 	if _day <= int(_ev.get("last_live_day", -1)):
 		return {"ok": true, "observed": 0, "delegations_stepped": 0}
 	_ev["last_live_day"] = _day
-	var _observed: int = 0
-	var _ledgers: Dictionary = _st.get("local_ledgers", {})
-	for _loc in _ledgers.keys():
-		var _obs: Dictionary = record_real_market_day_observation(_st, str(_loc), _day)
-		if not _ev["market_day_history"].has(_loc):
-			_ev["market_day_history"][_loc] = []
-		_ev["market_day_history"][_loc].append(_obs)
-		if _ev["market_day_history"][_loc].size() > 12:
-			_ev["market_day_history"][_loc].pop_front()
-		var result := evaluate_village_evolution(_st, _loc, _ev.market_day_history[_loc])
-		_ledgers[_loc].landmark = result.outcome
-		_observed += 1
+	var _observed := settle_market_history(_st, _day)
 	var _stepped: int = 0
 	var _dels: Dictionary = _ev.get("active_delegations", {})
 	for _loc in _dels.keys():

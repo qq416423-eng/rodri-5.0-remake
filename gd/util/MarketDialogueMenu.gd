@@ -199,6 +199,8 @@ func sale_options(loc: String) -> Array:
             if quote.deliverable_qty <= 0:
                 continue
             var label := "%s · %s×%d  +%d" % [names[key], EconomyMarketBgConstants.GOODS_LABEL[uid], quote.deliverable_qty, quote.total_payout]
+            if quote.urgency_premium > 0:
+                label += "（含急收加价%d）" % quote.urgency_premium
             var btn := _button(label, "direct_sell_commit", uid)
             btn["preview"] = quote
             btn["buyer"] = buyer

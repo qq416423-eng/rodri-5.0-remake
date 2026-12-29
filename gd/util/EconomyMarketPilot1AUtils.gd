@@ -262,6 +262,12 @@ static func evaluate_departure_decision(_state: Dictionary, _today: int, _opts: 
 			"reason": "pilot_disabled", "reason_field": "pilot_1a.enabled",
 		})
 
+	if EconomyMarketPilot1BUtils.is_route_disrupted(_state, ORIGIN_LOC, DEST_LOC, _today):
+		return _record_decision(_pilot, {
+			"should_depart": false, "action": "skip", "qty": 0, "return_salt_cap": 0,
+			"reason": "route_disrupted", "reason_field": "light_village_road",
+		})
+
 	# 已有未结清或待查行程时，不重复发车（除非隔离测试显式允许并发车次）
 	var _allow_concurrent: bool = bool(_opts.get("allow_concurrent", false))
 	if not _allow_concurrent and _has_blocking_delegation(_pilot):
@@ -802,6 +808,7 @@ static func on_team_arrive_location(_location_code: String, _team_json: Dictiona
 
 	_del["dest_settled"] = true
 	_del["dest_arrive_day"] = _today
+	EconomyLocalEvolutionUtils.record_freight(_state, _dest_loc, _today, _del.get("team_uid", _del_id), _sold_qty)
 	_del["status"] = "returning"
 	_del["direction"] = "return"
 	# 成交回执暂存在队伍行程单里，回村交接后才传给光村（回村前村里不知道城里刚发生的事！）
@@ -990,6 +997,7 @@ static func on_team_return_home(_location_code: String, _team_node_or_json, _sta
 	_del["return_day"] = _today
 	_del["home_settled"] = true
 	_del["status"] = "returned"
+	EconomyLocalEvolutionUtils.record_freight(_state, ORIGIN_LOC, _today, _del.get("team_uid", _del_id), _returned_salt, true)
 	_del["direction"] = "done"
 	_append_custody(_del, _today, "home_settled", "cash_back=%d linen_back=%d salt_back=%d wage=%d nop=%d/%d food_eaten=%.2f" % [
 		_cash_back, _returned_linen, _returned_salt, _wage_agreed, _surviving_nop, _depart_nop, _food_eaten

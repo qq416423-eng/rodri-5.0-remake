@@ -40,6 +40,8 @@ static func get_location_display_name(_loc: String) -> String:
 		return "斯卡城"
 	if C.LOCATION_LABEL.has(_loc):
 		return str(C.LOCATION_LABEL[_loc])
+	if WSLocationData.CITY_SYSTEM_DATA.has(_loc):
+		return WSLocationData.get_location_name(_loc)
 	return _loc
 
 
@@ -62,10 +64,10 @@ static func ensure_local_ledger(_state: Dictionary, _location_code: String) -> D
 	var _ledger: Dictionary = _build_default_ledger(_location_code, _ref_market, _is_city, _day)
 	# 买家模板是需求上限。划拨必须从所属市场实际扣取，并留下周转金。
 	var actors: Dictionary = _state.get("actors", {})
-	var source: Dictionary = actors.get(C.NODE_PRIMARY_ACTOR.get(_ref_market,""),{})
 	for id in _ledger.buyers:
 		var b: Dictionary = _ledger.buyers[id]
-		var owner: Dictionary = actors.get(C.ACTOR_KRISTALA_DEPOT,{}) if id == "depot" else source
+		var owner_id: String = C.ACTOR_KRISTALA_DEPOT if id == "depot" else C.NODE_PRIMARY_ACTOR.get(_ref_market, "")
+		var owner: Dictionary = actors.get(owner_id, {})
 		if _location_code == LOC_SKAR:
 			owner = _state.get("skar_local_source", {})
 		var desired := int(b.cash)
@@ -74,7 +76,7 @@ static func ensure_local_ledger(_state: Dictionary, _location_code: String) -> D
 			desired = mini(110,get_buyer_spendable_cash(b))
 			b.reserve_cash = 0
 			b.due_cash = 0
-		b.cash = mini(desired,maxi(0,int(owner.get("cash",0))-C.HH_SAFETY_CASH))
+		b.cash = mini(desired, EconomyMarketPilot1AUtils.get_actor_spendable_cash(owner, C.HH_SAFETY_CASH))
 		if b.cash > 0:
 			owner.cash -= b.cash
 		for uid in b.stock:
@@ -82,11 +84,15 @@ static func ensure_local_ledger(_state: Dictionary, _location_code: String) -> D
 			if id == "depot" and uid == C.GOODS_LINEN: need = 2
 			if id == "weaver" and uid in [C.GOODS_TIMBER,C.GOODS_LINEN]: need = 1
 			if id == "wax_maker" and uid == C.GOODS_WAX: need = 2
+			var free := EconomyStage2MarketUtils.get_sellable_stock(_state, owner_id, uid) if not owner_id.is_empty() else maxi(0, int(owner.get("stock", {}).get(uid, 0)))
 			if id == "shop" and uid == C.GOODS_BREAD and _location_code == C.LOC_KRISTALA:
-				need = mini(3,maxi(0,int(owner.stock.get(uid,0))-1))
-			b.stock[uid] = mini(need,maxi(0,int(owner.get("stock",{}).get(uid,0))))
+				need = mini(3, maxi(0, free - 1))
+			b.stock[uid] = mini(need, free)
 			if b.stock[uid] > 0:
 				owner.stock[uid] -= b.stock[uid]
+	var existing: Dictionary = _state.get("local_evolution", {}).get("villages", {}).get(_location_code, {})
+	if existing.has("facility"):
+		_ledger.landmark = existing.outcome
 	_ledger["funded"] = true
 	_ledgers[_location_code] = _ledger
 	return _ledger
@@ -367,6 +373,24 @@ static func _get_buyer_free_storage(_buyer: Dictionary) -> int:
 	return maxi(_cap - _used, 0)
 
 
+# 缺货按具体车次、货种和收货地登记。补货只减少加急缺口，不核销原货主的在途资产。
+static func delayed_lots(state: Dictionary, loc: String, uid: String, day: int) -> Array:
+	var result := []
+	for raid in state.get("road_raids", {}).values():
+		if raid.get("to") == loc and raid.get("goods_uid") == uid and day >= raid.start_day and day <= raid.until_day:
+			result.append(raid)
+	for lot in state.get("in_transit", []):
+		if lot.get("delay_day", -1) != day or lot.get("to") != loc or lot.get("goods_uid") != uid:
+			continue
+		if EconomyMarketPilot1BUtils.is_route_disrupted(state, lot.from, lot.to, day):
+			result.append(lot)
+	return result
+
+
+static func _uncovered(lot: Dictionary) -> int:
+	return maxi(0, int(lot.get("qty", 0)) - int(lot.get("covered", 0)))
+
+
 # 预览「卖给本城 / 卖给本村」（只读，绝不扣款扣货）
 static func preview_direct_sell(
 	_state: Dictionary,
@@ -435,6 +459,11 @@ static func preview_direct_sell(
 	var _allocations: Array = []
 	var _total_qty: int = 0
 	var _total_payout: int = 0
+	var shortage := 0
+	var premium := 0
+	if not _candidates.is_empty():
+		for lot in delayed_lots(_state, _location_code, _goods_uid, _today):
+			shortage += _uncovered(lot)
 
 	for _c in _candidates:
 		if _qty_left <= 0:
@@ -461,22 +490,36 @@ static func preview_direct_sell(
 		if _take <= 0:
 			continue
 
-		var _pay: int = _take * _unit_price
+		# 已签合同照旧价。临时补货最高加一成，不占口粮、工资和原本买得起的份额。
+		var urgent := mini(_take, shortage) if not _c.contracted else 0
+		var bonus := 0
+		if urgent > 0:
+			var covered_units := mini(int(_c.net_need), mini(_free_cap, _payable_units))
+			var spare := _spendable - covered_units * _unit_price
+			bonus = mini(int(_unit_price / 10), int(spare / urgent))
+		if bonus <= 0:
+			urgent = 0
+		var _pay: int = _take * _unit_price + urgent * bonus
+		premium += urgent * bonus
+		shortage = maxi(0, shortage - _take)
 		_sim_spendable[_bid] = _spendable - _pay
 		_sim_storage[_bid] = _free_cap - _take
 		_qty_left -= _take
 		_total_qty += _take
 		_total_payout += _pay
-		_allocations.append({
-			"buyer_id": _bid,
-			"buyer_name": _get_local_buyer_name(_location_code, _bid, _buyer),
-			"buyer_role": str(_buyer.get("role", "")),
-			"purpose_id": str(_c["purpose_id"]),
-			"label": str(_c["demand"].get("label", "")),
-			"qty": _take,
-			"unit_price": _unit_price,
-			"payout": _pay,
-		})
+		for rush in [true, false]:
+			var amount := urgent if rush else _take - urgent
+			if amount == 0:
+				continue
+			var price := _unit_price + (bonus if rush else 0)
+			_allocations.append({
+				"buyer_id": _bid,
+				"buyer_name": _get_local_buyer_name(_location_code, _bid, _buyer),
+				"buyer_role": str(_buyer.get("role", "")),
+				"purpose_id": str(_c["purpose_id"]),
+				"label": ("商路受阻，急收 · " if rush else "") + str(_c["demand"].get("label", "")),
+				"qty": amount, "unit_price": price, "payout": amount * price,
+			})
 
 	# 远方见闻单列（绝不计入眼前可收的钱与数量）
 	var _remote_rumor: String = ""
@@ -501,6 +544,7 @@ static func preview_direct_sell(
 		"deliverable_qty": _total_qty,
 		"remaining_qty": maxi(_player_qty, 0) - _total_qty,
 		"total_payout": _total_payout,
+		"urgency_premium": premium,
 		"allocations": _allocations,
 		"unmet_reasons": _unmet_reasons,
 		"remote_rumor": _remote_rumor,
@@ -589,6 +633,14 @@ static func commit_direct_sell(
 				_d["fulfilled_qty"] = int(_d.get("fulfilled_qty", 0)) + _qty
 				break
 
+	var filled := _delivered_total
+	for lot in delayed_lots(_state, _location_code, _goods_uid, _today):
+		var qty := mini(filled, _uncovered(lot))
+		if qty > 0:
+			lot.covered = int(lot.get("covered", 0)) + qty
+			filled -= qty
+		if filled <= 0:
+			break
 	if sync:
 		WSData.update_money(_payout_total)
 	if not _opts.get("internal_transfer", false):
@@ -602,6 +654,8 @@ static func commit_direct_sell(
 		_ledger["tx_ids"] = _tx_ids
 
 	var _summary_line: String = _build_commit_summary_line(_location_code, _goods_uid, _allocs)
+	if int(_fresh.urgency_premium) > 0:
+		_summary_line += "，含补缺加价%d德里" % _fresh.urgency_premium
 	_append_local_event(_ledger, _today, _summary_line, {
 		"goods_uid": _goods_uid, "quantity": _delivered_total,
 		"caravan_id": str(_opts.get("caravan_id", "")),
@@ -813,7 +867,20 @@ static func advance_local_settlement_day(
 			var local: Dictionary = _state.actors.get(C.NODE_PRIMARY_ACTOR.get(_ledger.ref_market_code, ""), {})
 			var size := 3 if _ledger.get("landmark") == "weaving_shed" else 2
 			var qty := mini(size, int(_weaver.stock.get(C.GOODS_LINEN, 0)) - 1)
-			if not local.is_empty() and qty >= 2 and local.stock.get(C.GOODS_LINEN, 0) + qty <= 12:
+			# 三匹新单暂时吃不下时仍可接两匹。不得挪用民运、铸币或既有合同的预留款。
+			var slots := maxi(0, 12 - int(local.get("stock", {}).get(C.GOODS_LINEN, 0)))
+			var capital := EconomyMarketPilot1AUtils.get_actor_spendable_cash(local, C.HH_SAFETY_CASH)
+			qty = mini(qty, mini(slots, int(capital / 115)))
+			if qty < 2:
+				_ledger.missed_cloth_day = _day
+				if slots < 2:
+					_ledger.missed_cloth_reason = "布仓只余%d个空位，可收走积布腾仓" % slots
+				elif capital < 230:
+					_ledger.missed_cloth_reason = "村里缺%d德里收布，可来村里采购" % (230 - capital)
+				else:
+					_ledger.missed_cloth_reason = "织户余布不足两匹，需等下一批"
+			else:
+				_ledger.erase("missed_cloth_reason")
 				var bill := qty * 115
 				var wage := qty * 25
 				if local.cash >= C.HH_SAFETY_CASH + bill:
@@ -831,13 +898,25 @@ static func advance_local_settlement_day(
 	if _day % 4 == 0:
 		var market: Dictionary = _state.actors.get(C.NODE_PRIMARY_ACTOR.get(_ledger.ref_market_code, ""), {})
 		if not market.is_empty():
+			# 工人用实际发到手的工钱置办口粮，保留最初的生活费。没有余粮时不买。
+			var actor_id: String = C.NODE_PRIMARY_ACTOR.get(_ledger.ref_market_code, "")
+			var food_price := EconomyMarketBgUtils.get_node_unit_price(_state, _ledger.ref_market_code, C.GOODS_BREAD)
+			for worker in _buyers.values():
+				if int(worker.get("worker_cash", 0)) < food_price + 55 or EconomyStage2MarketUtils.get_sellable_stock(_state, actor_id, C.GOODS_BREAD) < 2:
+					continue
+				worker.worker_cash -= food_price
+				market.cash += food_price
+				market.stock[C.GOODS_BREAD] -= 1
+				consumed[C.GOODS_BREAD] += 1
+				_ledger.worker_meals = int(_ledger.get("worker_meals", 0)) + 1
+				_changes.append("worker_bought_bread")
 			for demand in _ledger.demands:
 				var buyer: Dictionary = _buyers.get(demand.buyer_id, {})
 				if buyer.get("role") not in ["shop", "household", "public_granary"] or demand.fulfilled_qty <= 0 or demand.uid not in [C.GOODS_BREAD, C.GOODS_SALT, C.GOODS_WAX]:
 					continue
 				var uid: String = demand.uid
 				var price := int(demand.unit_bid) + 3
-				if market.cash < price + C.HH_SAFETY_CASH or buyer.stock.get(uid, 0) <= buyer.get("earmarked", {}).get(uid, 0):
+				if EconomyMarketPilot1AUtils.get_actor_spendable_cash(market, C.HH_SAFETY_CASH) < price or buyer.stock.get(uid, 0) <= buyer.get("earmarked", {}).get(uid, 0):
 					continue
 				# 工人消耗口粮和照明物资，不能把同一件货循环卖回给供货人。
 				market.cash -= price

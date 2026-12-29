@@ -759,6 +759,7 @@ static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) ->
 						sell_qty += int(allocation.qty)
 				var sale := D1.commit_direct_sell(state, destination, goods, sell_qty, {}, "", "%s_live_%d" % [cart.caravan_id, day], {"internal_transfer": true, "caravan_id": cart.caravan_id})
 				if sale.ok:
+					EconomyLocalEvolutionUtils.record_freight(state, destination, day, cart.caravan_id, sale.delivered_qty)
 					cart.owned_cargo[goods] -= int(sale.delivered_qty)
 					cart.working_cash += int(sale.payout)
 					cart.total_profit += int(sale.payout)
@@ -955,6 +956,7 @@ static func _finish_backhaul(state: Dictionary, cart: Dictionary, day: int) -> v
 		ledger.returned_carts = {}
 	ledger.backhaul_qty += sale.delivered_qty
 	ledger.returned_carts[cart.caravan_id] = true
+	EconomyLocalEvolutionUtils.record_freight(state, cart.origin_loc, day, cart.caravan_id, sale.delivered_qty, true)
 
 
 # 只有领队、分队和在途车号三者一致才可接战。读档后重新从编号找节点。
@@ -1037,6 +1039,7 @@ static func finish_encounter(leader: MWTeam, result: String) -> void:
 		return
 	var day := int(WSData.get_system_counter())
 	var home := D1.get_reference_market_code(cart.origin_loc)
+	var delivery: String = cart.dest_loc if cart.status == "en_route" else cart.origin_loc
 	if not saved:
 		var uid: String = cart.get("backhaul", cart.goods_uid)
 		var qty: int = cart.owned_cargo.get(uid, 0)
@@ -1048,6 +1051,9 @@ static func finish_encounter(leader: MWTeam, result: String) -> void:
 			cart.leader_name, EconomyPriceUtils.get_goods_name(uid), loss.lost_goods, loss.lost_cash, D1.get_location_display_name(cart.origin_loc)]
 		var enemy: MWTeam = WSData.get_team_node(fight.attacker)
 		if is_instance_valid(enemy) and not enemy.is_queued_for_deletion() and not TeamUtils.list_living_soldier_json(enemy.json.team).is_empty():
+			fight.goods_uid = uid
+			fight.to = delivery
+			fight.qty = loss.lost_goods
 			EconomyMarketPilot1BUtils.block_raided_route(state, home, cart.dest_loc, day, fight)
 			cart.last_report += "清剿%s可提前恢复通行。" % fight.enemy_name
 	else:
