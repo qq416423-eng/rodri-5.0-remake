@@ -315,6 +315,26 @@ static func create_multi_household_buy_order(
 
 
 # 单个或多个农户向同一留价单交货（不提前关闭未满余单）
+static func is_household_seller(seller: Dictionary) -> bool:
+	return bool(seller.get("present", false)) and seller.get("role") in ["producer", "household", "households", "shop"]
+
+
+static func pay_weaver(ledger: Dictionary, seller: Dictionary, qty: int, paid: int, day: int) -> void:
+	var wage := mini(paid, qty * 25)
+	if qty < 1 or wage <= 0:
+		return
+	seller.cash -= wage
+	seller.worker_cash = int(seller.get("worker_cash", 0)) + wage
+	if ledger.get("shipment_day") != day:
+		ledger.cloth_shipped = 0
+	ledger.shipment_day = day
+	ledger.wage_day = day
+	ledger.cloth_shipped += qty
+	if ledger.cloth_shipped >= 2:
+		ledger.erase("missed_cloth_reason")
+		ledger.erase("missed_cloth_day")
+
+
 static func deliver_to_buy_order(_state: Dictionary, _order_id: String, _seller_id: String, _qty: int, _day: int) -> Dictionary:
 	var _orders: Dictionary = _state.get(BUY_ORDERS_KEY, {}).get("orders", {})
 	if not _orders.has(_order_id):
@@ -330,14 +350,17 @@ static func deliver_to_buy_order(_state: Dictionary, _order_id: String, _seller_
 		return {"ok": false, "reason": "zero_fillable"}
 
 	var seller: Dictionary = _state.get("local_ledgers",{}).get(_o.location_code,{}).get("buyers",{}).get(_seller_id,{})
-	if seller.is_empty() or not seller.get("present",false) or seller.get("role") not in ["producer","households","shop"]:
+	if not is_household_seller(seller):
 		return {"ok":false,"reason":"unknown_seller"}
-	_take = mini(_take,int(seller.stock.get(_o.goods_uid,0)))
+	var locked := maxi(0, int(seller.get("earmarked", {}).get(_o.goods_uid, 0)))
+	_take = mini(_take, int(seller.stock.get(_o.goods_uid, 0)) - locked)
 	var _pay: int = _take * int(_o["unit_price"])
 	if _take <= 0 or _pay > int(_o.escrow_cash):
 		return {"ok":false,"reason":"insufficient_goods_or_escrow"}
 	seller.stock[_o.goods_uid] -= _take
 	seller.cash += _pay
+	if _seller_id == "weaver" and _o.goods_uid == C.GOODS_LINEN:
+		pay_weaver(_state.local_ledgers[_o.location_code], seller, _take, _pay, _day)
 	_o["filled_qty"] = int(_o["filled_qty"]) + _take
 	_o["escrow_cash"] = int(_o["escrow_cash"]) - _pay
 	_o["deliveries"].append({"seller_id": _seller_id, "qty": _take, "paid": _pay, "day": _day})

@@ -10,6 +10,7 @@
 class_name EconomyMarketBgUtils
 extends RefCounted
 
+const Purchases = preload("res://gd/util/EconomyLocalPurchaseUtils.gd")
 const Mint = preload("res://gd/util/EconomyMintMarket.gd")
 const Partnership = preload("res://gd/util/EconomyPartnershipUtils.gd")
 const C = preload("res://gd/constant/EconomyMarketBgConstants.gd")
@@ -297,7 +298,7 @@ static func on_day_pass() -> int:
 	var _start_day: int = _today - _delta + 1
 	var _steps: int = 0
 	for _d in range(_start_day, _today + 1):
-		_simulate_single_day(_state, _d)
+		_simulate_single_day(_state, _d, true)
 		_state["last_sim_day"] = _d
 		# 实机补算逐日使用当日行情。独立推演 step_days 不动主队钱包。
 		if _state.has(EconomySelfCaravanUtils.CARAVANS_KEY):
@@ -331,7 +332,7 @@ static func step_days(_state: Dictionary, _days: int) -> int:
 
 # ------------------------------------------------------------------ 每日 6 步全大陆仿真
 
-static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
+static func _simulate_single_day(_state: Dictionary, _day: int, sync_player: bool = false) -> void:
 	_state["sim_ticks"] = int(_state.get("sim_ticks", 0)) + 1
 	for key in _state.get("road_raids", {}).keys():
 		if int(_state.road_raids[key].until_day) < _day:
@@ -351,6 +352,8 @@ static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
 		EconomyLocalDirectTradeUtils.advance_local_settlement_day(_state,loc,_day)
 	_step2_consumption_and_wear(_state, _day)
 	_step3_production_and_wages(_state, _day)
+	if _state.get(EconomyStage2MarketUtils.STAGE2_KEY, {}).has("standing_bids"):
+		Purchases.settle_day(_state, _day, sync_player)
 	_settle_local_competition(_state, _day)
 	if _state.has("partnership"):
 		Partnership.on_market(_state, _day, true)
@@ -647,11 +650,16 @@ static func _step3_production_and_wages(_state: Dictionary, _day: int) -> void:
 			if _c_aid != "" and _actors.has(_c_aid) and _get_stock(_actors[_c_aid], C.GOODS_BREAD) < 20:
 				_produce_stock(_state, _actors[_c_aid], C.GOODS_BREAD, 1)
 
+	var orders: bool = _state.get(EconomyStage2MarketUtils.STAGE2_KEY, {}).has("standing_bids")
 	# 克城蜡坊按库存开工，余货可以卖给修篷同行，最多存两批。
 	var workshop: Dictionary = _actors[C.ACTOR_KRISTALA_HH]
 	if _day % 4 == 0 and _get_stock(workshop, C.GOODS_WAX) < 4:
-		_produce_stock(_state, workshop, C.GOODS_WAX, 3)
-		_reduce_need_after_buy(workshop, _nodes[C.LOC_KRISTALA], C.GOODS_WAX, 3)
+		var before := _get_stock(workshop, C.GOODS_WAX)
+		if orders:
+			Purchases.produce_regional(_state, C.LOC_KRISTALA, C.GOODS_WAX, 3, _day)
+		else:
+			_produce_stock(_state, workshop, C.GOODS_WAX, 3)
+		_reduce_need_after_buy(workshop, _nodes[C.LOC_KRISTALA], C.GOODS_WAX, _get_stock(workshop, C.GOODS_WAX) - before)
 
 	# 3.3 其余 7 城腹地村庄聚合产出（严格按各城原版特产谱系产出，压库自动停产）
 	var _hinterland_cities: Array[String] = [
@@ -669,11 +677,19 @@ static func _step3_production_and_wages(_state: Dictionary, _day: int) -> void:
 		if phase % 2 == 0:
 			var surplus := _get_stock(_hh, _p1) >= 9
 			if not surplus:
-				_produce_stock(_state, _hh, _p1, 2 if _get_stock(_hh, _p1) < 8 else 1)
+				var qty := 2 if _get_stock(_hh, _p1) < 8 else 1
+				if orders:
+					Purchases.produce_regional(_state, _city, _p1, qty, _day)
+				else:
+					_produce_stock(_state, _hh, _p1, qty)
 			else:
 				_reassign_work(_state, _hh, node, phase)
 		if phase % 3 == 0 and _get_stock(_hh, _p2) < 8:
-			_produce_stock(_state, _hh, _p2, 2 if _get_stock(_hh, _p2) < 5 else 1)
+			var qty := 2 if _get_stock(_hh, _p2) < 5 else 1
+			if orders:
+				Purchases.produce_regional(_state, _city, _p2, qty, _day)
+			else:
+				_produce_stock(_state, _hh, _p2, qty)
 		if phase % 2 == 1:
 			_reassign_work(_state, _hh, node, phase)
 		# 城市间定期行会/驿路互通费用（防止单一城市无限吸干全大陆货币，严格守恒）

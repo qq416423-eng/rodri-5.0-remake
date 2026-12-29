@@ -882,16 +882,12 @@ static func advance_local_settlement_day(
 			else:
 				_ledger.erase("missed_cloth_reason")
 				var bill := qty * 115
-				var wage := qty * 25
 				if local.cash >= C.HH_SAFETY_CASH + bill:
 					local.cash -= bill
 					local.stock[C.GOODS_LINEN] = int(local.stock.get(C.GOODS_LINEN, 0)) + qty
 					_weaver.stock[C.GOODS_LINEN] -= qty
-					_weaver.cash += bill - wage
-					_weaver.worker_cash = int(_weaver.get("worker_cash", 0)) + wage
-					_ledger.wage_day = _day
-					_ledger.shipment_day = _day
-					_ledger.cloth_shipped = qty
+					_weaver.cash += bill
+					EconomySquadSupplyUtils.pay_weaver(_ledger, _weaver, qty, bill, _day)
 					_changes.append("paid_cloth_order")
 
 	# 每四天本地买家供应区域工人，现金从收货方扣除。一次性工程不重开。

@@ -164,10 +164,14 @@ func _workshop() -> void:
 		DirectUtils.advance_local_settlement_day(state, HOME, d)
 		Evo.on_day_pass(state, d)
 	_check("村中有钱但布仓积压，不会虚构新单", seller.stock[C.GOODS_LINEN] == 11 and ledger.landmark == "suspended" and "腾仓" in Evo.get_location_evolution_summary(HOME, state))
-	var caravan: Dictionary = state.actors[C.ACTOR_BLUE_BANNER]
-	caravan.loc = HOME
-	_check("到村的蓝旗商号真金白银买走四匹布", B._transfer_cash(caravan, seller, 460))
-	B._move_stock(seller, caravan, C.GOODS_LINEN, 4)
+	team.in_location_code = HOME
+	GlobalTempData.set_current_location_code(HOME)
+	WSData.system_counter = 24
+	state.last_sim_day = 24
+	WSData.update_money(5000 - WSData.get_player_money(), true)
+	var quote := B.Purchases.preview(state, HOME, C.GOODS_LINEN)
+	var trade := B.Purchases.place(state, quote, "four")
+	_check("玩家到村收走四匹积布，村仓腾出位置", trade.ok and trade.taken == 4 and seller.stock[C.GOODS_LINEN] == 7 and WSData.get_player_money() == 5000 - trade.paid)
 	for d in range(25, 31):
 		DirectUtils.advance_local_settlement_day(state, HOME, d)
 		Evo.on_day_pass(state, d)

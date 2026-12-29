@@ -897,10 +897,15 @@ static func _refund_bidder_cash(_state: Dictionary, _bidder_id: String, _amt: in
 static func place_standing_bid(
 	_state: Dictionary, _bidder_id: String, _loc: String, _goods_uid: String,
 	_unit_price: int, _qty: int, _expire_day: int, _next_payday: int,
-	_slot_cap: int = MAX_STANDING_SLOTS_PER_LOC
+	_slot_cap: int = MAX_STANDING_SLOTS_PER_LOC, local_purchase: bool = false
 ) -> Dictionary:
 	var _today: int = int(_state.get("last_sim_day", 0))
-	if _bidder_id == "" or not _state.get("nodes", {}).has(_loc) or not _goods_uid in C.CORE_GOODS or _unit_price <= 0 or _qty <= 0 or _expire_day < _today:
+	if local_purchase:
+		if _bidder_id != "player" or _loc.is_empty() or EconomyLocalDirectTradeUtils.current_trade_location() != _loc or not is_same(_state, WSData.economy_data.get(C.DATA_KEY)):
+			return {"ok": false, "reason": "wrong_location"}
+	elif not _state.get("nodes", {}).has(_loc):
+		return {"ok": false, "reason": "invalid_args"}
+	if _bidder_id == "" or not _goods_uid in C.CORE_GOODS or _unit_price <= 0 or _qty <= 0 or _expire_day < _today:
 		return {"ok": false, "reason": "invalid_args"}
 	var _used_slots: int = count_open_standing_bids_at(_state, _loc)
 	if _used_slots >= _slot_cap:
@@ -938,6 +943,8 @@ static func place_standing_bid(
 		"next_payday": _next_payday,
 		"status": "open",
 	}
+	if local_purchase:
+		_bid["local_purchase"] = true
 	_ensure_sub_array(_s2, "standing_bids").append(_bid)
 	return {
 		"ok": true,
@@ -1032,7 +1039,6 @@ static func settle_standing_bids_at_close(
 	_avail_qty: int, _today: int, _fee_per_unit: int = 0,
 	_existing_contracts: Array = [], _close_unfilled: bool = true
 ) -> Dictionary:
-	var _s2: Dictionary = ensure_stage2_state(_state)
 	var _actors: Dictionary = _state.get("actors", {})
 	if not _actors.has(_seller_id):
 		return {"ok": false, "reason": "no_seller"}
@@ -1040,6 +1046,18 @@ static func settle_standing_bids_at_close(
 	if _seller.get("loc") != _loc or (_seller_id in C.CARRIER_ACTORS and not EconomyMarketBgUtils.carrier_available(_state, _seller_id)):
 		return {"ok": false, "reason": "wrong_location"}
 	var _left: int = mini(maxi(_avail_qty, 0), get_sellable_stock(_state, _seller_id, _goods_uid))
+	return _match_seller(_state, _loc, _goods_uid, _seller_id, _seller, _left, _today, _fee_per_unit, _existing_contracts, _close_unfilled)
+
+
+# 农户、商队和城内卖家共用同一队列。多户结算时，最后一家交完才退余款。
+static func _match_seller(
+	_state: Dictionary, _loc: String, _goods_uid: String, _seller_id: String, _seller: Dictionary,
+	_left: int, _today: int, _fee_per_unit: int, _existing_contracts: Array, _close_unfilled: bool,
+	floor_price: int = 0, defer_expiry: bool = false
+) -> Dictionary:
+	var _s2 := ensure_stage2_state(_state)
+	var _actors: Dictionary = _state.actors
+	_left = mini(_left, maxi(0, int(_seller.stock.get(_goods_uid, 0))))
 	var _contract_filled: int = 0
 	var _fills: Array = []
 
@@ -1073,6 +1091,8 @@ static func settle_standing_bids_at_close(
 		if str(_b.get("loc", "")) != _loc or str(_b.get("goods_uid", "")) != _goods_uid:
 			continue
 		if _b.get("bidder_id") == _seller_id or int(_b.get("expire_day", -1)) < _today:
+			continue
+		if int(_b.get("unit_price", 0)) - _fee_per_unit < floor_price or int(_b.get("created_day", -1)) > _today:
 			continue
 		if int(_b.get("filled_qty", 0)) < int(_b.get("qty", 0)):
 			_eligible.append(_b)
@@ -1128,7 +1148,7 @@ static func settle_standing_bids_at_close(
 		if str(_b3.get("loc", "")) != _loc or str(_b3.get("goods_uid", "")) != _goods_uid:
 			continue
 		var _fully_filled: bool = int(_b3.get("filled_qty", 0)) >= int(_b3.get("qty", 0))
-		if _close_unfilled or _fully_filled or int(_b3.get("expire_day", -1)) <= _today:
+		if _close_unfilled or _fully_filled or (not defer_expiry and int(_b3.get("expire_day", -1)) <= _today):
 			var _rem_escrow: int = maxi(int(_b3.get("escrow_cash", 0)), 0)
 			_b3["escrow_cash"] = 0
 			_b3["status"] = "settled"
@@ -1218,7 +1238,8 @@ static func settle_expired_standing_bids(_state: Dictionary, _day: int) -> void:
 	for _b in _s2.get("standing_bids", []):
 		if not (_b is Dictionary) or str(_b.get("status", "")) != "open":
 			continue
-		if int(_b.get("expire_day", 999999)) < _day:
+		# 实地采购需在最后一个集日等所有农户交完货，由当地柜台当日收市结清。
+		if not _b.get("local_purchase", false) and int(_b.get("expire_day", 999999)) < _day:
 			var _rem: int = maxi(int(_b.get("escrow_cash", 0)), 0)
 			_b["escrow_cash"] = 0
 			_b["status"] = "expired"
@@ -1340,5 +1361,6 @@ static func compact_stage2_state(_state: Dictionary, _today: int) -> void:
 	if not (_s2 is Dictionary):
 		return
 	# 涨跌依据与异地见闻都无法从现价反推。px 每天整体替换，cq 在上面按年龄淘汰。
-	if _s2.is_empty() or (_s2.size() == 1 and _s2.has("bid_seq")):
+	# 旧按钮可能保留上笔编号。最后一单结清也不重用编号。
+	if _s2.is_empty():
 		_state.erase(STAGE2_KEY)

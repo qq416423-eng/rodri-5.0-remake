@@ -8,6 +8,9 @@ var entry: Dictionary
 var goods: Array = []
 var selected := ""
 var page := 0
+var bulk_page := 0
+const Buy = preload("res://gd/util/EconomyLocalPurchaseUtils.gd")
+const Market = preload("res://gd/constant/EconomyMarketBgConstants.gd")
 
 
 func open(option: Dictionary) -> Dictionary:
@@ -66,6 +69,29 @@ func navigate(option: Dictionary) -> Dictionary:
             return _summary_page("这一路的行情", DialogueCustomUtils.market_route_summary_text(entry.market_source))
         "shortage":
             return _summary_page("最近紧缺的货", DialogueCustomUtils.market_shortage_summary_text(entry.market_source))
+        "local_trade":
+            return {"option_content":"想买点什么，还是有货要卖？", "option_list":[
+                _button("本地收购与提货", "bulk"), _button("我有东西要卖", "direct_sell"), _button("返回", "questions")]}
+        "local_manage":
+            var choices := [_button("自建商队", "self_caravan"), _button("地方生计与托管", "local_evolution")]
+            if Direct.is_village_code(Direct.current_trade_location()):
+                choices.append(_button("本地募兵池", "village_recruit"))
+            choices.append(_button("返回", "questions"))
+            return {"option_content":"要托付哪件事？", "option_list":choices}
+        "bulk", "bulk_next":
+            if option.market_action == "bulk_next":
+                bulk_page = (bulk_page + 1) % ceili(float(Market.CORE_GOODS.size()) / PAGE_SIZE)
+            return _bulk_list()
+        "bulk_detail":
+            return _bulk_detail(option.goods)
+        "bulk_orders":
+            return _bulk_orders(int(option.get("start", 0)))
+        "bulk_terms":
+            return _bulk_terms(option.goods)
+        "bulk_confirm":
+            return _bulk_confirm(option)
+        "bulk_place", "bulk_collect", "bulk_cancel":
+            return _bulk_execute(option)
         "direct_sell":
             return _direct_sell_page()
         "direct_sell_commit":
@@ -150,11 +176,8 @@ func _questions() -> Dictionary:
     options.append(_button("问这一路", "route"))
     options.append(_button("问最近缺什么", "shortage"))
     if not EconomyLocalDirectTradeUtils.current_trade_location().is_empty():
-        options.append(_button("我有东西要卖", "direct_sell"))
-        options.append(_button("自建商队", "self_caravan"))
-        if Direct.is_village_code(Direct.current_trade_location()):
-            options.append(_button("本地募兵池", "village_recruit"))
-        options.append(_button("地方生计与托管", "local_evolution"))
+        options.append(_button("本地买卖", "local_trade"))
+        options.append(_button("商队、募兵与托管" if Direct.is_village_code(Direct.current_trade_location()) else "商队与托管", "local_manage"))
     options.append(_button("返回", "back"))
     return {"option_content": title, "option_list": options}
 
@@ -165,7 +188,7 @@ func _direct_sell_page() -> Dictionary:
     var loc := Direct.current_trade_location()
     var opts := sale_options(loc)
     var title := "按下报价即可卖出" if not opts.is_empty() else "眼下没有能收这批货的买家。"
-    opts.append(_button("返回上一层", "questions"))
+    opts.append(_button("返回上一层", "local_trade"))
     opts.append(_button("返回", "back"))
     return {"option_content": title, "option_list": opts}
 
@@ -371,3 +394,183 @@ func _stop_local_delegation() -> String:
     return "已停用托管。累计运行 %d 天，进货支出 %d 德里，返还余额 %d 德里。" % [
         int(res.days_run), int(res.spent), int(res.refund)
     ]
+
+
+func _bulk_list() -> Dictionary:
+    var loc := Direct.current_trade_location()
+    var state := EconomyMarketBgUtils.get_state()
+    if loc.is_empty() or not state.enabled:
+        return _summary_page("本地收购", "请先到当地市集。")
+    var opts := []
+    var choices: Array = Market.CORE_GOODS.duplicate()
+    var specialty := Buy._specialty(loc)
+    if specialty in choices:
+        choices.erase(specialty)
+        choices.push_front(specialty)
+    var start := bulk_page * PAGE_SIZE
+    var title := "%s · 收购与提货" % Direct.get_location_display_name(loc)
+    var waiting := []
+    for uid in choices:
+        var n := Buy._pickup_qty(state, loc, uid)
+        if n > 0:
+            waiting.append("%s×%d" % [Market.GOODS_LABEL[uid], n])
+    if not waiting.is_empty():
+        title += "\n待提货　" + "、".join(waiting)
+    for uid in choices.slice(start, start + PAGE_SIZE):
+        var p := Buy.preview(state, loc, uid)
+        var tag := "现货%d" % p.spot if p.spot > 0 else ("可留价" if p.can_supply else "暂缺")
+        if not p.own.is_empty():
+            tag = "已收%d/%d" % [p.own.filled_qty, p.own.qty]
+        if p.ready > 0:
+            tag = "提货%d" % p.ready
+        opts.append(_button("%s · %s" % [Market.GOODS_LABEL[uid], tag], "bulk_detail", uid))
+    if not Buy.list_orders(state).is_empty():
+        opts.append(_button("我的收购单", "bulk_orders"))
+    opts.append(_button("换一页 %d/%d" % [bulk_page + 1, ceili(float(choices.size()) / PAGE_SIZE)], "bulk_next"))
+    opts.append(_button("返回", "local_trade"))
+    return {"option_content":title, "option_list":opts}
+
+
+func _purchase_button(label: String, quote: Dictionary, kind: String) -> Dictionary:
+    var button := _button(label, "bulk_confirm", quote.uid)
+    button.quote = quote
+    button.kind = kind
+    return button
+
+
+func _bulk_detail(uid: String) -> Dictionary:
+    var loc := Direct.current_trade_location()
+    var p := Buy.preview(EconomyMarketBgUtils.get_state(), loc, uid)
+    if p.is_empty():
+        return _bulk_list()
+    var lines := ["%s · %s　市价%d德里/件" % [Direct.get_location_display_name(loc), Market.GOODS_LABEL[uid], p.price]]
+    var sources := []
+    for seller in p.sources:
+        sources.append("%s%d件" % [seller.label, seller.qty])
+    if not sources.is_empty():
+        lines.append("、".join(sources))
+    elif p.regional:
+        lines.append("眼下没余货。庄户开工后可从本地新货里留一份。")
+    elif p.can_supply:
+        lines.append("暂时没货，可留价等下一批。")
+    else:
+        lines.append("本地没有多余的货，也无人接这笔预订。")
+    if p.competition > 0:
+        lines.append("同行已出到市价或更高，还要%d件。" % p.competition)
+    var opts := []
+    if p.ready > 0:
+        var pickup := _button("提走%d件" % p.ready, "bulk_collect", uid)
+        pickup.quote = p
+        opts.append(pickup)
+    if not p.own.is_empty():
+        lines.append("第%d天收市截止，已收%d/%d件，余款%d德里。" % [p.own.expire_day, p.own.filled_qty, p.own.qty, p.own.escrow_cash])
+        if p.own.get("local_purchase", false):
+            var cancel := _button("撤回余单，退%d" % p.own.escrow_cash, "bulk_cancel", uid)
+            cancel.quote = p
+            opts.append(cancel)
+    elif p.ready == 0:
+        if p.full:
+            lines.append("柜台已满，等有人结单再来。")
+        elif p.can_supply:
+            if p.spot > 0:
+                opts.append(_purchase_button("现买%d件" % p.spot, p, "spot"))
+            if p.spot > 1:
+                opts.append(_purchase_button("只买一件", p, "one"))
+            if p.spot >= Buy.LOT_SIZE:
+                opts.append(_purchase_button("买四件", p, "four"))
+            else:
+                opts.append(_button("留价，分批凑货", "bulk_terms", uid))
+    opts.append(_button("返回收购", "bulk"))
+    return {"option_content":"\n".join(lines), "option_list":opts}
+
+
+func _bulk_orders(start: int) -> Dictionary:
+    var orders := Buy.list_orders(EconomyMarketBgUtils.get_state())
+    var lines := ["我的收购单 · 提货、撤单要在下单地办理"]
+    var options := []
+    var loc := Direct.current_trade_location()
+    if start >= orders.size():
+        start = 0
+    for order in orders.slice(start, start + PAGE_SIZE):
+        var name: String = Market.GOODS_LABEL.get(order.uid, order.uid)
+        var line := "%s · %s待提%d件" % [Direct.get_location_display_name(order.loc), name, order.ready]
+        if order.held > 0:
+            line += "，还押%d德里，第%d天截止" % [order.held, order.expiry]
+        lines.append(line)
+        if loc == order.loc:
+            options.append(_button("办理" + name, "bulk_detail", order.uid))
+    if orders.size() > PAGE_SIZE:
+        var more := _button("下一页", "bulk_orders")
+        more.start = start + PAGE_SIZE
+        options.append(more)
+    options.append(_button("返回收购", "bulk"))
+    return {"option_content":"\n".join(lines), "option_list":options}
+
+
+func _bulk_terms(uid: String) -> Dictionary:
+    var p := Buy.preview(EconomyMarketBgUtils.get_state(), Direct.current_trade_location(), uid)
+    if p.is_empty() or p.full or not p.own.is_empty() or p.ready > 0 or not p.can_supply:
+        return _bulk_detail(uid)
+    var opts := []
+    if p.spot < 4:
+        opts.append(_purchase_button("按市价凑四件", p, "small"))
+    opts.append(_purchase_button("按市价凑八件", p, "standard"))
+    opts.append(_purchase_button("加一成凑八件", p, "express"))
+    opts.append(_button("返回报价", "bulk_detail", uid))
+    var body := "%s · 今日%d德里/件，加一成出到%d。\n出价高的先收，同价先到先得。涨过留价，货主可不卖。第%d天收市退余款。" % [Market.GOODS_LABEL[uid], p.price, p.express, p.expiry]
+    return {"option_content":body, "option_list":opts}
+
+
+func _bulk_confirm(option: Dictionary) -> Dictionary:
+    var p: Dictionary = option.quote
+    var immediate: bool = option.kind in ["spot", "one", "four"]
+    var qty := Buy.quantity(p, option.kind)
+    var unit: int = p.express if option.kind == "express" else p.price
+    var total := qty * unit
+    var info := "%s · %s%d件，每件%d德里。\n" % [Direct.get_location_display_name(p.loc), Market.GOODS_LABEL[p.uid], qty, unit]
+    info += "当场交钱提货，成交多少付多少。" if immediate else "先押全款，第%d天收市退余款。可先提一部分，余货仍在此地收取，不保证收齐。" % p.expiry
+    var cash: int = WSData.get_player_money()
+    var opts := []
+    if cash >= total:
+        info += "\n手头%d，付后还余%d德里。" % [cash, cash - total]
+        var commit := option.duplicate(true)
+        commit.market_action = "bulk_place"
+        commit.oname = ("支付%d德里" if immediate else "托管%d德里") % total
+        opts.append(commit)
+    else:
+        info += "\n共需%d德里，还差%d。" % [total, total - cash]
+    opts.append(_button("重新询价", "bulk_detail", p.uid))
+    return {"option_content": info, "option_list":opts}
+
+
+func _bulk_execute(option: Dictionary) -> Dictionary:
+    var state := EconomyMarketBgUtils.get_state()
+    var p: Dictionary = option.quote
+    var info := "报价、库存或地点已变，请重新询价。"
+    var name: String = Market.GOODS_LABEL[p.uid]
+    if p.loc == Direct.current_trade_location() and p == Buy.preview(state, p.loc, p.uid):
+        if option.market_action == "bulk_collect":
+            var received := Buy.collect(state, p.loc, p.uid)
+            info = "提走%s%d件，已放进背包。" % [name, received.qty] if received.ok else "背包未能收货，原货仍在柜台。"
+        elif option.market_action == "bulk_cancel":
+            var result := Buy.cancel(state, p.loc, p.own.bid_id)
+            if result.ok:
+                info = "未成交部分已撤回，退回%d德里。已经收下的货仍归你。" % result.refund
+        else:
+            var result := Buy.place(state, p, option.kind)
+            if result.ok:
+                var parts := []
+                for seller in result.sellers:
+                    parts.append("%s%d件" % [seller, result.sellers[seller]])
+                info = "已收%s%d件，实付%d德里。" % [name, result.filled, result.paid]
+                if not parts.is_empty():
+                    info += "\n" + "、".join(parts)
+                if result.taken > 0:
+                    info += "，已入背包。"
+                elif result.filled > 0:
+                    info += "，可在这里提货。"
+                if result.held > 0:
+                    info += "\n余款%d德里在柜台，第%d天收市自动退回未用款。" % [result.held, result.expiry]
+            elif result.get("reason") == "insufficient_cash":
+                info = "手头的钱不够，未下单。"
+    return {"option_content":info, "option_list":[_button("查看这笔货", "bulk_detail", p.uid), _button("返回收购", "bulk")]}

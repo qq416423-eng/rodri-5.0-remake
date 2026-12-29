@@ -917,11 +917,16 @@ func _refresh_market_page() -> void :
             sales.add_child(sell)
 
     if location_code == EconomyLocalDirectTradeUtils.current_trade_location():
+        var actions := HFlowContainer.new()
+        _root.add_child(actions)
+        var purchase := EconomyUiKit.make_button("本地收购与提货", Vector2(200, 44))
         var management := EconomyUiKit.make_button("商队与托管", Vector2(175, 44))
         var panel := VBoxContainer.new()
         panel.hide()
         management.pressed.connect(_show_local_management.bind(panel, direct_menu, "overview"))
-        _root.add_child(management)
+        purchase.pressed.connect(_show_local_management.bind(panel, direct_menu, "bulk"))
+        actions.add_child(purchase)
+        actions.add_child(management)
         _root.add_child(panel)
 
     # 水晶之河现场见闻羊皮纸条（只读真实后台事实，绝不二次结算，不改变 get_market_card_count）
@@ -2007,12 +2012,16 @@ func _show_local_management(panel: VBoxContainer, menu, action: String, choice: 
     panel.add_child(row)
     for option in result.get("option_list", []):
         var next: String = option.get("market_action", "")
-        if not (next.begins_with("self_caravan") or next.begins_with("local_evolution") or next.begins_with("village_recruit")):
+        if not (next.begins_with("bulk") or next.begins_with("self_caravan") or next.begins_with("local_evolution") or next.begins_with("village_recruit")):
             continue
         var button := EconomyUiKit.make_button(option.oname, Vector2(180, 44))
         button.pressed.connect(_show_local_management.bind(panel, menu, next, option))
         row.add_child(button)
-    if action != "overview":
+    if action == "bulk":
+        var close := EconomyUiKit.make_button("收起", Vector2(92, 44))
+        close.pressed.connect(panel.hide)
+        row.add_child(close)
+    elif action != "overview" and not action.begins_with("bulk"):
         var back := EconomyUiKit.make_button("返回", Vector2(92, 44))
         back.pressed.connect(_show_local_management.bind(panel, menu, "overview"))
         row.add_child(back)

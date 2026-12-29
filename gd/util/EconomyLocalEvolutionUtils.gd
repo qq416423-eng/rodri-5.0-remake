@@ -221,11 +221,13 @@ static func record_real_market_day_observation(state: Dictionary, loc: String, d
 		if int(lot.get("delay_day", -1)) == day and loc in [lot.get("from"), lot.get("to")]:
 			was_blocked = true
 			break
+	var late := int(ledger.get("late_order_qty", 0)) if int(ledger.get("late_order_day", -2)) == day - 1 else 0
+	var cloth := int(ledger.get("cloth_shipped", 0)) if int(ledger.get("shipment_day", -1)) == day and ledger.get("late_order_day") != day else 0
 	return {
 		"day": day, "caravans_stopped": arrivals.size(), "return_freight": backhaul,
-		"cloth_orders_filled": int(ledger.get("cloth_shipped", 0)) if int(ledger.get("shipment_day", -1)) == day else 0,
-		"apprentice_paid": int(ledger.get("wage_day", -1)) == day,
-		"road_blocked": was_blocked, "missed_order": int(ledger.get("missed_cloth_day", -1)) == day,
+		"cloth_orders_filled": cloth + late,
+		"apprentice_paid": int(ledger.get("wage_day", -1)) == day or late > 0,
+		"road_blocked": was_blocked, "missed_order": int(ledger.get("missed_cloth_day", -1)) == day and late < 2,
 	}
 
 
