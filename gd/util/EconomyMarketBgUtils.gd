@@ -354,7 +354,7 @@ static func _simulate_single_day(_state: Dictionary, _day: int, sync_player: boo
 		EconomyLocalDirectTradeUtils.advance_local_settlement_day(_state,loc,_day)
 	_step2_consumption_and_wear(_state, _day)
 	_step3_production_and_wages(_state, _day)
-	Purchases.trade_local_surplus(_state, _day)
+	Purchases.trade_local_surplus(_state, _day, sync_player)
 	if _state.get(EconomyStage2MarketUtils.STAGE2_KEY, {}).has("standing_bids"):
 		Purchases.settle_day(_state, _day, sync_player)
 	_settle_local_competition(_state, _day)

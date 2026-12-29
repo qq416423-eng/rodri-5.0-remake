@@ -439,6 +439,12 @@ static func block_raided_route(state: Dictionary, origin: String, destination: S
 	if not state.has("road_raids"):
 		state.road_raids = {}
 	var key := "%s/%s/%s" % [origin, destination, fight.attacker]
+	# 同一路段可能先后有多车遇袭。每一批缺货独立到期，重复回报保留已补数量。
+	var source := str(fight.get("trip_id", fight.get("battle", "")))
+	if not source.is_empty():
+		key += ("/trip/" if fight.has("trip_id") else "/battle/") + source
+		if state.road_raids.has(key):
+			return
 	state.road_raids[key] = {"origin":origin, "destination":destination, "attacker":fight.attacker,
 		"enemy_name":fight.enemy_name, "start_day":day, "until_day":day + 2,
 		"goods_uid":fight.get("goods_uid", ""), "qty":int(fight.get("qty", 0)), "to":fight.get("to", destination)}
@@ -1211,7 +1217,7 @@ static func on_caravan_raided(_team_json: Dictionary, _raider_info: Dictionary =
 		if _raider_info.get("reason", "") not in ["team_deleted_without_home_settlement", "battle_mutual_wipeout"]:
 			var attacker := str(_raider_info.get("attacker", _raider_info.get("uid", _trip_id)))
 			block_raided_route(_state, _trip.origin_loc, _trip.dest_loc, _today, {
-				"attacker":attacker, "enemy_name":_raider_info.get("enemy_name", "沿途劫匪"),
+				"trip_id":_trip_id, "attacker":attacker, "enemy_name":_raider_info.get("enemy_name", "沿途劫匪"),
 				"goods_uid":_trip.goods_uid, "qty":0 if _trip.get("dest_settled", false) else _trip.get("outbound_qty", 0)})
 		# 遇袭路线记冷却并产生风险，逼商队改道或暂缓
 		var _rkey: String = str(_trip["route_key"])

@@ -1192,7 +1192,7 @@ static func _add_pickup_ready(_s2: Dictionary, _loc: String, _bidder_id: String,
 	_pr[_loc][_bidder_id][_uid] = int(_pr[_loc][_bidder_id].get(_uid, 0)) + _qty
 
 
-static func pickup_standing_bid_goods(_state: Dictionary, _bidder_id: String, _loc: String, _goods_uid: String) -> Dictionary:
+static func pickup_standing_bid_goods(_state: Dictionary, _bidder_id: String, _loc: String, _goods_uid: String, limit: int = -1) -> Dictionary:
 	var _s2 = _state.get(STAGE2_KEY)
 	if not (_s2 is Dictionary) or not (_s2.get("pickup_ready") is Dictionary):
 		return {"ok": false, "qty": 0, "paid": 0}
@@ -1200,7 +1200,8 @@ static func pickup_standing_bid_goods(_state: Dictionary, _bidder_id: String, _l
 	if not _pr.has(_loc) or not (_pr[_loc] is Dictionary) or not _pr[_loc].has(_bidder_id):
 		return {"ok": false, "qty": 0, "paid": 0}
 	var _gmap: Dictionary = _pr[_loc][_bidder_id]
-	var _qty: int = maxi(int(_gmap.get(_goods_uid, 0)), 0)
+	var waiting := maxi(int(_gmap.get(_goods_uid, 0)), 0)
+	var _qty := waiting if limit < 0 else mini(limit, waiting)
 	if _qty <= 0:
 		return {"ok": false, "qty": 0, "paid": 0}
 	# 先确认接收方可写并完成转移，之后才能清掉柜台记录。
@@ -1222,7 +1223,10 @@ static func pickup_standing_bid_goods(_state: Dictionary, _bidder_id: String, _l
 		EconomyMarketBgUtils._add_stock(_state["actors"][_bidder_id], _goods_uid, _qty)
 	else:
 		return {"ok": false, "reason": "missing_bidder", "qty": 0, "paid": 0}
-	_gmap.erase(_goods_uid)
+	if waiting > _qty:
+		_gmap[_goods_uid] = waiting - _qty
+	else:
+		_gmap.erase(_goods_uid)
 	if _gmap.is_empty():
 		_pr[_loc].erase(_bidder_id)
 	if _pr[_loc].is_empty():

@@ -161,6 +161,8 @@ func _exercise() -> void:
     var goods: String = cart.get("backhaul", cart.goods_uid)
     var qty: int = cart.owned_cargo.get(goods, 0)
     var funds: int = cart.working_cash
+    Cart.set_caravan_directive(market, cart.caravan_id, "safe_convoy")
+    _check("途中改重甲仅影响下趟，当前仍为稳健", cart.trip_strategy == "steady_profit" and cart.directive == "safe_convoy")
     player.is_in_location = false
     player.global_position = road
     player.join_battle(raid)

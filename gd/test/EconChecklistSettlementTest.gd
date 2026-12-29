@@ -130,8 +130,16 @@ func _local_growth() -> void:
 	CaravanUtils._load_backhaul(state, cart, 10)
 	_check("回程实付进货", cart.has("backhaul") and cart.working_cash < cash and B.verify_invariants(state).ok)
 	if cart.has("backhaul"):
-		CaravanUtils._finish_backhaul(state, cart, 11)
+		# 到家当天无人收货，下一天卖掉回货后也要重新按当日行情选线。
+		cart.shared_route = true
+		cart.standing_loop = true
+		cart.trip_completed = true
+		cart.route_ready = true
+		for dest in C.CITY_LOCATIONS:
+			ROAD.set_route_disruption(state, HOME, dest, 12)
+		_advance(11)
 		_check("回程实际交割", not cart.has("backhaul") and cart.working_cash > cash and B.verify_invariants(state).ok)
+		_check("卖完积存的回货后重新选线，不沿用旧报价", cart.status == "idle" and not cart.route_ready)
 	_hire()
 	var ledger: Dictionary = state.local_ledgers[HOME]
 	var local: Dictionary = state.actors[SELLER]

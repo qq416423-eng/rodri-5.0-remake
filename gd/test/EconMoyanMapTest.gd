@@ -261,6 +261,36 @@ func _field_orders(squad: MWTeamVillager, village: MWLocationBase) -> void:
         ally._field_step()
         _check("养好伤重逢后换回原岗", squad.json.behavior_data == initial and not ally.json.has("field_order"))
         _check("轮换两步按实地事件完成", M.ensure_moyan_state(market).chains.get(ally.json.appointed_leader_uid, {}).get("status") == "completed")
+    var post: Dictionary = ally.json.behavior_data.duplicate(true)
+    _check("可再次轮换", squad.issue_field_order("rotate", ally))
+    squad._field_step()
+    if ally.json.has("field_order"):
+        ally.json.field_order.arrived = true
+        ally.global_position += Vector2(90, 0)
+        ally._field_step()
+        _check("休整后尚未会合", ally.json.get("field_order", {}).get("action") == "resume_post")
+        M.set_squad_locked(market, ally.json.appointed_leader_uid, true)
+        ally.global_position = squad.global_position
+        ally._field_step()
+        _check("锁定后不再执行旧换岗令", squad.json.behavior_data == post and ally.json.behavior_data.get("appointed_state") == "FOLLOWING")
+        _check("锁定后解除替班标记和换岗令", not squad.json.behavior_data.has("cover_for") and not ally.json.has("field_order") and M.ensure_moyan_state(market).chains[ally.json.appointed_leader_uid].status == "cancelled")
+        M.set_squad_locked(market, ally.json.appointed_leader_uid, false)
+    squad.json.behavior_data = initial.duplicate(true)
+    ally.json.behavior_data = post.duplicate(true)
+    squad.json.behavior_data.cover_for = "another_squad"
+    _check("替班队不能同时再替别队换岗", not squad.diagnose_field_order("rotate", ally).ok and not squad.issue_field_order("rotate", ally))
+    squad.json.behavior_data.erase("cover_for")
+    _check("可安排新替班", squad.issue_field_order("rotate", ally))
+    squad._field_step()
+    if ally.json.has("field_order"):
+        ally.json.field_order.arrived = true
+        ally.json.food_stock_value = 0.0
+        squad.json.behavior_data.cover_for = "another_squad"
+        ally._field_step()
+        _check("断粮中止时保留其他队的替班关系", squad.json.behavior_data.get("cover_for") == "another_squad" and not ally.json.has("field_order"))
+        ally.json.food_stock_value = 50.0
+    squad.json.behavior_data = initial
+    ally.json.behavior_data = post
     _check("可接防", squad.issue_field_order("relieve", ally))
     squad._field_step()
     _check("原队归随", ally.json.behavior_data.get("appointed_state") == "FOLLOWING")

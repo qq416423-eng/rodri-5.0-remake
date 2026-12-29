@@ -24,7 +24,9 @@ func _ready() -> void:
     enemy.team_info.combat_power = 100
     other.team_info.combat_power = 100
     squad.warning_team_list = [enemy, other]
-    other.global_position = origin + Vector2(115, 0)
+    # 领队等级、管理和协同影响索敌距离，主队接战支援仍为固定 80 像素。
+    var radius := squad.get_effective_scan_radius()
+    other.global_position = origin + Vector2(radius + 50, 0)
     squad.json.behavior_data = {"appointed_state": "COMBAT_FOLLOW"}
     squad.change_status_to_thinking()
     squad.status_thinking_action()
@@ -35,10 +37,18 @@ func _ready() -> void:
     enemy.global_position = origin + Vector2(32, 0)
     _check("32 像素边界不触发", TeamUtils.join_battle(squad, enemy).is_empty())
     _check("敌方发起也要接触", TeamUtils.join_battle(enemy, squad).is_empty())
-    enemy.global_position = origin + Vector2(81, 0)
-    _check("跟随作战拒绝 81 像素目标", squad.get_pursue_target_node() == null)
-    enemy.global_position = origin + Vector2(80, 0)
-    _check("80 像素允许发现", squad.get_pursue_target_node() == enemy)
+    _check("健康小队不会因编制未满被迫休整", not squad.json.has("field_order") and squad.move_target_node == player)
+    squad.team_info.hurt_nop = 1
+    _check("低兵力且有伤兵时仍能自动休整", squad._try_wounded_auto_retreat())
+    squad.team_info.hurt_nop = 0
+    if squad.json.has("field_order"):
+        squad.json.field_order.arrived = true
+        squad.status_thinking_action()
+    _check("伤愈后恢复跟随且不重复休整", not squad.json.has("field_order") and not squad.json.has("wounded_retreat_active") and squad.move_target_node == player)
+    enemy.global_position = origin + Vector2(radius + 1, 0)
+    _check("跟随作战拒绝警戒圈外一像素目标", squad.get_pursue_target_node() == null)
+    enemy.global_position = origin + Vector2(radius, 0)
+    _check("跟随作战在警戒边界允许发现", radius >= 80 and squad.get_pursue_target_node() == enemy)
     enemy.is_open_detact = false
     _scan(squad)
     _check("关闭检测时不锁定", squad.move_target_node == player)
@@ -58,7 +68,7 @@ func _ready() -> void:
     _check("全员重伤不能接战", squad.get_pursue_target_node() == null)
     enemy.json.team = roster
     squad.json.behavior_data = {"patrol_mode": "replenish", "patrol_radius": 300}
-    enemy.global_position = origin + Vector2(95, 0)
+    enemy.global_position = origin + Vector2(radius + 15, 0)
     squad._replenish_scan_counter = 14
     squad._replenish_patrol_scan_enemies()
     _check("补兵巡逻不超范围追击", squad.move_target_node == player and squad.get_pursue_target_node() == null)

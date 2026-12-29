@@ -13,6 +13,7 @@ func _ready() -> void:
 	GlobalTempData.set_current_location_code(DEST)
 	_reserves()
 	_blockage()
+	_separate_raids()
 	_traffic()
 	_workshop()
 	WSData.set_player_team_node(null)
@@ -41,6 +42,24 @@ func _reserves() -> void:
 	EconomyStage2MarketUtils.reserve_actor_stock(state, SELLER, C.GOODS_TIMBER, timber)
 	var local := DirectUtils.ensure_local_ledger(state, HOME)
 	_check("首次访问不会动用已签约的周转金和木料", village.cash == village.reserved_cash and village.stock[C.GOODS_TIMBER] == timber and local.buyers.weaver.stock[C.GOODS_TIMBER] == 0 and B.verify_invariants(state).ok)
+
+
+func _separate_raids() -> void:
+	state = B.reset_state(10)
+	WSData.system_counter = 11
+	var first := {"attacker":"gang", "enemy_name":"河湾匪队", "battle":"first", "goods_uid":WAX, "qty":3}
+	ROAD.block_raided_route(state, HOME, DEST, 10, first)
+	var lots := DirectUtils.delayed_lots(state, DEST, WAX, 10)
+	lots[0].covered = 1
+	ROAD.block_raided_route(state, HOME, DEST, 11, first)
+	lots = DirectUtils.delayed_lots(state, DEST, WAX, 11)
+	_check("同一场遇袭重复回报不重置补缺和封路期限", lots.size() == 1 and DirectUtils._uncovered(lots[0]) == 2 and lots[0].until_day == 12)
+	var second := {"attacker":"gang", "enemy_name":"河湾匪队", "trip_id":"second", "goods_uid":C.GOODS_BREAD, "qty":1}
+	ROAD.block_raided_route(state, HOME, DEST, 11, second)
+	_check("同一伙劫匪在同一路线拦两车，缺货分别登记", DirectUtils.delayed_lots(state, DEST, WAX, 11).size() == 1 and DirectUtils.delayed_lots(state, DEST, C.GOODS_BREAD, 11).size() == 1)
+	_check("先遇袭的货物独立到期", DirectUtils.delayed_lots(state, DEST, WAX, 13).is_empty() and DirectUtils.delayed_lots(state, DEST, C.GOODS_BREAD, 13).size() == 1)
+	CaravanUtils.clear_raider_routes("gang")
+	_check("清剿后同一伙劫匪的两批记录均移除", state.road_raids.is_empty() and not ROAD.is_route_disrupted(state, HOME, DEST, 11))
 
 
 func _blockage() -> void:

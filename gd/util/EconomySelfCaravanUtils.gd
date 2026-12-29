@@ -629,7 +629,7 @@ static func recall_all_caravans_to_ws(_state: Dictionary = {}) -> Dictionary:
 		if cart.status == "raided" and cart.get("accounted_live", false):
 			# 余货随车返回，不直接转入背包，也不在下一次召回时重置返程日。
 			var market := D1.get_reference_market_code(cart.origin_loc)
-			var days := EconomyMarketBgUtils._get_route_days(cart.dest_loc, market, _st)
+			var days := get_effective_travel_days(cart.dest_loc, market, _st, cart)
 			cart.status = "returning"
 			cart.arrival_day = int(WSData.system_counter) + days
 			cart.last_report = "遇袭后正带余货返程。"
@@ -740,14 +740,6 @@ static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) ->
 	var origin: String = cart.origin_loc
 	var destination: String = cart.dest_loc
 	var goods: String = cart.get("goods_uid", C.GOODS_WAX)
-	# 英雄空车时比较可走的路线；常跑商队遇拥堵/封路/无利时智能自动换线。
-	if cart.status == "idle" and cart.get("shared_route", false) and not cart.get("fixed_contract", false) and not cart.has("backhaul"):
-		_smart_reroute_standing_caravan(state, cart, day)
-		if not cart.get("route_ready", false):
-			cart.last_report = "暂无覆盖往返费用的订单，明日再询价。"
-			return
-		destination = cart.dest_loc
-		goods = cart.goods_uid
 	var origin_market := D1.get_reference_market_code(origin)
 	var source: Dictionary = state.actors.get(C.NODE_PRIMARY_ACTOR.get(origin_market, ""), {})
 	if cart.status == "returning":
@@ -806,6 +798,14 @@ static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) ->
 		if cart.has("backhaul"):
 			cart.last_report = "返程货暂时无人收购，可在出发地召回取货。"
 			return
+	# 积压的返程货卖完后再按今日资金、行情和路况选线。
+	if cart.status == "idle" and cart.get("shared_route", false) and not cart.get("fixed_contract", false):
+		_smart_reroute_standing_caravan(state, cart, day)
+		if not cart.get("route_ready", false):
+			cart.last_report = "暂无覆盖往返费用的订单，明日再询价。"
+			return
+		destination = cart.dest_loc
+		goods = cart.goods_uid
 	if source.is_empty() or not C.CORE_GOODS.has(goods) or EconomyMarketPilot1BUtils.is_route_disrupted(state, origin_market, destination, day):
 		cart.last_report = "没有可用的货源或商路。"
 		return
@@ -1062,7 +1062,7 @@ static func finish_encounter(leader: MWTeam, result: String) -> void:
 		var uid: String = cart.get("backhaul", cart.goods_uid)
 		var qty: int = cart.owned_cargo.get(uid, 0)
 		var gold := maxi(0, int(cart.working_cash) - int(cart.return_reserve_cash))
-		var _safe_dir: bool = str(cart.get("directive", "steady_profit")) == "safe_convoy"
+		var _safe_dir: bool = cart.get("trip_strategy", cart.get("directive", "steady_profit")) == "safe_convoy"
 		var _g_ratio: float = 0.25 if _safe_dir else 0.5
 		var _c_ratio: float = 0.12 if _safe_dir else 0.25
 		var loss := apply_caravan_raid(state, cart.caravan_id, uid, ceili(qty * _g_ratio), ceili(gold * _c_ratio))
@@ -1089,7 +1089,7 @@ static func finish_encounter(leader: MWTeam, result: String) -> void:
 	cart.standing_loop = false
 	cart.recall_requested = true
 	cart.status = "returning"
-	cart.arrival_day = day + maxi(1, EconomyMarketBgUtils._get_route_days(cart.dest_loc, home, state))
+	cart.arrival_day = day + get_effective_travel_days(cart.dest_loc, home, state, cart)
 	_road_message(cart.last_report)
 
 
@@ -1098,11 +1098,14 @@ static func clear_raider_routes(uid: String) -> void:
 	var raids: Dictionary = state.get("road_raids", {})
 	if raids.is_empty():
 		return
+	var notified := {}
 	for key in raids.keys():
 		var raid: Dictionary = raids[key]
 		if raid.attacker == uid:
 			raids.erase(key)
-			if raid.until_day >= int(WSData.get_system_counter()):
+			var route := "%s/%s" % [raid.origin, raid.destination]
+			if raid.until_day >= int(WSData.get_system_counter()) and not notified.has(route):
+				notified[route] = true
 				_road_message("%s已被击退，%s与%s之间的劫道威胁解除。" % [
 					raid.enemy_name, D1.get_location_display_name(raid.origin), D1.get_location_display_name(raid.destination)])
 

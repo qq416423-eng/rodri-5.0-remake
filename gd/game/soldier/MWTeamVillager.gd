@@ -68,9 +68,10 @@ func status_thinking_action() -> void :
             return
         change_status_to_idle()
         return
-    var _behavior_data: Dictionary = json.get("behavior_data", {})
     if is_appointed_squad() and _field_step():
         return
+    # 换岗和伤退结束后可能已替换行为数据，本帧就按新岗位行动。
+    var _behavior_data: Dictionary = json.get("behavior_data", {})
     # BUGFIX-分队卡死: 补搬 v60x 的 FOLLOWING 分支——重制版只搬了 start_follow 里「清 patrol_radius」
     # 前一半, 没搬这个分支: 清成0后巡逻分支判假→落到 super(MWTeamTrade)→TRADE 任务无 match 分支→
     # 每帧空转, 分队永久发呆(不跟随/不巡逻/不攻击)。
@@ -697,6 +698,10 @@ func _support_battle(ally: MWTeamVillager) -> void:
 const REGION_SPLIT_Y := 4000.0
 
 # 诊断野战指令为何无法下达，避免大地图操作静默失败。
+func _post_covered(other: MWTeamVillager) -> bool:
+    return json.behavior_data.has("cover_for") or other.json.get("behavior_data", {}).has("cover_for")
+
+
 func diagnose_field_order(action: String, target: Node2D) -> Dictionary:
     if not is_appointed_squad():
         return {"ok": false, "reason_cn": "非委任分队，无法接受调遣。"}
@@ -708,6 +713,8 @@ func diagnose_field_order(action: String, target: Node2D) -> Dictionary:
         return {"ok": false, "reason_cn": "领队正执行派遣差事，暂不能接新令。"}
     if json.get("field_order", {}).get("action") == "escort":
         return {"ok": false, "reason_cn": "该分队正在护送商队，请先结束护送。"}
+    if action in ["rotate", "relieve"] and target is MWTeamVillager and _post_covered(target):
+        return {"ok": false, "reason_cn": "已有分队正在替岗，请先完成这一轮换岗。"}
     if action == "escort":
         if not (target is MWTeamVillager and target.is_appointed_squad()):
             return {"ok": false, "reason_cn": "护送目标必须是友方商队分队。"}
@@ -737,6 +744,8 @@ func issue_field_order(action: String, target: Node2D) -> bool:
         return false
     var order := {"action": action, "deadline": WSData.get_system_counter() + 4}
     if EconomyDispatchUtils.hero_has_dispatch(json.appointed_leader_uid) or json.get("field_order", {}).get("action") == "escort":
+        return false
+    if action in ["rotate", "relieve"] and target is MWTeamVillager and _post_covered(target):
         return false
     if action == "escort" and target is MWTeamVillager and target.is_appointed_squad():
         var cart := EconomySelfCaravanUtils.find_caravan_by_hero_uid(target.json.appointed_leader_uid)
@@ -786,7 +795,8 @@ func issue_field_order(action: String, target: Node2D) -> bool:
     return true
 
 func _try_wounded_auto_retreat() -> bool:
-    if not available_for_squad_battle():
+    # 编制未满不代表有伤兵。健康小队否则会反复接到刚结束的休整令。
+    if not available_for_squad_battle() or team_info.hurt_nop <= 0:
         return false
     var _max_nop: int = _mod_get_team_max_nop()
     if _max_nop < 8 or float(team_info.count) >= float(_max_nop) * 0.25:
@@ -852,15 +862,9 @@ func _field_step() -> bool:
                         return false
                     json.field_order = {"rotation_chain":order.get("rotation_chain", ""), "action":"resume_post", "target":order.replacement, "previous":order.previous, "deadline":day + 4}
                     return _field_step()
-                _advance_rotation(order, "", true)
-                # 若因断粮等异常提前中止休整，安全解除替岗分队的 cover_for 防止永久卡死
-                if order.has("replacement"):
-                    var _rep := WSData.get_team_node(str(order.replacement)) as MWTeamVillager
-                    if is_instance_valid(_rep) and _rep.json.get("behavior_data", {}).has("cover_for"):
-                        _rep.json.behavior_data.erase("cover_for")
                 if order.has("previous") and order.previous is Dictionary:
                     json.behavior_data = order.previous.duplicate(true)
-                json.erase("field_order")
+                clear_field_order()
                 _restore_wounded_retreat_if_needed()
                 return false
             change_status_to_idle()
@@ -887,6 +891,9 @@ func _field_step() -> bool:
     if order.action in ["support", "escort"] and ally.get_current_battle_id() != "":
         _support_battle(ally)
         return true
+    if order.action in ["rotate", "relieve"] and _post_covered(ally):
+        clear_field_order()
+        return false
     if order.action == "resume_post" and ally.json.behavior_data.get("cover_for") != json.uid:
         clear_field_order()
         return false
@@ -947,6 +954,10 @@ func _field_step() -> bool:
             if not is_instance_valid(GlobalLocationData.get_location_node(order.camp)) or CountryUtils.get_player_country_rel_value(WSLocationData.get_belong_country(order.camp)) < 0:
                 json.erase("field_order")
                 return false
+        # 从休整地返回期间，玩家可能锁定了原队或下达了另一道连环令。
+        if order.action == "resume_post" and not _advance_rotation(order, "resume_post"):
+            clear_field_order()
+            return false
         json.behavior_data = ally.json.behavior_data.duplicate(true)
         json.behavior_data.erase("cover_for")
         ally.json.behavior_data = {"appointed_state":"FOLLOWING", "patrol_radius":0}
@@ -961,7 +972,6 @@ func _field_step() -> bool:
                 if chain.ok:
                     ally.json.field_order.rotation_chain = chain.chain_id
         elif order.action == "resume_post":
-            _advance_rotation(order, "resume_post")
             ally.json.behavior_data = order.previous
         ally.mod_replenish_state = "none"
         ally.change_status_to_thinking()

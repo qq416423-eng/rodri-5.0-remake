@@ -169,6 +169,8 @@ func navigate(option: Dictionary) -> Dictionary:
         "local_evolution_forge":
             return _forge_page(option)
         "self_caravan_hire":
+            if option.has("hire_seq") and not _current_hire_offer(option):
+                return _summary_page("自建商队结果", "这次雇车确认已过期，请在出发地重新选择。")
             return _summary_page("自建商队结果", _hire_self_caravan())
         "self_caravan_assign":
             var hero_uid := str(option.get("hero_uid", ""))
@@ -331,9 +333,11 @@ func sell_quote(option: Dictionary) -> String:
 
 func _self_caravan_page() -> Dictionary:
     var summary := CaravanUtils.get_active_caravans_summary()
-    var opts := [_button("雇领队发商队(350)", "self_caravan_hire"), _button("指定货物与路线", "self_caravan_config")]
     var loc := Direct.current_trade_location()
     var state := EconomyMarketBgUtils.get_state()
+    var hire := _button("雇领队发商队(350)", "self_caravan_hire")
+    hire.merge(_hire_offer(state, loc))
+    var opts := [hire, _button("指定货物与路线", "self_caravan_config")]
     var route_hint := ""
     if not loc.is_empty():
         var dest := CaravanUtils._default_dest_for(loc)
@@ -405,6 +409,20 @@ func _guard_caravan_page(option: Dictionary) -> Dictionary:
                 choices.append(choice)
     choices.append(_button("返回商队", "self_caravan"))
     return {"option_content": content, "option_list": choices}
+
+
+# 布告栏重绘会重建菜单实例。用出发地、游戏日和车号校验原按钮，不另存点击历史。
+func _hire_offer(state: Dictionary, loc: String) -> Dictionary:
+    return {"origin":loc, "hire_day":int(WSData.system_counter),
+        "hire_seq":int(state.get(CaravanUtils.CARAVANS_KEY, {}).get("next_id", 1))}
+
+
+func _current_hire_offer(option: Dictionary) -> bool:
+    var current := _hire_offer(EconomyMarketBgUtils.get_state(), Direct.current_trade_location())
+    for key in current:
+        if option.get(key) != current[key]:
+            return false
+    return true
 
 
 func _hire_self_caravan() -> String:
@@ -737,7 +755,8 @@ func _contract_page(option: Dictionary) -> Dictionary:
         btn.indices[i] = (int(indices[i]) + 1) % choices[i].size()
         opts.append(btn)
     var sign := _button("确认出资%d" % (capital + 50), "self_caravan_sign")
-    sign.merge({"origin":loc, "dest":dest, "cargo":uid, "capital":capital, "strategy":strategy})
+    sign.merge(_hire_offer(EconomyMarketBgUtils.get_state(), loc))
+    sign.merge({"dest":dest, "cargo":uid, "capital":capital, "strategy":strategy})
     opts.append(sign)
     opts.append(_button("返回商队", "self_caravan"))
     var st := EconomyMarketBgUtils.get_state()
@@ -750,7 +769,7 @@ func _contract_page(option: Dictionary) -> Dictionary:
 
 
 func _sign_contract(o: Dictionary) -> String:
-    if o.cargo not in Market.CORE_GOODS or o.origin != Direct.current_trade_location() or o.capital not in [300,600,1200] or o.dest == Direct.get_reference_market_code(o.origin):
+    if not _current_hire_offer(o) or o.cargo not in Market.CORE_GOODS or o.capital not in [300,600,1200] or o.dest == Direct.get_reference_market_code(o.origin):
         return "请在出发地重新选择。"
     var res := CaravanUtils.create_hired_caravan_from_ws(o.origin, o.dest, "", o.capital)
     if not res.ok:

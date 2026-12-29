@@ -151,14 +151,18 @@ func _test_2_carrier_lifecycle_expand_exit_and_reentry() -> void:
 	BG._update_carrier_lifecycle(_st, C.ACTOR_BLUE_BANNER, _blue, 24)
 	var _exited_cleanly: bool = str(_blue["status"]) == "suspended_exit"
 
-	# 2.3 满 10 日且本城居民有盈余资金时，提供可解释的第一笔 260 德里启动本金复出
+	# 2.3 歇业满 8 天后由本城居民实际拨付 220 德里。
 	_khh["cash"] = 2200
 	_rebaseline(_st)
-	BG._update_carrier_lifecycle(_st, C.ACTOR_BLUE_BANNER, _blue, 35)
-	_check("亏损先缩车、欠债禁逃退、清债后有序退场并获本城260可解释启动本金复出且守恒",
+	var before: int = _blue.cash
+	BG._update_carrier_lifecycle(_st, C.ACTOR_BLUE_BANNER, _blue, 31)
+	_check("未满八日不提前拨款", _blue.status == "suspended_exit" and _khh.cash == 2200 and _blue.cash == before)
+	BG._update_carrier_lifecycle(_st, C.ACTOR_BLUE_BANNER, _blue, 32)
+	_check("亏损先缩车、欠债禁逃退、清债后有序退场并获本城220启动本金复出且守恒",
 		_shrunk_cap == 4 and _blocked_by_debt and _exited_cleanly
 		and str(_blue["status"]) == "active" and str(_blue.get("reentry_source", "")) == C.ACTOR_KRISTALA_HH
-		and int(_blue.get("reentry_capital", 0)) == 260 and bool(BG.verify_invariants(_st)["ok"]))
+		and int(_blue.get("reentry_capital", 0)) == 220 and _blue.cash == before + 220 and _khh.cash == 1980
+		and bool(BG.verify_invariants(_st)["ok"]))
 
 
 func _test_3_missing_shipment_trace_and_no_auto_destroy() -> void:

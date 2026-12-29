@@ -108,7 +108,7 @@ func _run_all() -> void:
 	var _summary: String = EvoUtils.get_location_evolution_summary(C.LOC_LIGHT_VILLAGE, _state)
 	_check(
 		"daily_evolution_and_delegation_stepped",
-		_summary.find("剩余 27 天") != -1 and _summary.find("零弹窗") != -1,
+		_summary.contains("余 27 天") and _summary.contains("日常不弹窗") and _summary.contains("已用 0/800 德里"),
 		_summary
 	)
 

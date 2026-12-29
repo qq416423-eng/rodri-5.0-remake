@@ -329,14 +329,15 @@ static func list_orders(state: Dictionary) -> Array:
 
 static func set_bid_auto_renew(state: Dictionary, bid_id: String, enabled: bool) -> Dictionary:
 	for bid in _board(state).get("standing_bids", []):
-		if bid is Dictionary and str(bid.get("bid_id", "")) == bid_id and str(bid.get("bidder_id", "")) == "player":
+		if bid is Dictionary and bid.get("bid_id") == bid_id and bid.get("bidder_id") == "player" \
+				and bid.get("status") == "open" and bid.get("local_purchase", false):
 			bid["auto_renew"] = enabled
 			return {"ok": true, "bid_id": bid_id, "auto_renew": enabled}
 	return {"ok": false, "reason": "bid_not_found"}
 
 
 # 轮到的车行只在实际停靠点争购一件余货，当日提货，不占隔日柜台。
-static func trade_local_surplus(state: Dictionary, day: int) -> void:
+static func trade_local_surplus(state: Dictionary, day: int, live: bool = false) -> void:
 	if day % 3 != 0:
 		return
 	var id: String = C.CARRIER_ACTORS[(day / 3) % C.CARRIER_ACTORS.size()]
@@ -345,9 +346,9 @@ static func trade_local_surplus(state: Dictionary, day: int) -> void:
 	var carrier: Dictionary = state.actors[id]
 	var loc: String = carrier.loc
 	var seller: String = C.NODE_PRIMARY_ACTOR.get(loc, "")
-	if seller.is_empty() or not state.nodes.has(loc) or S.count_open_standing_bids_at(state, loc) >= S.MAX_STANDING_SLOTS_PER_LOC - 1:
+	if seller.is_empty() or not state.nodes.has(loc) or S.count_open_standing_bids_at(state, loc) >= S.MAX_STANDING_SLOTS_PER_LOC:
 		return
-	if EconomyMarketBgUtils._get_total_actor_stock(carrier) >= int(carrier.capacity):
+	if EconomyMarketBgUtils._get_total_actor_stock(carrier) >= EconomyMarketBgUtils.carrier_load_limit(carrier):
 		return
 	var best := 0
 	var goods := ""
@@ -368,13 +369,24 @@ static func trade_local_surplus(state: Dictionary, day: int) -> void:
 	var placed := S.place_standing_bid(state, id, loc, goods, price, 1, day, day)
 	if not placed.ok:
 		return
-	S._match_seller(state, loc, goods, seller, state.actors[seller], 1, day, 0, [], false, ask, true)
-	var taken := S.pickup_standing_bid_goods(state, id, loc, goods)
-	if not taken.ok:
+	var result := S._match_seller(state, loc, goods, seller, state.actors[seller], 1, day, 0, [], false, ask, true)
+	# 本轮只有一件。按成交单号确定赢家，柜台里可能还有上轮待提的货。
+	if result.fills.is_empty() or result.fills[0].bid_id != placed.bid_id:
 		S.cancel_standing_bid(state, placed.bid_id, loc)
-	else:
+	if result.fills.is_empty():
+		return
+	var fill: Dictionary = result.fills[0]
+	if fill.bid_id == placed.bid_id:
+		S.pickup_standing_bid_goods(state, id, loc, goods, fill.qty)
 		state.stats["carrier_bid_fills"] = int(state.stats.get("carrier_bid_fills", 0)) + 1
-		EconomyMarketBgUtils._record_node_traded(state.nodes[loc], goods, 1)
-		var ledger: Dictionary = state.get(D.LEDGERS_KEY, {}).get(loc, {})
-		if not ledger.is_empty():
-			D._append_local_event(ledger, day, "%s以%d德里竞得一件%s。" % [C.CARRIER_NAME[id], price, C.GOODS_LABEL[goods]])
+	elif fill.bidder_id == "player" and live and is_same(state, WSData.economy_data.get(C.DATA_KEY)):
+		for bid in _board(state).standing_bids:
+			if bid.bid_id == fill.bid_id and bid.status == "settled" and bid.get("local_purchase", false):
+				_receipt(state, bid, day, 0)
+				break
+	EconomyMarketBgUtils._record_node_traded(state.nodes[loc], goods, fill.qty)
+	EconomyStage6StateFinanceWarUtils.collect_settled_market_levy(state, loc, seller, fill.seller_net, day)
+	var ledger: Dictionary = state.get(D.LEDGERS_KEY, {}).get(loc, {})
+	if not ledger.is_empty():
+		var winner: String = "主队" if fill.bidder_id == "player" else C.CARRIER_NAME.get(fill.bidder_id, "本地买家")
+		D._append_local_event(ledger, day, "%s以%d德里竞得一件%s。" % [winner, fill.unit_price, C.GOODS_LABEL[goods]])
