@@ -154,7 +154,7 @@ func navigate(option: Dictionary) -> Dictionary:
             return _bulk_terms(option.goods)
         "bulk_confirm":
             return _bulk_confirm(option)
-        "bulk_place", "bulk_collect", "bulk_cancel":
+        "bulk_place", "bulk_collect", "bulk_cancel", "bulk_auto_renew":
             return _bulk_execute(option)
         "direct_sell":
             return _direct_sell_page()
@@ -583,6 +583,11 @@ func _bulk_detail(uid: String) -> Dictionary:
         if own_price < p.price:
             lines.append("提示：当前市价已涨过留价，货主暂不交货，可撤单重挂。")
         if p.own.get("local_purchase", false):
+            var _ar_on: bool = bool(p.own.get("auto_renew", false))
+            var ar_btn := _button("自动续期：开（点击关闭）" if _ar_on else "自动续期：关（到期自动续）", "bulk_auto_renew", uid)
+            ar_btn.quote = p
+            ar_btn["enable_auto_renew"] = not _ar_on
+            opts.append(ar_btn)
             var cancel := _button("撤回余单，退%d" % p.own.escrow_cash, "bulk_cancel", uid)
             cancel.quote = p
             opts.append(cancel)
@@ -672,6 +677,11 @@ func _bulk_execute(option: Dictionary) -> Dictionary:
         if at_loc:
             var received := Buy.collect(state, p.loc, p.uid)
             info = "提走%s%d件，已放进背包。" % [name, received.qty] if received.ok else "背包未能收货或柜台已无待提货。"
+    elif option.market_action == "bulk_auto_renew":
+        if at_loc and not p.own.is_empty():
+            var _want: bool = bool(option.get("enable_auto_renew", true))
+            var _r := Buy.set_bid_auto_renew(state, str(p.own.bid_id), _want)
+            info = ("已为%s收购单开启到期自动续期（市价未超留价时自动续约）。" % name) if (_r.ok and _want) else (("已关闭%s收购单自动续期。" % name) if _r.ok else "收购单状态已变化。")
     elif option.market_action == "bulk_cancel":
         if at_loc and not p.own.is_empty():
             var result := Buy.cancel(state, p.loc, p.own.bid_id)

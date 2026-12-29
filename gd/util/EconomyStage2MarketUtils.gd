@@ -502,7 +502,7 @@ static func apply_player_grocery_trade_damped(
 					var _decayed: Dictionary = {}
 					for _k_uid in _sub.keys():
 						var _v: int = int(_sub[_k_uid])
-						var _nv: int = int(_v / 2)
+						var _nv: int = (1 if _v > 0 else -1) * maxi(1, int(abs(_v) / 2)) if _v != 0 else 0
 						if _nv != 0:
 							_decayed[_k_uid] = _nv
 					if not _decayed.is_empty():

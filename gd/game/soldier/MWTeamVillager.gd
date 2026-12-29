@@ -79,7 +79,7 @@ func status_thinking_action() -> void :
         return
     # 批次三：全体任命分队通用缺粮自动采购/返航（移除 p1c_real_supply 门禁；保留 field_order 优先级）
     if json.has("appointed_leader_uid") and json.appointed_leader_uid != "" and not json.has("field_order") and EconomyMarketBgUtils.has_active_state():
-        var _low_food_limit: float = maxf(1.0, team_info.get_npc_food_consume_day() * (2.0 if not bool(json.get("p1c_real_supply", false)) else 1.0))
+        var _low_food_limit: float = maxf(1.0, team_info.get_npc_food_consume_day() * 2.0)
         if float(json.get("food_stock_value", 0.0)) <= _low_food_limit and float(json.get("food_stock_value", 0.0)) > 0.0:
             var _ooc_prev: Dictionary = EconomyMarketPilot1BUtils.preview_hero_squad_out_of_contact(
                 WSData.economy_data[EconomyMarketBgConstants.DATA_KEY], str(json.get("uid", "")), current_target_location_code
@@ -772,9 +772,12 @@ func _try_wounded_auto_retreat() -> bool:
         return false
     var _best_node: Node2D = null
     var _best_dist: float = INF
+    var _my_south: bool = global_position.y > REGION_SPLIT_Y
     for _cid in EconomyMarketBgConstants.CITY_LOCATIONS:
         var _lnode = GlobalLocationData.get_location_node(_cid)
         if _lnode == null or not is_instance_valid(_lnode) or not (_lnode is MWLocationBase):
+            continue
+        if (_lnode.global_position.y > REGION_SPLIT_Y) != _my_south:
             continue
         var _d: float = global_position.distance_to(_lnode.global_position)
         if _d < _best_dist:
@@ -790,16 +793,21 @@ func _try_wounded_auto_retreat() -> bool:
     return issue_field_order("rest", _best_node)
 
 
+func _restore_wounded_retreat_if_needed() -> void:
+    if not bool(json.get("wounded_retreat_active", false)):
+        return
+    var _stack: Array = json.get("saved_behavior_stack", [])
+    if not _stack.is_empty():
+        var _prev = _stack.pop_back()
+        if _prev is Dictionary:
+            json["behavior_data"] = _prev
+        json["saved_behavior_stack"] = _stack
+    json.erase("wounded_retreat_active")
+
+
 func _end_field_order() -> void:
     clear_field_order()
-    if bool(json.get("wounded_retreat_active", false)):
-        var _stack: Array = json.get("saved_behavior_stack", [])
-        if not _stack.is_empty():
-            var _prev = _stack.pop_back()
-            if _prev is Dictionary:
-                json["behavior_data"] = _prev
-            json["saved_behavior_stack"] = _stack
-        json.erase("wounded_retreat_active")
+    _restore_wounded_retreat_if_needed()
     reset_move_target_node()
     change_status_to_thinking()
 
@@ -810,6 +818,7 @@ func _field_step() -> bool:
     var day := int(WSData.get_system_counter())
     if WSData.get_system_counter() >= order.deadline or EconomyDispatchUtils.hero_has_dispatch(json.appointed_leader_uid):
         clear_field_order()
+        _restore_wounded_retreat_if_needed()
         return false
     if order.action == "rest":
         if order.get("arrived", false):
@@ -825,12 +834,14 @@ func _field_step() -> bool:
                 if order.has("previous") and order.previous is Dictionary:
                     json.behavior_data = order.previous.duplicate(true)
                 json.erase("field_order")
+                _restore_wounded_retreat_if_needed()
                 return false
             change_status_to_idle()
         elif is_instance_valid(GlobalLocationData.get_location_node(order.location)):
             move_to_location(order.location, true, false)
         else:
             json.erase("field_order")
+            _restore_wounded_retreat_if_needed()
             return false
         return true
     var ally := WSData.get_team_node(order.target) as MWTeamVillager

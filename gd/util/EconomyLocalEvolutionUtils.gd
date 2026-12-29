@@ -508,7 +508,7 @@ static func get_location_evolution_summary(_location_code: String, _state: Dicti
 			var _raw_reason := str(_del.get("stop_reason", "completed"))
 			var _cn_reason: String = str(_reason_map.get(_raw_reason, "已结束"))
 			_del_txt = "托管已停止（%s，共运行 %d 天）" % [_cn_reason, int(_del.get("days_run", 0))]
-		_del_txt += " · 回款%d · 净收益%d" % [int(_del.get("earned", 0)), int(_del.get("earned", 0)) - int(_del.get("spent", 0))]
+		_del_txt += " · 回款%d · 净收益%d" % [int(_del.get("earned", 0)), (int(_del.get("total_earned", 0)) + int(_del.get("earned", 0))) - (int(_del.get("total_spent", 0)) + int(_del.get("spent", 0)))]
 	return "地方演进：%s\n托管状态：%s" % [_branch, _del_txt]
 
 
@@ -564,9 +564,12 @@ static func _close_live_delegation(state: Dictionary, delegation: Dictionary, re
 			if _need > 0:
 				WSData.update_money(-_need)
 				state.player_net_cash_out = int(state.get("player_net_cash_out", 0)) + _need
+			delegation["total_spent"] = int(delegation.get("total_spent", 0)) + int(delegation.get("spent", 0))
+			delegation["total_earned"] = int(delegation.get("total_earned", 0)) + int(delegation.get("earned", 0))
 			delegation["cash"] = _cur_cash + _need
 			delegation["days_left"] = 30
 			delegation["spent"] = 0
+			delegation["earned"] = 0
 			delegation["active"] = true
 			delegation["renewed_count"] = int(delegation.get("renewed_count", 0)) + 1
 			if GlobalMessageInterface != null and GlobalMessageInterface.has_method("show_center_message"):
@@ -636,6 +639,15 @@ static func _trade_live_delegation(state: Dictionary, location: String, delegati
 		if sale.ok:
 			supplier.stock[uid] -= 1
 			supplier.cash += price
+			# 脚力费实付给活跃车行（无车行时归入当地主账），杜绝运费现金蒸发
+			var _freight_paid: bool = false
+			for _cid_actor in C.CARRIER_ACTORS:
+				if state.actors.has(_cid_actor) and str(state.actors[_cid_actor].get("status", "")) != "suspended_exit":
+					state.actors[_cid_actor]["cash"] = int(state.actors[_cid_actor].get("cash", 0)) + _freight
+					_freight_paid = true
+					break
+			if not _freight_paid:
+				supplier.cash += _freight
 			delegation.cash += int(sale.payout) - total_cost
 			delegation.spent += total_cost
 			delegation.earned += int(sale.payout)

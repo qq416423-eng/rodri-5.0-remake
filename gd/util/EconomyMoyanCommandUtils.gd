@@ -808,7 +808,7 @@ static func _coordinate_reserves(state: Dictionary) -> void:
 				continue
 			if flanker.check_danger() or flanker.json.food_stock_value <= flanker.team_info.get_npc_food_consume_day() * 2:
 				continue
-			if flanker.global_position.distance_to(spear.global_position) <= 520.0:
+			if (flanker.global_position.y > MWTeamVillager.REGION_SPLIT_Y) == (spear.global_position.y > MWTeamVillager.REGION_SPLIT_Y) and flanker.global_position.distance_to(spear.global_position) <= 520.0:
 				if flanker.issue_field_order("support", spear):
 					used_senders[flanker.json.uid] = true
 					dispatched_logs.append("%s侧翼合围支援%s" % [flanker.json.team_name, spear.json.team_name])
@@ -938,6 +938,14 @@ static func dispatch_batch_order(action: String, _state: Dictionary = {}) -> Dic
 			}
 			sq.change_status_to_thinking()
 			count += 1
+		elif action == "converge_nearby":
+			if sq.team_info != null and not sq.check_danger() and float(sq.json.get("food_stock_value", 0.0)) > sq.team_info.get_npc_food_consume_day() * 2.0:
+				for other in WSData.team_node_info.values():
+					if other != sq and is_instance_valid(other) and other is MWTeamVillager and other.is_appointed_squad():
+						if (other.global_position.y > MWTeamVillager.REGION_SPLIT_Y) == (sq.global_position.y > MWTeamVillager.REGION_SPLIT_Y) and (other.check_danger() or other.moyan_pursuit) and sq.global_position.distance_to(other.global_position) <= 560.0:
+							if sq.issue_field_order("support", other):
+								count += 1
+								break
 		elif action == "rally_all":
 			if is_instance_valid(player) and not player.is_in_location:
 				sq.clear_field_order()
@@ -965,6 +973,8 @@ static func dispatch_batch_order(action: String, _state: Dictionary = {}) -> Dic
 			msg = "已令 %d 支缺粮/重伤分队就近回城补给休整。" % count if count > 0 else "当前暂无需要紧急补粮或休整的未锁定分队。"
 		"auto_escort_caravans":
 			msg = "已指派 %d 支空闲分队前往护送在途商队。" % count if count > 0 else "当前暂无空闲分队或无待护航的在途商队。"
+		"converge_nearby":
+			msg = "已令 %d 支附近健康分队侧翼合围驰援交战友军。" % count if count > 0 else "当前附近暂无交战/追敌中的友军或无可用侧翼分队。"
 		"rally_all":
 			msg = "已召回 %d 支未锁定分队向主队靠拢。" % count if count > 0 else "当前暂无可归拢的未锁定分队（需主队在大地图上）。"
 		_:

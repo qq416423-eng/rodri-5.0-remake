@@ -146,6 +146,8 @@ static func _supply_branches(state: Dictionary, day: int) -> void:
 				if state.actors.has(cid):
 					payee_id = str(cid)
 					break
+		if payee_id.is_empty():
+			continue
 		for uid in C.CORE_GOODS:
 			if trip.get("dest") == city and trip.uid == uid and trip.qty > 0:
 				continue
@@ -330,6 +332,11 @@ static func _process_branch_auto_dispatch(state: Dictionary, day: int) -> void:
 	if not trip.is_empty():
 		if str(trip.get("phase", "")) == "sold" and branches.has(trip.dest) and bool(branches[trip.dest].get("auto_dispatch", false)):
 			decide(state, "claim", str(trip.get("key", "")))
+		elif str(trip.get("phase", "")) == "stalled" and int(trip.get("stall_notified_day", -1)) != day:
+			trip["stall_notified_day"] = day
+			if GlobalMessageInterface != null and GlobalMessageInterface.has_method("show_center_message"):
+				GlobalMessageInterface.show_center_message("【分号预警】发往%s的合伙商队压仓或受阻，请到布告栏处理改道/提货。" % C.LOCATION_LABEL.get(trip.dest, trip.dest), 2.8)
+			return
 		else:
 			return
 	if not book.get("active", {}).is_empty():
@@ -340,11 +347,14 @@ static func _process_branch_auto_dispatch(state: Dictionary, day: int) -> void:
 			auto_cities.append(city)
 	if auto_cities.is_empty():
 		return
+	# 按历史自动续发次数最少优先轮询，防止多座分号开启自动续发时次优城市被饿死
+	auto_cities.sort_custom(func(a, b): return int(branches[a].get("auto_dispatched_trips", 0)) < int(branches[b].get("auto_dispatched_trips", 0)))
 	var avail := offers(state, false)
-	for offer in avail:
-		if offer.dest in auto_cities and WSData.get_player_money() >= int(offer.cost) + 300:
-			if start(state, str(offer.key), false):
-				branches[offer.dest]["auto_dispatched_trips"] = int(branches[offer.dest].get("auto_dispatched_trips", 0)) + 1
-				EconomyMarketBgUtils._push_rumor(state, day, "auto_branch_" + offer.dest, offer.dest,
-					"%s分号已按自动续发指令发出%s商队。" % [C.LOCATION_LABEL.get(offer.dest, offer.dest), C.GOODS_LABEL.get(offer.uid, offer.uid)])
-				return
+	for target_city in auto_cities:
+		for offer in avail:
+			if offer.dest == target_city and WSData.get_player_money() >= int(offer.cost) + 300:
+				if start(state, str(offer.key), false):
+					branches[offer.dest]["auto_dispatched_trips"] = int(branches[offer.dest].get("auto_dispatched_trips", 0)) + 1
+					EconomyMarketBgUtils._push_rumor(state, day, "auto_branch_" + offer.dest, offer.dest,
+						"%s分号已按自动续发指令发出%s商队。" % [C.LOCATION_LABEL.get(offer.dest, offer.dest), C.GOODS_LABEL.get(offer.uid, offer.uid)])
+					return

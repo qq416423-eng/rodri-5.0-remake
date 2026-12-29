@@ -1,5 +1,7 @@
 @tool
 class_name MWorldScene extends Node2D
+const _ECON_PARTNER_UTILS = preload("res://gd/util/EconomyPartnershipUtils.gd")
+const _ECON_PURCHASE_UTILS = preload("res://gd/util/EconomyLocalPurchaseUtils.gd")
 
 # 性能(第十一轮): 设施工人军饷脚本预加载。原来每天在天亮链里 load() 一次,
 # 第一次要 71~77 毫秒(当天首次解析编译该脚本), 直接压在天亮帧上。
@@ -5030,6 +5032,7 @@ func _on_mw_clock_and_day_light_controller_to_day_sign() -> void :
     EconomyMarketBgUtils.on_day_pass()
     EconomySquadSupplyUtils.on_day_pass()
     EconomyMoyanCommandUtils.on_day_pass()
+    _mod_refresh_moyan_alert_badge()
     # 经营支柱 第五轮: 货铺每日结算（卖货、进货、掌柜工钱），放在寄售结算之前
     EconomyShopUtils.on_day_pass()
     EconomyConsignUtils.on_day_pass()
@@ -12251,6 +12254,7 @@ func _mod_init_moyan_command_hud() -> void:
     _comm_btn.offset_top = 392
     _comm_btn.offset_bottom = 432
     _mod_dock_buttons.append(_comm_btn)
+    _mod_refresh_moyan_alert_badge()
 
     # 点选和弹窗属于当前场景，重新进图不恢复未确认的命令。
     if not _mod_moyan_active_mode().is_empty():
@@ -12710,6 +12714,7 @@ func _open_moyan_advisor_modal() -> void:
     var _batches: Array = [
         ["recall_low_supply", "一键补粮休整", EconomyUiKit.BTN_COMPACT_BUY],
         ["auto_escort_caravans", "一键护航商队", EconomyUiKit.BTN_GOLD],
+        ["converge_nearby", "一键附近合围", EconomyUiKit.BTN_GOLD],
         ["rally_all", "一键全军归拢", EconomyUiKit.BTN_SLATE],
     ]
     for _bp in _batches:
@@ -12727,7 +12732,16 @@ func _open_moyan_advisor_modal() -> void:
         _batch_row.add_child(_bb)
 
 
-func _open_commerce_overview_modal() -> void:
+func _mod_refresh_moyan_alert_badge() -> void:
+    if not is_instance_valid(_mod_moyan_alert_btn):
+        return
+    var _st: Dictionary = EconomyMarketBgUtils.get_state()
+    var _alerts: Array = EconomyMoyanCommandUtils.collect_tactical_alerts(_st)
+    var _n: int = _alerts.size()
+    _mod_moyan_alert_btn.text = ("军情(%d)" % _n) if _n > 0 else "军情"
+
+
+func _open_commerce_overview_modal(keep_scroll: int = 0) -> void:
     _mod_hide_moyan_actions()
     if not is_instance_valid(button_root_node):
         return
@@ -12795,15 +12809,18 @@ func _open_commerce_overview_modal() -> void:
         EconomyPixelUiHelper.wire_button_juice(_b_dir)
         _b_dir.pressed.connect(func():
             EconomySelfCaravanUtils.set_caravan_directive(_st, str(_cid), _next_dir)
-            _open_commerce_overview_modal()
+            _open_commerce_overview_modal(_scroll.scroll_vertical)
         )
         _btn_row.add_child(_b_dir)
-        var _b_loop := EconomyUiKit.make_variant_button("自动循环:开" if _loop_on else "自动循环:关", EconomyUiKit.BTN_GOLD if _loop_on else EconomyUiKit.BTN_SLATE, Vector2(114, 30))
+        var _recalling: bool = bool(_c.get("recall_requested", false))
+        var _loop_txt: String = "返航召回中" if _recalling else ("自动循环:开" if _loop_on else "自动循环:关")
+        var _b_loop := EconomyUiKit.make_variant_button(_loop_txt, EconomyUiKit.BTN_SLATE if _recalling else (EconomyUiKit.BTN_GOLD if _loop_on else EconomyUiKit.BTN_SLATE), Vector2(114, 30))
         _b_loop.add_theme_font_size_override("font_size", 12)
+        _b_loop.disabled = _recalling
         EconomyPixelUiHelper.wire_button_juice(_b_loop)
         _b_loop.pressed.connect(func():
             _c["standing_loop"] = not _loop_on
-            _open_commerce_overview_modal()
+            _open_commerce_overview_modal(_scroll.scroll_vertical)
         )
         _btn_row.add_child(_b_loop)
         _list.add_child(_card)
@@ -12829,12 +12846,11 @@ func _open_commerce_overview_modal() -> void:
         EconomyPixelUiHelper.wire_button_juice(_b_ar)
         _b_ar.pressed.connect(func():
             EconomyLocalEvolutionUtils.set_delegation_auto_renew(_st, str(_loc_k), not _ar)
-            _open_commerce_overview_modal()
+            _open_commerce_overview_modal(_scroll.scroll_vertical)
         )
         _hb.add_child(_b_ar)
         _list.add_child(_card)
 
-    var _P = load("res://gd/util/EconomyPartnershipUtils.gd")
     var _branches: Dictionary = _st.get("partnership", {}).get("branches", {})
     for _b_city in _branches.keys():
         var _br = _branches[_b_city]
@@ -12855,14 +12871,44 @@ func _open_commerce_overview_modal() -> void:
         _b_ad.add_theme_font_size_override("font_size", 12)
         EconomyPixelUiHelper.wire_button_juice(_b_ad)
         _b_ad.pressed.connect(func():
-            _P.set_branch_auto_dispatch(_st, str(_b_city), not _ad)
-            _open_commerce_overview_modal()
+            _ECON_PARTNER_UTILS.set_branch_auto_dispatch(_st, str(_b_city), not _ad)
+            _open_commerce_overview_modal(_scroll.scroll_vertical)
         )
         _hb.add_child(_b_ad)
         _list.add_child(_card)
 
+    var _bid_board: Dictionary = _ECON_PURCHASE_UTILS._board(_st)
+    for _bid in _bid_board.get("standing_bids", []):
+        if not (_bid is Dictionary) or str(_bid.get("bidder_id", "")) != "player" or str(_bid.get("status", "")) != "open" or not bool(_bid.get("local_purchase", false)):
+            continue
+        _any_row = true
+        var _bcard := PanelContainer.new()
+        _bcard.add_theme_stylebox_override("panel", EconomyUiKit.parchment_card_style(8.0))
+        var _bhb := HBoxContainer.new()
+        _bhb.add_theme_constant_override("separation", 8)
+        _bcard.add_child(_bhb)
+        var _bloc: String = str(EconomyMarketBgConstants.LOCATION_LABEL.get(str(_bid.get("loc", "")), str(_bid.get("loc", ""))))
+        var _bgood: String = str(EconomyMarketBgConstants.GOODS_LABEL.get(str(_bid.get("goods_uid", "")), "货物"))
+        var _bar: bool = bool(_bid.get("auto_renew", false))
+        var _bid_id: String = str(_bid.get("bid_id", ""))
+        var _blbl := EconomyPixelUiHelper.make_label("收购单 %s·%s %d/%d件 · 留价%d" % [_bloc, _bgood, int(_bid.get("filled_qty", 0)), int(_bid.get("qty", 0)), int(_bid.get("unit_price", 0))], 13, EconomyUiKit.COLOR_DARK_TEXT, true)
+        _blbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        _bhb.add_child(_blbl)
+        var _b_bar := EconomyUiKit.make_variant_button("自动续期:开" if _bar else "自动续期:关", EconomyUiKit.BTN_GOLD if _bar else EconomyUiKit.BTN_SLATE, Vector2(112, 30))
+        _b_bar.add_theme_font_size_override("font_size", 12)
+        EconomyPixelUiHelper.wire_button_juice(_b_bar)
+        _b_bar.pressed.connect(func():
+            _ECON_PURCHASE_UTILS.set_bid_auto_renew(_st, _bid_id, not _bar)
+            _open_commerce_overview_modal(_scroll.scroll_vertical)
+        )
+        _bhb.add_child(_b_bar)
+        _list.add_child(_bcard)
+
+    if keep_scroll > 0:
+        _scroll.set_deferred("scroll_vertical", keep_scroll)
+
     if not _any_row:
-        var _empty := EconomyPixelUiHelper.make_label("当前尚无在役商队、地方托管或合伙分号。\n可进入任意城村「市集」组建商队或开通托管。", 13, Color(0.90, 0.85, 0.72, 1.0), true)
+        var _empty := EconomyPixelUiHelper.make_label("当前尚无在役商队、地方托管、合伙分号或常驻收购单。\n可进入任意城村「市集」组建商队、挂收购单或开通托管。", 13, Color(0.90, 0.85, 0.72, 1.0), true)
         _empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         _list.add_child(_empty)
 

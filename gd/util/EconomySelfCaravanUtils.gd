@@ -70,6 +70,7 @@ static func create_hired_caravan(_state: Dictionary, _params: Dictionary) -> Dic
 		"price_floor": maxi(int(_params.get("price_floor", 90)), 1),
 		"buy_cap": maxi(int(_params.get("buy_cap", 120)), 1),
 		"standing_loop": bool(_params.get("standing_loop", false)),
+		"directive": str(_params.get("directive", "steady_profit")),
 		"hero_directive": "", # "steady_profit" | "protect_supply" | "find_buyers"
 		"verified_route": {},
 		"status": "idle", # idle | en_route | arrived | returning | raided | recalled | parked
@@ -1072,7 +1073,10 @@ static func finish_encounter(leader: MWTeam, result: String) -> void:
 		var uid: String = cart.get("backhaul", cart.goods_uid)
 		var qty: int = cart.owned_cargo.get(uid, 0)
 		var gold := maxi(0, int(cart.working_cash) - int(cart.return_reserve_cash))
-		var loss := apply_caravan_raid(state, cart.caravan_id, uid, ceili(qty * 0.5), ceili(gold * 0.25))
+		var _safe_dir: bool = str(cart.get("directive", "steady_profit")) == "safe_convoy"
+		var _g_ratio: float = 0.25 if _safe_dir else 0.5
+		var _c_ratio: float = 0.12 if _safe_dir else 0.25
+		var loss := apply_caravan_raid(state, cart.caravan_id, uid, ceili(qty * _g_ratio), ceili(gold * _c_ratio))
 		if not loss.ok:
 			return
 		cart.last_report = "%s遇袭，损失%s%d件、%d德里。余货送回%s。" % [
@@ -1117,11 +1121,11 @@ static func clear_raider_routes(uid: String) -> void:
 static func get_directive_label(directive: String) -> String:
 	match directive:
 		"express_sprint":
-			return "急行抢市（更快但损耗+35%）"
+			return "急行抢市（行期-1天，调度+6/趟，低护卫风险增）"
 		"safe_convoy":
-			return "重甲稳运（护卫+4/日，遇袭折损减半）"
+			return "重甲稳运（行期+1天，护卫+8/趟，遇袭折损减半）"
 		_:
-			return "稳健保本（平衡稳妥）"
+			return "稳健保本（标准行期与稳妥风控）"
 
 
 static func set_caravan_directive(state: Dictionary, caravan_id: String, directive: String) -> Dictionary:
@@ -1214,14 +1218,16 @@ static func _resolve_hired_caravan_road_risk(state: Dictionary, cart: Dictionary
 	var qty: int = int(cart.get("owned_cargo", {}).get(goods, 0))
 	if qty <= 1:
 		return ""
-	if not str(cart.get("escort_squad_uid", "")).is_empty():
+	if not str(cart.get("escort_uid", "")).is_empty():
 		return ""
 	var guards: int = int(cart.get("guards", 0))
 	var directive: String = str(cart.get("directive", "steady_profit"))
-	if directive == "safe_convoy" or guards >= 6:
+	if guards >= 6:
 		return ""
-	# 确定性风险抽检：急行抢市且护卫不足风险略高，稳健保本次之
-	var mod_period: int = 4 if (directive == "express_sprint" and guards < 4) else 7
+	# 确定性风险抽检：重甲稳运风险减半且3件以上才可能损1件；急行低护卫风险略高
+	if directive == "safe_convoy" and qty < 3:
+		return ""
+	var mod_period: int = 14 if directive == "safe_convoy" else (4 if (directive == "express_sprint" and guards < 4) else 7)
 	var seed_val: int = absi(int(day * 31 + str(cart.get("caravan_id", "")).hash()))
 	if seed_val % mod_period != 0:
 		return ""

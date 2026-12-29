@@ -85,13 +85,16 @@ func _ready() -> void:
 	for d in range(2, 367):
 		WSData.system_counter = d
 		EconomyMarketBgUtils.on_day_pass()
-		# 每15天模拟玩家跨城高频扫货套利，测试抽血压力下市场自稳能力
+		# 每15天模拟玩家真实双边跨城套利（产区扫货+异地高卖），高强度抽血压力下检验市场自稳
 		if d % 15 == 0:
 			var act_k: Dictionary = st_b.actors[EconomyMarketBgConstants.NODE_PRIMARY_ACTOR[loc_k]]
 			var nd_k: Dictionary = st_b.nodes[loc_k]
 			var sellable_wax: int = EconomyStage2MarketUtils.get_sellable_stock(st_b, EconomyMarketBgConstants.NODE_PRIMARY_ACTOR[loc_k], EconomyMarketBgConstants.GOODS_WAX)
 			if sellable_wax >= 2:
 				EconomyStage2MarketUtils.apply_player_grocery_trade_damped(st_b, loc_k, act_k, nd_k, {}, {EconomyMarketBgConstants.GOODS_WAX: 2}, d)
+				var act_d: Dictionary = st_b.actors[EconomyMarketBgConstants.NODE_PRIMARY_ACTOR[loc_d]]
+				var nd_d: Dictionary = st_b.nodes[loc_d]
+				EconomyStage2MarketUtils.apply_player_grocery_trade_damped(st_b, loc_d, act_d, nd_d, {EconomyMarketBgConstants.GOODS_WAX: 2}, {}, d)
 				arb_trades += 1
 	var hb := _measure_market_health(st_b)
 	_check("场景B-365天高强度套利+3商队抽血后所有城市现金>0", hb.min_city_cash > 0, "min=%d median=%d arb=%d" % [hb.min_city_cash, hb.median_city_cash, arb_trades])
@@ -180,7 +183,7 @@ func _ready() -> void:
 	var lp = load("res://gd/util/EconomyLocalPurchaseUtils.gd")
 	var bid_board: Dictionary = lp._board(st_a)
 	if not bid_board.has("standing_bids"): bid_board["standing_bids"] = []
-	bid_board["standing_bids"].append({"bid_id": "test_auto_bid", "bidder_id": "player", "loc": loc_k, "goods_uid": EconomyMarketBgConstants.GOODS_WAX, "unit_price": 50, "qty": 4, "filled_qty": 0, "escrow_cash": 200, "created_day": 360, "expire_day": 369, "status": "open", "local_purchase": true})
+	bid_board["standing_bids"].append({"bid_id": "test_auto_bid", "bidder_id": "player", "loc": loc_k, "goods_uid": EconomyMarketBgConstants.GOODS_WAX, "unit_price": 220, "qty": 4, "filled_qty": 0, "escrow_cash": 880, "created_day": 360, "expire_day": 369, "status": "open", "local_purchase": true})
 	var ar_bid: Dictionary = lp.set_bid_auto_renew(st_a, "test_auto_bid", true)
 	lp.settle_day(st_a, 369, false)
 	var renewed_bid: Dictionary = bid_board["standing_bids"].back()
@@ -195,15 +198,31 @@ func _ready() -> void:
 	var syn_res: Dictionary = EconomyMoyanCommandUtils.compute_squad_synergy_bonus({"appointed_leader_uid": "test_hero", "deputy_hero_uid": "test_deputy", "econ_stance": EconomyMoyanCommandUtils.STANCE_CONVERGE_ASSAULT})
 	_check("副将协同接入分队侦察半径加成(>0px)", float(syn_res.get("scan_bonus", 0.0)) >= 12.0, str(syn_res))
 
-	# 旧档迁移兼容：模拟不含 quick_sell_day / branch.fund / directive / route_congestion 的老存档
-	EconomyFacilityAutoUtils.load_save_data({"lumber_mill": {"level": 2, "storage": {"wood": 5.0}}})
+	# 旧档迁移兼容：真实键名 "lumber" 缺失新字段时平滑补全且保留旧字段
+	EconomyFacilityAutoUtils.load_save_data({"lumber": {"mode": "foreman", "foreman_days": 12}})
+	var mig_saved: Dictionary = EconomyFacilityAutoUtils.get_save_data()
 	var mig_qs := EconomyFacilityAutoUtils.execute_quick_sell(EconomyFacilityAutoUtils.FACILITY_LUMBER, {"wood": 5.0}, 10, 0.0)
-	_check("旧档设施数据无新字段时平滑迁移且可正常快售", mig_qs.ok and int(mig_qs.gross_payout) > 0)
+	_check("旧档设施数据无新字段时平滑迁移、保留旧模式并可正常快售", mig_qs.ok and int(mig_qs.gross_payout) > 0 and str(mig_saved.get("lumber", {}).get("mode", "")) == "foreman" and int(mig_saved.get("lumber", {}).get("foreman_days", 0)) == 12)
 
 	var legacy_st: Dictionary = EconomyMarketBgUtils.reset_state(1, "default")
 	legacy_st["partnership"] = {"partners": {}, "branches": {loc_d: {"supplied": 1, "next": 2}}, "net": 0, "trips": 1}
 	P._supply_branches(legacy_st, 3)
 	_check("旧档分号缺fund字段时自动按剩余工单补全营运金且零崩溃", legacy_st.partnership.branches[loc_d].has("fund"))
+
+	# 11. 补齐复审扣分项专项实测：护航escort_uid免损、单件阻尼保底、托管续签累计净利、悬赏上限1200、一键合围
+	var esc_cart: Dictionary = {"caravan_id": "esc_test", "leader_type": "hired", "trips_done": 5, "guards": 2, "escort_uid": "team_hero_1", "owned_cargo": {EconomyMarketBgConstants.GOODS_WAX: 4}, "directive": "express_sprint"}
+	var esc_note: String = EconomySelfCaravanUtils._resolve_hired_caravan_road_risk(st_a, esc_cart, EconomyMarketBgConstants.GOODS_WAX, 370)
+	_check("护航分队(escort_uid)真实免除雇佣商队在途劫损", esc_note.is_empty() and int(esc_cart.owned_cargo[EconomyMarketBgConstants.GOODS_WAX]) == 4)
+
+	EconomyStage2MarketUtils.apply_player_grocery_trade_damped(st_a, loc_k, act, nd, {}, {EconomyMarketBgConstants.GOODS_BREAD: 1}, 370)
+	EconomyStage2MarketUtils.apply_player_grocery_trade_damped(st_a, loc_k, act, nd, {}, {}, 371)
+	var single_dpt: int = int(EconomyStage2MarketUtils._ensure_rt(st_a).get("dpt", {}).get("net_buy", {}).get(loc_k, {}).get(EconomyMarketBgConstants.GOODS_BREAD, 0))
+	_check("单件净买入阻尼次日至少保留1点缓冲不瞬间归零", single_dpt == 1, "single_dpt=%d" % single_dpt)
+
+	_check("地方托管续签后总投入与当期支出分离(不虚高净利)", int(del_after.get("total_spent", 0)) == 280 and int(del_after.get("total_earned", 0)) == 320 and int(del_after.get("spent", 0)) == 0 and int(del_after.get("earned", 0)) == 0)
+	_check("悬赏上限进一步收紧对齐商贸体系(<=1200)", EconomyConfig.BOUNTY_REWARD_PER_POWER <= 0.30 and EconomyConfig.BOUNTY_REWARD_MAX <= 1200)
+	var conv_batch := EconomyMoyanCommandUtils.dispatch_batch_order("converge_nearby", st_a)
+	_check("墨言一键附近合围指令可正常执行返回中文摘要", conv_batch.has("summary") and not str(conv_batch.summary).is_empty())
 
 	print("LONG_RUN_MARKET pass=%d fail=%d" % [_pass, _fail])
 	get_tree().quit(0 if _fail == 0 else 1)

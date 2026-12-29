@@ -129,9 +129,9 @@ const BOUNTY_BOSS_CHANCE: float = 0.2
 const BOSS_BOUNTY_ENABLED: bool = false
 
 # 赏金 = 目标战力 × BOUNTY_REWARD_PER_POWER，夹在上下限之间，取整到 50
-const BOUNTY_REWARD_PER_POWER: float = 0.35
+const BOUNTY_REWARD_PER_POWER: float = 0.28
 const BOUNTY_REWARD_MIN: int = 200
-const BOUNTY_REWARD_MAX: int = 1800
+const BOUNTY_REWARD_MAX: int = 1200
 
 # 城头价牌：挂在城头上方多高。挂不挂由三条条件决定（知道行情 + 有货 + 卖价高于买入均价），
 # 不再看价格系数——按系数挂牌会把玩家引去亏钱的地方（见 EconomyPriceSignRoot）

@@ -270,9 +270,12 @@ static func settle_day(state: Dictionary, day: int, live: bool) -> void:
 		if day < bid.expire_day:
 			continue
 		if bool(bid.get("auto_renew", false)) and bid.status == "open" and int(bid.get("escrow_cash", 0)) >= int(bid.get("unit_price", 1)):
-			bid.expire_day = day + TERM_DAYS
-			bid["renewed_count"] = int(bid.get("renewed_count", 0)) + 1
-			continue
+			if int(bid.get("unit_price", 0)) >= _ask(state, str(bid.loc), str(bid.goods_uid)):
+				bid.expire_day = day + TERM_DAYS
+				bid["renewed_count"] = int(bid.get("renewed_count", 0)) + 1
+				continue
+			else:
+				bid["auto_renew"] = false
 		if sync:
 			var refund: int = bid.escrow_cash
 			bid.escrow_cash = 0
