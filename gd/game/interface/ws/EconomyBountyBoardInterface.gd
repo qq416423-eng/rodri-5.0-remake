@@ -484,7 +484,7 @@ func _refresh_tabs() -> void :
         current_tab = TAB_BOUNTY
     var market = WSData.economy_data.get(MarketNames.DATA_KEY)
     var active_market := not (market is Dictionary) or bool(market.get("enabled", true))
-    tab_partner_button.visible = _has_market and MarketNames.FEATURE_ENABLED and active_market
+    tab_partner_button.visible = location_code != EconomyLocalDirectTradeUtils.LOC_SKAR and _has_market and MarketNames.FEATURE_ENABLED and active_market
     tab_partner_button.button_pressed = current_tab == TAB_PARTNER and tab_partner_button.visible
     var phase: String = market.get("partnership", {}).get("active", {}).get("phase", "") if market is Dictionary else ""
     tab_partner_button.text = "商路 · 待办" if phase in ["sold", "stalled"] else "合伙商路"
@@ -2203,14 +2203,19 @@ func _show_local_management(panel: VBoxContainer, menu, action: String, choice: 
         return
     host.show()
     panel.show()
-    _local_drawer_action = action
-    _local_drawer_choice = choice.duplicate(true) if not choice.is_empty() else {}
+    # 刷新只还原浏览页，绝不重放付款、提货或调度动作。
+    _local_drawer_action = action if action in ["overview", "self_caravan", "self_caravan_config", "bulk", "bulk_detail", "bulk_orders", "local_evolution", "village_recruit"] else "overview"
+    _local_drawer_choice = choice.duplicate(true) if _local_drawer_action == action else {}
     var result: Dictionary
     if action == "overview":
         var choices: Array = [
             {"oname": "自建商队", "market_action": "self_caravan"},
             {"oname": "地方生计与托管", "market_action": "local_evolution"}
         ]
+        if location_code == EconomyLocalDirectTradeUtils.LOC_SKAR:
+            choices = [{"oname":"岛内采购", "market_action":"bulk"}]
+        elif location_code in MarketNames.CITY_LOCATIONS:
+            choices.append({"oname":"铁匠行会批购", "market_action":"local_evolution_forge"})
         if EconomyLocalDirectTradeUtils.is_village_code(location_code):
             choices.append({"oname": "本地募兵池", "market_action": "village_recruit"})
         result = {"option_list": choices}

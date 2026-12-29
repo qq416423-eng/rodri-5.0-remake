@@ -26,9 +26,17 @@ static func ensure_evolution_state(_state: Dictionary) -> Dictionary:
 
 # ------------------------------------------------------------------ 1. 铁匠联坊 / 牧户合供 / 佣兵争雇资源争用
 
-static func request_blacksmith_guild_batch(_state: Dictionary, _swords_qty: int, _civil_tool_orders: int) -> Dictionary:
+static func request_blacksmith_guild_batch(_state: Dictionary, _swords_qty: int, _civil_tool_orders: int, city: String = "") -> Dictionary:
 	var _evo: Dictionary = ensure_evolution_state(_state)
 	var _g: Dictionary = _evo["guilds"]
+	if not city.is_empty():
+		if city not in C.CITY_LOCATIONS:
+			return {"ok":false, "delivered_swords":0}
+		var period := maxi(0, int(WSData.system_counter) - 1) / 10
+		var key := "forge_" + city
+		if not _g.has(key) or _g[key].period < period:
+			_g[key] = {"period":period, "blacksmith_iron_stock":5, "blacksmith_forge_slots":3}
+		_g = _g[key]
 	var _slots: int = int(_g.get("blacksmith_forge_slots", 4))
 	var _iron: int = int(_g.get("blacksmith_iron_stock", 8))
 	var _slots_needed: int = ceili(float(_swords_qty) / 5.0) + _civil_tool_orders
@@ -633,7 +641,7 @@ static func _trade_live_delegation(state: Dictionary, location: String, delegati
 		var bid := D1.preview_direct_sell(state, location, uid, 1)
 		var _ref_p: int = EconomyMarketBgUtils.get_node_unit_price(state, ledger.ref_market_code, uid)
 		var _freight: int = 6
-		var price: int = maxi(int(C.REF_PRICE[uid] * 0.88), int(round(float(_ref_p) * 0.94)))
+		var price: int = EconomySelfCaravanUtils.wholesale_cost(_ref_p, C.REF_PRICE[uid], available)
 		var total_cost: int = price + _freight
 		if bid.total_payout <= total_cost or delegation.cash < total_cost or delegation.spent + total_cost > delegation.budget:
 			continue

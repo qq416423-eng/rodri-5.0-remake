@@ -333,3 +333,48 @@ static func set_bid_auto_renew(state: Dictionary, bid_id: String, enabled: bool)
 			bid["auto_renew"] = enabled
 			return {"ok": true, "bid_id": bid_id, "auto_renew": enabled}
 	return {"ok": false, "reason": "bid_not_found"}
+
+
+# 轮到的车行只在实际停靠点争购一件余货，当日提货，不占隔日柜台。
+static func trade_local_surplus(state: Dictionary, day: int) -> void:
+	if day % 3 != 0:
+		return
+	var id: String = C.CARRIER_ACTORS[(day / 3) % C.CARRIER_ACTORS.size()]
+	if not EconomyMarketBgUtils.carrier_available(state, id):
+		return
+	var carrier: Dictionary = state.actors[id]
+	var loc: String = carrier.loc
+	var seller: String = C.NODE_PRIMARY_ACTOR.get(loc, "")
+	if seller.is_empty() or not state.nodes.has(loc) or S.count_open_standing_bids_at(state, loc) >= S.MAX_STANDING_SLOTS_PER_LOC - 1:
+		return
+	if EconomyMarketBgUtils._get_total_actor_stock(carrier) >= int(carrier.capacity):
+		return
+	var best := 0
+	var goods := ""
+	for uid in C.CORE_GOODS:
+		var surplus := S.get_sellable_stock(state, seller, uid) - 3
+		if surplus <= 0 or int(carrier.stock.get(uid, 0)) >= 2:
+			continue
+		var score := mini(5, surplus) + (6 if not _open_at(state, loc, uid).is_empty() else 0)
+		if score > best:
+			best = score
+			goods = uid
+	if goods.is_empty():
+		return
+	var ask := _ask(state, loc, goods)
+	var price := ask + 1
+	if price > int(C.REF_PRICE[goods] * 1.15) or S._get_bidder_cash(state, id) < 2 * price:
+		return
+	var placed := S.place_standing_bid(state, id, loc, goods, price, 1, day, day)
+	if not placed.ok:
+		return
+	S._match_seller(state, loc, goods, seller, state.actors[seller], 1, day, 0, [], false, ask, true)
+	var taken := S.pickup_standing_bid_goods(state, id, loc, goods)
+	if not taken.ok:
+		S.cancel_standing_bid(state, placed.bid_id, loc)
+	else:
+		state.stats["carrier_bid_fills"] = int(state.stats.get("carrier_bid_fills", 0)) + 1
+		EconomyMarketBgUtils._record_node_traded(state.nodes[loc], goods, 1)
+		var ledger: Dictionary = state.get(D.LEDGERS_KEY, {}).get(loc, {})
+		if not ledger.is_empty():
+			D._append_local_event(ledger, day, "%s以%d德里竞得一件%s。" % [C.CARRIER_NAME[id], price, C.GOODS_LABEL[goods]])

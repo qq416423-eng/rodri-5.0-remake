@@ -297,7 +297,9 @@ static func on_day_pass() -> int:
 	var _delta: int = mini(_today - _last_day, C.MAX_CATCHUP_DAYS)
 	var _start_day: int = _today - _delta + 1
 	var _steps: int = 0
+	var event := EconomyOrderUtils.get_urgent_event()
 	for _d in range(_start_day, _today + 1):
+		EconomyLocalDirectTradeUtils.sync_event_shortage(_state, event, _d)
 		_simulate_single_day(_state, _d, true)
 		_state["last_sim_day"] = _d
 		# 实机补算逐日使用当日行情。独立推演 step_days 不动主队钱包。
@@ -352,6 +354,7 @@ static func _simulate_single_day(_state: Dictionary, _day: int, sync_player: boo
 		EconomyLocalDirectTradeUtils.advance_local_settlement_day(_state,loc,_day)
 	_step2_consumption_and_wear(_state, _day)
 	_step3_production_and_wages(_state, _day)
+	Purchases.trade_local_surplus(_state, _day)
 	if _state.get(EconomyStage2MarketUtils.STAGE2_KEY, {}).has("standing_bids"):
 		Purchases.settle_day(_state, _day, sync_player)
 	_settle_local_competition(_state, _day)
@@ -1415,11 +1418,14 @@ static func _step6_update_offers_and_rumors(_state: Dictionary, _day: int) -> vo
 # ------------------------------------------------------------------ Phase 2: 玩家市集查询与原子交易（含三选一替代收益）
 
 static func is_market_board_location(_location_code: String) -> bool:
-	return resolve_node_code(_location_code) != ""
+	return _location_code == EconomyLocalDirectTradeUtils.LOC_SKAR or resolve_node_code(_location_code) != ""
 
 
 # 返回该地「本地市集」面板展示所需全部白话数据
 static func get_city_market_snapshot(_location_code: String) -> Dictionary:
+	if _location_code == EconomyLocalDirectTradeUtils.LOC_SKAR:
+		return {"node_name":"斯卡", "shortage_text":"岛内交易", "surplus_text":"独立货栈", "buying_power_text":"跨海商路未开", "offers":[]}
+
 	var _node_code: String = resolve_node_code(_location_code)
 	if _node_code == "":
 		return {}

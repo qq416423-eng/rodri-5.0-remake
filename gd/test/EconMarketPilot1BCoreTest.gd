@@ -195,6 +195,7 @@ func _test_caravan_calendar_guard_raid_and_kill_switch() -> void:
 	var pending := _state.duplicate(true)
 	P1B.on_caravan_raided(_t, {"day":22}, pending)
 	P1B.on_caravan_raided(_t, {"day":22}, pending)
+	_check("实体车队失联只产生一次短期断路", pending.get("road_raids", {}).size() == 1 and P1B.is_route_disrupted(pending, _d.trip.origin_loc, _d.trip.dest_loc, 23) and not P1B.is_route_disrupted(pending, _d.trip.origin_loc, _d.trip.dest_loc, 25))
 	var ledger: Dictionary = P1B.get_1b_readonly(pending).carrier_ledgers[C.ACTOR_DELA_CARRIER]
 	_check("重复失联回调只记一次亏损", ledger.loss_trips == 1, str(ledger.loss_trips))
 	var stock_before: int = pending.actors[C.ACTOR_BLUE_BANNER].stock.get(C.GOODS_LINEN, 0)

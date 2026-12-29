@@ -75,12 +75,17 @@ func _run_all() -> void:
 	_check("missing_squad_cannot_take_over", not DialogueCustomUtils.econ_caravan_hero_is_leading("hero_live_test_01"))
 
 	# 玩家钱款与商队入账同时变化。货物等到实际行程到站日才结算。
+	var source: Dictionary = _state.actors[C.ACTOR_LIGHT_VILLAGE]
+	var before: Dictionary = source.stock.duplicate()
 	var _day_caravan: Dictionary = CaravanUtils.on_day_pass()
 	var _day_squad: Dictionary = SquadUtils.on_day_pass()
 	var cart := CaravanUtils.find_first_hired_caravan()
 	_check("daily_hooks_step_caravan_and_skar",
 		_day_caravan.stepped == 1 and _day_squad.ok and _state.has("skar_local_source"))
-	_check("departure_loads_existing_item",cart.status == "en_route" and int(cart.owned_cargo.get(C.GOODS_WAX,0))==1)
+	var shipped: String = cart.goods_uid
+	var units := int(cart.owned_cargo.get(shipped, 0))
+	var bag_before := B._count_bag_goods(shipped)
+	_check("departure_loads_existing_item", cart.status == "en_route" and units > 0 and int(before[shipped]) - int(source.stock[shipped]) == units)
 	_check("same_day_not_repeated", CaravanUtils.on_day_pass().stepped == 0)
 	_check("caravan_purchase_conserves_funds_and_goods", B.verify_invariants(_state).ok)
 
@@ -115,7 +120,7 @@ func _run_all() -> void:
 		"before=%d after=%d" % [_m_recall_before, WSData.get_player_money()]
 	)
 
-	_check("returned_cargo_received", B._count_bag_goods(C.GOODS_WAX) == 1)
+	_check("returned_cargo_received", units > 0 and B._count_bag_goods(shipped) == bag_before + units)
 	_check("recall_conserves_market", B.verify_invariants(_state).ok)
 	# 第二趟测试不召回，核对到站后才从目的地买家收款。
 	var wings: Dictionary = _state.actors[C.ACTOR_WING_VILLAGE]
@@ -129,7 +134,7 @@ func _run_all() -> void:
 	if selling.status == "en_route":
 		WSData.system_counter = int(selling.arrival_day)
 		CaravanUtils.on_day_pass()
-		_check("arrival_sells_existing_cargo",selling.total_profit>0 and int(selling.owned_cargo.get(C.GOODS_WAX,0))==0)
+		_check("arrival_sells_existing_cargo",selling.total_profit>0 and int(selling.owned_cargo.get(selling.goods_uid,0))==0)
 		_check("sale_conserves_market", B.verify_invariants(_state).ok)
 	WSData.set_player_team_node(null)
 	_dlg.free()

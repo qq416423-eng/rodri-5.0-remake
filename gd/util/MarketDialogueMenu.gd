@@ -162,6 +162,12 @@ func navigate(option: Dictionary) -> Dictionary:
             return _summary_page("本地直卖结果", sell_quote(option))
         "self_caravan":
             return _self_caravan_page()
+        "self_caravan_config":
+            return _contract_page(option)
+        "self_caravan_sign":
+            return _summary_page("指定商路", _sign_contract(option))
+        "local_evolution_forge":
+            return _forge_page(option)
         "self_caravan_hire":
             return _summary_page("自建商队结果", _hire_self_caravan())
         "self_caravan_assign":
@@ -174,7 +180,7 @@ func navigate(option: Dictionary) -> Dictionary:
             return _guard_caravan_page(option)
         "self_caravan_repeat":
             var enabled := CaravanUtils.enable_repeat_here(str(option.get("caravan_id", "")))
-            return _summary_page("自建商队", "已安排按原路线常跑。" if enabled else "请在出发地确认商队已经返回且尚未召回。")
+            return _summary_page("自建商队", "已安排常跑，自动车会逐趟重新询价。" if enabled else "请在出发地确认商队已经返回且尚未召回。")
         "self_caravan_directive":
             var _cid := str(option.get("caravan_id", ""))
             var _ndir := str(option.get("directive", "steady_profit"))
@@ -325,16 +331,19 @@ func sell_quote(option: Dictionary) -> String:
 
 func _self_caravan_page() -> Dictionary:
     var summary := CaravanUtils.get_active_caravans_summary()
-    var opts := [_button("雇领队发商队(350)", "self_caravan_hire")]
+    var opts := [_button("雇领队发商队(350)", "self_caravan_hire"), _button("指定货物与路线", "self_caravan_config")]
     var loc := Direct.current_trade_location()
     var state := EconomyMarketBgUtils.get_state()
     var route_hint := ""
     if not loc.is_empty():
         var dest := CaravanUtils._default_dest_for(loc)
         var route_text := "%s→%s" % [Direct.get_location_display_name(loc), Direct.get_location_display_name(dest)]
-        route_hint = "\n新发车默认路线：%s（含本金300、车马50）" % route_text
+        route_hint = "\n自动选线，备选：%s（含本金300、车马50）" % route_text
         if Pilot1B.is_route_disrupted(state, loc, dest, int(WSData.system_counter)):
             route_hint += "｜注意：此路近期受阻，建议配分队护送"
+    var urgent: Dictionary = state.get("event_shortage", {})
+    if not urgent.is_empty() and Direct._uncovered(urgent) > 0 and WSData.system_counter <= urgent.until_day:
+        route_hint += "\n%s%s，缺%s×%d，至第%d天。当地买家有余款才加价。" % [Direct.get_location_display_name(urgent.to), EconomyOrderUtils.get_urgent_kind_text(urgent.kind), Market.GOODS_LABEL[urgent.goods_uid], Direct._uncovered(urgent), urgent.until_day]
     for cart in state.get(CaravanUtils.CARAVANS_KEY, {}).get("list", {}).values():
         var rlabel := _caravan_route_label(cart)
         if cart.status == "idle" and cart.leader_type == "hired" and cart.origin_loc == loc:
@@ -407,7 +416,7 @@ func _hire_self_caravan() -> String:
         return _format_caravan_error(res)
     var loc_name := Direct.get_location_display_name(loc)
     var dest_name := Direct.get_location_display_name(CaravanUtils._default_dest_for(loc))
-    return "已由雇佣领队在%s组队（拟跑%s→%s，本金 300 德里），过日检查货源后出发。" % [loc_name, loc_name, dest_name]
+    return "已由雇佣领队在%s组队（自动选货，参考%s→%s，本金 300 德里），过日检查货源后出发。" % [loc_name, loc_name, dest_name]
 
 
 func _recall_all_caravans() -> String:
@@ -707,3 +716,77 @@ func _bulk_execute(option: Dictionary) -> Dictionary:
         elif result.get("reason") == "insufficient_cash":
             info = "手头的钱不够，未下单。"
     return {"option_content": info, "option_list": [_button("查看这笔货", "bulk_detail", p.uid), _button("返回收购", "bulk")]}
+
+# 参数随按钮传递，市集刷新后不依赖旧菜单实例。
+func _contract_page(option: Dictionary) -> Dictionary:
+    var loc := Direct.current_trade_location()
+    if loc == Direct.LOC_SKAR or loc.is_empty():
+        return _summary_page("指定商路", "请在大陆城村配置陆路商队。")
+    var cities := Market.CITY_LOCATIONS.duplicate()
+    cities.erase(Direct.get_reference_market_code(loc))
+    var choices := [cities, Market.CORE_GOODS, [300, 600, 1200], ["steady_profit", "express_sprint", "safe_convoy"]]
+    var indices: Array = option.get("indices", [0, 0, 0, 0]).duplicate()
+    var dest: String = cities[indices[0]]
+    var uid: String = Market.CORE_GOODS[indices[1]]
+    var capital: int = choices[2][indices[2]]
+    var strategy: String = choices[3][indices[3]]
+    var opts := []
+    for i in range(4):
+        var btn := _button(["换目的地", "换货物", "换本金", "换策略"][i], "self_caravan_config")
+        btn.indices = indices.duplicate()
+        btn.indices[i] = (int(indices[i]) + 1) % choices[i].size()
+        opts.append(btn)
+    var sign := _button("确认出资%d" % (capital + 50), "self_caravan_sign")
+    sign.merge({"origin":loc, "dest":dest, "cargo":uid, "capital":capital, "strategy":strategy})
+    opts.append(sign)
+    opts.append(_button("返回商队", "self_caravan"))
+    var st := EconomyMarketBgUtils.get_state()
+    var src := Direct.get_reference_market_code(loc)
+    var free := EconomyStage2MarketUtils.get_sellable_stock(st, Market.NODE_PRIMARY_ACTOR[src], uid)
+    var price := CaravanUtils.wholesale_cost(EconomyMarketBgUtils.get_node_unit_price(st, src, uid), Market.REF_PRICE[uid], free)
+    var quote := Direct.preview_direct_sell(st, dest, uid, 1)
+    var hint := "道路中断" if Pilot1B.is_route_disrupted(st, src, dest, WSData.system_counter) else "今日买家出价%d" % int(quote.total_payout)
+    return {"option_content":"%s → %s · %s · 本金%d，车马50\n%s · 产地余量%d件，单价%d，%s（未扣运费）。固定路线无利待发，可召回。" % [Direct.get_location_display_name(loc), Market.LOCATION_LABEL[dest], Market.GOODS_LABEL[uid], capital, CaravanUtils.get_directive_label(strategy), maxi(free - 1, 0), price, hint], "option_list":opts}
+
+
+func _sign_contract(o: Dictionary) -> String:
+    if o.cargo not in Market.CORE_GOODS or o.origin != Direct.current_trade_location() or o.capital not in [300,600,1200] or o.dest == Direct.get_reference_market_code(o.origin):
+        return "请在出发地重新选择。"
+    var res := CaravanUtils.create_hired_caravan_from_ws(o.origin, o.dest, "", o.capital)
+    if not res.ok:
+        return _format_caravan_error(res)
+    var cart: Dictionary = res.caravan
+    cart.fixed_contract = true
+    cart.goods_uid = o.cargo
+    cart.buy_cap = int(Market.REF_PRICE[o.cargo] * 1.25)
+    cart.price_floor = roundi(Market.REF_PRICE[o.cargo] * 0.75)
+    CaravanUtils.set_caravan_directive(EconomyMarketBgUtils.get_state(), cart.caravan_id, o.strategy)
+    return "已签约。过日核算货源和运费，首趟回城可选常跑。"
+
+
+func _forge_page(o: Dictionary) -> Dictionary:
+    var loc := Direct.current_trade_location()
+    var state := EconomyMarketBgUtils.get_state()
+    if loc not in Market.CITY_LOCATIONS or not state.get("enabled", false):
+        return _summary_page("铁匠行会", "请到大陆城市签约。")
+    var guild: Dictionary = EconomyLocalEvolutionUtils.ensure_evolution_state(state).guilds
+    var period := maxi(0, int(WSData.system_counter) - 1) / 10
+    var key := "forge_" + loc
+    var busy := int(guild.get(key, {}).get("period", -1)) >= period
+    var price := 3 * BSOhSwordData.PRICE_3
+    if o.get("confirm_at", "") == loc and not busy and WSData.update_money(-price, true):
+        # 各城每旬独立排产，预留两份民用农具。
+        var batch := EconomyLocalEvolutionUtils.request_blacksmith_guild_batch(state, 3, 2, loc)
+        if batch.delivered_swords != 3:
+            WSData.update_money(price, true)
+            return _summary_page("铁匠行会", "铁料不足，已退还订金。")
+        state.actors[Market.NODE_PRIMARY_ACTOR[loc]].cash += price
+        state.player_net_cash_out += price
+        EconomyMarketBgUtils._add_goods_to_bag("oh_sword_0001", 3)
+        return _summary_page("铁匠行会", "已收单手剑三把，农具照常交付。")
+    var opts := [_button("返回", "back")]
+    if not busy and WSData.get_player_money() >= price:
+        var btn := _button("订三把单手剑", "local_evolution_forge")
+        btn.confirm_at = loc
+        opts.push_front(btn)
+    return {"option_content":"本城每旬一批，预留两份农具，三把单手剑共%d德里。%s" % [price, "本旬已满。" if busy else ("钱不足。" if WSData.get_player_money() < price else "当场交货。")], "option_list":opts}

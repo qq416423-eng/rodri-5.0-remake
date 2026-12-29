@@ -376,6 +376,10 @@ static func _get_buyer_free_storage(_buyer: Dictionary) -> int:
 # 缺货按具体车次、货种和收货地登记。补货只减少加急缺口，不核销原货主的在途资产。
 static func delayed_lots(state: Dictionary, loc: String, uid: String, day: int) -> Array:
 	var result := []
+	# 只使用逐日同步的本地缺口。不能拿离线副本修改原订单或重复领取赏金。
+	var urgent: Dictionary = state.get("event_shortage", {})
+	if urgent.get("to") == loc and urgent.get("goods_uid") == uid and day >= urgent.start_day and day <= urgent.until_day:
+		result.append(urgent)
 	for raid in state.get("road_raids", {}).values():
 		if raid.get("to") == loc and raid.get("goods_uid") == uid and day >= raid.start_day and day <= raid.until_day:
 			result.append(raid)
@@ -1069,3 +1073,17 @@ static func compact_local_ledgers(_state: Dictionary, _today: int = -1) -> Dicti
 	for _k in _to_erase:
 		_ledgers.erase(_k)
 	return {"kept": _ledgers.size(), "pruned_empty": _to_erase.size()}
+
+# 急单由玩家另行承接。民间补缺只对实际买得起的未签约需求加价。
+static func sync_event_shortage(state: Dictionary, event: Dictionary, day: int) -> void:
+	if event.is_empty() or day >= int(event.get("end_day", 0)) or day < int(event.get("start_day", 0)):
+		state.erase("event_shortage")
+		return
+	var goods: String = event.get("goods_uid", "")
+	if goods not in C.CORE_GOODS:
+		goods = C.GOODS_BREAD if event.get("kind") == "famine" else C.GOODS_TIMBER
+	var previous: Dictionary = state.get("event_shortage", {})
+	if previous.get("start_day") == event.start_day and previous.get("to") == event.to_code and previous.get("goods_uid") == goods:
+		return
+	state["event_shortage"] = {"start_day":event.start_day, "until_day":int(event.end_day) - 1,
+		"to":event.to_code, "goods_uid":goods, "qty":clampi(int(event.get("count", 2)), 1, 4), "covered":0, "kind":event.kind}

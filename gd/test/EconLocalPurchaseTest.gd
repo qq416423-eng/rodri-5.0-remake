@@ -11,6 +11,7 @@ func _ready() -> void:
 	WSData.init_player(CreateCharacterConstants.INIT_CHARACTER_INFO.duplicate(true))
 	team = MarketTeam.new()
 	WSData.set_player_team_node(team)
+	_contracts()
 	_spot()
 	_competition()
 	_expiry()
@@ -232,3 +233,35 @@ func _real_buttons() -> void:
 	_check("从实际收购单提货撤余单，钱货分开结清", Buy.list_orders(state).is_empty() and B._count_bag_goods(CLOTH) == 4 and WSData.get_player_money() == 5000 - 4 * q.price and B.verify_invariants(state).ok)
 	board.queue_free()
 	await get_tree().process_frame
+
+func _contracts() -> void:
+	_fresh(C.LOC_KRISTALA)
+	var event := {"kind":"famine", "to_code":C.LOC_KRISTALA, "goods_uid":C.GOODS_BREAD, "start_day":1, "end_day":4, "count":2}
+	DirectUtils.sync_event_shortage(state, event, 1)
+	state.event_shortage.covered = 1
+	DirectUtils.sync_event_shortage(state, event, 2)
+	_check("饥荒补缺不重复刷新", DirectUtils._uncovered(state.event_shortage) == 1 and DirectUtils.delayed_lots(state, C.LOC_KRISTALA, C.GOODS_BREAD, 2).size() == 1)
+	DirectUtils.sync_event_shortage(state, event, 4)
+	_check("撤牌日清除临时缺口", not state.has("event_shortage"))
+	var m := preload("res://gd/util/MarketDialogueMenu.gd").new()
+	var config := m.navigate({"market_action":"self_caravan_config"})
+	for i in range(4):
+		config = m.navigate(config.option_list[i])
+	var sign: Dictionary = config.option_list[4]
+	m.navigate(sign)
+	var carts: Dictionary = state.get("player_self_caravans", {}).get("list", {})
+	_check("四项定制签约扣费一次", carts.size() == 1 and WSData.get_player_money() == 4350 and B.verify_invariants(state).ok)
+	if not carts.is_empty():
+		var cart: Dictionary = carts.values()[0]
+		_check("定制路线和策略保持", cart.dest_loc == sign.dest and cart.goods_uid == sign.cargo and cart.fixed_contract and cart.directive == "express_sprint")
+	var forge := m.navigate({"market_action":"local_evolution_forge"})
+	m.navigate(forge.option_list[0])
+	m.navigate(forge.option_list[0])
+	_check("行会交货且本旬限一批", B._count_bag_goods("oh_sword_0001") == 3 and WSData.get_player_money() == 3000 and B.verify_invariants(state).ok)
+	WSData.system_counter = 11
+	m.navigate(forge.option_list[0])
+	_check("跨旬复工且货款归城", B._count_bag_goods("oh_sword_0001") == 6 and WSData.get_player_money() == 1650 and B.verify_invariants(state).ok)
+	_fresh(C.LOC_KRISTALA)
+	WSData.system_counter = 31
+	B.on_day_pass()
+	_check("无人手工注入时车行会竞购提货", int(state.stats.get("carrier_bid_fills", 0)) > 0 and B.verify_invariants(state).ok)

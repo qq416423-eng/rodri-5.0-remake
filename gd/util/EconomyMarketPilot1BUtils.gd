@@ -1207,6 +1207,12 @@ static func on_caravan_raided(_team_json: Dictionary, _raider_info: Dictionary =
 	var _confirmed_destroyed: bool = bool(_raider_info.get("confirmed_destroyed", false)) or str(_raider_info.get("outcome", "")) == "destroyed"
 
 	if str(_trip.get("status", "")) != "pending_audit":
+		# 同一批遇袭只封路一次，待核损转销账时不延长。
+		if _raider_info.get("reason", "") not in ["team_deleted_without_home_settlement", "battle_mutual_wipeout"]:
+			var attacker := str(_raider_info.get("attacker", _raider_info.get("uid", _trip_id)))
+			block_raided_route(_state, _trip.origin_loc, _trip.dest_loc, _today, {
+				"attacker":attacker, "enemy_name":_raider_info.get("enemy_name", "沿途劫匪"),
+				"goods_uid":_trip.goods_uid, "qty":0 if _trip.get("dest_settled", false) else _trip.get("outbound_qty", 0)})
 		# 遇袭路线记冷却并产生风险，逼商队改道或暂缓
 		var _rkey: String = str(_trip["route_key"])
 		var _ledger: Dictionary = _get_carrier_ledger(_p1b, _carrier_id)

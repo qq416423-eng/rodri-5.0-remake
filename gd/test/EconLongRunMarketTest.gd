@@ -171,10 +171,16 @@ func _ready() -> void:
 	EconomySelfCaravanUtils._record_route_congestion(st_a, loc_k, loc_d, EconomyMarketBgConstants.GOODS_WAX, 369)
 	var cong_cnt: int = EconomySelfCaravanUtils.get_route_congestion_count(st_a, loc_k, loc_d, EconomyMarketBgConstants.GOODS_WAX, 369)
 	_check("12日同线拥堵记录准确累计", cong_cnt >= 3, "cong=%d" % cong_cnt)
-	var reroute_cart: Dictionary = {"origin_loc": loc_k, "dest_loc": loc_d, "goods_uid": EconomyMarketBgConstants.GOODS_WAX, "standing_loop": true, "status": "idle", "owned_cargo": {}}
-	var _k_act: Dictionary = st_a.actors[EconomyMarketBgConstants.NODE_PRIMARY_ACTOR[loc_k]]
-	_k_act.stock[EconomyMarketBgConstants.GOODS_LINEN] = maxi(4, int(_k_act.stock.get(EconomyMarketBgConstants.GOODS_LINEN, 0)))
-	var did_reroute: bool = EconomySelfCaravanUtils._smart_reroute_standing_caravan(st_a, reroute_cart, 369)
+	# 单独构造有货有买家的出发地，不依赖365天后特定城市恰好存在套利空间。
+	var fixture := EconomyMarketBgUtils.build_initial_state(1, "default")
+	var wing := EconomyMarketBgConstants.LOC_WING_VILLAGE
+	var wax := EconomyMarketBgConstants.GOODS_WAX
+	for i in range(3):
+		EconomySelfCaravanUtils._record_route_congestion(fixture, wing, loc_d, wax, 1)
+	var reroute_cart: Dictionary = {"origin_loc":wing, "dest_loc":loc_d, "goods_uid":wax, "working_cash":40, "return_reserve_cash":40, "standing_loop":true, "status":"idle", "owned_cargo":{}}
+	_check("返程金不可动用，无可执行订单不空换", not EconomySelfCaravanUtils._smart_reroute_standing_caravan(fixture, reroute_cart, 1) and not reroute_cart.route_ready)
+	reroute_cart.working_cash = 300
+	var did_reroute: bool = EconomySelfCaravanUtils._smart_reroute_standing_caravan(fixture, reroute_cart, 1)
 	_check("常跑商队遇同线拥堵自动智能换线", did_reroute and (str(reroute_cart.dest_loc) != loc_d or str(reroute_cart.goods_uid) != EconomyMarketBgConstants.GOODS_WAX), "new_dest=%s new_goods=%s" % [str(reroute_cart.dest_loc), str(reroute_cart.goods_uid)])
 
 	var emp_sum: Dictionary = EconomySelfCaravanUtils.get_commercial_empire_summary(st_a)

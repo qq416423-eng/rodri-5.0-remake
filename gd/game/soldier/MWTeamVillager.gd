@@ -617,8 +617,26 @@ func can_guard_cart(leader: MWTeamVillager, cart: Dictionary) -> bool:
     return cart.status in ["en_route", "returning"] or (cart.status == "idle" and not cart.get("recall_requested", false) and (not cart.get("trip_completed", false) or cart.get("standing_loop", false)))
 
 
+func _advance_rotation(order: Dictionary, act: String, stop: bool = false) -> bool:
+    var cid: String = order.get("rotation_chain", "")
+    if cid.is_empty():
+        return true
+    var state := EconomyMarketBgUtils.get_state()
+    var hero: String = json.appointed_leader_uid
+    var chain: Dictionary = EconomyMoyanCommandUtils.ensure_moyan_state(state).chains.get(hero, {})
+    if chain.get("chain_id") != cid:
+        return false
+    var result := EconomyMoyanCommandUtils.advance_chained_order_on_event(state, hero, {"act":act, "stop_condition_triggered":stop})
+    return result.ok and not result.get("paused_for_manual_takeover", false) and not stop
+
+
 func clear_field_order() -> void:
     var order: Dictionary = json.get("field_order", {})
+    if order.has("rotation_chain") or order.has("replacement") or order.get("action") == "resume_post":
+        _advance_rotation(order, "", true)
+        var other := WSData.get_team_node(order.get("replacement", order.get("target", ""))) as MWTeamVillager
+        if is_instance_valid(other) and other.json.behavior_data.get("cover_for") == json.uid:
+            other.json.behavior_data.erase("cover_for")
     if order.has("cart_id"):
         var state: Dictionary = WSData.economy_data.get(EconomyMarketBgConstants.DATA_KEY, {})
         var cart: Dictionary = state.get(EconomySelfCaravanUtils.CARAVANS_KEY, {}).get("list", {}).get(order.cart_id, {})
@@ -761,6 +779,8 @@ func issue_field_order(action: String, target: Node2D) -> bool:
         return false
     mod_replenish_state = "none"
     mod_replenish_target = ""
+    if json.has("field_order"):
+        clear_field_order()
     json.field_order = order
     change_status_to_thinking()
     return true
@@ -827,8 +847,12 @@ func _field_step() -> bool:
         if order.get("arrived", false):
             if team_info.hurt_nop <= 0 or json.food_stock_value <= team_info.get_npc_food_consume_day():
                 if order.has("replacement") and team_info.hurt_nop <= 0 and json.food_stock_value > team_info.get_npc_food_consume_day():
-                    json.field_order = {"action":"resume_post", "target":order.replacement, "previous":order.previous, "deadline":day + 4}
+                    if not _advance_rotation(order, "rest"):
+                        clear_field_order()
+                        return false
+                    json.field_order = {"rotation_chain":order.get("rotation_chain", ""), "action":"resume_post", "target":order.replacement, "previous":order.previous, "deadline":day + 4}
                     return _field_step()
+                _advance_rotation(order, "", true)
                 # 若因断粮等异常提前中止休整，安全解除替岗分队的 cover_for 防止永久卡死
                 if order.has("replacement"):
                     var _rep := WSData.get_team_node(str(order.replacement)) as MWTeamVillager
@@ -843,7 +867,7 @@ func _field_step() -> bool:
         elif is_instance_valid(GlobalLocationData.get_location_node(order.location)):
             move_to_location(order.location, true, false)
         else:
-            json.erase("field_order")
+            clear_field_order()
             _restore_wounded_retreat_if_needed()
             return false
         return true
@@ -864,7 +888,7 @@ func _field_step() -> bool:
         _support_battle(ally)
         return true
     if order.action == "resume_post" and ally.json.behavior_data.get("cover_for") != json.uid:
-        json.erase("field_order")
+        clear_field_order()
         return false
     var following_distance := 18 * 18 if order.action == "escort" else TEAM_CONTACT_DISTANCE_SQ
     if global_position.distance_squared_to(ally.global_position) >= following_distance:
@@ -929,10 +953,21 @@ func _field_step() -> bool:
         if order.action == "rotate":
             json.behavior_data.cover_for = ally.json.uid
             ally.json.field_order = {"action":"rest", "location":order.camp, "deadline":day + 6, "previous":order.previous, "replacement":json.uid}
+            var state := EconomyMarketBgUtils.get_state()
+            var hero: String = ally.json.appointed_leader_uid
+            var cmd := EconomyMoyanCommandUtils.ensure_moyan_state(state)
+            if cmd.get("on_duty", false) and cmd.chains.get(hero, {}).get("status") != "active":
+                var chain := EconomyMoyanCommandUtils.create_chained_order(state, hero, [{"act":"rest"}, {"act":"resume_post"}], "缺粮停止换岗")
+                if chain.ok:
+                    ally.json.field_order.rotation_chain = chain.chain_id
         elif order.action == "resume_post":
+            _advance_rotation(order, "resume_post")
             ally.json.behavior_data = order.previous
         ally.mod_replenish_state = "none"
         ally.change_status_to_thinking()
+    elif order.action == "resume_post":
+        clear_field_order()
+        return false
     json.erase("field_order")
     return false
 

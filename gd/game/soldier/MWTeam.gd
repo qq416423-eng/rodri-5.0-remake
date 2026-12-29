@@ -810,6 +810,19 @@ func handle_battle_end(
         EconomySelfCaravanUtils.finish_encounter(self, _battle_result_enum)
     elif not is_player and (_battle_result_enum == BattleConstants.BATTLE_RESULT_ENUM.DEFEAT or TeamUtils.list_living_soldier_json(json.team).is_empty()):
         EconomySelfCaravanUtils.clear_raider_routes(json.uid)
+    # 清除战斗信息前保留仍在场的劫道者，击败同一支队伍即可提前解封。
+    var raid := {"reason":"battle_defeat", "battle_result":_battle_result_enum}
+    if not is_player and _battle_result_enum == BattleConstants.BATTLE_RESULT_ENUM.DEFEAT and EconomyMarketPilot1BUtils.is_1b_caravan_team_json(json):
+        var battle: String = get_current_battle_id()
+        if not battle.is_empty() and WSData.has_battle_id(battle):
+            var opposite := TeamUtils.get_battle_team_type_opposite(get_battle_team_type_enum())
+            if not opposite.is_empty():
+                for uid in WSData.get_team_uid_list(battle, opposite):
+                    var attacker := WSData.get_team_node(uid) as MWTeam
+                    if is_instance_valid(attacker) and not attacker.is_queued_for_deletion() and attacker.get_active_nop() > 0:
+                        raid.attacker = uid
+                        raid.enemy_name = attacker.json.get("team_name", "沿途劫匪")
+                        break
     clear_battle_data()
 
     if _battle_result_enum == BattleConstants.BATTLE_RESULT_ENUM.DEFEAT:
@@ -822,7 +835,7 @@ func handle_battle_end(
             if EconomyMarketPilot1AUtils.is_pilot_team_json(json):
                 EconomyMarketPilot1AUtils.on_team_raided(json, {"reason": "battle_defeat", "battle_result": _battle_result_enum})
             elif EconomyMarketPilot1BUtils.is_1b_caravan_team_json(json):
-                EconomyMarketPilot1BUtils.on_caravan_raided(json, {"reason": "battle_defeat", "battle_result": _battle_result_enum})
+                EconomyMarketPilot1BUtils.on_caravan_raided(json, raid)
             elif EconomyMarketPilot1BUtils.is_1b_subvillage_team_json(json):
                 EconomyMarketPilot1BUtils.on_subvillage_raided(json, {"reason": "battle_convoy_lost", "confirmed_destroyed": true})
         change_status(MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.DELETE)

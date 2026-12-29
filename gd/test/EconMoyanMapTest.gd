@@ -252,6 +252,7 @@ func _field_orders(squad: MWTeamVillager, village: MWLocationBase) -> void:
     _check("一天不重复调度", not squad.json.has("field_order"))
     ally.json.food_stock_value = 50.0
     var initial: Dictionary = squad.json.behavior_data.duplicate(true)
+    M.set_moyan_status(market, true, true)
     _check("轮换先会合", squad.issue_field_order("rotate", ally))
     squad._field_step()
     _check("替班后原队休整", ally.json.get("field_order", {}).get("action") == "rest")
@@ -259,6 +260,7 @@ func _field_orders(squad: MWTeamVillager, village: MWLocationBase) -> void:
         ally.json.field_order.arrived = true
         ally._field_step()
         _check("养好伤重逢后换回原岗", squad.json.behavior_data == initial and not ally.json.has("field_order"))
+        _check("轮换两步按实地事件完成", M.ensure_moyan_state(market).chains.get(ally.json.appointed_leader_uid, {}).get("status") == "completed")
     _check("可接防", squad.issue_field_order("relieve", ally))
     squad._field_step()
     _check("原队归随", ally.json.behavior_data.get("appointed_state") == "FOLLOWING")
