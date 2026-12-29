@@ -1612,13 +1612,15 @@ static func _workshop_buyer(state: Dictionary, loc: String, industry: String, pr
 
 static func _workshop_price(state: Dictionary, loc: String, industry: String) -> int:
 	var cfg: Dictionary = INDUSTRY_CATALOG[industry]
-	var price := int(cfg.wage) + 12
+	var base_cost := int(cfg.wage)
 	for uid in [cfg.input_goods, cfg.fuel_goods]:
 		if uid in C.CORE_GOODS:
-			price += EconomyMarketBgUtils.get_node_unit_price(state, loc, uid)
+			base_cost += EconomyMarketBgUtils.get_node_unit_price(state, loc, uid)
 	if SPECIAL_INPUT.has(industry):
-		price += EconomyPriceUtils.get_goods_base_price(SPECIAL_INPUT[industry])
-	return price
+		base_cost += EconomyPriceUtils.get_goods_base_price(SPECIAL_INPUT[industry])
+	# 工艺加成按成本 24% 比例浮动（保底 16 德里），消除高价值工坊固定 +12 割裂
+	var craft_margin := maxi(16, int(round(float(base_cost) * 0.24)))
+	return base_cost + craft_margin
 
 
 # 铁矿和草药不在五种后台货中，必须由玩家在当地交实物，随开工结算一次。

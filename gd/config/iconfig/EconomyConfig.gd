@@ -113,8 +113,8 @@ const BOUNTY_COUNT_JITTER: int = 5
 # 村民委托：村里凑钱请人打掉附近这伙强盗，人少、钱少，但和所属城的关系会涨
 const BOUNTY_VILLAGER_COUNT_MIN: int = 20
 const BOUNTY_VILLAGER_COUNT_MAX: int = 40
-const BOUNTY_VILLAGER_REWARD_MIN: int = 100
-const BOUNTY_VILLAGER_REWARD_MAX: int = 400
+const BOUNTY_VILLAGER_REWARD_MIN: int = 80
+const BOUNTY_VILLAGER_REWARD_MAX: int = 250
 # 村民委托涨多少地点关系（只给关系，不给声望）
 const BOUNTY_VILLAGER_RELATION_REWARD: int = 1
 
@@ -129,9 +129,9 @@ const BOUNTY_BOSS_CHANCE: float = 0.2
 const BOSS_BOUNTY_ENABLED: bool = false
 
 # 赏金 = 目标战力 × BOUNTY_REWARD_PER_POWER，夹在上下限之间，取整到 50
-const BOUNTY_REWARD_PER_POWER: float = 0.6
-const BOUNTY_REWARD_MIN: int = 300
-const BOUNTY_REWARD_MAX: int = 4000
+const BOUNTY_REWARD_PER_POWER: float = 0.35
+const BOUNTY_REWARD_MIN: int = 200
+const BOUNTY_REWARD_MAX: int = 1800
 
 # 城头价牌：挂在城头上方多高。挂不挂由三条条件决定（知道行情 + 有货 + 卖价高于买入均价），
 # 不再看价格系数——按系数挂牌会把玩家引去亏钱的地方（见 EconomyPriceSignRoot）

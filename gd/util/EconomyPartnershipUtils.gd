@@ -121,28 +121,48 @@ static func start(state: Dictionary, key: String, new_cities_only := false) -> b
 	return false
 
 
-# 开张费预付给当地工人。优先救缺粮，其次补断货的民生品，避开今天自家待售的货。
+# 开张费形成分号营运金，每单补缺按实支出工料费（严禁无成本凭空印货）。
 static func _supply_branches(state: Dictionary, day: int) -> void:
 	var book: Dictionary = state.partnership
 	var trip: Dictionary = book.get("active", {})
+	var order_cost: int = maxi(10, int(BRANCH_COST / WORK_ORDERS))
 	for city in book.branches:
 		var shop: Dictionary = book.branches[city]
+		if not shop.has("fund"):
+			shop["fund"] = maxi(0, (WORK_ORDERS - int(shop.get("supplied", 0))) * order_cost)
 		if shop.supplied >= WORK_ORDERS or day < shop.next:
 			continue
 		var hh: Dictionary = state.actors[C.NODE_PRIMARY_ACTOR[city]]
+		if int(shop.get("fund", 0)) < order_cost or int(hh.get("cash", 0)) < order_cost:
+			continue
+		# 寻觅真实工料/承运收款方，保证分号工料支出严格资金守恒
+		var payee_id: String = ""
+		for pid in book.get("partners", {}).keys():
+			if state.actors.has(pid) and pid != C.NODE_PRIMARY_ACTOR[city]:
+				payee_id = str(pid)
+				break
+		if payee_id.is_empty():
+			for cid in C.CARRIER_ACTORS:
+				if state.actors.has(cid):
+					payee_id = str(cid)
+					break
 		for uid in C.CORE_GOODS:
 			if trip.get("dest") == city and trip.uid == uid and trip.qty > 0:
 				continue
 			var threshold := 3 if uid == C.GOODS_BREAD else 1
 			if EconomyMarketBgUtils._get_stock(hh, uid) >= threshold:
 				continue
+			if not payee_id.is_empty():
+				EconomyMarketBgUtils._transfer_cash(hh, state.actors[payee_id], order_cost)
+			shop["fund"] = int(shop.get("fund", 0)) - order_cost
+			shop["spent"] = int(shop.get("spent", 0)) + order_cost
 			EconomyMarketBgUtils._produce_stock(state, hh, uid, 1)
 			EconomyMarketBgUtils._reduce_need_after_buy(hh, state.nodes[city], uid, 1)
 			shop.supplied += 1
 			shop.next = day + 3
 			shop.last = uid
 			EconomyMarketBgUtils._push_rumor(state, day, "supply_" + city, city,
-				"%s分号雇工赶制了一份%s，已交给当地缺货的居民。" % [C.LOCATION_LABEL[city], C.GOODS_LABEL[uid]])
+				"%s分号拨款%d德里雇工赶制了一份%s，已交给当地缺货的居民。" % [C.LOCATION_LABEL[city], order_cost, C.GOODS_LABEL[uid]])
 			break
 
 
@@ -276,7 +296,7 @@ static func decide(state: Dictionary, action: String, key: String, location: Str
 		book.partners[trip.carrier] = true
 	if invest > 0:
 		hh.cash += invest
-		book.branches[trip.dest] = {"supplied": 0, "next": int(state.last_sim_day) + 1}
+		book.branches[trip.dest] = {"supplied": 0, "next": int(state.last_sim_day) + 1, "fund": invest, "spent": 0}
 	var recent: Array = book.get("recent_legs", [])
 	recent.append({"dest": trip.dest, "day": int(state.last_sim_day)})
 	while recent.size() > 8:

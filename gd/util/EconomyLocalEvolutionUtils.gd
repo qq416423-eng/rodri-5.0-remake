@@ -377,8 +377,21 @@ static func run_real_30_day_delegation(_state: Dictionary, _location_code: Strin
 			_pause_reason = "第%d天余额(%d)触及保护款底线(%d)，停止新单并封存账目" % [_d, _cash, _protect_floor]
 			_popups += 1
 			break
-		var _sell_price: int = maxi(_buy_price + 12, 105)
-		_cash = _cash - _buy_price + _sell_price
+		# 按真实市场买单预览报价结算（扣真实脚力费），无真实正价差买家时不虚构收益
+		var _best_net_sell: int = 0
+		var _candidate_cities: Array = C.CITY_LOCATIONS if not C.CITY_LOCATIONS.is_empty() else [_node_code]
+		for _cid in _candidate_cities:
+			var _preview: Dictionary = D1.preview_direct_sell(_state, str(_cid), C.GOODS_WAX, 1)
+			var _allocs: Array = _preview.get("allocations", [])
+			if _allocs.is_empty():
+				continue
+			var _unit_p: int = int(_allocs[0].get("unit_price", 0))
+			var _freight: int = 0 if str(_cid) == _node_code else 6
+			_best_net_sell = maxi(_best_net_sell, _unit_p - _freight)
+		if _best_net_sell <= _buy_price:
+			_pause_reason = "第%d天各城实单收购价(%d)扣运费后不抵进价(%d)，暂停候市" % [_d, _best_net_sell, _buy_price]
+			continue
+		_cash = _cash - _buy_price + _best_net_sell
 		_completed += 1
 
 	var _still_operating: bool = _has_real_buyers and _completed > 0 and _cash >= _protect_floor

@@ -799,13 +799,17 @@ static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) ->
 		return
 	var travel_days := EconomyMarketBgUtils._get_route_days(origin_market, destination, state)
 	var operating := (int(cart.daily_wage) + int(cart.guards) * 2) * (travel_days + EconomyMarketBgUtils._get_route_days(destination, origin_market, state))
-	var price := int(C.REF_PRICE[goods])
+	var ref_price := int(C.REF_PRICE[goods])
+	var market_price := EconomyMarketBgUtils.get_node_unit_price(state, origin_market, goods) if state.get("nodes", {}).has(origin_market) else ref_price
+	var floor_price := maxi(1, int(round(float(ref_price) * 0.75)))
+	var price := maxi(floor_price, market_price)
 	var buy := int(cart.owned_cargo.get(goods, 0)) == 0
 	var quantity := 1 if buy else int(cart.owned_cargo[goods])
 	var pooled: bool = cart.get("shared_route", false)
 	if pooled:
 		var free := EconomyStage2MarketUtils.get_sellable_stock(state, C.NODE_PRIMARY_ACTOR[origin_market], goods)
-		price = int(price * (0.70 if free >= 4 else 0.78))
+		# 拼车批发按真实市价享 4%~8% 批量折让，且严格不低于市场底价 0.75×REF_PRICE
+		price = maxi(floor_price, int(round(float(market_price) * (0.92 if free >= 4 else 0.96))))
 		if buy:
 			quantity = mini(int(cart.capacity), maxi(0, free - 1))
 	if buy and price > int(cart.get("buy_cap", price)):
@@ -1147,21 +1151,30 @@ static func _apply_fleet_overhead_and_directive(state: Dictionary, cart: Diction
 		extra_cost += 6
 	elif directive == "safe_convoy":
 		extra_cost += 8
+	var origin_hub: String = D1.get_reference_market_code(str(cart.get("origin_loc", "")))
+	var origin_aid: String = str(C.NODE_PRIMARY_ACTOR.get(origin_hub, ""))
+	var dest_hub: String = D1.get_reference_market_code(str(cart.get("dest_loc", "")))
+	var dest_aid: String = str(C.NODE_PRIMARY_ACTOR.get(dest_hub, ""))
 	if extra_cost > 0:
 		var wc: int = int(cart.get("working_cash", 0))
 		var paid: int = mini(wc, extra_cost)
-		if paid > 0:
+		if paid > 0 and state.actors.has(origin_aid):
 			cart["working_cash"] = wc - paid
+			state.actors[origin_aid]["cash"] = int(state.actors[origin_aid].get("cash", 0)) + paid
+			cart["paid_expenses"] = int(cart.get("paid_expenses", 0)) + paid
 			cart["total_fleet_overhead"] = int(cart.get("total_fleet_overhead", 0)) + paid
 			notes.append("车队调度与策略费-%d" % paid)
-	# 轻量可感知沿途事件（每 5 趟触发一次顺路小单或泥泞延误，增强商队参与感且不破坏平衡）
+	# 轻量可感知沿途事件（每 5 趟触发一次顺路小单，严格从目的城真实钱包支出、绝不印钱）
 	var trips: int = int(cart.get("trips_done", 0)) + 1
 	cart["trips_done"] = trips
 	if trips % 5 == 0 and directive != "steady_profit":
-		if directive == "express_sprint":
+		if directive == "express_sprint" and state.actors.has(dest_aid):
+			var dest_actor: Dictionary = state.actors[dest_aid]
 			var bonus: int = 18
-			cart["working_cash"] = int(cart.get("working_cash", 0)) + bonus
-			notes.append("急行抢到集市头筹+%d" % bonus)
+			if int(dest_actor.get("cash", 0)) >= bonus + 120:
+				dest_actor["cash"] = int(dest_actor.get("cash", 0)) - bonus
+				cart["working_cash"] = int(cart.get("working_cash", 0)) + bonus
+				notes.append("急行抢到集市头筹+%d" % bonus)
 		elif directive == "safe_convoy":
 			notes.append("沿途盘查严密，重甲护卫平稳过境")
 	return ("（" + "；".join(notes) + "）") if not notes.is_empty() else ""
