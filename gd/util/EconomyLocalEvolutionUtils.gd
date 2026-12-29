@@ -508,7 +508,9 @@ static func get_location_evolution_summary(_location_code: String, _state: Dicti
 			var _raw_reason := str(_del.get("stop_reason", "completed"))
 			var _cn_reason: String = str(_reason_map.get(_raw_reason, "已结束"))
 			_del_txt = "托管已停止（%s，共运行 %d 天）" % [_cn_reason, int(_del.get("days_run", 0))]
-		_del_txt += " · 回款%d · 净收益%d" % [int(_del.get("earned", 0)), (int(_del.get("total_earned", 0)) + int(_del.get("earned", 0))) - (int(_del.get("total_spent", 0)) + int(_del.get("spent", 0)))]
+		var _tot_earned: int = int(_del.get("total_earned", 0)) + int(_del.get("earned", 0))
+		var _tot_spent: int = int(_del.get("total_spent", 0)) + int(_del.get("spent", 0))
+		_del_txt += " · 累计回款%d · 累计净收益%d" % [_tot_earned, _tot_earned - _tot_spent]
 	return "地方演进：%s\n托管状态：%s" % [_branch, _del_txt]
 
 

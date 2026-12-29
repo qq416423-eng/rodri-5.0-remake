@@ -900,6 +900,12 @@ static func collect_tactical_alerts(_state: Dictionary = {}) -> Array:
 				"type": "idle_caravan", "severity": "low", "caravan_id": str(cart.get("caravan_id", "")),
 				"text": "【商队待命】%s 商队已返港停歇，可领款或开启自动循环。" % loc_name,
 			})
+		elif str(cart.get("status", "")) == "moving" and str(cart.get("escort_uid", "")).is_empty():
+			var dst_name: String = EconomyMarketBgConstants.LOCATION_LABEL.get(str(cart.get("dest_loc", "")), "目的地")
+			alerts.append({
+				"type": "unescorted_caravan", "severity": "medium", "caravan_id": str(cart.get("caravan_id", "")),
+				"text": "【商队孤行】发往%s的在途商队暂无护航，可一键派队护送。" % dst_name,
+			})
 	return alerts
 
 
@@ -939,9 +945,11 @@ static func dispatch_batch_order(action: String, _state: Dictionary = {}) -> Dic
 			sq.change_status_to_thinking()
 			count += 1
 		elif action == "converge_nearby":
+			if sq.json.has("field_order"):
+				continue
 			if sq.team_info != null and not sq.check_danger() and float(sq.json.get("food_stock_value", 0.0)) > sq.team_info.get_npc_food_consume_day() * 2.0:
 				for other in WSData.team_node_info.values():
-					if other != sq and is_instance_valid(other) and other is MWTeamVillager and other.is_appointed_squad():
+					if other != sq and is_instance_valid(other) and not other.is_queued_for_deletion() and other is MWTeamVillager and other.is_appointed_squad():
 						if (other.global_position.y > MWTeamVillager.REGION_SPLIT_Y) == (sq.global_position.y > MWTeamVillager.REGION_SPLIT_Y) and (other.check_danger() or other.moyan_pursuit) and sq.global_position.distance_to(other.global_position) <= 560.0:
 							if sq.issue_field_order("support", other):
 								count += 1

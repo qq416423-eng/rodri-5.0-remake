@@ -584,7 +584,7 @@ func _bulk_detail(uid: String) -> Dictionary:
             lines.append("提示：当前市价已涨过留价，货主暂不交货，可撤单重挂。")
         if p.own.get("local_purchase", false):
             var _ar_on: bool = bool(p.own.get("auto_renew", false))
-            var ar_btn := _button("自动续期：开（点击关闭）" if _ar_on else "自动续期：关（到期自动续）", "bulk_auto_renew", uid)
+            var ar_btn := _button("自动续期：开" if _ar_on else "自动续期：关", "bulk_auto_renew", uid)
             ar_btn.quote = p
             ar_btn["enable_auto_renew"] = not _ar_on
             opts.append(ar_btn)

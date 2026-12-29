@@ -214,10 +214,30 @@ func _ready() -> void:
 	var esc_note: String = EconomySelfCaravanUtils._resolve_hired_caravan_road_risk(st_a, esc_cart, EconomyMarketBgConstants.GOODS_WAX, 370)
 	_check("护航分队(escort_uid)真实免除雇佣商队在途劫损", esc_note.is_empty() and int(esc_cart.owned_cargo[EconomyMarketBgConstants.GOODS_WAX]) == 4)
 
-	EconomyStage2MarketUtils.apply_player_grocery_trade_damped(st_a, loc_k, act, nd, {}, {EconomyMarketBgConstants.GOODS_BREAD: 1}, 370)
+	EconomyStage2MarketUtils.apply_player_grocery_trade_damped(st_a, loc_k, act, nd, {}, {EconomyMarketBgConstants.GOODS_BREAD: 1, EconomyMarketBgConstants.GOODS_WAX: 4}, 370)
 	EconomyStage2MarketUtils.apply_player_grocery_trade_damped(st_a, loc_k, act, nd, {}, {}, 371)
 	var single_dpt: int = int(EconomyStage2MarketUtils._ensure_rt(st_a).get("dpt", {}).get("net_buy", {}).get(loc_k, {}).get(EconomyMarketBgConstants.GOODS_BREAD, 0))
-	_check("单件净买入阻尼次日至少保留1点缓冲不瞬间归零", single_dpt == 1, "single_dpt=%d" % single_dpt)
+	var multi_dpt: int = int(EconomyStage2MarketUtils._ensure_rt(st_a).get("dpt", {}).get("net_buy", {}).get(loc_k, {}).get(EconomyMarketBgConstants.GOODS_WAX, 0))
+	_check("单件净买入次日自然归零(防每日进城永锁±1)且大额保留50%阻尼", single_dpt == 0 and multi_dpt == 2, "single=%d multi=%d" % [single_dpt, multi_dpt])
+
+	# 12. 第六轮深化专项实测：设施快售从市场现金池扣减、孤行商队实时军情预警
+	var _live_mkt: Dictionary = EconomyMarketBgUtils.get_state()
+	var _mkt_before: int = 0
+	for _aid in _live_mkt.get("actors", {}).keys():
+		_mkt_before += int(_live_mkt.actors[_aid].get("cash", 0))
+	var qs_mkt := EconomyFacilityAutoUtils.execute_quick_sell(EconomyFacilityAutoUtils.FACILITY_LUMBER, {"wood": 4.0}, 1.0, -1.0, 0.0)
+	var _mkt_after: int = 0
+	for _aid in _live_mkt.get("actors", {}).keys():
+		_mkt_after += int(_live_mkt.actors[_aid].get("cash", 0))
+	_check("设施快售接入全市场商行现金池真实扣减(消灭凭空印钞)", qs_mkt.ok and int(qs_mkt.get("market_cash_paid", 0)) == int(qs_mkt.net_payout) and (_mkt_before - _mkt_after) == int(qs_mkt.net_payout), "before=%d after=%d paid=%d" % [_mkt_before, _mkt_after, int(qs_mkt.get("market_cash_paid", 0))])
+
+	var _cstore := EconomySelfCaravanUtils.ensure_caravans_store(st_a)
+	_cstore["list"]["test_unescorted"] = {"caravan_id": "test_unescorted", "active": true, "status": "moving", "dest_loc": loc_d, "escort_uid": ""}
+	var _alerts_s6 := EconomyMoyanCommandUtils.collect_tactical_alerts(st_a)
+	var _has_unescorted := false
+	for _al in _alerts_s6:
+		if str(_al.get("type", "")) == "unescorted_caravan": _has_unescorted = true
+	_check("墨言军情预警覆盖无护航在途商队", _has_unescorted, str(_alerts_s6))
 
 	_check("地方托管续签后总投入与当期支出分离(不虚高净利)", int(del_after.get("total_spent", 0)) == 280 and int(del_after.get("total_earned", 0)) == 320 and int(del_after.get("spent", 0)) == 0 and int(del_after.get("earned", 0)) == 0)
 	_check("悬赏上限进一步收紧对齐商贸体系(<=1200)", EconomyConfig.BOUNTY_REWARD_PER_POWER <= 0.30 and EconomyConfig.BOUNTY_REWARD_MAX <= 1200)

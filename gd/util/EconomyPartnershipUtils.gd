@@ -16,7 +16,7 @@ static func _freight(state: Dictionary, book: Dictionary, carrier: String, days:
 
 
 # 产地行商报现货价，销地只用已传回的收盘价。没有行情就不伪造买主。
-static func offers(state: Dictionary, new_cities_only := false) -> Array:
+static func offers(state: Dictionary, new_cities_only := false, include_auto_branches := false) -> Array:
 	var book: Dictionary = state.get("partnership", {})
 	if not state.get("enabled", true) or book.has("active"):
 		return []
@@ -85,12 +85,42 @@ static func offers(state: Dictionary, new_cities_only := false) -> Array:
 				best = option
 		if best.is_empty():
 			break
+		best = best.duplicate(true)
 		if small:
 			best.qty = 1
 		best.cost = (best.buy + best.fee) * best.qty
 		best.key = "%d/%s/%s/%s/%s/%d/%d/%d" % [day, best.carrier, best.origin, best.dest, best.uid, best.qty, best.cost, best.price]
 		best.key += "/%d/%d" % [best.days, best.tariff_per_unit]
 		result.append(best)
+	# 同时为每座已有成熟分号且开启自动续发的城市补充一条专属最优路线（供后台自动续发轮询，不影响前端双卡）
+	if include_auto_branches and not new_cities_only and state.get("partnership") is Dictionary:
+		var _branches: Dictionary = state["partnership"].get("branches", {})
+		for _bcity in _branches.keys():
+			if not bool(_branches[_bcity].get("auto_dispatch", false)):
+				continue
+			var _already := false
+			for _r in result:
+				if _r.dest == _bcity:
+					_already = true
+					break
+			if _already:
+				continue
+			var _best_b := {}
+			var _score_b := -INF
+			for option in choices:
+				if option.dest != _bcity:
+					continue
+				var _rt_b: float = float(option.score * option.qty) / (1.0 + 0.35 * float(option.recent_deliveries))
+				if _rt_b > _score_b:
+					_score_b = _rt_b
+					_best_b = option
+			if not _best_b.is_empty():
+				_best_b = _best_b.duplicate(true)
+				_best_b.cost = (_best_b.buy + _best_b.fee) * _best_b.qty
+				_best_b.key = "%d/%s/%s/%s/%s/%d/%d/%d" % [day, _best_b.carrier, _best_b.origin, _best_b.dest, _best_b.uid, _best_b.qty, _best_b.cost, _best_b.price]
+				_best_b.key += "/%d/%d" % [_best_b.days, _best_b.tariff_per_unit]
+				_best_b["auto_branch_only"] = true
+				result.append(_best_b)
 	return result
 
 
@@ -103,7 +133,7 @@ static func _charge(state: Dictionary, cost: int) -> bool:
 
 
 static func start(state: Dictionary, key: String, new_cities_only := false) -> bool:
-	for offer in offers(state, new_cities_only):
+	for offer in offers(state, new_cities_only, true):
 		if offer.key != key:
 			continue
 		if not _charge(state, offer.cost):
@@ -349,7 +379,7 @@ static func _process_branch_auto_dispatch(state: Dictionary, day: int) -> void:
 		return
 	# 按历史自动续发次数最少优先轮询，防止多座分号开启自动续发时次优城市被饿死
 	auto_cities.sort_custom(func(a, b): return int(branches[a].get("auto_dispatched_trips", 0)) < int(branches[b].get("auto_dispatched_trips", 0)))
-	var avail := offers(state, false)
+	var avail := offers(state, false, true)
 	for target_city in auto_cities:
 		for offer in avail:
 			if offer.dest == target_city and WSData.get_player_money() >= int(offer.cost) + 300:

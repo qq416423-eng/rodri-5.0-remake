@@ -509,6 +509,10 @@ const SQUAD_SCAN_DISTANCE_SQ := 80 * 80
 const TEAM_CONTACT_DISTANCE_SQ := 32 * 32
 
 
+func get_effective_scan_radius() -> float:
+    return 80.0
+
+
 func is_appointed_squad() -> bool:
     return json.get("appointed_leader_uid", "") != ""
 
@@ -553,7 +557,8 @@ func can_target_squad_enemy(target) -> bool:
     if behavior.get("appointed_state") == "FOLLOWING":
         return false
     if behavior.get("appointed_state") == "COMBAT_FOLLOW" or behavior.get("patrol_mode") == "replenish":
-        if global_position.distance_squared_to(target.global_position) > SQUAD_SCAN_DISTANCE_SQ:
+        var _scan_r: float = get_effective_scan_radius()
+        if global_position.distance_squared_to(target.global_position) > _scan_r * _scan_r:
             return false
     if not target.available_for_squad_battle():
         return false

@@ -502,7 +502,8 @@ static func apply_player_grocery_trade_damped(
 					var _decayed: Dictionary = {}
 					for _k_uid in _sub.keys():
 						var _v: int = int(_sub[_k_uid])
-						var _nv: int = (1 if _v > 0 else -1) * maxi(1, int(abs(_v) / 2)) if _v != 0 else 0
+						# 单单位冲击跨日即归零，避免每日进城时 ±1 永久锁定；大额冲击保留 50% 阻尼并在数日内自然归零
+						var _nv: int = int(_v / 2) if abs(_v) > 1 else 0
 						if _nv != 0:
 							_decayed[_k_uid] = _nv
 					if not _decayed.is_empty():

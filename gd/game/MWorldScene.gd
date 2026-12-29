@@ -12727,6 +12727,7 @@ func _open_moyan_advisor_modal() -> void:
         _bb.pressed.connect(func():
             var _res := EconomyMoyanCommandUtils.dispatch_batch_order(_bid, _st)
             _mod_msg(str(_res.get("summary", "")), 2.5, false)
+            _mod_refresh_moyan_alert_badge()
             _open_moyan_advisor_modal()
         )
         _batch_row.add_child(_bb)

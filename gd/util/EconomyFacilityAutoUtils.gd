@@ -361,7 +361,34 @@ static func execute_quick_sell(_facility_type: String, _stock, _ratio: float = 1
         else:
             _remaining = maxf(float(_stock) - float(_units), 0.0)
 
+    var _market_cash_paid: int = 0
+    var _market_cash_capped: bool = false
     if _net_payout > 0:
+        var _mkt_st: Dictionary = EconomyMarketBgUtils.get_state() if EconomyMarketBgUtils != null else {}
+        if bool(_mkt_st.get("enabled", false)) and _mkt_st.get("actors") is Dictionary:
+            var _actors: Dictionary = _mkt_st["actors"]
+            var _payers: Array = []
+            for _aid in _actors.keys():
+                if _actors[_aid] is Dictionary:
+                    var _avail: int = maxi(int(_actors[_aid].get("cash", 0)) - 50, 0)
+                    if _avail > 0:
+                        _payers.append({"id": _aid, "avail": _avail})
+            _payers.sort_custom(func(a, b): return int(a["avail"]) > int(b["avail"]))
+            var _total_avail: int = 0
+            for _p in _payers:
+                _total_avail += int(_p["avail"])
+            if _total_avail > 0:
+                if _total_avail < _net_payout:
+                    _net_payout = _total_avail
+                    _market_cash_capped = true
+                var _rem_pay: int = _net_payout
+                for _p in _payers:
+                    if _rem_pay <= 0:
+                        break
+                    var _take_pay: int = mini(_rem_pay, int(_p["avail"]))
+                    _actors[_p["id"]]["cash"] = int(_actors[_p["id"]].get("cash", 0)) - _take_pay
+                    _rem_pay -= _take_pay
+                    _market_cash_paid += _take_pay
         WSData.update_money(_net_payout, false)
         EconomyUtils.record_income(_net_payout, EconomyConstants.CATEGORY_STALL)
 
@@ -376,6 +403,8 @@ static func execute_quick_sell(_facility_type: String, _stock, _ratio: float = 1
         "gross_payout": _gross_payout,
         "commission": _commission,
         "net_payout": _net_payout,
+        "market_cash_paid": _market_cash_paid,
+        "market_cash_capped": _market_cash_capped,
         "rate": float(_calc["rate"]),
         "remaining_stock": _remaining,
         "detail": _calc,

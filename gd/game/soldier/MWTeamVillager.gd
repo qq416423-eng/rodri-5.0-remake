@@ -637,7 +637,8 @@ func _keep_convoy_pace() -> void:
     if not is_instance_valid(guard) or guard.is_queued_for_deletion() or guard.json.get("field_order", {}).get("cart_id") != cart.caravan_id:
         cart.erase("escort_uid")
         return
-    if guard.json.field_order.get("arrived", false) and guard.available_for_squad_battle() and global_position.distance_squared_to(guard.global_position) <= SQUAD_SCAN_DISTANCE_SQ:
+    var _guard_r: float = guard.get_effective_scan_radius()
+    if guard.json.field_order.get("arrived", false) and guard.available_for_squad_battle() and global_position.distance_squared_to(guard.global_position) <= _guard_r * _guard_r:
         convoy_speed_limit = maxf(1.0, guard.team_info.get_speed() * 0.92)
 
 
@@ -785,12 +786,14 @@ func _try_wounded_auto_retreat() -> bool:
             _best_node = _lnode
     if _best_node == null:
         return false
+    if not issue_field_order("rest", _best_node):
+        return false
     var _stack: Array = json.get("saved_behavior_stack", [])
     if _stack.is_empty() and json.get("behavior_data") is Dictionary:
         _stack.append(json["behavior_data"].duplicate(true))
         json["saved_behavior_stack"] = _stack
     json["wounded_retreat_active"] = true
-    return issue_field_order("rest", _best_node)
+    return true
 
 
 func _restore_wounded_retreat_if_needed() -> void:
