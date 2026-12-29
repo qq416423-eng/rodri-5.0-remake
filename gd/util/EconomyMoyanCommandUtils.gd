@@ -900,8 +900,9 @@ static func collect_tactical_alerts(_state: Dictionary = {}) -> Array:
 				"type": "idle_caravan", "severity": "low", "caravan_id": str(cart.get("caravan_id", "")),
 				"text": "【商队待命】%s 商队已返港停歇，可领款或开启自动循环。" % loc_name,
 			})
-		elif str(cart.get("status", "")) == "moving" and str(cart.get("escort_uid", "")).is_empty():
-			var dst_name: String = EconomyMarketBgConstants.LOCATION_LABEL.get(str(cart.get("dest_loc", "")), "目的地")
+		elif str(cart.get("status", "")) in ["en_route", "returning"] and str(cart.get("escort_uid", "")).is_empty():
+			var _tgt_loc: String = str(cart.get("origin_loc", "")) if str(cart.get("status", "")) == "returning" else str(cart.get("dest_loc", ""))
+			var dst_name: String = EconomyMarketBgConstants.LOCATION_LABEL.get(_tgt_loc, "目的地")
 			alerts.append({
 				"type": "unescorted_caravan", "severity": "medium", "caravan_id": str(cart.get("caravan_id", "")),
 				"text": "【商队孤行】发往%s的在途商队暂无护航，可一键派队护送。" % dst_name,

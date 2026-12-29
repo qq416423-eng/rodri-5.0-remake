@@ -345,12 +345,53 @@ static func execute_quick_sell(_facility_type: String, _stock, _ratio: float = 1
     var _net_payout: int = maxi(_gross_payout - _commission, 0)
     _st_pre["quick_sell_day_count"] = _day_cnt + 1
 
+    # 先查市场活跃商行现金池（过滤已离场行商），确保零现金绝不凭空印钱、部分不足按比例折算库存且严格保持账目守恒
+    var _market_cash_paid: int = 0
+    var _market_cash_capped: bool = false
+    var _stock_scale: float = 1.0
+    var _mkt_st: Dictionary = EconomyMarketBgUtils.get_state() if EconomyMarketBgUtils != null else {}
+    var _use_mkt_pool: bool = _net_payout > 0 and bool(_mkt_st.get("enabled", false)) and _mkt_st.get("actors") is Dictionary and not _mkt_st["actors"].is_empty()
+    var _payers: Array = []
+    var _total_avail: int = 0
+    if _use_mkt_pool:
+        var _actors_chk: Dictionary = _mkt_st["actors"]
+        for _aid in _actors_chk.keys():
+            var _a = _actors_chk[_aid]
+            if _a is Dictionary and str(_a.get("status", "active")) != "suspended_exit":
+                var _avail: int = maxi(int(_a.get("cash", 0)) - 50, 0)
+                if _avail > 0:
+                    _payers.append({"id": _aid, "avail": _avail})
+                    _total_avail += _avail
+        if _total_avail <= 0:
+            _st_pre["quick_sell_day_count"] = _day_cnt
+            return {
+                "ok": false,
+                "reason": "market_low_cash",
+                "units": 0,
+                "gross_payout": 0,
+                "commission": 0,
+                "net_payout": 0,
+                "market_cash_paid": 0,
+                "market_cash_capped": true,
+                "rate": float(_calc["rate"]),
+                "remaining_stock": _stock,
+                "detail": _calc,
+            }
+        if _total_avail < _net_payout:
+            _stock_scale = clampf(float(_total_avail) / float(_net_payout), 0.0, 1.0)
+            _net_payout = _total_avail
+            _gross_payout = int(round(float(_gross_payout) * _stock_scale))
+            _commission = maxi(_gross_payout - _net_payout, 0)
+            _units = maxi(1, int(floor(float(_units) * _stock_scale)))
+            _market_cash_capped = true
+        _payers.sort_custom(func(a, b): return int(a["avail"]) > int(b["avail"]))
+
     var _remaining = null
     if _ft == FACILITY_MINE:
         var _ore: Dictionary = _stock if _stock is Dictionary else {}
-        _ore["iron"] = maxf(float(_ore.get("iron", 0.0)) - float(int(_calc["iron"])), 0.0)
-        _ore["copper"] = maxf(float(_ore.get("copper", 0.0)) - float(int(_calc["copper"])), 0.0)
-        _ore["silver"] = maxf(float(_ore.get("silver", 0.0)) - float(int(_calc["silver"])), 0.0)
+        _ore["iron"] = maxf(float(_ore.get("iron", 0.0)) - floor(float(int(_calc["iron"])) * _stock_scale), 0.0)
+        _ore["copper"] = maxf(float(_ore.get("copper", 0.0)) - floor(float(int(_calc["copper"])) * _stock_scale), 0.0)
+        _ore["silver"] = maxf(float(_ore.get("silver", 0.0)) - floor(float(int(_calc["silver"])) * _stock_scale), 0.0)
         _remaining = _ore
     else:
         if _stock is Dictionary:
@@ -361,34 +402,19 @@ static func execute_quick_sell(_facility_type: String, _stock, _ratio: float = 1
         else:
             _remaining = maxf(float(_stock) - float(_units), 0.0)
 
-    var _market_cash_paid: int = 0
-    var _market_cash_capped: bool = false
     if _net_payout > 0:
-        var _mkt_st: Dictionary = EconomyMarketBgUtils.get_state() if EconomyMarketBgUtils != null else {}
-        if bool(_mkt_st.get("enabled", false)) and _mkt_st.get("actors") is Dictionary:
+        if _use_mkt_pool:
             var _actors: Dictionary = _mkt_st["actors"]
-            var _payers: Array = []
-            for _aid in _actors.keys():
-                if _actors[_aid] is Dictionary:
-                    var _avail: int = maxi(int(_actors[_aid].get("cash", 0)) - 50, 0)
-                    if _avail > 0:
-                        _payers.append({"id": _aid, "avail": _avail})
-            _payers.sort_custom(func(a, b): return int(a["avail"]) > int(b["avail"]))
-            var _total_avail: int = 0
+            var _rem_pay: int = _net_payout
             for _p in _payers:
-                _total_avail += int(_p["avail"])
-            if _total_avail > 0:
-                if _total_avail < _net_payout:
-                    _net_payout = _total_avail
-                    _market_cash_capped = true
-                var _rem_pay: int = _net_payout
-                for _p in _payers:
-                    if _rem_pay <= 0:
-                        break
-                    var _take_pay: int = mini(_rem_pay, int(_p["avail"]))
-                    _actors[_p["id"]]["cash"] = int(_actors[_p["id"]].get("cash", 0)) - _take_pay
-                    _rem_pay -= _take_pay
-                    _market_cash_paid += _take_pay
+                if _rem_pay <= 0:
+                    break
+                var _take_pay: int = mini(_rem_pay, int(_p["avail"]))
+                _actors[_p["id"]]["cash"] = int(_actors[_p["id"]].get("cash", 0)) - _take_pay
+                _rem_pay -= _take_pay
+                _market_cash_paid += _take_pay
+            # 同步扣减 player_net_cash_out（商户向玩家付款 = 玩家净流出减少），保持 verify_invariants() 严格守恒
+            _mkt_st["player_net_cash_out"] = int(_mkt_st.get("player_net_cash_out", 0)) - _market_cash_paid
         WSData.update_money(_net_payout, false)
         EconomyUtils.record_income(_net_payout, EconomyConstants.CATEGORY_STALL)
 

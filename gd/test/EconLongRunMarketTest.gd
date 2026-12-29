@@ -229,10 +229,21 @@ func _ready() -> void:
 	var _mkt_after: int = 0
 	for _aid in _live_mkt.get("actors", {}).keys():
 		_mkt_after += int(_live_mkt.actors[_aid].get("cash", 0))
-	_check("设施快售接入全市场商行现金池真实扣减(消灭凭空印钞)", qs_mkt.ok and int(qs_mkt.get("market_cash_paid", 0)) == int(qs_mkt.net_payout) and (_mkt_before - _mkt_after) == int(qs_mkt.net_payout), "before=%d after=%d paid=%d" % [_mkt_before, _mkt_after, int(qs_mkt.get("market_cash_paid", 0))])
+	var _inv_after_qs: Dictionary = EconomyMarketBgUtils.verify_invariants(_live_mkt)
+	_check("设施快售接入全市场商行现金池真实扣减且账目守恒(verify_invariants=ok)", qs_mkt.ok and int(qs_mkt.get("market_cash_paid", 0)) == int(qs_mkt.net_payout) and (_mkt_before - _mkt_after) == int(qs_mkt.net_payout) and bool(_inv_after_qs.get("ok", false)), "before=%d after=%d paid=%d inv=%s" % [_mkt_before, _mkt_after, int(qs_mkt.get("market_cash_paid", 0)), str(_inv_after_qs)])
+
+	var _saved_cash: Dictionary = {}
+	for _aid in _live_mkt.get("actors", {}).keys():
+		_saved_cash[_aid] = int(_live_mkt.actors[_aid].get("cash", 0))
+		_live_mkt.actors[_aid]["cash"] = 30
+	var _dry_stock := {"wood": 4.0}
+	var qs_dry := EconomyFacilityAutoUtils.execute_quick_sell(EconomyFacilityAutoUtils.FACILITY_LUMBER, _dry_stock, 1.0, -1.0, 0.0)
+	for _aid in _saved_cash.keys():
+		_live_mkt.actors[_aid]["cash"] = _saved_cash[_aid]
+	_check("市场现金池干涸时设施快售拒单且不扣货不凭空印钱", (not qs_dry.ok) and str(qs_dry.get("reason", "")) == "market_low_cash" and is_equal_approx(float(_dry_stock["wood"]), 4.0) and int(qs_dry.net_payout) == 0, str(qs_dry))
 
 	var _cstore := EconomySelfCaravanUtils.ensure_caravans_store(st_a)
-	_cstore["list"]["test_unescorted"] = {"caravan_id": "test_unescorted", "active": true, "status": "moving", "dest_loc": loc_d, "escort_uid": ""}
+	_cstore["list"]["test_unescorted"] = {"caravan_id": "test_unescorted", "active": true, "status": "en_route", "dest_loc": loc_d, "escort_uid": ""}
 	var _alerts_s6 := EconomyMoyanCommandUtils.collect_tactical_alerts(st_a)
 	var _has_unescorted := false
 	for _al in _alerts_s6:
