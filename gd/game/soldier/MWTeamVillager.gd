@@ -477,7 +477,8 @@ func get_effective_scan_radius() -> float:
     if not is_appointed_squad():
         return _base
     var _uid: String = str(json.get("appointed_leader_uid", ""))
-    var _hinfo: Dictionary = WSData.get_hero_info_by_uid(_uid) if not _uid.is_empty() else {}
+    var _raw_h = SoldierUtils.get_json_by_hero_uid(_uid) if not _uid.is_empty() else {}
+    var _hinfo: Dictionary = _raw_h if _raw_h is Dictionary else {}
     var _lv: int = int(_hinfo.get("level", 1))
     var _mg: int = int(_hinfo.get("skill_manage", 0))
     var _syn: Dictionary = EconomyMoyanCommandUtils.compute_squad_synergy_bonus(json)

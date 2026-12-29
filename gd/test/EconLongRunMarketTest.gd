@@ -191,5 +191,19 @@ func _ready() -> void:
 	var br_auto: Dictionary = P.set_branch_auto_dispatch(st_a, loc_d, true)
 	_check("成熟合伙分号支持开启自动续发开关", br_auto.ok and bool(st_a.partnership.branches[loc_d].get("auto_dispatch", false)))
 
+	# 10. 批次三&四专项回归：副将协同加成、旧档迁移向后兼容（缺新字段零崩溃且严格守恒）
+	var syn_res: Dictionary = EconomyMoyanCommandUtils.compute_squad_synergy_bonus({"appointed_leader_uid": "test_hero", "deputy_hero_uid": "test_deputy", "econ_stance": EconomyMoyanCommandUtils.STANCE_CONVERGE_ASSAULT})
+	_check("副将协同接入分队侦察半径加成(>0px)", float(syn_res.get("scan_bonus", 0.0)) >= 12.0, str(syn_res))
+
+	# 旧档迁移兼容：模拟不含 quick_sell_day / branch.fund / directive / route_congestion 的老存档
+	EconomyFacilityAutoUtils.load_save_data({"lumber_mill": {"level": 2, "storage": {"wood": 5.0}}})
+	var mig_qs := EconomyFacilityAutoUtils.execute_quick_sell(EconomyFacilityAutoUtils.FACILITY_LUMBER, {"wood": 5.0}, 10, 0.0)
+	_check("旧档设施数据无新字段时平滑迁移且可正常快售", mig_qs.ok and int(mig_qs.gross_payout) > 0)
+
+	var legacy_st: Dictionary = EconomyMarketBgUtils.reset_state(1, "default")
+	legacy_st["partnership"] = {"partners": {}, "branches": {loc_d: {"supplied": 1, "next": 2}}, "net": 0, "trips": 1}
+	P._supply_branches(legacy_st, 3)
+	_check("旧档分号缺fund字段时自动按剩余工单补全营运金且零崩溃", legacy_st.partnership.branches[loc_d].has("fund"))
+
 	print("LONG_RUN_MARKET pass=%d fail=%d" % [_pass, _fail])
 	get_tree().quit(0 if _fail == 0 else 1)

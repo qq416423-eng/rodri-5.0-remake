@@ -55,6 +55,7 @@ static func create_hired_caravan(_state: Dictionary, _params: Dictionary) -> Dic
 		"origin_loc": str(_params.get("origin_loc", C.LOC_WING_VILLAGE)),
 		"current_loc": str(_params.get("origin_loc", C.LOC_WING_VILLAGE)),
 		"dest_loc": str(_params.get("dest_loc", C.LOC_KRISTALA)),
+		"goods_uid": str(_params.get("goods_uid", "")),
 		"backup_loc": str(_params.get("backup_loc", "")),
 		"carts": _carts,
 		"horses": maxi(int(_params.get("horses", _carts)), _carts),

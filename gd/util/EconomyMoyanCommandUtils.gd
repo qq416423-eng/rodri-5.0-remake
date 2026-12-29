@@ -977,7 +977,8 @@ static func compute_squad_synergy_bonus(squad_json: Dictionary) -> Dictionary:
 	var leader_uid: String = str(squad_json.get("appointed_leader_uid", ""))
 	if leader_uid.is_empty():
 		return {"scan_bonus": 0.0, "tier": "none"}
-	var hinfo: Dictionary = WSData.get_hero_info_by_uid(leader_uid) if WSData != null else {}
+	var _raw_h = SoldierUtils.get_json_by_hero_uid(leader_uid)
+	var hinfo: Dictionary = _raw_h if _raw_h is Dictionary else {}
 	var deputy_uid: String = str(squad_json.get("deputy_hero_uid", ""))
 	var traits: Array = []
 	if int(hinfo.get("skill_manage", 0)) >= 3:
