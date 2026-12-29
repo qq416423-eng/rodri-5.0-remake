@@ -68,6 +68,8 @@ var _pending_abandon_id: String = ""
 var _market_scroll_y: int = 0
 var _local_drawer_action: String = ""
 var _local_drawer_choice: Dictionary = {}
+var _market_guide_folded: bool = false
+var _market_section_open: Dictionary = {"sell": true, "quotes": true, "story": false}
 
 
 signal close_sign()
@@ -81,7 +83,7 @@ func _ready() -> void :
     close_button_node.text = EconomyBountyTextConstants.BTN_CLOSE
     # 底板是原版木板（Board 节点），面板自己不再画背景
     panel_node.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-    EconomyUiKit.apply_button_variant(close_button_node, EconomyUiKit.BTN_DANGER)
+    EconomyUiKit.apply_button_variant(close_button_node, EconomyUiKit.BTN_SLATE)
     EconomyPixelUiHelper.wire_button_juice(close_button_node)
     notice_root_node = VBoxContainer.new()
     notice_root_node.name = "NoticeRoot"
@@ -939,12 +941,19 @@ func _refresh_market_page() -> void :
     if not options.is_empty():
         empty_hint_node.visible = false
 
-    # 1. 首屏第一行：水晶之河现场见闻羊皮纸条（绝不被直卖按钮挤出首屏）
-    var _story_ribbon: Control = _build_live_story_ribbon(EconomyMarketBgUtils.get_state())
-    if _story_ribbon != null:
-        _root.add_child(_story_ribbon)
+    var _state: Dictionary = EconomyMarketBgUtils.get_state()
+    var _can_local_trade: bool = (location_code == EconomyLocalDirectTradeUtils.current_trade_location())
+    var _drawer_frame_ref: Array = [null]
+    var _drawer_panel_ref: Array = [null]
 
-    # 2. 首屏核心区：本地市集报价卡片（100% 留在首屏可视区）
+    # 1. 新手智能指引 / 老手可折叠经营简报（放在最顶部，首次上手一眼知道第一步做什么）
+    var _guide_strip: Control = _build_market_guide_strip(
+        _state, options, _can_local_trade, direct_menu, _drawer_panel_ref, _drawer_frame_ref
+    )
+    if _guide_strip != null:
+        _root.add_child(_guide_strip)
+
+    # 2. 今日紧缺/清仓报价卡（保留为 MarketRoot 直接 HBoxContainer 子节点以兼容报价卡计数）
     if not _offers.is_empty():
         var _row: HBoxContainer = HBoxContainer.new()
         _row.name = "MarketOfferRow"
@@ -955,26 +964,26 @@ func _refresh_market_page() -> void :
         for _i in range(_shown):
             _row.add_child(_build_market_offer_card(_offers[_i]))
 
-    # 3. 紧凑货品行情条（HFlowContainer 彻底消除 6 货品横向溢出）
-    var _goods_rows: Array = _snap.get("goods_rows", [])
-    if not _goods_rows.is_empty():
-        _root.add_child(_build_stage2_goods_strip(_goods_rows))
-
-    # 4. 本地操作栏 + 可展开木纹抽屉（紧凑按钮，绝不拉伸成 1000px 通栏巨条）
-    if location_code == EconomyLocalDirectTradeUtils.current_trade_location():
-        _root.add_child(EconomyUiKit.make_divider())
-        var actions := HFlowContainer.new()
-        actions.name = "LocalActionBar"
-        actions.add_theme_constant_override("h_separation", 10)
-        actions.add_theme_constant_override("v_separation", 6)
-        actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        _root.add_child(actions)
+    # 3. 经营操作工作台（紧凑两键 + 新手大白话提示 + 统一木纹收纳抽屉）
+    if _can_local_trade:
+        var actions_bar := HFlowContainer.new()
+        actions_bar.name = "LocalActionBar"
+        actions_bar.add_theme_constant_override("h_separation", 10)
+        actions_bar.add_theme_constant_override("v_separation", 6)
+        actions_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        _root.add_child(actions_bar)
 
         var buy_icon: Texture2D = EconomyUiKit.small_icon("exchange_goods_icon_24")
-        var purchase := EconomyUiKit.make_variant_button("本地收购与提货", EconomyUiKit.BTN_COMPACT_BUY, Vector2(188, 40), buy_icon)
+        var purchase := EconomyUiKit.make_variant_button("本地收购与提货", EconomyUiKit.BTN_COMPACT_BUY, Vector2(184, 38), buy_icon)
         EconomyPixelUiHelper.wire_button_juice(purchase)
-        var management := EconomyUiKit.make_variant_button("商队与托管", EconomyUiKit.BTN_INDIGO, Vector2(160, 40), ICON_FLAG)
+        var management := EconomyUiKit.make_variant_button("商队与托管", EconomyUiKit.BTN_INDIGO, Vector2(156, 38), ICON_FLAG)
         EconomyPixelUiHelper.wire_button_juice(management)
+
+        var bar_hint := Label.new()
+        bar_hint.text = "买货/压定金囤货点左，派商队/委托托管点右"
+        bar_hint.add_theme_font_size_override("font_size", 13)
+        bar_hint.add_theme_color_override("font_color", Color(0.88, 0.80, 0.66, 1.0))
+        bar_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
         var drawer_frame := PanelContainer.new()
         drawer_frame.name = "LocalDrawerFrame"
@@ -985,48 +994,156 @@ func _refresh_market_page() -> void :
         panel.name = "LocalDrawerBody"
         panel.add_theme_constant_override("separation", 8)
         drawer_frame.add_child(panel)
+        _drawer_frame_ref[0] = drawer_frame
+        _drawer_panel_ref[0] = panel
 
         management.pressed.connect(_show_local_management.bind(panel, direct_menu, "overview", {}, drawer_frame))
         purchase.pressed.connect(_show_local_management.bind(panel, direct_menu, "bulk", {}, drawer_frame))
-        actions.add_child(purchase)
-        actions.add_child(management)
+        actions_bar.add_child(purchase)
+        actions_bar.add_child(management)
+        actions_bar.add_child(bar_hint)
         _root.add_child(drawer_frame)
 
-        # 无损恢复上次展开的抽屉状态
         if not _local_drawer_action.is_empty():
             _show_local_management(panel, direct_menu, _local_drawer_action, _local_drawer_choice, drawer_frame)
 
-    # 5. 背包现货直卖区（紧凑胶囊按钮 + 货品图标 + 木纹底板分组）
-    if not options.is_empty():
-        var sell_frame := PanelContainer.new()
-        sell_frame.name = "DirectSellPanel"
-        sell_frame.add_theme_stylebox_override("panel", EconomyUiKit.wood_inset_style(10.0))
-        sell_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        _root.add_child(sell_frame)
-        var sell_box := VBoxContainer.new()
-        sell_box.add_theme_constant_override("separation", 6)
-        sell_frame.add_child(sell_box)
-        var sell_hdr := EconomyPixelUiHelper.make_label("随身货品快速直卖（点击即成交）", 14, EconomyUiKit.COLOR_ACCENT, true)
-        sell_box.add_child(sell_hdr)
-        var sales := HFlowContainer.new()
-        sales.add_theme_constant_override("h_separation", 8)
-        sales.add_theme_constant_override("v_separation", 6)
-        sales.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        sell_box.add_child(sales)
-        for option in options:
-            var gicon: Texture2D = StoryUtils.get_goods_icon(str(option.get("goods", "")))
-            var sell := EconomyUiKit.make_variant_button("卖给 " + option.oname, EconomyUiKit.BTN_COMPACT_SELL, Vector2(216, 38), gicon)
-            EconomyPixelUiHelper.wire_button_juice(sell)
-            sell.pressed.connect(_sell_local.bind(direct_menu, option, sell))
-            sales.add_child(sell)
+    # 4. 可扩展可折叠业务模块注册区（收纳直卖 / 行情 / 见闻，预留未来商会合约、工坊等插槽）
+    var _goods_rows: Array = _snap.get("goods_rows", [])
+    var _modules: Array = _collect_market_modules(_state, options, _goods_rows, direct_menu)
+    for _mod in _modules:
+        var _mid: String = str(_mod.get("id", ""))
+        var _is_open: bool = bool(_market_section_open.get(_mid, bool(_mod.get("default_open", false))))
+        var _acc: Dictionary = EconomyUiKit.make_accordion_section(
+            _mid,
+            str(_mod.get("title", "")),
+            str(_mod.get("badge", "")),
+            str(_mod.get("subtitle", "")),
+            _is_open,
+            func(next_open: bool):
+                _market_section_open[_mid] = next_open
+        )
+        var _builder: Callable = _mod.get("builder", Callable())
+        if _builder.is_valid():
+            _builder.call(_acc["body"])
+        _root.add_child(_acc["root"])
 
     if _offers.is_empty() and options.is_empty():
         _root.add_child(_build_empty_signboard())
 
-    # 无损恢复滚动位置（不再每次交易弹回顶部）
     var _saved_y := _market_scroll_y
     if _saved_y > 0:
         _mscroll.set_deferred("scroll_vertical", _saved_y)
+
+
+func _build_market_guide_strip(
+    _state: Dictionary,
+    options: Array,
+    can_local_trade: bool,
+    direct_menu,
+    drawer_panel_ref: Array,
+    drawer_frame_ref: Array
+) -> Control:
+    var _buy_cls = preload("res://gd/util/EconomyLocalPurchaseUtils.gd")
+    var _own_orders: Array = _buy_cls._open_at(_state, location_code)
+    var _caravans: Array = []
+    for _c in EconomySelfCaravanUtils.ensure_caravans_store(_state).values():
+        if _c is Dictionary and EconomySelfCaravanUtils._is_caravan_active(_c):
+            _caravans.append(_c)
+    var _badge: String = "新手指引"
+    var _title: String = ""
+    var _hint: String = ""
+    var _act_text: String = ""
+    var _act_cb: Callable = Callable()
+
+    if not options.is_empty():
+        _badge = "新手 · 卖货"
+        _title = "随身有 %d 批货本地正收，点下方「卖给...」按钮当场变现！" % options.size()
+        _hint = "不想跑对话？直接在「随身货品快速直卖」里点金色买家按钮，钱货当场两清。"
+        _act_text = "展开快速直卖"
+        _act_cb = func():
+            _market_section_open["sell"] = true
+            refresh()
+    elif _own_orders.is_empty() and _caravans.is_empty():
+        _badge = "新手 1/2"
+        _title = "第一步：低买高卖赚差价（标「↓」便宜买，带去标「↑」的城卖）"
+        _hint = "点「本地收购与提货」可当场现买或压定金低价囤货；先挑下方行情里便宜的货入手。"
+        if can_local_trade:
+            _act_text = "去买第一批货"
+            _act_cb = func():
+                if drawer_panel_ref[0] != null and drawer_frame_ref[0] != null:
+                    _show_local_management(drawer_panel_ref[0], direct_menu, "bulk", {}, drawer_frame_ref[0])
+    else:
+        _badge = "经营简报"
+        _title = "在途商队 %d 支 · 进行中收购单 %d 笔 · 现钱 %d 德里" % [
+            _caravans.size(), _own_orders.size(), WSData.get_player_money()
+        ]
+        _hint = "点「本地收购与提货」查看提货进度，或点「商队与托管」派车队自动跑商。"
+        if can_local_trade:
+            _act_text = "看商队与托管"
+            _act_cb = func():
+                if drawer_panel_ref[0] != null and drawer_frame_ref[0] != null:
+                    _show_local_management(drawer_panel_ref[0], direct_menu, "overview", {}, drawer_frame_ref[0])
+
+    return EconomyUiKit.make_guide_strip(
+        _badge,
+        _title,
+        _hint,
+        _act_text,
+        _act_cb,
+        _market_guide_folded,
+        func():
+            _market_guide_folded = not _market_guide_folded
+            refresh()
+    )
+
+
+func _collect_market_modules(_state: Dictionary, options: Array, goods_rows: Array, direct_menu) -> Array:
+    var _mods: Array = []
+    if not options.is_empty():
+        _mods.append({
+            "id": "sell",
+            "title": "随身货品快速直卖",
+            "badge": "可卖 %d 笔" % options.size(),
+            "subtitle": "点击下方任意买家当场卖出收钱，无需进对话",
+            "default_open": true,
+            "builder": func(body: VBoxContainer):
+                body.name = "DirectSellPanel"
+                var sales := HFlowContainer.new()
+                sales.add_theme_constant_override("h_separation", 8)
+                sales.add_theme_constant_override("v_separation", 6)
+                sales.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+                body.add_child(sales)
+                for option in options:
+                    var gicon: Texture2D = StoryUtils.get_goods_icon(str(option.get("goods", "")))
+                    var sell := EconomyUiKit.make_variant_button("卖给 " + option.oname, EconomyUiKit.BTN_COMPACT_SELL, Vector2(216, 38), gicon)
+                    EconomyPixelUiHelper.wire_button_juice(sell)
+                    sell.pressed.connect(_sell_local.bind(direct_menu, option, sell))
+                    sales.add_child(sell)
+        })
+    if not goods_rows.is_empty():
+        _mods.append({
+            "id": "quotes",
+            "title": "今日货品行情",
+            "badge": "%d 种货品" % goods_rows.size(),
+            "subtitle": "点任意货品看涨跌缘由 · 标「↓」划算买，标「↑」高价卖",
+            "default_open": true,
+            "builder": func(body: VBoxContainer):
+                body.add_child(_build_stage2_goods_strip(goods_rows))
+        })
+    var _live: Dictionary = StoryUtils.get_location_live_story(_state, location_code)
+    if not _live.is_empty():
+        _mods.append({
+            "id": "story",
+            "title": "驻地见闻与兴衰",
+            "badge": str(_live.get("speaker", "街口见闻")),
+            "subtitle": "本地车场、货栈与织棚近期风向",
+            "default_open": false,
+            "builder": func(body: VBoxContainer):
+                var _ribbon: Control = _build_live_story_ribbon(_state)
+                if _ribbon != null:
+                    body.add_child(_ribbon)
+        })
+    return _mods
 
 
 func _build_live_story_ribbon(_state: Dictionary) -> Control:
@@ -1249,9 +1366,9 @@ func _build_stage2_goods_strip(_goods_rows: Array) -> Control:
     _btn_row.add_theme_constant_override("h_separation", 6)
     _btn_row.add_theme_constant_override("v_separation", 6)
     _box.add_child(_btn_row)
-    var _detail_lbl: Label = _build_card_row("点选上方货品查看：当前可售、上次价、变化缘由与真实到货记录")
+    var _detail_lbl: Label = _build_card_row("点上方货品查看：可售数量、上次价与涨跌缘由（↓ 偏便宜 / ↑ 偏贵）")
     _detail_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    _detail_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_DIM)
+    _detail_lbl.add_theme_color_override("font_color", Color(0.90, 0.84, 0.72, 1.0))
     _box.add_child(_detail_lbl)
     for _gr in _goods_rows:
         if not (_gr is Dictionary):
@@ -1262,7 +1379,7 @@ func _build_stage2_goods_strip(_goods_rows: Array) -> Control:
         var _lp: int = int(_gr.get("last_unit_price", _p))
         var _sq: int = int(_gr.get("sellable_qty", 0))
         var _arrow: String = "↑" if _p > _lp else ("↓" if _p < _lp else "")
-        var _btn: Button = EconomyUiKit.make_variant_button("%s %d%s(%d)" % [_lbl, _p, _arrow, _sq], EconomyUiKit.BTN_SLATE, Vector2(150, 34))
+        var _btn: Button = EconomyUiKit.make_variant_button("%s %d金%s · 存%d" % [_lbl, _p, _arrow, _sq], EconomyUiKit.BTN_SLATE, Vector2(174, 34))
         EconomyPixelUiHelper.wire_button_juice(_btn)
         var _gicon: Texture2D = StoryUtils.get_goods_icon(_uid)
         if _gicon != null:
@@ -2102,6 +2219,15 @@ func _show_local_management(panel: VBoxContainer, menu, action: String, choice: 
         result = menu.navigate({"market_action": action} if choice.is_empty() else choice)
         if action in ["bulk_place", "bulk_collect", "bulk_cancel", "self_caravan_hire", "local_evolution_delegate", "village_recruit_commit"]:
             EconomyPixelUiHelper.play_sfx(SoundConstants.SFX_NAME.COIN_0001)
+    var _tip_txt: String = ""
+    if action == "bulk":
+        _tip_txt = "【新手说明】先选一种货品：可按现价当场买走，也可压定金低价等本地凑齐再来提。"
+    elif action == "overview":
+        _tip_txt = "【新手说明】自建商队可派随行分队自动跑商；地方托管可留钱让本地持续替你收货。"
+    if not _tip_txt.is_empty():
+        var _tip_lbl := _build_card_row(_tip_txt)
+        _tip_lbl.add_theme_color_override("font_color", EconomyUiKit.COLOR_ACCENT)
+        panel.add_child(_tip_lbl)
     var body: String = result.get("option_content", "")
     if not body.is_empty():
         panel.add_child(_build_card_row(body))
@@ -2140,7 +2266,7 @@ func _show_local_management(panel: VBoxContainer, menu, action: String, choice: 
         _local_drawer_action = ""
         _local_drawer_choice = {}
     if action in ["bulk", "overview"]:
-        var close := EconomyUiKit.make_variant_button("收起", EconomyUiKit.BTN_DANGER, Vector2(88, 40))
+        var close := EconomyUiKit.make_variant_button("收起", EconomyUiKit.BTN_SLATE, Vector2(88, 40))
         EconomyPixelUiHelper.wire_button_juice(close)
         close.pressed.connect(_close_fn)
         row.add_child(close)

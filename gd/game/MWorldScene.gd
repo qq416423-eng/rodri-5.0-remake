@@ -3576,6 +3576,8 @@ func _button_disable(_disable: bool) -> void :
         _mod_moyan_cmd_btn.disabled = _disable
     if is_instance_valid(_mod_squad_roster_btn):
         _mod_squad_roster_btn.disabled = _disable
+    if is_instance_valid(_mod_dock_toggle_btn):
+        _mod_dock_toggle_btn.disabled = _disable
 
 func _follow_up_close_menu():
 
@@ -12152,6 +12154,10 @@ func _mod_facility_on_reserve_toggled(_enabled: bool, _ft: String) -> void:
 # ================================================================ 交付三：手机端大地图【军师令】与分队名册 HUD
 var _mod_moyan_cmd_btn: Button = null
 var _mod_squad_roster_btn: Button = null
+var _mod_dock_toggle_btn: Button = null
+var _mod_dock_collapsed: bool = false
+var _mod_dock_buttons: Array = []
+var _mod_moyan_guide_banner: PanelContainer = null
 var _mod_moyan_hud_box: VBoxContainer = null
 var _mod_moyan_modal_layer: Control = null
 var _mod_moyan_actions: PanelContainer = null
@@ -12166,23 +12172,41 @@ func _mod_init_moyan_command_hud() -> void:
     if not is_instance_valid(_parent):
         _parent = button_root_node
 
+    _mod_dock_buttons.clear()
+    _mod_dock_collapsed = false
+
+    # 顶部紧凑收纳开关（军务 ▾ / 军务 ▸），未来新增大地图经营入口可直接挂入 _mod_dock_buttons
+    var _dock_btn: Button = EconomyUiKit.make_variant_button("军务 ▾", EconomyUiKit.BTN_SLATE, Vector2(132, 28))
+    _dock_btn.name = "MoyanDockToggleBtn"
+    _dock_btn.add_theme_font_size_override("font_size", 13)
+    EconomyPixelUiHelper.wire_button_juice(_dock_btn)
+    _dock_btn.pressed.connect(_mod_toggle_command_dock)
+    _parent.add_child(_dock_btn)
+    _dock_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+    _dock_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+    _dock_btn.offset_left = -148
+    _dock_btn.offset_right = -16
+    _dock_btn.offset_top = 220
+    _dock_btn.offset_bottom = 248
+    _mod_dock_toggle_btn = _dock_btn
+
     var _flag_icon: Texture2D = EconomyUiKit.icon("marker_flag", "message_common_icon_24")
-    var _btn: Button = EconomyUiKit.make_variant_button("军师令", EconomyUiKit.BTN_GOLD, Vector2(132, 46), _flag_icon)
+    var _btn: Button = EconomyUiKit.make_variant_button("军师令", EconomyUiKit.BTN_GOLD, Vector2(132, 44), _flag_icon)
     _btn.name = "MoyanCommandToggleBtn"
     EconomyPixelUiHelper.wire_button_juice(_btn)
     _btn.pressed.connect(_mod_on_moyan_command_btn_pressed)
     _parent.add_child(_btn)
     _btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
     _btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-    # 严格位于 ModuleRoot/Tip (1600x720 下 y=84..212) 下方 8px，彻底杜绝顶部提示遮挡
     _btn.offset_left = -148
     _btn.offset_right = -16
-    _btn.offset_top = 220
-    _btn.offset_bottom = 266
+    _btn.offset_top = 252
+    _btn.offset_bottom = 296
     _mod_moyan_cmd_btn = _btn
+    _mod_dock_buttons.append(_btn)
 
     var _squad_icon: Texture2D = EconomyUiKit.small_icon("persion_icon_24")
-    var roster: Button = EconomyUiKit.make_variant_button("分队", EconomyUiKit.BTN_SLATE, Vector2(132, 46), _squad_icon)
+    var roster: Button = EconomyUiKit.make_variant_button("分队", EconomyUiKit.BTN_COMPACT_SELL, Vector2(132, 44), _squad_icon)
     roster.name = "SquadRoster"
     EconomyPixelUiHelper.wire_button_juice(roster)
     roster.pressed.connect(_open_squad_roster)
@@ -12191,13 +12215,56 @@ func _mod_init_moyan_command_hud() -> void:
     roster.grow_horizontal = Control.GROW_DIRECTION_BEGIN
     roster.offset_left = -148
     roster.offset_right = -16
-    roster.offset_top = 274
-    roster.offset_bottom = 320
+    roster.offset_top = 300
+    roster.offset_bottom = 344
     _mod_squad_roster_btn = roster
+    _mod_dock_buttons.append(roster)
 
     # 点选和弹窗属于当前场景，重新进图不恢复未确认的命令。
     if not _mod_moyan_active_mode().is_empty():
         _mod_close_moyan_map_mode()
+
+
+func _mod_toggle_command_dock() -> void:
+    _mod_dock_collapsed = not _mod_dock_collapsed
+    for _b in _mod_dock_buttons:
+        if is_instance_valid(_b):
+            _b.visible = not _mod_dock_collapsed
+    if is_instance_valid(_mod_dock_toggle_btn):
+        _mod_dock_toggle_btn.text = "军务 ▸" if _mod_dock_collapsed else "军务 ▾"
+
+
+func _mod_sync_moyan_guide_banner(active: bool) -> void:
+    if not active:
+        if is_instance_valid(_mod_moyan_guide_banner):
+            _mod_moyan_guide_banner.queue_free()
+            _mod_moyan_guide_banner = null
+        return
+    if not is_instance_valid(button_root_node):
+        return
+    if not is_instance_valid(_mod_moyan_guide_banner):
+        var _banner := PanelContainer.new()
+        _banner.name = "MoyanGuideBanner"
+        _banner.add_theme_stylebox_override("panel", EconomyUiKit.parchment_card_style(8.0))
+        _banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        _banner.z_index = 40
+        button_root_node.add_child(_banner)
+        _banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+        _banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+        _banner.offset_left = -280
+        _banner.offset_right = 280
+        _banner.offset_top = 160
+        _banner.offset_bottom = 196
+        var _lbl := EconomyPixelUiHelper.make_label(
+            "军师令已开 · 第 1 步：点选地图上的我方分队，再点目标城村/匪队/商队下令",
+            14,
+            EconomyUiKit.COLOR_DARK_TEXT,
+            true
+        )
+        _lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        _lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        _banner.add_child(_lbl)
+        _mod_moyan_guide_banner = _banner
 
 
 func _mod_on_moyan_command_btn_pressed() -> void:
@@ -12209,6 +12276,7 @@ func _mod_on_moyan_command_btn_pressed() -> void:
         _mod_msg("救治墨言并安顿后可使用军师令。", 3.0, false)
     if is_instance_valid(_mod_moyan_cmd_btn):
         _mod_moyan_cmd_btn.text = str(_res.get("label", "军师令"))
+    _mod_sync_moyan_guide_banner(bool(_res.get("active", false)))
 
 
 func _mod_moyan_active_mode() -> Dictionary:
@@ -12219,6 +12287,8 @@ func _mod_moyan_active_mode() -> Dictionary:
 
 
 func _mod_hide_moyan_actions() -> void:
+    if is_instance_valid(_mod_moyan_guide_banner):
+        _mod_moyan_guide_banner.visible = not _mod_moyan_active_mode().is_empty()
     if is_instance_valid(_mod_moyan_modal_layer):
         _mod_moyan_modal_layer.hide()
         _mod_moyan_modal_layer.queue_free()
@@ -12238,6 +12308,8 @@ func _mod_create_modal_layer(panel_name: String, title_text: String, min_w: floa
     layer.z_as_relative = false
     button_root_node.add_child(layer)
     _mod_moyan_modal_layer = layer
+    if is_instance_valid(_mod_moyan_guide_banner):
+        _mod_moyan_guide_banner.visible = false
 
     var dim := ColorRect.new()
     dim.name = "DimMask"
@@ -12296,6 +12368,7 @@ func _mod_create_modal_layer(panel_name: String, title_text: String, min_w: floa
 
 func _mod_reset_moyan_ui() -> void:
     _mod_hide_moyan_actions()
+    _mod_sync_moyan_guide_banner(false)
     if is_instance_valid(_mod_moyan_cmd_btn):
         _mod_moyan_cmd_btn.text = "军师令"
 
@@ -12446,6 +12519,14 @@ func _open_squad_roster(hero_uid: String = "") -> void:
     var box: VBoxContainer = modal.box
     var title: Label = modal.title
 
+    var _tip := EconomyPixelUiHelper.make_label(
+        "提示：任命随行英雄带队后，点右侧「军师令」可派分队护送商队、巡逻或送粮。",
+        13,
+        Color(0.92, 0.85, 0.72, 1.0),
+        true
+    )
+    box.add_child(_tip)
+
     var scroll_frame := PanelContainer.new()
     scroll_frame.add_theme_stylebox_override("panel", EconomyUiKit.wood_inset_style(10.0))
     box.add_child(scroll_frame)
@@ -12501,7 +12582,7 @@ func _open_squad_roster(hero_uid: String = "") -> void:
         _roster_choice(rows, "单独出发", _appoint_from_map.bind(hero_uid, ""), EconomyUiKit.BTN_GOLD)
         for entry in DialogueCustomUtils.get_appointable_soldier_list():
             _roster_choice(rows, "%s × %d" % [entry.name, mini(10, entry.count)], _appoint_from_map.bind(hero_uid, entry.uid), EconomyUiKit.BTN_SLATE)
-    _roster_choice(box, "关闭", _mod_hide_moyan_actions, EconomyUiKit.BTN_DANGER)
+    # 标题栏已有原生 X 关闭键，且支持点击外部遮罩关闭，不再堆叠冗余红色底栏
 
 
 func _stop_cart_guard(uid: String, cart_id: String) -> void:
