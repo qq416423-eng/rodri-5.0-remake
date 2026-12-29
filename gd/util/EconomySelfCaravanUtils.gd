@@ -296,6 +296,7 @@ static func apply_caravan_raid(_state: Dictionary, _caravan_id: String, _goods_u
 	if _caravan.get("accounted_live", false):
 		if _caravan.status not in ["en_route", "returning"]:
 			return {"ok": false, "reason": "not_on_road"}
+		_actual_lost_cash = mini(_actual_lost_cash, _available_trip_cash(_caravan))
 		# 自购货款已经记入成本。战损另记丢失的现钱和件数，不重复扣采购价。
 		_caravan["raid_pending"] = true
 		_caravan["raid_cash_loss"] = int(_caravan.get("raid_cash_loss", 0)) + _actual_lost_cash
@@ -855,7 +856,7 @@ static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) ->
 	if buy and EconomyStage2MarketUtils.get_sellable_stock(state, C.NODE_PRIMARY_ACTOR[origin_market], goods) <= 1:
 		cart.last_report = "产地暂无可售余货。"
 		return
-	if int(cart.working_cash) - int(cart.return_reserve_cash) < expense:
+	if int(cart.working_cash) - int(cart.return_reserve_cash) < expense + trip_fee:
 		cart.last_report = "周转款不足，商队停在出发地。"
 		return
 	if buy:
@@ -882,6 +883,11 @@ static func wholesale_cost(market: int, ref: int, free: int, runs: int = 0) -> i
 		market = ref + (market - ref) / 3
 	var discount := (24 if free >= 6 else (20 if free >= 4 else 12)) + clampi(runs / 3, 0, 3)
 	return maxi(roundi(ref * 0.75), roundi(market * (100 - discount) / 100.0))
+
+
+# 返程金和出发时约定、回家时才扣的费用不能用于采购或支付战损。
+static func _available_trip_cash(cart: Dictionary) -> int:
+	return maxi(0, int(cart.working_cash) - int(cart.return_reserve_cash) - int(cart.get("trip_fee", 0)))
 
 
 static func _route_fee(state: Dictionary, cart: Dictionary) -> int:
@@ -920,6 +926,7 @@ static func _load_backhaul(state: Dictionary, cart: Dictionary, day: int) -> voi
 	var seller: Dictionary = state.actors.get(actor, {})
 	if seller.is_empty():
 		return
+	var available := _available_trip_cash(cart)
 	var depot: bool = state.get("local_ledgers", {}).get(cart.origin_loc, {}).get("landmark") == "freight_depot"
 	for uid in C.CORE_GOODS:
 		if uid == cart.goods_uid:
@@ -930,13 +937,13 @@ static func _load_backhaul(state: Dictionary, cart: Dictionary, day: int) -> voi
 			continue
 		var price := int(C.REF_PRICE[uid] * 0.85)
 		var tariff := EconomyStage6StateFinanceWarUtils.get_live_route_trade_effect(state, cart.dest_loc, home, uid, price, day, true)
-		if tariff.blocked or price > int(cart.working_cash) - int(cart.return_reserve_cash):
+		if tariff.blocked or price > available:
 			continue
 		var quote := D1.preview_direct_sell(state, cart.origin_loc, uid, qty)
 		qty = int(quote.deliverable_qty)
 		var duty := int(tariff.tariff_per_unit) * qty
 		var cost := qty * price + duty
-		if qty <= 0 or quote.total_payout <= cost or cart.working_cash - cost < cart.return_reserve_cash:
+		if qty <= 0 or quote.total_payout <= cost or cost > available:
 			continue
 		seller.stock[uid] -= qty
 		seller.cash += price * qty
@@ -1061,7 +1068,7 @@ static func finish_encounter(leader: MWTeam, result: String) -> void:
 	if not saved:
 		var uid: String = cart.get("backhaul", cart.goods_uid)
 		var qty: int = cart.owned_cargo.get(uid, 0)
-		var gold := maxi(0, int(cart.working_cash) - int(cart.return_reserve_cash))
+		var gold := _available_trip_cash(cart)
 		var _safe_dir: bool = cart.get("trip_strategy", cart.get("directive", "steady_profit")) == "safe_convoy"
 		var _g_ratio: float = 0.25 if _safe_dir else 0.5
 		var _c_ratio: float = 0.12 if _safe_dir else 0.25
@@ -1156,7 +1163,8 @@ static func _apply_fleet_overhead_and_directive(state: Dictionary, cart: Diction
 	var dest_aid: String = str(C.NODE_PRIMARY_ACTOR.get(dest_hub, ""))
 	if extra_cost > 0:
 		var wc: int = int(cart.get("working_cash", 0))
-		var paid: int = mini(wc, extra_cost)
+		# 兼容旧档中未留够策略费的在途车队。
+		var paid: int = mini(maxi(0, wc - int(cart.get("return_reserve_cash", 0))), extra_cost)
 		if paid > 0 and state.actors.has(origin_aid):
 			cart["working_cash"] = wc - paid
 			state.actors[origin_aid]["cash"] = int(state.actors[origin_aid].get("cash", 0)) + paid

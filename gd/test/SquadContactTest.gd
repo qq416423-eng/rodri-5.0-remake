@@ -45,6 +45,21 @@ func _ready() -> void:
         squad.json.field_order.arrived = true
         squad.status_thinking_action()
     _check("伤愈后恢复跟随且不重复休整", not squad.json.has("field_order") and not squad.json.has("wounded_retreat_active") and squad.move_target_node == player)
+    squad.team_info.hurt_nop = 1
+    _check("第二次伤退可正常启动", squad._try_wounded_auto_retreat())
+    squad.clear_field_order()
+    squad.json.behavior_data = {"patrol_radius": 450}
+    _check("手动改派时清除伤退快照", not squad.json.has("wounded_retreat_active") and squad.json.get("saved_behavior_stack", []).is_empty())
+    var rations: float = squad.json.food_stock_value
+    squad.json.food_stock_value = squad.team_info.get_npc_food_consume_day()
+    _check("仅剩一天口粮不循环发起伤退", not squad._try_wounded_auto_retreat())
+    squad.json.food_stock_value = rations
+    _check("新巡逻岗位可再次伤退", squad._try_wounded_auto_retreat())
+    squad.team_info.hurt_nop = 0
+    squad._end_field_order()
+    _check("再次伤愈恢复新巡逻岗位", squad.json.behavior_data.get("patrol_radius") == 450)
+    squad.json.behavior_data = {"appointed_state":"COMBAT_FOLLOW"}
+    squad.status_thinking_action()
     enemy.global_position = origin + Vector2(radius + 1, 0)
     _check("跟随作战拒绝警戒圈外一像素目标", squad.get_pursue_target_node() == null)
     enemy.global_position = origin + Vector2(radius, 0)

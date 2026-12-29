@@ -644,6 +644,8 @@ func clear_field_order() -> void:
         if cart.get("escort_uid") == json.uid:
             cart.erase("escort_uid")
     json.erase("field_order")
+    # 手动改派、战败和正常休整结束都在这里清掉旧岗位快照。
+    _restore_wounded_retreat_if_needed()
 
 
 # 会合后车队迁就护卫的实际脚程。护卫走失或无法通行时不能一直卡住领队。
@@ -798,6 +800,9 @@ func _try_wounded_auto_retreat() -> bool:
     # 编制未满不代表有伤兵。健康小队否则会反复接到刚结束的休整令。
     if not available_for_squad_battle() or team_info.hurt_nop <= 0:
         return false
+    # 与到营后的断粮退出条件一致，避免刚结束休整就再次出发。
+    if json.get("food_stock_value", 0.0) <= team_info.get_npc_food_consume_day():
+        return false
     var _max_nop: int = _mod_get_team_max_nop()
     if _max_nop < 8 or float(team_info.count) >= float(_max_nop) * 0.25:
         return false
@@ -840,7 +845,6 @@ func _restore_wounded_retreat_if_needed() -> void:
 
 func _end_field_order() -> void:
     clear_field_order()
-    _restore_wounded_retreat_if_needed()
     reset_move_target_node()
     change_status_to_thinking()
 
@@ -851,7 +855,6 @@ func _field_step() -> bool:
     var day := int(WSData.get_system_counter())
     if WSData.get_system_counter() >= order.deadline or EconomyDispatchUtils.hero_has_dispatch(json.appointed_leader_uid):
         clear_field_order()
-        _restore_wounded_retreat_if_needed()
         return false
     if order.action == "rest":
         if order.get("arrived", false):
@@ -865,14 +868,12 @@ func _field_step() -> bool:
                 if order.has("previous") and order.previous is Dictionary:
                     json.behavior_data = order.previous.duplicate(true)
                 clear_field_order()
-                _restore_wounded_retreat_if_needed()
                 return false
             change_status_to_idle()
         elif is_instance_valid(GlobalLocationData.get_location_node(order.location)):
             move_to_location(order.location, true, false)
         else:
             clear_field_order()
-            _restore_wounded_retreat_if_needed()
             return false
         return true
     var ally := WSData.get_team_node(order.target) as MWTeamVillager

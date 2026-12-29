@@ -127,6 +127,21 @@ func _local_growth() -> void:
 	seller.stock[C.GOODS_BREAD] = 6
 	state.stats.initial_goods = B.get_total_goods(state)
 	var cash: int = cart.working_cash
+	# 只给面包留余货，分别验证发车时已承诺的费用和真正可用的现金。
+	var limited := state.duplicate(true)
+	var tight: Dictionary = limited.player_self_caravans.list[cart.caravan_id]
+	var stock: Dictionary = limited.actors[C.NODE_PRIMARY_ACTOR[DEST]].stock
+	for uid in C.CORE_GOODS:
+		if uid != C.GOODS_BREAD:
+			stock[uid] = 0
+	limited.stats.initial_goods = B.get_total_goods(limited)
+	tight.trip_fee = 8
+	tight.return_reserve_cash = cash - int(C.REF_PRICE[C.GOODS_BREAD] * 0.85)
+	CaravanUtils._load_backhaul(limited, tight, 10)
+	_check("回货采购不能动用待付策略费", not tight.has("backhaul") and tight.working_cash == cash and stock[C.GOODS_BREAD] == 6)
+	tight.return_reserve_cash -= 8
+	CaravanUtils._load_backhaul(limited, tight, 10)
+	_check("预留策略费后刚好够一件回货", tight.get("backhaul") == C.GOODS_BREAD and tight.working_cash == tight.return_reserve_cash + 8 and B.verify_invariants(limited).ok)
 	CaravanUtils._load_backhaul(state, cart, 10)
 	_check("回程实付进货", cart.has("backhaul") and cart.working_cash < cash and B.verify_invariants(state).ok)
 	if cart.has("backhaul"):

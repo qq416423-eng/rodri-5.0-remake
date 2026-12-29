@@ -22,6 +22,7 @@ func _ready() -> void:
 	team.in_location_code = HOME
 	GlobalTempData.set_current_location_code(HOME)
 	_dispatch()
+	_fee_budget()
 	_cycle()
 	_handoff()
 	_raid()
@@ -125,6 +126,34 @@ func _handoff() -> void:
 	_check("交班不重置在途状态", transfer.ok and cart.status == "en_route" and cart.arrival_day == eta)
 	_advance(11)
 	_check("交班次日不重扣运费", cart.working_cash == before and cart.arrival_day == eta)
+
+
+func _fee_budget() -> void:
+	var cart := _hire()
+	cart.directive = "safe_convoy"
+	_advance(10)
+	var fee: int = cart.trip_fee
+	var remaining: int = cart.working_cash
+	_check("重卫行程有待结费用", fee > 0 and cart.status == "en_route")
+	cart = _hire()
+	cart.directive = "safe_convoy"
+	cart.return_reserve_cash = remaining - fee + 1
+	var stock: int = state.actors[SELLER].stock[WAX]
+	_advance(10)
+	_check("差一德里策略费时保留库存和周转金", cart.status == "idle" and cart.working_cash == 1000 and state.actors[SELLER].stock[WAX] == stock)
+	cart = _hire()
+	cart.directive = "safe_convoy"
+	cart.return_reserve_cash = remaining - fee
+	_advance(10)
+	_check("恰好够策略费可发车", cart.status == "en_route" and cart.working_cash == remaining)
+	var loss := CaravanUtils.apply_caravan_raid(state, cart.caravan_id, WAX, 1, 50)
+	_check("遭袭保留返程金和待付策略费", loss.ok and loss.lost_cash == 0 and cart.working_cash == remaining)
+	CaravanUtils.recall_all_caravans_to_ws(state)
+	state = bytes_to_var(var_to_bytes(state))
+	WSData.economy_data[C.DATA_KEY] = state
+	cart = state.player_self_caravans.list[cart.caravan_id]
+	_advance(cart.arrival_day)
+	_check("读档返程仅扣一次策略费且保留返程金", cart.working_cash == cart.return_reserve_cash and cart.total_fleet_overhead == fee and B.verify_invariants(state).ok)
 
 
 func _raid() -> void:
