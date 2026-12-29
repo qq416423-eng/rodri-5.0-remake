@@ -31,8 +31,15 @@ func _custom_init():
 func _custom_physics_process(delta):
     # MOD: 墨言跟随到驻兵点检测
     _check_garrison_arrival()
-    if json.has("field_order") or (is_appointed_squad() and EconomySelfCaravanUtils.is_leading_live(json.appointed_leader_uid)):
+    if json.has("field_order"):
+        if counter % 12 == 0 and json.field_order.action in ["support", "escort"] and available_for_squad_battle():
+            _check_guard_target()
         return
+    if is_appointed_squad() and EconomySelfCaravanUtils.is_leading_live(json.appointed_leader_uid):
+        if counter % 12 == 0:
+            _keep_convoy_pace()
+        return
+    convoy_speed_limit = INF
     # MOD: 补兵巡逻模式下，兵力低于最大15%时优先补兵，不扫描敌人
     var _behavior_data: Dictionary = json.get("behavior_data", {})
     if _behavior_data.get("patrol_mode", "") == "replenish":
@@ -348,6 +355,8 @@ func get_dialogue_template(
     _a_team_dialogue_info: Dictionary, 
     _b_team_dialogue_info: Dictionary
 ) -> Dictionary:
+    if is_appointed_squad() and get_status() == MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.ATTACK:
+        return TempDialogue.COMMON_BATTLE_0001
     # MOD: 支持mod英雄的对话系统
     var _leader_uid: String = get_leader_uid()
     if _leader_uid.begins_with("mod_"):
@@ -412,6 +421,8 @@ func handle_battle_end(
         update_status_icon(MWTeamConstants.STATUS_ICON_TYPE_ENUM.NONE)
     # 标记暂停：非危急状态下不自动补兵，等玩家重新下达指令
     mod_replenish_paused = true
+    if json.has("field_order") and (_battle_result_enum == BattleConstants.BATTLE_RESULT_ENUM.DEFEAT or TeamUtils.list_living_soldier_json(json.team).is_empty()):
+        clear_field_order()
     super.handle_battle_end(_battle_result_enum, _ally_relation_gain_after_battle_factor)
 
 
@@ -527,15 +538,129 @@ func _nun_switch_target() -> void :
         _behavior_data["nun_current_target"] = NUN_CITY_B
     else:
         _behavior_data["nun_current_target"] = NUN_CITY_A
+# 支援只认当前战斗中的真实敌军。不可向玩家已进入的战场追加参战名单。
+func field_battle_enemy() -> MWTeam:
+    var battle: String = get_current_battle_id()
+    if battle.is_empty() or not WSData.has_battle_id(battle) or get_status() != MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.ATTACK:
+        return null
+    if not is_appointed_squad() or not is_open_detact or is_in_location or is_queued_for_deletion() or WSData.get_team_node(json.uid) != self:
+        return null
+    var side: String = get_battle_team_type_enum()
+    var opposite := TeamUtils.get_battle_team_type_opposite(side)
+    if opposite.is_empty() or json.uid not in WSData.get_team_uid_list(battle, side):
+        return null
+    for group in [side, opposite]:
+        if WSData.get_player_team_uid() in WSData.get_team_uid_list(battle, group):
+            return null
+    for uid in WSData.get_team_uid_list(battle, opposite):
+        var enemy: MWTeam = WSData.get_team_node(uid)
+        if not is_instance_valid(enemy) or enemy.is_queued_for_deletion() or enemy.is_in_location or not enemy.is_open_detact:
+            continue
+        if enemy.get_current_battle_id() != battle or enemy.get_battle_team_type_enum() != opposite or enemy.get_status() != MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.ATTACK:
+            continue
+        if enemy.get_active_nop() <= 0 or enemy.is_appointed_squad() or enemy.is_player or enemy._is_village_garrison():
+            continue
+        if enemy.get_leader_uid() in ["mod_hero_0002", "minor_hero_0012", "mod_slave_duel_host"] or TeamUtils.list_living_soldier_json(enemy.json.team).is_empty():
+            continue
+        if global_position.distance_squared_to(enemy.global_position) < TEAM_CONTACT_DISTANCE_SQ and TeamUtils.get_team_rel_value(self, enemy) < 0:
+            return enemy
+    return null
+
+
+func can_guard_cart(leader: MWTeamVillager, cart: Dictionary) -> bool:
+    if not is_instance_valid(leader) or self == leader or not is_appointed_squad() or not available_for_squad_battle():
+        return false
+    if json.has("field_order") or json.behavior_data.has("cover_for") or EconomyDispatchUtils.hero_has_dispatch(json.appointed_leader_uid):
+        return false
+    if json.get("food_stock_value", 0.0) <= team_info.get_npc_food_consume_day() or leader.is_in_location or not leader.is_open_detact:
+        return false
+    if leader.is_queued_for_deletion() or not leader.is_appointed_squad() or WSData.get_team_node(leader.json.uid) != leader:
+        return false
+    if cart.get("map_team_uid") != leader.json.uid or cart.get("leader_uid") != leader.json.appointed_leader_uid or cart.get("leader_type") != "hero":
+        return false
+    if cart.has("escort_uid") or cart.get("raid_pending", false) or (global_position.y > 4000) != (leader.global_position.y > 4000):
+        return false
+    return cart.status in ["en_route", "returning"] or (cart.status == "idle" and not cart.get("recall_requested", false) and (not cart.get("trip_completed", false) or cart.get("standing_loop", false)))
+
+
+func clear_field_order() -> void:
+    var order: Dictionary = json.get("field_order", {})
+    if order.has("cart_id"):
+        var state: Dictionary = WSData.economy_data.get(EconomyMarketBgConstants.DATA_KEY, {})
+        var cart: Dictionary = state.get(EconomySelfCaravanUtils.CARAVANS_KEY, {}).get("list", {}).get(order.cart_id, {})
+        if cart.get("escort_uid") == json.uid:
+            cart.erase("escort_uid")
+    json.erase("field_order")
+
+
+# 会合后车队迁就护卫的实际脚程。护卫走失或无法通行时不能一直卡住领队。
+func _keep_convoy_pace() -> void:
+    convoy_speed_limit = INF
+    var cart := EconomySelfCaravanUtils.moving_cart(self)
+    if not cart.has("escort_uid"):
+        return
+    var guard := WSData.get_team_node(cart.escort_uid) as MWTeamVillager
+    if not is_instance_valid(guard) or guard.is_queued_for_deletion() or guard.json.get("field_order", {}).get("cart_id") != cart.caravan_id:
+        cart.erase("escort_uid")
+        return
+    if guard.json.field_order.get("arrived", false) and guard.available_for_squad_battle() and global_position.distance_squared_to(guard.global_position) <= SQUAD_SCAN_DISTANCE_SQ:
+        convoy_speed_limit = maxf(1.0, guard.team_info.get_speed() * 0.92)
+
+
+func _check_guard_target() -> void:
+    var order: Dictionary = json.field_order
+    var ally := WSData.get_team_node(order.target) as MWTeamVillager
+    if not is_instance_valid(ally) or ally.is_queued_for_deletion() or not ally.is_appointed_squad() or ally.is_in_location \
+            or not ally.is_open_detact or order.deadline <= WSData.get_system_counter() or EconomyDispatchUtils.hero_has_dispatch(json.appointed_leader_uid):
+        _end_field_order()
+        return
+    if (order.action == "escort" and json.food_stock_value <= team_info.get_npc_food_consume_day()) \
+            or (order.has("battle") and order.battle != ally.get_current_battle_id()):
+        _end_field_order()
+        return
+    if get_status() == MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.IDLE and order.action == "escort" and ally.get_current_battle_id() == "" and global_position.distance_squared_to(ally.global_position) < 18 * 18:
+        return
+    if get_status() == MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.IDLE or ally.get_current_battle_id() != "":
+        _field_step()
+
+
+func _support_battle(ally: MWTeamVillager) -> void:
+    var enemy := ally.field_battle_enemy()
+    if not is_instance_valid(enemy) or not available_for_squad_battle():
+        change_status_to_idle()
+        return
+    # 不能用分队首尾相接的方式隔空参战，必须同时贴近双方。
+    if global_position.distance_squared_to(enemy.global_position) >= TEAM_CONTACT_DISTANCE_SQ \
+            or global_position.distance_squared_to(ally.global_position) >= TEAM_CONTACT_DISTANCE_SQ:
+        move_to_target((ally.global_position + enemy.global_position) * 0.5)
+        return
+    var battle: String = ally.get_current_battle_id()
+    var side: String = ally.get_battle_team_type_enum()
+    if json.uid in WSData.get_team_uid_list(battle, side) or json.uid in WSData.get_team_uid_list(battle, TeamUtils.get_battle_team_type_opposite(side)):
+        return
+    join_battle(battle, side)
+
+
 # 只保存目标编号，保留原巡逻任务。会合前不得转移物资或替换岗位。
 func issue_field_order(action: String, target: Node2D) -> bool:
     if not is_appointed_squad() or not available_for_squad_battle() or not is_instance_valid(target) or target == self:
         return false
     var order := {"action": action, "deadline": WSData.get_system_counter() + 4}
-    if action == "rest" and target is MWLocationBase:
+    if EconomyDispatchUtils.hero_has_dispatch(json.appointed_leader_uid) or json.get("field_order", {}).get("action") == "escort":
+        return false
+    if action == "escort" and target is MWTeamVillager and target.is_appointed_squad():
+        var cart := EconomySelfCaravanUtils.find_caravan_by_hero_uid(target.json.appointed_leader_uid)
+        if not can_guard_cart(target, cart):
+            return false
+        order.target = target.json.uid
+        order.cart_id = cart.caravan_id
+        cart.escort_uid = json.uid
+    elif action == "rest" and target is MWLocationBase:
         order.location = target.get_location_code()
     elif target is MWTeamVillager and target.is_appointed_squad() and action in ["support", "supply", "relieve", "rotate", "lend", "return"]:
-        if target.json.has("field_order") or not target.available_for_squad_battle():
+        if action == "support" and target.field_battle_enemy() != null:
+            order.battle = target.get_current_battle_id()
+        elif target.json.has("field_order") or not target.available_for_squad_battle():
             return false
         if action in ["lend", "return"] and _field_troops(target, action).is_empty():
             return false
@@ -569,7 +694,7 @@ func issue_field_order(action: String, target: Node2D) -> bool:
     return true
 
 func _end_field_order() -> void:
-    json.erase("field_order")
+    clear_field_order()
     reset_move_target_node()
     change_status_to_thinking()
 
@@ -578,8 +703,8 @@ func _field_step() -> bool:
         return false
     var order: Dictionary = json.field_order
     var day := int(WSData.get_system_counter())
-    if day >= int(order.deadline) or EconomyDispatchUtils.hero_has_dispatch(json.appointed_leader_uid):
-        json.erase("field_order")
+    if WSData.get_system_counter() >= order.deadline or EconomyDispatchUtils.hero_has_dispatch(json.appointed_leader_uid):
+        clear_field_order()
         return false
     if order.action == "rest":
         if order.get("arrived", false):
@@ -597,14 +722,33 @@ func _field_step() -> bool:
             return false
         return true
     var ally := WSData.get_team_node(order.target) as MWTeamVillager
-    if not is_instance_valid(ally) or not ally.is_appointed_squad() or ally.is_queued_for_deletion() or ally.is_in_location or EconomySelfCaravanUtils.is_leading_live(ally.json.appointed_leader_uid):
-        json.erase("field_order")
+    if not is_instance_valid(ally) or not ally.is_appointed_squad() or ally.is_queued_for_deletion() or ally.is_in_location or not ally.is_open_detact:
+        clear_field_order()
         return false
+    if order.action == "escort":
+        var cart := EconomySelfCaravanUtils.find_caravan_by_hero_uid(ally.json.appointed_leader_uid)
+        if cart.get("caravan_id") != order.cart_id or cart.get("escort_uid") != json.uid or cart.get("map_team_uid") != ally.json.uid \
+                or json.food_stock_value <= team_info.get_npc_food_consume_day():
+            clear_field_order()
+            return false
+    elif (not order.has("battle") and EconomySelfCaravanUtils.is_leading_live(ally.json.appointed_leader_uid)) or (order.has("battle") and order.battle != ally.get_current_battle_id()):
+        clear_field_order()
+        return false
+    if order.action in ["support", "escort"] and ally.get_current_battle_id() != "":
+        _support_battle(ally)
+        return true
     if order.action == "resume_post" and ally.json.behavior_data.get("cover_for") != json.uid:
         json.erase("field_order")
         return false
-    if global_position.distance_squared_to(ally.global_position) >= TEAM_CONTACT_DISTANCE_SQ:
+    var following_distance := 18 * 18 if order.action == "escort" else TEAM_CONTACT_DISTANCE_SQ
+    if global_position.distance_squared_to(ally.global_position) >= following_distance:
         move_to_team(ally, true, false)
+        return true
+    if order.action == "escort":
+        order.arrived = true
+        if not EconomySelfCaravanUtils.moving_cart(ally).is_empty():
+            order.deadline = day + 4
+        change_status_to_idle()
         return true
     if not ally.available_for_squad_battle():
         change_status_to_idle()

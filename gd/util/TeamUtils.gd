@@ -348,7 +348,7 @@ static func get_rel_node_list(_my_team_node, other_team_node_list, _team_rel_typ
     for _node in other_team_node_list:
         if CommonUtils.is_null(_node):
             continue
-        if _node.is_appointed_squad() and not _node.available_for_squad_battle():
+        if _node.is_appointed_squad() and not _node.available_for_squad_battle(_my_team_node):
             continue
         var _rel_value = get_team_rel_value(_my_team_node, _node)
         match _team_rel_type_enum:
@@ -716,7 +716,7 @@ static func join_battle(_node1: MWTeam, _node2: MWTeam) -> String:
     if not _node1.is_player and not _node2.is_player and (_node1.is_appointed_squad() or _node2.is_appointed_squad()):
         if _node1.global_position.distance_squared_to(_node2.global_position) >= MWTeam.TEAM_CONTACT_DISTANCE_SQ:
             return ""
-        if not _node1.available_for_squad_battle() or not _node2.available_for_squad_battle():
+        if not _node1.available_for_squad_battle() or not _node2.available_for_squad_battle(_node1):
             return ""
     var _battle_id = _node1.get_current_battle_id()
     if StringUtils.is_not_empty(_battle_id)\
@@ -740,6 +740,8 @@ and _node2.get_status() == MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.ATTACK:
     _battle_id = WSData.create_battle()
     _node1.join_battle(_battle_id, MWTeamConstants.BATTLE_TEAM_TYPE_ENUM.TEAM1)
     _node2.join_battle(_battle_id, MWTeamConstants.BATTLE_TEAM_TYPE_ENUM.TEAM2)
+    if _node2.is_appointed_squad() and not _node1.is_player:
+        EconomySelfCaravanUtils.begin_encounter(_node2, _node1, _battle_id)
     return _battle_id
 
 static func join_battle_by_player_allied_hostile_team_node_list(
@@ -1767,15 +1769,27 @@ static func get_morale_plus_speed_ratio(_morale: float) -> float:
     return _morale_plus_speed_ratio
 
 
+# 同一场战斗的发起方可能是劫匪。玩家支援时以分队实际所在一侧为准。
+static func appointed_battle_side(battle_id: String) -> String:
+    for side in [MWTeamConstants.BATTLE_TEAM_TYPE_ENUM.TEAM1, MWTeamConstants.BATTLE_TEAM_TYPE_ENUM.TEAM2]:
+        for uid in WSData.get_team_uid_list(battle_id, side):
+            var squad: MWTeam = WSData.get_team_node(uid)
+            if is_instance_valid(squad) and not squad.is_queued_for_deletion() and squad.is_appointed_squad() and squad.get_current_battle_id() == battle_id:
+                return side
+    return ""
+
+
 static func get_ally_battle_team_type_enum(_battle_id: String, _team_uid_ref: String) -> String:
-    var _battle_data = WSData.get_battle_data(_battle_id)
-
     var _team_node_ref: MWTeam = WSData.get_team_node(_team_uid_ref)
-
-    for _team_type_enum in _battle_data.keys():
-        for _team_uid: String in _battle_data.get(_team_type_enum):
+    if _team_node_ref.is_player:
+        var side := appointed_battle_side(_battle_id)
+        if side != "":
+            return side
+    # 战斗数据还含持续时间和对话标记，仅遍历两侧参战名单。
+    for _team_type_enum in [MWTeamConstants.BATTLE_TEAM_TYPE_ENUM.TEAM1, MWTeamConstants.BATTLE_TEAM_TYPE_ENUM.TEAM2]:
+        for _team_uid: String in WSData.get_team_uid_list(_battle_id, _team_type_enum):
             var _team_node: MWTeam = WSData.get_team_node(_team_uid)
-            if get_team_rel_value(_team_node_ref, _team_node) < 0:
+            if is_instance_valid(_team_node) and get_team_rel_value(_team_node_ref, _team_node) < 0:
                 return get_battle_team_type_opposite(_team_type_enum)
 
     return MWTeamConstants.BATTLE_TEAM_TYPE_ENUM.TEAM1

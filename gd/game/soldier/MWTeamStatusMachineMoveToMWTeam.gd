@@ -14,7 +14,8 @@ func action() -> void :
     if CommonUtils.is_not_null(team_node.move_target_node):
         team_node.set_move_target(team_node.move_target_node.global_position)
 
-    var _is_reach: = team_node.move(MOVE_TO_TARGET_NODE_ALLOW_OFFSET_SQUARE)
+    var escort: bool = team_node.json.get("field_order", {}).get("action") == "escort"
+    var _is_reach: = team_node.move(12 * 12 if escort else MOVE_TO_TARGET_NODE_ALLOW_OFFSET_SQUARE)
     if _is_reach:
         team_node.maybe_handle_mw_team_node_collision()
 

@@ -332,6 +332,9 @@ static func step_days(_state: Dictionary, _days: int) -> int:
 
 static func _simulate_single_day(_state: Dictionary, _day: int) -> void:
 	_state["sim_ticks"] = int(_state.get("sim_ticks", 0)) + 1
+	for key in _state.get("road_raids", {}).keys():
+		if int(_state.road_raids[key].until_day) < _day:
+			_state.road_raids.erase(key)
 	var _nodes: Dictionary = _state["nodes"]
 	for _loc: String in C.ALL_NODES:
 		_nodes[_loc]["daily_traded"] = _make_zero_stock()
@@ -385,14 +388,13 @@ static func _step1_settle_arrivals_loans_and_expiries(_state: Dictionary, _day: 
 			continue
 		if int(_item.get("arrive_day", 0)) > _day:
 			continue
-		if _item.get("mint_haul", false) and EconomyMarketPilot1BUtils.is_route_disrupted(_state, _item.from, _item.to, _day):
+		# 包括普通商号的在途货。封路期间保留货权和脚钱，恢复后只卸一次。
+		if EconomyMarketPilot1BUtils.is_route_disrupted(_state, _item.get("from", ""), _item.get("to", ""), _day):
 			_item.arrive_day = _day + 1
+			if _item.has("state_cart"):
+				Stage6Utils.get_stage6_readonly(_state).requisitions[_item.state_cart].release_day = _day + 1
 			continue
 		if _item.has("state_cart"):
-			if EconomyMarketPilot1BUtils.is_route_disrupted(_state, _item.from, _item.to, _day):
-				_item.arrive_day = _day + 1
-				Stage6Utils.get_stage6_readonly(_state).requisitions[_item.state_cart].release_day = _day + 1
-				continue
 			Stage6Utils.release_requisitioned_transport(_state, _item.state_cart)
 		var _actor_id: String = str(_item.get("actor", ""))
 		var _to_loc: String = str(_item.get("to", ""))

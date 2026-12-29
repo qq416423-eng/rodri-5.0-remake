@@ -35,6 +35,7 @@ var json = {}
 
 
 var npc_battle_temp_team = []
+var convoy_speed_limit := INF
 
 var npc_injured_simple_json_list: = []
 
@@ -344,7 +345,7 @@ func get_status() -> MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM:
 func move(_allow_offset_square: int = -1) -> bool:
 
     # MOD: 逃跑速度倍率 — 千鹤逃跑时3.3倍速持续30秒
-    var _move_speed = team_info.get_speed() * flee_speed_boost_mult
+    var _move_speed := minf(team_info.get_speed() * flee_speed_boost_mult, convoy_speed_limit)
     velocity = (navigation_agent_node.get_next_path_position() - self.global_position).normalized() * _move_speed
     self.move_and_slide()
 
@@ -513,7 +514,7 @@ func is_appointed_squad() -> bool:
 
 
 # 队伍节点在退场、过城门或等待回收时，可能还留在警戒列表里。
-func available_for_squad_battle() -> bool:
+func available_for_squad_battle(attacker: MWTeam = null) -> bool:
     if not is_inside_tree() or is_queued_for_deletion() or not is_open_detact or is_in_location:
         return false
     if team_info == null or get_active_nop() <= 0 or WSData.get_team_node(json.get("uid", "")) != self:
@@ -521,12 +522,26 @@ func available_for_squad_battle() -> bool:
     if get_status() == MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.ATTACK or get_current_battle_id() != "":
         return false
     if is_appointed_squad() and EconomySelfCaravanUtils.is_leading_live(str(json.appointed_leader_uid)):
-        return false
+        # 领队不主动出击，也不能被当作普通援军。只有路上的实体车队可遭敌军截击。
+        if not can_be_raided_by(attacker):
+            return false
     # 和进入 ATTACK 时的参战名单一致，不依赖可能尚未刷新的面板人数。
     for member in json.get("team", []):
         if member.get("living_status") == BSSoldierConstants.LIVING_STATUS_ENUM.ACTIVE:
             return true
     return false
+
+
+func can_be_raided_by(attacker: MWTeam) -> bool:
+    if not is_instance_valid(attacker) or attacker.is_player or attacker.is_appointed_squad() or attacker._is_village_garrison():
+        return false
+    if attacker.get_team_role() not in [MWTeamConstants.TEAM_ROLE_ENUM.ROBBER, MWTeamConstants.TEAM_ROLE_ENUM.LORD]:
+        return false
+    if not attacker.available_for_squad_battle() or attacker.global_position.distance_squared_to(global_position) > SQUAD_SCAN_DISTANCE_SQ:
+        return false
+    var exempt := ["mod_hero_0002", "minor_hero_0012", "mod_slave_duel_host"]
+    return get_leader_uid() not in exempt and attacker.get_leader_uid() not in exempt \
+        and not EconomySelfCaravanUtils.moving_cart(self).is_empty() and TeamUtils.get_team_rel_value(attacker, self) < 0
 
 
 func can_target_squad_enemy(target) -> bool:
@@ -574,6 +589,9 @@ func get_pursue_target_node() -> MWTeam:
     var _distance_square
     for _node in _pursue_node_list:
         _distance_square = CommonUtils.get_distance_square(self, _node)
+        if not is_appointed_squad() and _node.is_appointed_squad() and not EconomySelfCaravanUtils.moving_cart(_node).is_empty():
+            # 在警戒圈内，同等距离优先拦截有货的目标。
+            _distance_square *= 0.65
         if _distance_square < _nearest_distance_square:
             _nearest_distance_square = _distance_square
             _pursue_target_node = _node
@@ -651,6 +669,10 @@ func get_danger_node_list(
             if get_combat_power() <= _node.get_combat_power() * 1.2:
                 continue
             if json.econ_stance == EconomyMoyanCommandUtils.STANCE_PICK_ISOLATED and not _squad_enemy_is_isolated(_node, _node_list):
+                continue
+        if _is_power_than and _node.is_appointed_squad():
+            var cart := EconomySelfCaravanUtils.moving_cart(_node)
+            if not cart.is_empty() and get_combat_power() * 1.2 <= _node.get_combat_power() + EconomySelfCaravanUtils.nearby_escort_power(cart, _node):
                 continue
         if _is_power_than and TeamUtils.is_power_than(self, _node):
             # 强寇领主追击其他领主时，要求至少2倍战力才敢追
@@ -779,6 +801,10 @@ func handle_battle_end(
 
     _ally_relation_gain_after_battle_factor: float = 0.0, 
 ) -> void :
+    if is_appointed_squad():
+        EconomySelfCaravanUtils.finish_encounter(self, _battle_result_enum)
+    elif not is_player and (_battle_result_enum == BattleConstants.BATTLE_RESULT_ENUM.DEFEAT or TeamUtils.list_living_soldier_json(json.team).is_empty()):
+        EconomySelfCaravanUtils.clear_raider_routes(json.uid)
     clear_battle_data()
 
     if _battle_result_enum == BattleConstants.BATTLE_RESULT_ENUM.DEFEAT:
@@ -2312,12 +2338,19 @@ func _on_check_area_area_exited(area: Area2D) -> void :
 func _check_appointed_team_nearby() -> void :
     if is_appointed_squad() or get_status() == MWTeamConstants.MW_TEAM_ACTION_STATUS_ENUM.ATTACK:
         return
-    for _node in warning_team_list:
-        if CommonUtils.is_not_null(_node) and _node is MWTeam and _node.is_appointed_squad():
-            if global_position.distance_squared_to(_node.global_position) < 30 * 30:
-                if not _node.available_for_squad_battle() or not available_for_squad_battle():
-                    continue
-                var _rel_value: int = TeamUtils.get_team_rel_value(self, _node)
-                if _rel_value < 0:
-                    handle_mw_team_node_collision(_node)
-                    return
+    # 同时接触前后两队时，先碰到谁就拦谁。警戒区回调的插入顺序不代表距离。
+    var nearest: MWTeam
+    var nearest_distance := 30.0 * 30.0
+    for node in warning_team_list:
+        if not is_instance_valid(node) or not node is MWTeam or not node.is_appointed_squad():
+            continue
+        var distance := global_position.distance_squared_to(node.global_position)
+        if distance >= nearest_distance or not node.available_for_squad_battle(self):
+            continue
+        if not available_for_squad_battle():
+            return
+        if TeamUtils.get_team_rel_value(self, node) < 0:
+            nearest = node
+            nearest_distance = distance
+    if nearest != null:
+        handle_mw_team_node_collision(nearest)

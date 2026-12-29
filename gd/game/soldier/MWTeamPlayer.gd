@@ -248,6 +248,8 @@ func get_join_battle_team_info(_meet_team_node: MWTeam) -> Dictionary:
         _result.right_team_node_list.append_array(
             WSData.get_team_node_by_battle_id(_battle_id, MWTeamConstants.BATTLE_TEAM_TYPE_ENUM.TEAM2)
         )
+        if not TeamUtils.appointed_battle_side(_battle_id).is_empty():
+            return _result
     else:
 
 
@@ -355,7 +357,7 @@ func _add_nearby_appointed_teams_to_battle(_result: Dictionary, _meet_team_node:
         if _result.left_team_node_list.has(_node) or _result.right_team_node_list.has(_node):
             continue
         
-        if not _node.available_for_squad_battle():
+        if not _node.available_for_squad_battle() or _node.json.get("field_order", {}).get("action") == "escort":
             continue
 
         # 检查距离是否在80像素格内

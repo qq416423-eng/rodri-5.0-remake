@@ -303,11 +303,11 @@ static func should_block_bg_carrier_dispatch(_state: Dictionary, _carrier_id: St
 
 
 static func is_carrier_route_in_cooldown(_state: Dictionary, _carrier_id: String, _from_loc: String, _to_loc: String, _day: int) -> bool:
+	if is_route_disrupted(_state, _from_loc, _to_loc, _day):
+		return true
 	var _p1b: Dictionary = get_1b_readonly(_state)
 	if _p1b.is_empty() or not bool(_p1b.get("enabled", true)):
 		return false
-	if is_route_disrupted(_state, _from_loc, _to_loc, _day):
-		return true
 	var _cl_map: Dictionary = _p1b.get("carrier_ledgers", {})
 	if not _cl_map.has(_carrier_id):
 		return false
@@ -434,7 +434,21 @@ static func clear_route_disruption(_state: Dictionary, _from_loc: String, _to_lo
 	_p1b["route_disruptions"].erase("%s->%s" % [_from_loc, _to_loc])
 
 
+# 劫道与事件封路分别保存，击败一支队伍不能解除另一支威胁或剧情封路。
+static func block_raided_route(state: Dictionary, origin: String, destination: String, day: int, fight: Dictionary) -> void:
+	if not state.has("road_raids"):
+		state.road_raids = {}
+	var key := "%s/%s/%s" % [origin, destination, fight.attacker]
+	state.road_raids[key] = {"origin":origin, "destination":destination, "attacker":fight.attacker,
+		"enemy_name":fight.enemy_name, "start_day":day, "until_day":day + 2}
+
+
 static func is_route_disrupted(_state: Dictionary, _from_loc: String, _to_loc: String, _today: int) -> bool:
+	if _state.has("road_raids"):
+		for raid in _state.road_raids.values():
+			if _today >= raid.start_day and _today <= raid.until_day and (
+				(raid.origin == _from_loc and raid.destination == _to_loc) or (raid.origin == _to_loc and raid.destination == _from_loc)):
+				return true
 	var _p1b: Dictionary = get_1b_readonly(_state)
 	if _p1b.is_empty():
 		return false

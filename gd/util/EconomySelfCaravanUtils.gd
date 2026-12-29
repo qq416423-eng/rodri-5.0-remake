@@ -4,7 +4,7 @@
 #   1. 车、货与商队账独立归属玩家（按 caravan_id 存车马、雇员、周转款、货权、路线、合同）
 #   2. 两种领队共用同一套购货/运输/验货/结算/召回引擎：
 #      - 普通雇佣领队（无需英雄、封地或分号）：按固定路线、价格上下限、备选买主稳定跑商，绝不贱卖
-#      - 分队英雄带队：绑定空闲分队（禁止战斗/巡逻/差事一队两用），按见闻动态绕道（如光村修机卖蜡+接回程布托运）
+#      - 分队英雄带队：绑定空闲分队（可护货自卫，不主动追敌或兼任巡逻、差事），按见闻动态绕道（如光村修机卖蜡+接回程布托运）
 #   3. 熟路交班（handoff_hero_to_hired_leader）：将英雄亲自核过的买主、备选站、底价与返程联系人交给普通领队续跑，
 #      英雄带原班人马回归巡逻，原车和未完合同照常运行
 #   4. 单队召回、全队召回、遇袭战损与存读档核对（货权不重退，战损不凭空补回）
@@ -246,8 +246,14 @@ static func handoff_hero_to_hired_leader(_state: Dictionary, _caravan_id: String
 		return {"ok": false, "reason": "not_hero_led"}
 	if _caravan.get("recalled_settled", false) or str(_squad.get("hero_uid", "")) != _caravan.leader_uid:
 		return {"ok": false, "reason": "hero_not_leading"}
+	# 已出发的实体车队不能通过交班消失，避开正在追赶或交战的敌军。
 	if _new_leader_name.strip_edges().is_empty():
 		return {"ok": false, "reason": "missing_hired_leader_name"}
+	if _caravan.has("map_team_uid"):
+		var leader: MWTeam = WSData.get_team_node(_caravan.map_team_uid)
+		if _caravan.status != "idle" or not is_instance_valid(leader) or leader.get_current_battle_id() != "" or _caravan.has("encounter"):
+			return {"ok": false, "reason": "wait_for_return"}
+		release_escort(_caravan)
 
 	var _verified: Dictionary = _caravan.get("verified_route", {})
 	if not str(_verified.get("backup_loc", "")).is_empty():
@@ -640,6 +646,7 @@ static func _collect_caravan(state: Dictionary, cart: Dictionary) -> Dictionary:
 	var result := _settle_recall(state, cart.caravan_id, {}, true)
 	if not result.ok:
 		return result
+	release_escort(cart)
 	if cart.get("leader_type") == "hero":
 		_resume_patrol(str(cart.leader_uid))
 	WSData.update_money(int(result.returned_cash))
@@ -670,6 +677,8 @@ static func get_active_caravans_summary(_state: Dictionary = {}) -> String:
 			str(_c.get("leader_name", _ltype)), _ltype, D1.get_location_display_name(_orig), D1.get_location_display_name(_dest),
 			int(_c.get("working_cash", 0)), int(_np.get("net_profit", 0))
 		])
+		if _c.has("escort_uid"):
+			_lines[-1] += " · 有分队护送"
 		if not str(_c.get("last_report", "")).is_empty():
 			_lines[-1] += " " + str(_c.last_report)
 	if _lines.is_empty():
@@ -698,6 +707,8 @@ static func on_day_pass(_state: Dictionary = {}, simulation_day: int = -1) -> Di
 					state.stats.player_net_sold[uid] += int(cart.owned_cargo[uid])
 			cart["accounted_live"] = true
 		cart["last_run_day"] = day
+		if cart.has("encounter"):
+			continue
 		if cart.has("map_team_uid") and not _at_waypoint(cart):
 			cart.last_report = "等领队实际到站，尚未结算。"
 			continue
@@ -729,6 +740,7 @@ static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) ->
 			cart.current_loc = origin
 			cart.status = "idle"
 			cart.trip_completed = true
+			release_escort(cart)
 			cart.last_report = "已回到出发地。" + str(cart.get("return_report", ""))
 			cart.erase("return_report")
 		return
@@ -943,3 +955,126 @@ static func _finish_backhaul(state: Dictionary, cart: Dictionary, day: int) -> v
 		ledger.returned_carts = {}
 	ledger.backhaul_qty += sale.delivered_qty
 	ledger.returned_carts[cart.caravan_id] = true
+
+
+# 只有领队、分队和在途车号三者一致才可接战。读档后重新从编号找节点。
+static func moving_cart(team: MWTeam) -> Dictionary:
+	if not is_instance_valid(team) or not team.is_appointed_squad() or team.is_in_location or not team.is_open_detact \
+			or team.is_queued_for_deletion() or not team.is_inside_tree() or WSData.get_team_node(team.json.uid) != team:
+		return {}
+	var state: Dictionary = WSData.economy_data.get(C.DATA_KEY, {})
+	if not state.has(CARAVANS_KEY):
+		return {}
+	var cart := find_caravan_by_hero_uid(team.json.appointed_leader_uid, state)
+	if cart.get("map_team_uid") != team.json.uid or not cart.get("accounted_live", false) or cart.status not in ["en_route", "returning"] or cart.get("raid_pending", false):
+		return {}
+	return cart
+
+
+static func nearby_escort_power(cart: Dictionary, leader: MWTeam) -> int:
+	var guard := WSData.get_team_node(cart.get("escort_uid", "")) as MWTeamVillager
+	if not is_instance_valid(guard) or not guard.available_for_squad_battle() or not guard.is_appointed_squad():
+		return 0
+	var order: Dictionary = guard.json.get("field_order", {})
+	if order.get("action") != "escort" or order.get("target") != leader.json.uid or order.get("cart_id") != cart.caravan_id \
+			or order.get("deadline", 0) <= WSData.get_system_counter() or guard.global_position.distance_squared_to(leader.global_position) >= MWTeam.TEAM_CONTACT_DISTANCE_SQ:
+		return 0
+	return guard.get_combat_power()
+
+
+static func release_escort(cart: Dictionary) -> void:
+	if not cart.has("escort_uid"):
+		return
+	var guard := WSData.get_team_node(cart.escort_uid) as MWTeamVillager
+	cart.erase("escort_uid")
+	if is_instance_valid(guard) and not guard.is_queued_for_deletion() and guard.json.get("field_order", {}).get("cart_id") == cart.caravan_id:
+		if guard.get_current_battle_id() != "":
+			guard.json.erase("field_order")
+		else:
+			guard._end_field_order()
+
+
+static func _road_message(message: String) -> void:
+	GlobalMessageInterface.add_message({
+		"content": message, "color": MessageConstants.MESSAGE_COLOR_ENUM.COMMON,
+		"type": MessageConstants.MESSAGE_TYPE_ENUM.COMMON,
+	})
+
+
+static func begin_encounter(leader: MWTeam, enemy: MWTeam, battle: String) -> void:
+	var cart := moving_cart(leader)
+	if cart.is_empty() or cart.has("encounter") or not WSData.has_battle_id(battle) \
+			or leader.get_current_battle_id() != battle or enemy.get_current_battle_id() != battle:
+		return
+	cart.encounter = {"battle":battle, "attacker":enemy.json.uid, "enemy_name":enemy.get_team_name()}
+	cart.last_report = "%s往%s途中遭%s拦截，可派分队接应。" % [
+		cart.leader_name, D1.get_location_display_name(cart.dest_loc if cart.status == "en_route" else cart.origin_loc), enemy.get_team_name()]
+	_road_message(cart.last_report)
+
+
+static func finish_encounter(leader: MWTeam, result: String) -> void:
+	var state: Dictionary = WSData.economy_data.get(C.DATA_KEY, {})
+	if not state.has(CARAVANS_KEY):
+		return
+	var cart := find_caravan_by_hero_uid(leader.json.appointed_leader_uid, state)
+	var fight: Dictionary = cart.get("encounter", {})
+	if fight.is_empty() or fight.battle != leader.get_current_battle_id() or cart.get("map_team_uid") != leader.json.uid:
+		return
+	cart.erase("encounter")
+	var alive: bool = not TeamUtils.list_living_soldier_json(leader.json.team).is_empty()
+	var saved := result == BattleConstants.BATTLE_RESULT_ENUM.VICTORY
+	if saved and not alive and WSData.has_battle_id(fight.battle):
+		# 玩家亲自救援获胜时，地图战斗记录已经回收，胜方由战场结果决定。
+		# 自动战斗把双方同归于尽也判为胜。仅当还有在场友军才算保住货物。
+		saved = false
+		for ally in WSData.get_team_node_by_battle_id(fight.battle, leader.get_battle_team_type_enum()):
+			if ally != leader and is_instance_valid(ally) and not TeamUtils.list_living_soldier_json(ally.json.team).is_empty():
+				saved = true
+				break
+	if saved and alive:
+		cart.last_report = "%s守住了商队，继续原行程。" % cart.leader_name
+		_road_message(cart.last_report)
+		return
+	var day := int(WSData.get_system_counter())
+	var home := D1.get_reference_market_code(cart.origin_loc)
+	if not saved:
+		var uid: String = cart.get("backhaul", cart.goods_uid)
+		var qty: int = cart.owned_cargo.get(uid, 0)
+		var gold := maxi(0, int(cart.working_cash) - int(cart.return_reserve_cash))
+		var loss := apply_caravan_raid(state, cart.caravan_id, uid, ceili(qty * 0.5), ceili(gold * 0.25))
+		if not loss.ok:
+			return
+		cart.last_report = "%s遇袭，损失%s%d件、%d德里。余货送回%s。" % [
+			cart.leader_name, EconomyPriceUtils.get_goods_name(uid), loss.lost_goods, loss.lost_cash, D1.get_location_display_name(cart.origin_loc)]
+		var enemy: MWTeam = WSData.get_team_node(fight.attacker)
+		if is_instance_valid(enemy) and not enemy.is_queued_for_deletion() and not TeamUtils.list_living_soldier_json(enemy.json.team).is_empty():
+			EconomyMarketPilot1BUtils.block_raided_route(state, home, cart.dest_loc, day, fight)
+			cart.last_report += "清剿%s可提前恢复通行。" % fight.enemy_name
+	else:
+		cart.last_report = "护军保住了%s的货物，领队伤退，车队带货返回。" % cart.leader_name
+	# 战败归队发生在下一步。余货仍在原车，不能隔空返还、重新采购或重复结算。
+	release_escort(cart)
+	cart.erase("map_team_uid")
+	cart.leader_type = "hired"
+	cart.leader_uid = "hired_%s_return" % cart.caravan_id
+	cart.leader_name = "返程车夫"
+	cart.bound_squad_uid = ""
+	cart.standing_loop = false
+	cart.recall_requested = true
+	cart.status = "returning"
+	cart.arrival_day = day + maxi(1, EconomyMarketBgUtils._get_route_days(cart.dest_loc, home, state))
+	_road_message(cart.last_report)
+
+
+static func clear_raider_routes(uid: String) -> void:
+	var state: Dictionary = WSData.economy_data.get(C.DATA_KEY, {})
+	var raids: Dictionary = state.get("road_raids", {})
+	if raids.is_empty():
+		return
+	for key in raids.keys():
+		var raid: Dictionary = raids[key]
+		if raid.attacker == uid:
+			raids.erase(key)
+			if raid.until_day >= int(WSData.get_system_counter()):
+				_road_message("%s已被击退，%s与%s之间的劫道威胁解除。" % [
+					raid.enemy_name, D1.get_location_display_name(raid.origin), D1.get_location_display_name(raid.destination)])

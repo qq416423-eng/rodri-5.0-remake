@@ -3022,6 +3022,10 @@ func _handle_player_battle_end() -> Dictionary:
             _battle_node_dic.ally, 
             BattleConstants.BATTLE_RESULT_ENUM.DEFEAT
         )
+        # 玩家中途援救失利时，原本已接战的胜方不能留在已删除的战斗中。
+        for opponent in _battle_node_dic.enemy:
+            if is_instance_valid(opponent) and not opponent.is_queued_for_deletion() and opponent.get_current_battle_id() == _battle_uid:
+                opponent.handle_battle_end(BattleConstants.BATTLE_RESULT_ENUM.VICTORY)
 
     return _battle_data
 
@@ -3421,9 +3425,11 @@ func _choose_team(_team_node: MWTeam, _is_left_click: bool = true):
         if _team_node.is_appointed_squad():
             var hero_uid: String = _team_node.json.appointed_leader_uid
             var selected: String = mode.get("selected_squad_uid", "")
-            if selected != "" and selected != hero_uid and _mod_moyan_squad_ready(_team_node, hero_uid):
-                _mod_moyan_target(_team_node, "friendly_squad", hero_uid)
-                return
+            if selected != "" and selected != hero_uid:
+                var kind := _mod_friendly_target_kind(_team_node)
+                if not kind.is_empty():
+                    _mod_moyan_target(_team_node, kind, hero_uid)
+                    return
             mode.selected_squad_uid = ""
             if _mod_moyan_squad_ready(_team_node, hero_uid):
                 mode.selected_squad_uid = hero_uid
@@ -4638,6 +4644,10 @@ func _on_dialogue_interface_finish(_result_option_type, _dialogue_json: Dictiona
             if _result_option_type == DialogueConstants.OPTION_TYPE_ENUM.BATTLE_HELP_TEAM2:
                 _help_team_type_enum = MWTeamConstants.BATTLE_TEAM_TYPE_ENUM.TEAM2
 
+            var squad_side := TeamUtils.appointed_battle_side(_battle_id)
+            if not WSData.has_battle_id(_battle_id) or (squad_side != "" and _help_team_type_enum != squad_side):
+                stop_and_show_module()
+                return
             BattleUtils.add_battle_data_prop(_battle_id, "option_type", _result_option_type)
 
 
@@ -4645,7 +4655,7 @@ func _on_dialogue_interface_finish(_result_option_type, _dialogue_json: Dictiona
             if [
                 MWTeamConstants.TEAM_ROLE_ENUM.VILLAGER, 
                 MWTeamConstants.TEAM_ROLE_ENUM.MERCHANT_CONVOY
-            ].has(_origin_help_team_node.get_team_role()):
+            ].has(_origin_help_team_node.get_team_role()) and squad_side == "":
                 BattleUtils.add_battle_data_prop(_battle_id, "need_plus_morality_value", _result_option_type)
 
             player_team_node.join_battle(_battle_id, _help_team_type_enum)
@@ -12214,6 +12224,22 @@ func _mod_moyan_squad_ready(squad: MWTeam, hero_uid: String) -> bool:
         and not EconomyMoyanCommandUtils.is_squad_locked(EconomyMarketBgUtils.get_state(), hero_uid)
 
 
+func _mod_friendly_target_kind(target: MWTeam) -> String:
+    if not target is MWTeamVillager or not target.is_appointed_squad():
+        return ""
+    var uid: String = target.json.appointed_leader_uid
+    if EconomyMoyanCommandUtils.is_squad_locked(EconomyMarketBgUtils.get_state(), uid) or EconomyDispatchUtils.hero_has_dispatch(uid):
+        return ""
+    var cart := EconomySelfCaravanUtils.moving_cart(target)
+    if not cart.is_empty():
+        if cart.has("escort_uid") and target.field_battle_enemy() != null:
+            return "friendly_battle"
+        return "caravan_or_cart"
+    if target.field_battle_enemy() != null:
+        return "friendly_battle"
+    return "friendly_squad" if target.available_for_squad_battle() else ""
+
+
 func _mod_moyan_validate_target(hero_uid: String, target) -> MWTeam:
     if hero_uid.is_empty():
         _mod_msg("先点选要派出的分队。", 2.0, false)
@@ -12223,8 +12249,12 @@ func _mod_moyan_validate_target(hero_uid: String, target) -> MWTeam:
         _mod_close_moyan_map_mode()
         _mod_msg("分队已不可用，请重新选择。", 2.0, false)
         return null
-    if not is_instance_valid(target) or target.is_queued_for_deletion() or not target.is_inside_tree() \
-            or (target is MWTeam and (not target.is_visible_in_tree() or not (_mod_moyan_squad_ready(target, target.json.appointed_leader_uid) if target.is_appointed_squad() else squad.can_target_squad_enemy(target)))):
+    var ready: bool = is_instance_valid(target) and not target.is_queued_for_deletion() and target.is_inside_tree()
+    if ready and target is MWTeam:
+        ready = target.is_visible_in_tree() and target != squad
+        if ready:
+            ready = not _mod_friendly_target_kind(target).is_empty() if target.is_appointed_squad() else squad.can_target_squad_enemy(target)
+    if not ready:
         _mod_msg("目标已离场或当前不可追击，请重新选择。", 2.0, false)
         return null
     if (squad.global_position.y > 4000.0) != (target.global_position.y > 4000.0):
@@ -12282,14 +12312,17 @@ func _mod_moyan_confirm(panel, squad, hero_uid: String, target, action: String) 
     var current := _mod_moyan_validate_target(hero_uid, target)
     if current == null or current != squad:
         return
-    if action in ["support", "supply", "relieve", "rotate", "rest", "lend", "return"]:
-        if not current is MWTeamVillager or not current.issue_field_order(action, target):
-            _mod_msg("无法交接，请检查双方任务、巡区和返程粮。", 3.0, false)
+    if action in ["support", "escort", "supply", "relieve", "rotate", "rest", "lend", "return"]:
+        if action == "escort" and EconomySelfCaravanUtils.moving_cart(target).is_empty():
+            _mod_msg("车队已到站，请重新选择。", 3.0, false)
+        elif not current is MWTeamVillager or not current.issue_field_order(action, target):
+            _mod_msg("请检查已有护卫、分队任务、巡区和返程粮。", 3.0, false)
         else:
             _mod_msg("分队已出发，到达后执行军令。", 2.0, false)
         _mod_close_moyan_map_mode()
         return
-    current.json.erase("field_order")
+    if current is MWTeamVillager:
+        current.clear_field_order()
     if current is MWTeamVillager and action != "pursue":
         current.mod_replenish_target = ""
         current.mod_replenish_state = "none"
@@ -12334,7 +12367,7 @@ func _open_squad_roster(hero_uid: String = "") -> void:
     rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     scroll.add_child(rows)
     if hero_uid.is_empty():
-        var captions := {"rest":"驻点休整", "resume_post":"返回原岗", "rotate":"前往替岗", "relieve":"接防", "support":"接应", "supply":"送粮", "lend":"借兵", "return":"归建"}
+        var captions := {"escort":"随车护送", "rest":"驻点休整", "resume_post":"返回原岗", "rotate":"前往替岗", "relieve":"接防", "support":"接应", "supply":"送粮", "lend":"借兵", "return":"归建"}
         for node in WSData.team_node_info.values():
             if not is_instance_valid(node) or not node is MWTeamVillager or node.is_queued_for_deletion() or not node.is_appointed_squad():
                 continue
@@ -12349,6 +12382,8 @@ func _open_squad_roster(hero_uid: String = "") -> void:
             var line := Label.new()
             line.text = "%s · %s · 伤%d · 粮%.1f天" % [active.json.team_name, task, active.team_info.hurt_nop, float(active.json.food_stock_value) / maxf(0.01, active.team_info.get_npc_food_consume_day())]
             rows.add_child(line)
+            if active.json.get("field_order", {}).get("action") == "escort" and active.get_current_battle_id() == "":
+                _roster_choice(rows, "结束护送，恢复原任务", _stop_cart_guard.bind(active.json.uid, active.json.field_order.cart_id))
         for entry in DialogueCustomUtils.get_appointable_hero_list():
             _roster_choice(rows, entry.name, _open_squad_roster.bind(entry.uid))
         if rows.get_child_count() == 0:
@@ -12358,6 +12393,13 @@ func _open_squad_roster(hero_uid: String = "") -> void:
         for entry in DialogueCustomUtils.get_appointable_soldier_list():
             _roster_choice(rows, "%s × %d" % [entry.name, mini(10, entry.count)], _appoint_from_map.bind(hero_uid, entry.uid))
     _roster_choice(box, "取消", _mod_hide_moyan_actions)
+
+func _stop_cart_guard(uid: String, cart_id: String) -> void:
+    var guard := WSData.get_team_node(uid) as MWTeamVillager
+    if is_instance_valid(guard) and guard.available_for_squad_battle() and guard.json.get("field_order", {}).get("cart_id") == cart_id:
+        guard._end_field_order()
+    _open_squad_roster()
+
 
 func _roster_choice(parent: Control, caption: String, callback: Callable) -> void:
     var button := Button.new()

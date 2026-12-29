@@ -341,6 +341,8 @@ static func get_block_reason(_hero_uid: String, _kind: String) -> String:
         return ""
     if is_team_in_battle(_node):
         return EconomyDispatchTextConstants.BLOCK_IN_BATTLE
+    if _node.json.get("field_order", {}).get("action") == "escort":
+        return "请先在分队名单中结束随车护送。"
     if has_temp_soldier(_node):
         return EconomyDispatchTextConstants.BLOCK_TEMP_SOLDIER
     if count_soldiers(_node) < EconomyDispatchConstants.MIN_SOLDIERS:

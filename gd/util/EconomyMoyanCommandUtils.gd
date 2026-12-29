@@ -576,6 +576,10 @@ static func handle_map_tap_in_command_mode(_state: Dictionary, _target_type: Str
 	# 大地图只显示实体分队已能执行的动作。
 	if live_map:
 		match _target_type:
+			"caravan_or_cart":
+				_actions = [{"id":"escort","label":"护送商队至返乡"}]
+			"friendly_battle":
+				_actions = [{"id":"support","label":"赶赴战场，接应友军"}]
 			"friendly_squad":
 				_actions = [{"id":"support","label":"支援并护卫一天"}, {"id":"supply","label":"送粮后复位"}, {"id":"relieve","label":"接防该队巡区"}, {"id":"rotate","label":"替岗 → 养伤 → 换回"}, {"id":"lend","label":"借出至多五兵 · 留五兵"}, {"id":"return","label":"归还向该队借的兵"}]
 			"visible_enemy":
@@ -722,6 +726,8 @@ static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
 		sync_moyan_unlock_from_ws(_st)
 	if is_moyan_unlocked(_st) and get_army_stance_from_ws(_st) == STANCE_PIN_AND_REINFORCE:
 		_coordinate_reserves(_st)
+	elif is_moyan_unlocked(_st) and get_army_stance_from_ws(_st) == STANCE_PROTECT_TRADE_FIEF:
+		_coordinate_escorts(_st)
 	# 时间流逝不能替代行动完成，只有实际交付/到达事件推进命令。
 	return {"ok": true, "unlocked": is_moyan_unlocked(_st), "chains_advanced": 0}
 
@@ -774,3 +780,41 @@ static func _coordinate_reserves(state: Dictionary) -> void:
 				action = "supply" if hungry else "support"
 	if sender != null and sender.issue_field_order(action, receiver):
 		command.last_action = "%s前往%s%s" % [sender.json.team_name, "送粮给" if action == "supply" else "支援", receiver.json.team_name]
+
+
+# 只调动明确采用护商姿态的常规巡逻。已锁定、替岗、急需补给的队伍留在原岗。
+static func _coordinate_escorts(state: Dictionary) -> void:
+	var command := ensure_moyan_state(state)
+	var day := int(WSData.get_system_counter())
+	if not command.on_duty or command.get("escort_day", -1) == day:
+		return
+	command.escort_day = day
+	var best := INF
+	var sender: MWTeamVillager
+	var leader: MWTeamVillager
+	for cart in state.get(EconomySelfCaravanUtils.CARAVANS_KEY, {}).get("list", {}).values():
+		if cart.has("escort_uid") or not cart.has("map_team_uid") or cart.status not in ["en_route", "returning"]:
+			continue
+		var target := WSData.get_team_node(cart.map_team_uid) as MWTeamVillager
+		if not is_instance_valid(target) or is_squad_locked(state, cart.leader_uid) or EconomySelfCaravanUtils.moving_cart(target).is_empty():
+			continue
+		for node in WSData.team_node_info.values():
+			if not is_instance_valid(node) or not node is MWTeamVillager or node.json.get("econ_stance") != STANCE_PROTECT_TRADE_FIEF:
+				continue
+			var guard: MWTeamVillager = node
+			if not guard.can_guard_cart(target, cart) or guard.moyan_pursuit or is_squad_locked(state, guard.json.appointed_leader_uid):
+				continue
+			if guard.json.behavior_data.get("patrol_radius", 0) <= 0 or guard.json.behavior_data.has("patrol_mode") or guard.check_danger():
+				continue
+			if guard.json.food_stock_value <= guard.team_info.get_npc_food_consume_day() * 3:
+				continue
+			var distance := guard.global_position.distance_to(target.global_position)
+			if distance > 450:
+				continue
+			var score := distance - (500.0 if cart.has("encounter") else 0.0)
+			if score < best:
+				best = score
+				sender = guard
+				leader = target
+	if sender != null and sender.issue_field_order("escort", leader):
+		command.last_action = "%s前往护送%s" % [sender.json.team_name, leader.json.team_name]

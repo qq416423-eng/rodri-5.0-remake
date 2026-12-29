@@ -80,6 +80,8 @@ func navigate(option: Dictionary) -> Dictionary:
             if not cart_id.is_empty() and CaravanUtils.assign_hero_uid_to_caravan(hero_uid, cart_id, "steady_profit", {}, true).ok:
                 return _summary_page("自建商队", "已由分队接管。交接或结回商队后恢复原巡逻。")
             return _summary_page("自建商队", "未接管。请确认分队与待发商队仍在出发地，且没有其他差事。")
+        "self_caravan_guard":
+            return _guard_caravan_page(option)
         "self_caravan_repeat":
             var enabled := CaravanUtils.enable_repeat_here(str(option.get("caravan_id", "")))
             return _summary_page("自建商队", "已安排按原路线常跑。" if enabled else "请在出发地确认商队已经返回且尚未召回。")
@@ -239,6 +241,10 @@ func _self_caravan_page() -> Dictionary:
                 assign.caravan_id = cart.caravan_id
                 assign.hero_uid = squad.json.appointed_leader_uid
                 opts.append(assign)
+        if cart.status == "idle" and cart.leader_type == "hero" and cart.origin_loc == loc and cart.has("map_team_uid") and not cart.has("escort_uid") and not cart.get("recall_requested", false) and (not cart.get("trip_completed", false) or cart.get("standing_loop", false)):
+            var guard := _button("安排分队随车护送 · " + str(cart.leader_name), "self_caravan_guard")
+            guard.caravan_id = cart.caravan_id
+            opts.append(guard)
         if CaravanUtils.can_repeat_here(cart, loc):
             var button := _button("照这趟常跑（%s · 余款%d）" % [cart.caravan_id, cart.working_cash], "self_caravan_repeat")
             button.caravan_id = cart.caravan_id
@@ -250,6 +256,34 @@ func _self_caravan_page() -> Dictionary:
         "option_content": "【自建商队】默认跑一趟，返回出发地后可以结账或选择常跑。\n" + summary,
         "option_list": opts,
     }
+
+
+func _guard_caravan_page(option: Dictionary) -> Dictionary:
+    var loc := Direct.current_trade_location()
+    var carts: Dictionary = EconomyMarketBgUtils.get_state().get(CaravanUtils.CARAVANS_KEY, {}).get("list", {})
+    var cart: Dictionary = carts.get(option.get("caravan_id", ""), {})
+    var leader := WSData.get_team_node(cart.get("map_team_uid", "")) as MWTeamVillager
+    var content := "商队已出发或不在此地，请重新选择。"
+    var choices := []
+    if not loc.is_empty() and cart.get("origin_loc") == loc and cart.get("status") == "idle" and is_instance_valid(leader):
+        content = "请把另一支有余粮的空闲分队带到出发地。护卫沿用自身兵粮，返乡后恢复原任务。"
+        for squad in WSData.team_node_info.values():
+            if not is_instance_valid(squad) or not squad is MWTeamVillager or not squad.can_guard_cart(leader, cart):
+                continue
+            var place: MWLocationBase = GlobalLocationData.get_location_node(loc)
+            if not is_instance_valid(place) or minf(squad.global_position.distance_to(place.global_position), squad.global_position.distance_to(place.get_near_entrance_position(squad.global_position))) > 32:
+                continue
+            if option.has("guard_uid"):
+                if squad.json.uid == option.guard_uid and squad.issue_field_order("escort", leader):
+                    content = "%s已接下护送任务。可在大地图分队名单中结束护送。" % squad.json.team_name
+                    break
+            else:
+                var choice := _button("%s · 随车护送" % squad.json.team_name, "self_caravan_guard")
+                choice.caravan_id = cart.caravan_id
+                choice.guard_uid = squad.json.uid
+                choices.append(choice)
+    choices.append(_button("返回商队", "self_caravan"))
+    return {"option_content":content, "option_list":choices}
 
 
 func _hire_self_caravan() -> String:

@@ -1980,7 +1980,7 @@ func _sell_local(menu, option: Dictionary) -> void:
     CommonUtils.set_text(hint_node, result)
 
 
-func _show_local_management(panel: VBoxContainer, menu, action: String) -> void:
+func _show_local_management(panel: VBoxContainer, menu, action: String, choice: Dictionary = {}) -> void:
     for child in panel.get_children():
         panel.remove_child(child)
         child.queue_free()
@@ -1998,7 +1998,8 @@ func _show_local_management(panel: VBoxContainer, menu, action: String) -> void:
             choices.append({"oname": "本地募兵池", "market_action": "village_recruit"})
         result = {"option_list": choices}
     else:
-        result = menu.navigate({"market_action": action})
+        # 接管、护送和常跑都必须带回玩家点选的原车和原队编号。
+        result = menu.navigate({"market_action": action} if choice.is_empty() else choice)
     var body: String = result.get("option_content", "")
     if not body.is_empty():
         panel.add_child(_build_card_row(body))
@@ -2009,7 +2010,7 @@ func _show_local_management(panel: VBoxContainer, menu, action: String) -> void:
         if not (next.begins_with("self_caravan") or next.begins_with("local_evolution") or next.begins_with("village_recruit")):
             continue
         var button := EconomyUiKit.make_button(option.oname, Vector2(180, 44))
-        button.pressed.connect(_show_local_management.bind(panel, menu, next))
+        button.pressed.connect(_show_local_management.bind(panel, menu, next, option))
         row.add_child(button)
     if action != "overview":
         var back := EconomyUiKit.make_button("返回", Vector2(92, 44))

@@ -609,6 +609,11 @@ static func is_b_lord() -> bool:
 
 static func allow_battle_help_team(_team_type_enum: String) -> bool:
     var _battle_id: String = GlobalTempData.b_team_dialogue_info.battle_id
+    if not WSData.has_battle_id(_battle_id):
+        return false
+    var side := TeamUtils.appointed_battle_side(_battle_id)
+    if side != "":
+        return side == _team_type_enum
 
     # 强寇阵营修改：玩家加入强寇后，只能加入盗贼方或强寇领主(Boss)方战斗
     if player_is_in_black_fang():
@@ -3235,6 +3240,11 @@ static func return_appointed_hero_to_player(_hero_uid: String) -> void :
 
     var _hero_json = SoldierUtils.get_json_by_hero_uid(_hero_uid)
 
+    if _target_team_node.get_current_battle_id() != "":
+        GlobalMessageInterface.show_center_message("分队正在接战，战后才能召回。", 3.0)
+        return
+    if _target_team_node is MWTeamVillager:
+        _target_team_node.clear_field_order()
     # 战利品：归队前先结算，避免分队消失后战利品永久卡在英雄身上
     _settle_appointed_team_loot(_hero_json, _player_node)
 
@@ -3300,19 +3310,21 @@ static func recall_appointed_hero() -> void :
         var _node = WSData.team_node_info[_uid]
         if is_instance_valid(_node) and _node is MWTeam and _node.json.get("appointed_leader_uid", "") != "":
             if is_instance_valid(_node) and not _node.is_queued_for_deletion():
-                if EconomySelfCaravanUtils.is_leading_live(_node.json.appointed_leader_uid):
+                if _node.get_current_battle_id() != "" or EconomySelfCaravanUtils.is_leading_live(_node.json.appointed_leader_uid):
                     skipped_caravan = true
                     continue
                 _to_recall.append({"node": _node, "uid": _uid, "hero_uid": _node.json.appointed_leader_uid})
 
     if skipped_caravan:
-        GlobalMessageInterface.show_center_message("已保留带领自建商队的分队。交接后可召回。", 3.0)
+        GlobalMessageInterface.show_center_message("已保留接战或带队行商的分队，战后或交班后可召回。", 3.0)
     if _to_recall.is_empty():
         return
 
     var _hero_name_list: Array = []
     for _info in _to_recall:
         var _team_node = _info.node
+        if _team_node is MWTeamVillager:
+            _team_node.clear_field_order()
         var _hero_uid: String = _info.hero_uid
         var _hero_json = SoldierUtils.get_json_by_hero_uid(_hero_uid)
 
@@ -7462,7 +7474,7 @@ static func econ_caravan_handoff_to_hired(_hero_uid: String) -> void:
     const CaravanUtils = preload("res://gd/util/EconomySelfCaravanUtils.gd")
     var result := CaravanUtils.handoff_hero_uid_from_caravan(_hero_uid)
     if not result.ok:
-        GlobalMessageInterface.show_center_message("交接未完成，请检查商队状态和可用周转金。", 3.0)
+        GlobalMessageInterface.show_center_message("请等英雄带车回到出发地后再交班。", 3.0)
     else:
         GlobalMessageInterface.show_center_message("雇佣领队已接手，分队恢复待命。", 3.0)
 
