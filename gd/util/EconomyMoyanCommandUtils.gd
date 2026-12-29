@@ -733,7 +733,7 @@ static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
 	return {"ok": true, "unlocked": is_moyan_unlocked(_st), "chains_advanced": 0}
 
 
-# 只在玩家主动选择待援姿态后，每天从附近常规巡逻中调动一支预备队。
+# 批次三：事件驱动驰援与多路合围调度队列（支持「缠敌待援」与「合围夹击」，解除每日1队硬上限，最多并发调度3路）
 static func _coordinate_reserves(state: Dictionary) -> void:
 	var command := ensure_moyan_state(state)
 	var today := int(WSData.get_system_counter())
@@ -742,6 +742,7 @@ static func _coordinate_reserves(state: Dictionary) -> void:
 	command.reserve_day = today
 	var pending := {}
 	var ready: Array[MWTeamVillager] = []
+	var active_convergers: Array[MWTeamVillager] = []
 	for node in WSData.team_node_info.values():
 		if not is_instance_valid(node) or not node is MWTeamVillager or not node.is_appointed_squad():
 			continue
@@ -749,38 +750,71 @@ static func _coordinate_reserves(state: Dictionary) -> void:
 		if squad.json.has("field_order"):
 			pending[squad.json.field_order.get("target", "")] = true
 			continue
-		if squad.json.get("econ_stance") != STANCE_PIN_AND_REINFORCE or not squad.available_for_squad_battle():
+		var st_stance: String = str(squad.json.get("econ_stance", ""))
+		if st_stance not in [STANCE_PIN_AND_REINFORCE, STANCE_CONVERGE_ASSAULT] or not squad.available_for_squad_battle():
 			continue
 		var hero: String = squad.json.appointed_leader_uid
-		if is_squad_locked(state, hero) or EconomyDispatchUtils.hero_has_dispatch(hero) or squad.moyan_pursuit:
+		if is_squad_locked(state, hero) or EconomyDispatchUtils.hero_has_dispatch(hero):
+			continue
+		if squad.moyan_pursuit:
+			if st_stance == STANCE_CONVERGE_ASSAULT:
+				active_convergers.append(squad)
 			continue
 		ready.append(squad)
-	var best := INF
-	var sender: MWTeamVillager
-	var receiver: MWTeamVillager
-	var action := ""
-	for ally in ready:
-		if pending.has(ally.json.uid):
-			continue
-		var hungry: bool = ally.json.food_stock_value < ally.team_info.get_npc_food_consume_day()
-		if not hungry and not ally.check_danger():
-			continue
-		for reserve in ready:
-			if reserve == ally or reserve.json.behavior_data.has("cover_for") or reserve.json.behavior_data.get("patrol_radius", 0) <= 0 or reserve.json.behavior_data.has("patrol_mode"):
+	var used_senders := {}
+	var dispatched_logs: Array = []
+	# 队列 1：紧急送粮 / 遇险驰援（最多3路并发）
+	for _slot in range(3):
+		var best := INF
+		var sender: MWTeamVillager = null
+		var receiver: MWTeamVillager = null
+		var action := ""
+		for ally in ready:
+			if pending.has(ally.json.uid) or used_senders.has(ally.json.uid):
 				continue
-			if reserve.check_danger() or reserve.json.food_stock_value <= reserve.team_info.get_npc_food_consume_day() * 3:
+			var hungry: bool = ally.json.food_stock_value < ally.team_info.get_npc_food_consume_day()
+			if not hungry and not ally.check_danger():
 				continue
-			var distance := ally.global_position.distance_to(reserve.global_position)
-			if distance > 450 or (ally.global_position.y > MWTeamVillager.REGION_SPLIT_Y) != (reserve.global_position.y > MWTeamVillager.REGION_SPLIT_Y):
+			for reserve in ready:
+				if reserve == ally or used_senders.has(reserve.json.uid):
+					continue
+				if reserve.json.behavior_data.has("cover_for") or reserve.json.behavior_data.get("patrol_radius", 0) <= 0 or reserve.json.behavior_data.has("patrol_mode"):
+					continue
+				if reserve.check_danger() or reserve.json.food_stock_value <= reserve.team_info.get_npc_food_consume_day() * 3:
+					continue
+				var distance := ally.global_position.distance_to(reserve.global_position)
+				if distance > 480 or (ally.global_position.y > MWTeamVillager.REGION_SPLIT_Y) != (reserve.global_position.y > MWTeamVillager.REGION_SPLIT_Y):
+					continue
+				var score := distance + (500.0 if hungry else 0.0)
+				if score < best:
+					best = score
+					sender = reserve
+					receiver = ally
+					action = "supply" if hungry else "support"
+		if sender == null or receiver == null:
+			break
+		if sender.issue_field_order(action, receiver):
+			used_senders[sender.json.uid] = true
+			pending[receiver.json.uid] = true
+			dispatched_logs.append("%s前往%s%s" % [sender.json.team_name, "送粮给" if action == "supply" else "支援", receiver.json.team_name])
+	# 队列 2：合围夹击姿态下，为主攻/追敌分队就近调动最多2支侧翼分队同步合围
+	for spear in active_convergers:
+		if dispatched_logs.size() >= 3:
+			break
+		for flanker in ready:
+			if dispatched_logs.size() >= 3:
+				break
+			if used_senders.has(flanker.json.uid) or str(flanker.json.get("econ_stance", "")) != STANCE_CONVERGE_ASSAULT:
 				continue
-			var score := distance + (500.0 if hungry else 0.0)
-			if score < best:
-				best = score
-				sender = reserve
-				receiver = ally
-				action = "supply" if hungry else "support"
-	if sender != null and sender.issue_field_order(action, receiver):
-		command.last_action = "%s前往%s%s" % [sender.json.team_name, "送粮给" if action == "supply" else "支援", receiver.json.team_name]
+			if flanker.check_danger() or flanker.json.food_stock_value <= flanker.team_info.get_npc_food_consume_day() * 2:
+				continue
+			if flanker.global_position.distance_to(spear.global_position) <= 520.0:
+				if flanker.issue_field_order("support", spear):
+					used_senders[flanker.json.uid] = true
+					dispatched_logs.append("%s侧翼合围支援%s" % [flanker.json.team_name, spear.json.team_name])
+	if not dispatched_logs.is_empty():
+		command.reserve_day = today
+		command.last_action = "；".join(dispatched_logs)
 		if GlobalMessageInterface != null and GlobalMessageInterface.has_method("show_center_message"):
 			GlobalMessageInterface.show_center_message("【军师调防】" + command.last_action, 2.6)
 
@@ -936,3 +970,31 @@ static func dispatch_batch_order(action: String, _state: Dictionary = {}) -> Dic
 		_:
 			msg = "未知批量指令。"
 	return {"ok": count > 0, "count": count, "summary": msg}
+
+
+# 批次三：将副将协同评估接入真实分队侦察与战备属性（不再仅停留于测试）
+static func compute_squad_synergy_bonus(squad_json: Dictionary) -> Dictionary:
+	var leader_uid: String = str(squad_json.get("appointed_leader_uid", ""))
+	if leader_uid.is_empty():
+		return {"scan_bonus": 0.0, "tier": "none"}
+	var hinfo: Dictionary = WSData.get_hero_info_by_uid(leader_uid) if WSData != null else {}
+	var deputy_uid: String = str(squad_json.get("deputy_hero_uid", ""))
+	var traits: Array = []
+	if int(hinfo.get("skill_manage", 0)) >= 3:
+		traits.append("logistics")
+	if int(hinfo.get("level", 1)) >= 8:
+		traits.append("scout")
+	if not deputy_uid.is_empty():
+		traits.append("deputy_paired")
+	var deps: Array = [{"hero_uid": deputy_uid, "role": "scout", "active": true}] if not deputy_uid.is_empty() else []
+	var syn: Dictionary = EconomySquadSupplyUtils.evaluate_deputy_synergy(
+		{"hero_uid": leader_uid, "traits": traits, "skill_manage": int(hinfo.get("skill_manage", 0))},
+		deps,
+		{"stance": str(squad_json.get("econ_stance", ""))}
+	)
+	var bonus_px: float = 0.0
+	if not deputy_uid.is_empty():
+		bonus_px += 12.0
+	if bool(syn.get("ok", false)) and int(syn.get("synergy_score", 0)) >= 2:
+		bonus_px += 6.0
+	return {"scan_bonus": bonus_px, "tier": "high" if bonus_px >= 12.0 else ("mid" if bonus_px > 0.0 else "none")}

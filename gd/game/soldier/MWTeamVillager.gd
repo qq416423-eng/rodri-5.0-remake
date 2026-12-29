@@ -74,9 +74,13 @@ func status_thinking_action() -> void :
     # BUGFIX-分队卡死: 补搬 v60x 的 FOLLOWING 分支——重制版只搬了 start_follow 里「清 patrol_radius」
     # 前一半, 没搬这个分支: 清成0后巡逻分支判假→落到 super(MWTeamTrade)→TRADE 任务无 match 分支→
     # 每帧空转, 分队永久发呆(不跟随/不巡逻/不攻击)。
-    # 经营支柱 第一阶段 1C：英雄分队缺粮且失联时执行真实地图动作（返主队或原地待命），绝不隔空扣主队背包
-    if json.has("appointed_leader_uid") and json.appointed_leader_uid != "" and bool(json.get("p1c_real_supply", false)) and EconomyMarketBgUtils.has_active_state():
-        if float(json.get("food_stock_value", 0.0)) <= maxf(1.0, team_info.get_npc_food_consume_day()):
+    # 批次三：全体任命分队通用重伤自动撤离休整（保存行为栈，休整后自动恢复原任务）
+    if is_appointed_squad() and not json.has("field_order") and _try_wounded_auto_retreat():
+        return
+    # 批次三：全体任命分队通用缺粮自动采购/返航（移除 p1c_real_supply 门禁；保留 field_order 优先级）
+    if json.has("appointed_leader_uid") and json.appointed_leader_uid != "" and not json.has("field_order") and EconomyMarketBgUtils.has_active_state():
+        var _low_food_limit: float = maxf(1.0, team_info.get_npc_food_consume_day() * (2.0 if not bool(json.get("p1c_real_supply", false)) else 1.0))
+        if float(json.get("food_stock_value", 0.0)) <= _low_food_limit and float(json.get("food_stock_value", 0.0)) > 0.0:
             var _ooc_prev: Dictionary = EconomyMarketPilot1BUtils.preview_hero_squad_out_of_contact(
                 WSData.economy_data[EconomyMarketBgConstants.DATA_KEY], str(json.get("uid", "")), current_target_location_code
             )
@@ -153,8 +157,8 @@ func reach_location() -> void :
         change_status_to_thinking()
         return
     if json.has("appointed_leader_uid") and json.appointed_leader_uid != "":
-        # 经营支柱 第一阶段 1C：真实抵达有面包库存的城市/村庄且缺粮时，正式就地扣预算采购（幂等）
-        if bool(json.get("p1c_real_supply", false)) and EconomyMarketBgUtils.has_active_state() and float(json.get("food_stock_value", 0.0)) < maxf(15.0, team_info.get_npc_food_consume_day() * 2.0):
+        # 批次三：全体任命分队抵达有面包库存据点且余粮<2天时，自动就地采购补粮（移除 p1c_real_supply 门禁）
+        if EconomyMarketBgUtils.has_active_state() and float(json.get("food_stock_value", 0.0)) < maxf(15.0, team_info.get_npc_food_consume_day() * 2.0):
             var _pkey: String = "%s@%d" % [current_target_location_code, int(WSData.get_system_counter())]
             EconomyMarketPilot1BUtils.settle_hero_squad_local_food_purchase(
                 WSData.economy_data[EconomyMarketBgConstants.DATA_KEY],
@@ -476,7 +480,8 @@ func get_effective_scan_radius() -> float:
     var _hinfo: Dictionary = WSData.get_hero_info_by_uid(_uid) if not _uid.is_empty() else {}
     var _lv: int = int(_hinfo.get("level", 1))
     var _mg: int = int(_hinfo.get("skill_manage", 0))
-    return _base + minf(40.0, float(_lv) * 2.0 + float(_mg) * 4.0)
+    var _syn: Dictionary = EconomyMoyanCommandUtils.compute_squad_synergy_bonus(json)
+    return _base + minf(40.0, float(_lv) * 2.0 + float(_mg) * 4.0) + float(_syn.get("scan_bonus", 0.0))
 
 
 func _scan_squad_enemies() -> void:
@@ -758,8 +763,42 @@ func issue_field_order(action: String, target: Node2D) -> bool:
     change_status_to_thinking()
     return true
 
+func _try_wounded_auto_retreat() -> bool:
+    if not available_for_squad_battle():
+        return false
+    var _max_nop: int = _mod_get_team_max_nop()
+    if _max_nop < 8 or float(team_info.count) >= float(_max_nop) * 0.25:
+        return false
+    var _best_node: Node2D = null
+    var _best_dist: float = INF
+    for _cid in EconomyMarketBgConstants.CITY_LOCATIONS:
+        var _lnode = GlobalLocationData.get_location_node(_cid)
+        if _lnode == null or not is_instance_valid(_lnode) or not (_lnode is MWLocationBase):
+            continue
+        var _d: float = global_position.distance_to(_lnode.global_position)
+        if _d < _best_dist:
+            _best_dist = _d
+            _best_node = _lnode
+    if _best_node == null:
+        return false
+    var _stack: Array = json.get("saved_behavior_stack", [])
+    if _stack.is_empty() and json.get("behavior_data") is Dictionary:
+        _stack.append(json["behavior_data"].duplicate(true))
+        json["saved_behavior_stack"] = _stack
+    json["wounded_retreat_active"] = true
+    return issue_field_order("rest", _best_node)
+
+
 func _end_field_order() -> void:
     clear_field_order()
+    if bool(json.get("wounded_retreat_active", false)):
+        var _stack: Array = json.get("saved_behavior_stack", [])
+        if not _stack.is_empty():
+            var _prev = _stack.pop_back()
+            if _prev is Dictionary:
+                json["behavior_data"] = _prev
+            json["saved_behavior_stack"] = _stack
+        json.erase("wounded_retreat_active")
     reset_move_target_node()
     change_status_to_thinking()
 
