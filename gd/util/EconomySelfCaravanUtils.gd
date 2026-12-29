@@ -498,7 +498,7 @@ static func is_leading_live(hero_uid: String) -> bool:
 static func find_caravan_by_hero_uid(_hero_uid: String, _state: Dictionary = {}) -> Dictionary:
 	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
 	var _list: Dictionary = _st.get(CARAVANS_KEY, {}).get("list", {})
-	for _cid in _list.keys():
+	for _cid in _list:
 		var _c: Dictionary = _list[_cid]
 		if _is_caravan_active(_c) and str(_c.get("leader_type", "")) == "hero" and str(_c.get("leader_uid", "")) == _hero_uid:
 			return _c
@@ -508,7 +508,7 @@ static func find_caravan_by_hero_uid(_hero_uid: String, _state: Dictionary = {})
 static func find_first_hired_caravan(_state: Dictionary = {}) -> Dictionary:
 	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
 	var _list: Dictionary = ensure_caravans_store(_st)["list"]
-	for _cid in _list.keys():
+	for _cid in _list:
 		var _c: Dictionary = _list[_cid]
 		if _is_caravan_active(_c) and str(_c.get("leader_type", "")) == "hired":
 			return _c
@@ -668,7 +668,7 @@ static func get_active_caravans_summary(_state: Dictionary = {}) -> String:
 	var _st: Dictionary = _state if not _state.is_empty() else EconomyMarketBgUtils.get_state()
 	var _list: Dictionary = ensure_caravans_store(_st)["list"]
 	var _lines: Array = []
-	for _cid in _list.keys():
+	for _cid in _list:
 		var _c: Dictionary = _list[_cid]
 		if not _is_caravan_active(_c):
 			continue
@@ -680,6 +680,8 @@ static func get_active_caravans_summary(_state: Dictionary = {}) -> String:
 		var _raw_status := str(_c.get("status", "idle"))
 		if _raw_status == "raided":
 			_st_tag = "[遇袭]"
+		elif _raw_status == "idle" and _c.get("recall_requested", false):
+			_st_tag = "[可领款]"
 		elif _c.get("recall_requested", false):
 			_st_tag = "[返程]"
 		elif _raw_status == "idle" and _c.get("trip_completed", false) and not _c.get("standing_loop", false):
@@ -768,13 +770,11 @@ static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) ->
 		elif not cart.get("recall_requested", false):
 			var _road_hazard_note: String = _resolve_hired_caravan_road_risk(state, cart, goods, day)
 			# 路线按实际买方余额与库存结算。英雄接管沿用相同底价。
-			var quote := D1.preview_direct_sell(state, destination, goods, int(cart.owned_cargo.get(goods, 0)))
-			if not quote.allocations.is_empty() and int(quote.allocations[0].unit_price) >= int(cart.price_floor):
-				var sell_qty := 0
-				for allocation in quote.allocations:
-					if int(allocation.unit_price) >= int(cart.price_floor):
-						sell_qty += int(allocation.qty)
-				var sale := D1.commit_direct_sell(state, destination, goods, sell_qty, {}, "", "%s_live_%d" % [cart.caravan_id, day], {"internal_transfer": true, "caravan_id": cart.caravan_id})
+			var cargo := int(cart.owned_cargo.get(goods, 0))
+			var opts := {"min_unit_price":int(cart.price_floor), "internal_transfer":true, "caravan_id":cart.caravan_id, "knows_light_village":false}
+			var quote := D1.preview_direct_sell(state, destination, goods, cargo, "", opts)
+			if quote.deliverable_qty > 0:
+				var sale := D1.commit_direct_sell(state, destination, goods, cargo, quote, "", "%s_live_%d" % [cart.caravan_id, day], opts)
 				if sale.ok:
 					_record_route_congestion(state, origin_market, destination, goods, day)
 					EconomyLocalEvolutionUtils.record_freight(state, destination, day, cart.caravan_id, sale.delivered_qty)
@@ -838,9 +838,8 @@ static func _step_live_caravan(state: Dictionary, cart: Dictionary, day: int) ->
 		var margin := -operating - trip_fee
 		var load_count := 0
 		var funds := int(cart.working_cash) - int(cart.return_reserve_cash) - trip_fee
-		for offer in D1.preview_direct_sell(state, destination, goods, quantity).allocations:
-			if int(offer.unit_price) < int(cart.price_floor) or int(offer.unit_price) <= duty + (price if buy else 0):
-				continue
+		var min_price := maxi(int(cart.price_floor), duty + (price if buy else 0) + 1)
+		for offer in D1.preview_direct_sell(state, destination, goods, quantity, "", {"min_unit_price":min_price, "knows_light_village":false}).allocations:
 			for i in range(offer.qty):
 				if operating + (load_count + 1) * (duty + (price if buy else 0)) > funds:
 					break
@@ -894,7 +893,8 @@ static func _route_fee(state: Dictionary, cart: Dictionary) -> int:
 	var strategy: String = cart.get("trip_strategy", cart.get("directive", ""))
 	var fee := 6 if strategy == "express_sprint" else (8 if strategy == "safe_convoy" else 0)
 	var base := maxi(4, int(cart.get("daily_wage", 3)) * 2)
-	return fee + roundi(base * (get_fleet_overhead_multiplier(state) - 1.0)) + int(get_commercial_empire_summary(state).progressive_levy_per_trip)
+	var summary := get_commercial_empire_summary(state)
+	return fee + roundi(base * (float(summary.fleet_overhead_mult) - 1.0)) + int(summary.progressive_levy_per_trip)
 
 
 # 仅实机接管绑定原分队，普通车夫继续按旅程日结。读档后重查实体距离。
@@ -1130,7 +1130,7 @@ static func get_directive_label(directive: String) -> String:
 static func set_caravan_directive(state: Dictionary, caravan_id: String, directive: String) -> Dictionary:
 	var store: Dictionary = ensure_caravans_store(state)
 	var list: Dictionary = store.get("list", {})
-	if not list.has(caravan_id):
+	if not list.has(caravan_id) or not _is_caravan_active(list[caravan_id]):
 		return {"ok": false, "reason": "caravan_not_found"}
 	var d: String = directive if directive in ["steady_profit", "express_sprint", "safe_convoy"] else "steady_profit"
 	list[caravan_id]["directive"] = d
@@ -1142,6 +1142,10 @@ static func get_fleet_overhead_multiplier(state: Dictionary) -> float:
 	for _c in ensure_caravans_store(state).get("list", {}).values():
 		if _c is Dictionary and _is_caravan_active(_c):
 			active_cnt += 1
+	return _overhead_for_count(active_cnt)
+
+
+static func _overhead_for_count(active_cnt: int) -> float:
 	if active_cnt <= 2:
 		return 1.0
 	if active_cnt == 3:
@@ -1232,6 +1236,20 @@ static func _resolve_hired_caravan_road_risk(state: Dictionary, cart: Dictionary
 	return "（沿途遇小股劫匪损货%d件，建议增配护卫或切「重卫护航」）" % lost_qty
 
 
+# 日结压实已拿走全部钱货的实机空车。编号仍由 next_id 单调分配，累计调度费独立保留。
+static func compact_settled_caravans(state: Dictionary) -> void:
+	var store: Dictionary = state.get(CARAVANS_KEY, {})
+	var carts: Dictionary = store.get("list", {})
+	for id in carts.keys():
+		var cart: Dictionary = carts[id]
+		if cart.get("status") != "recalled" or not cart.get("recalled_settled", false) or not cart.get("accounted_live", false):
+			continue
+		if cart.get("working_cash", 0) != 0 or not cart.get("owned_cargo", {}).is_empty() or not cart.get("consigned_cargo", []).is_empty() or cart.has("encounter"):
+			continue
+		store.retired_overhead = int(store.get("retired_overhead", 0)) + int(cart.get("total_fleet_overhead", 0))
+		carts.erase(id)
+
+
 # 批次二：12日同线拥堵记录与查询
 static func _record_route_congestion(state: Dictionary, origin_market: String, dest: String, goods: String, day: int) -> void:
 	var store: Dictionary = ensure_caravans_store(state)
@@ -1264,6 +1282,21 @@ static func _smart_reroute_standing_caravan(state: Dictionary, cart: Dictionary,
 	var funds := int(cart.get("working_cash", 300)) - int(cart.get("return_reserve_cash", 40))
 	var wages := int(cart.get("daily_wage", 3)) + 2 * int(cart.get("guards", 1))
 	var held := int(cart.owned_cargo.get(cart.goods_uid, 0))
+	# 一次选线期间货源及拥堵记录不变，按货品、路段各算一次。
+	var supply := {}
+	for uid in C.CORE_GOODS:
+		if held > 0 and uid != cart.goods_uid:
+			continue
+		var free := EconomyStage2MarketUtils.get_sellable_stock(state, seller, uid)
+		if held == 0 and free <= 1:
+			continue
+		var price := wholesale_cost(EconomyMarketBgUtils.get_node_unit_price(state, origin, uid), C.REF_PRICE[uid], free, cart.get("successful_runs", 0))
+		supply[uid] = {"price":price, "free":free}
+	var traffic := {}
+	for row in state.get(CARAVANS_KEY, {}).get("route_congestion", []):
+		if row is Dictionary and day - int(row.get("day", -999)) <= 12:
+			var key: String = row.get("key", "")
+			traffic[key] = int(traffic.get(key, 0)) + 1
 	var best := 0
 	var choice := {}
 	for dest in C.CITY_LOCATIONS:
@@ -1274,11 +1307,9 @@ static func _smart_reroute_standing_caravan(state: Dictionary, cart: Dictionary,
 		if cost >= funds:
 			continue
 		var view := state
-		for uid in C.CORE_GOODS:
-			if held > 0 and uid != cart.goods_uid:
-				continue
-			var free := EconomyStage2MarketUtils.get_sellable_stock(state, seller, uid)
-			var price := wholesale_cost(EconomyMarketBgUtils.get_node_unit_price(state, origin, uid), C.REF_PRICE[uid], free, cart.get("successful_runs", 0))
+		for uid in supply:
+			var free: int = supply[uid].free
+			var price: int = supply[uid].price
 			var trade := EconomyStage6StateFinanceWarUtils.get_live_route_trade_effect(state, origin, dest, uid, price, day, true)
 			if trade.blocked:
 				continue
@@ -1287,14 +1318,13 @@ static func _smart_reroute_standing_caravan(state: Dictionary, cart: Dictionary,
 			if qty <= 0 or cost + qty * unit > funds:
 				continue
 			var floor_bid := unit + 1
-			var congestion := get_route_congestion_count(state, origin, dest, uid, day)
+			var congestion := int(traffic.get("%s>%s>%s" % [origin, dest, uid], 0))
 			var score := -cost - 3 * congestion
 			if not view.get(D1.LEDGERS_KEY, {}).has(dest):
 				view = D1.quote_state(state)
 				D1.ensure_local_ledger(view, dest)
-			for offer in D1.preview_direct_sell(view, dest, uid, qty).allocations:
-				if offer.unit_price >= floor_bid:
-					score += (int(offer.unit_price) - unit) * int(offer.qty)
+			var quote := D1.preview_direct_sell(view, dest, uid, qty, "", {"min_unit_price":floor_bid, "knows_light_village":false})
+			score += int(quote.total_payout) - unit * int(quote.deliverable_qty)
 			if score > best:
 				best = score
 				choice = {"dest":dest, "uid":uid, "floor":floor_bid, "price":price}
@@ -1314,7 +1344,7 @@ static func _smart_reroute_standing_caravan(state: Dictionary, cart: Dictionary,
 # 批次二：商贸规模与累进商会维持费汇总（供大地图「商贸与财政总览」与结算共用）
 static func get_commercial_empire_summary(state: Dictionary) -> Dictionary:
 	var active_caravans: int = 0
-	var total_overhead: int = 0
+	var total_overhead: int = int(state.get(CARAVANS_KEY, {}).get("retired_overhead", 0))
 	for _c in ensure_caravans_store(state).get("list", {}).values():
 		if _c is Dictionary:
 			total_overhead += int(_c.get("total_fleet_overhead", 0))
@@ -1333,7 +1363,7 @@ static func get_commercial_empire_summary(state: Dictionary) -> Dictionary:
 		"active_delegations": active_delegations,
 		"active_branches": active_branches,
 		"total_assets": total_assets,
-		"fleet_overhead_mult": get_fleet_overhead_multiplier(state),
+		"fleet_overhead_mult": _overhead_for_count(active_caravans),
 		"progressive_levy_per_trip": progressive_levy,
 		"total_fleet_overhead": total_overhead,
 	}

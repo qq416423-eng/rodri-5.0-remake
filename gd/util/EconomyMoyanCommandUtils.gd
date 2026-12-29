@@ -894,18 +894,20 @@ static func collect_tactical_alerts(_state: Dictionary = {}) -> Array:
 	for cart in EconomySelfCaravanUtils.ensure_caravans_store(_st).get("list", {}).values():
 		if not (cart is Dictionary) or not EconomySelfCaravanUtils._is_caravan_active(cart):
 			continue
-		if str(cart.get("status", "")) == "idle" and bool(cart.get("trip_completed", false)) and not bool(cart.get("standing_loop", false)):
-			var loc_name: String = EconomyMarketBgConstants.LOCATION_LABEL.get(str(cart.get("origin_loc", "")), "出发地")
+		var recalled: bool = cart.get("recall_requested", false)
+		if str(cart.get("status", "")) == "idle" and (recalled or (cart.get("trip_completed", false) and not cart.get("standing_loop", false))):
+			var loc_name := D1.get_location_display_name(str(cart.get("origin_loc", "")))
 			alerts.append({
 				"type": "idle_caravan", "severity": "low", "caravan_id": str(cart.get("caravan_id", "")),
-				"text": "【商队待命】%s 商队已返港停歇，可领款或开启自动循环。" % loc_name,
+				"text": "【商队待命】请到%s领取剩余货款和货物。" % loc_name if recalled else "【商队待命】商队已回到%s，可领款或开启自动循环。" % loc_name,
 			})
 		elif str(cart.get("status", "")) in ["en_route", "returning"] and str(cart.get("escort_uid", "")).is_empty():
 			var _tgt_loc: String = str(cart.get("origin_loc", "")) if str(cart.get("status", "")) == "returning" else str(cart.get("dest_loc", ""))
-			var dst_name: String = EconomyMarketBgConstants.LOCATION_LABEL.get(_tgt_loc, "目的地")
+			var dst_name := D1.get_location_display_name(_tgt_loc)
+			var tip := "可一键派队护送。" if cart.has("map_team_uid") else "雇佣车夫带队，可为下趟选择重甲稳运。"
 			alerts.append({
 				"type": "unescorted_caravan", "severity": "medium", "caravan_id": str(cart.get("caravan_id", "")),
-				"text": "【商队孤行】发往%s的在途商队暂无护航，可一键派队护送。" % dst_name,
+				"text": "【商队孤行】前往%s的商队暂无护航。%s" % [dst_name, tip],
 			})
 	return alerts
 
@@ -919,12 +921,19 @@ static func dispatch_batch_order(action: String, _state: Dictionary = {}) -> Dic
 	var player: MWTeam = WSData.get_player_team_node()
 	if not (WSData.team_node_info is Dictionary):
 		return {"ok": false, "count": 0, "summary": "暂无可调度分队。"}
+	# 先筛出可用的委任分队，批量指令不再对每一队重扫整张地图。
+	var squads: Array[MWTeamVillager] = []
 	for node in WSData.team_node_info.values():
-		if not is_instance_valid(node) or not (node is MWTeamVillager) or node.is_queued_for_deletion() or not node.is_appointed_squad():
+		if not is_instance_valid(node) or not node is MWTeamVillager or node.is_queued_for_deletion() or not node.is_appointed_squad():
 			continue
-		var sq: MWTeamVillager = node
-		var h_uid: String = str(sq.json.get("appointed_leader_uid", ""))
-		if is_squad_locked(_st, h_uid) or EconomyDispatchUtils.hero_has_dispatch(h_uid) or sq.get_current_battle_id() != "":
+		var hero: String = node.json.appointed_leader_uid
+		if not is_squad_locked(_st, hero) and not EconomyDispatchUtils.hero_has_dispatch(hero):
+			squads.append(node)
+	for sq in squads:
+		# 在途领队、交战或进城队伍不改派。归拢可主动结束原有军令。
+		if not sq.available_for_squad_battle():
+			continue
+		if action != "rally_all" and (sq.json.has("field_order") or sq.json.behavior_data.has("cover_for") or sq.moyan_pursuit):
 			continue
 		if action == "recall_low_supply":
 			if sq.team_info == null:
@@ -934,30 +943,23 @@ static func dispatch_batch_order(action: String, _state: Dictionary = {}) -> Dic
 			var wounded: bool = sq.team_info.count > 0 and float(sq.team_info.hurt_nop) >= maxf(2.0, float(sq.team_info.count) * 0.40)
 			if not low_food and not wounded:
 				continue
-			var rest_loc: String = sq._find_nearest_friendly_location_code() if sq.has_method("_find_nearest_friendly_location_code") else ""
-			if rest_loc.is_empty():
-				rest_loc = EconomyMarketBgConstants.LOC_KRISTALA
-			sq.json.field_order = {
-				"action": "rest",
-				"location": rest_loc,
-				"previous": sq.json.get("behavior_data", {}).duplicate(true),
-				"deadline": day + 5,
-			}
-			sq.change_status_to_thinking()
-			count += 1
+			var rest := sq.nearest_rest_city(low_food)
+			if rest != null and sq.issue_field_order("rest", rest):
+				sq.json.field_order.deadline = day + 5
+				count += 1
 		elif action == "converge_nearby":
-			if sq.json.has("field_order"):
-				continue
-			if sq.team_info != null and not sq.check_danger() and float(sq.json.get("food_stock_value", 0.0)) > sq.team_info.get_npc_food_consume_day() * 2.0:
-				for other in WSData.team_node_info.values():
-					if other != sq and is_instance_valid(other) and not other.is_queued_for_deletion() and other is MWTeamVillager and other.is_appointed_squad():
-						if (other.global_position.y > MWTeamVillager.REGION_SPLIT_Y) == (sq.global_position.y > MWTeamVillager.REGION_SPLIT_Y) and (other.check_danger() or other.moyan_pursuit) and sq.global_position.distance_to(other.global_position) <= 560.0:
+			if not sq.check_danger() and float(sq.json.get("food_stock_value", 0.0)) > sq.team_info.get_npc_food_consume_day() * 2.0:
+				for other in squads:
+					if other != sq:
+						if (other.global_position.y > MWTeamVillager.REGION_SPLIT_Y) == (sq.global_position.y > MWTeamVillager.REGION_SPLIT_Y) and (other.get_current_battle_id() != "" or other.check_danger() or other.moyan_pursuit) and sq.global_position.distance_to(other.global_position) <= 560.0:
 							if sq.issue_field_order("support", other):
 								count += 1
 								break
 		elif action == "rally_all":
-			if is_instance_valid(player) and not player.is_in_location:
+			if is_instance_valid(player) and not player.is_in_location and (player.global_position.y > MWTeamVillager.REGION_SPLIT_Y) == (sq.global_position.y > MWTeamVillager.REGION_SPLIT_Y):
 				sq.clear_field_order()
+				sq.moyan_pursuit = false
+				sq.reset_move_target_node()
 				sq.json.behavior_data = {
 					"patrol_origin_position": player.global_position,
 					"patrol_radius": 240,
@@ -966,20 +968,17 @@ static func dispatch_batch_order(action: String, _state: Dictionary = {}) -> Dic
 				sq.change_status_to_thinking()
 				count += 1
 		elif action == "auto_escort_caravans":
-			if sq.json.has("field_order") or EconomySelfCaravanUtils.is_leading_live(h_uid):
-				continue
-			for target in WSData.team_node_info.values():
-				if not is_instance_valid(target) or target == sq or not (target is MWTeamVillager):
+			for target in squads:
+				if target == sq:
 					continue
-				var cart: Dictionary = EconomySelfCaravanUtils.moving_cart(target)
-				if not cart.is_empty() and not cart.has("escort_uid"):
-					if sq.order_escort(target):
-						count += 1
-						break
+				var cart := EconomySelfCaravanUtils.moving_cart(target)
+				if not cart.is_empty() and not cart.has("escort_uid") and sq.issue_field_order("escort", target):
+					count += 1
+					break
 	var msg: String = ""
 	match action:
 		"recall_low_supply":
-			msg = "已令 %d 支缺粮/重伤分队就近回城补给休整。" % count if count > 0 else "当前暂无需要紧急补粮或休整的未锁定分队。"
+			msg = "已令 %d 支分队就近休整，抵达后按余款和库存买粮。" % count if count > 0 else "当前暂无需要紧急补粮或休整的未锁定分队。"
 		"auto_escort_caravans":
 			msg = "已指派 %d 支空闲分队前往护送在途商队。" % count if count > 0 else "当前暂无空闲分队或无待护航的在途商队。"
 		"converge_nearby":

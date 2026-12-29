@@ -21,6 +21,8 @@ func _ready() -> void:
 	team.is_in_location = true
 	team.in_location_code = HOME
 	GlobalTempData.set_current_location_code(HOME)
+	_archive()
+	_floor()
 	_dispatch()
 	_fee_budget()
 	_cycle()
@@ -179,3 +181,43 @@ func _raid() -> void:
 	var returned := CaravanUtils.recall_all_caravans_to_ws(state)
 	_check("读档后可收回战损余款", returned.total_returned_cash == before - 20 and WSData.get_player_money() == wallet + before - 20 and B.verify_invariants(state).ok)
 	_check("重复召回不重复返款", CaravanUtils.recall_all_caravans_to_ws(state).total_returned_cash == 0)
+
+
+func _floor() -> void:
+	var cart := _hire()
+	_advance(10)
+	var ledger: Dictionary = state.local_ledgers[DEST]
+	var low := DirectUtils._make_demand("low", "shop", WAX, 1, 60, true, "低价旧约")
+	var high := DirectUtils._make_demand("high", "depot", WAX, 1, 120, false, "当日需求")
+	ledger.demands = [low, high]
+	var before: int = cart.working_cash
+	var normal := DirectUtils.preview_direct_sell(state, DEST, WAX, 1)
+	_check("普通直售仍优先履行原合同", normal.total_payout == 60)
+	_advance(cart.arrival_day)
+	_check("商队跳过低于底价的旧约，按合格买家实价成交", low.fulfilled_qty == 0 and high.fulfilled_qty == 1 and cart.working_cash == before + 120 and cart.owned_cargo[WAX] == 0)
+	_check("选择买家后钱货守恒", B.verify_invariants(state).ok)
+
+
+func _archive() -> void:
+	var cart := _hire()
+	cart.directive = "express_sprint"
+	_advance(10)
+	_advance(cart.arrival_day)
+	_advance(cart.arrival_day)
+	var fees: int = cart.total_fleet_overhead
+	var id: String = cart.caravan_id
+	CaravanUtils.recall_all_caravans_to_ws(state)
+	var cash := WSData.get_player_money()
+	_check("已领款旧按钮不能再切策略", not CaravanUtils.set_caravan_directive(state, id, "safe_convoy").ok)
+	var active: Dictionary = CaravanUtils.create_hired_caravan_from_ws(HOME, DEST, WAX, 1000).caravan
+	_advance(int(WSData.system_counter) + 1)
+	var remaining: int = active.working_cash
+	var next_id: int = state.player_self_caravans.next_id
+	for i in range(2):
+		B.compact_state_for_save(state)
+		state = bytes_to_var(var_to_bytes(state))
+		WSData.economy_data[C.DATA_KEY] = state
+	var store: Dictionary = state.player_self_caravans
+	var live: Dictionary = store.list[active.caravan_id]
+	_check("压实仅移除已领清空车，保留在途货物和编号", not store.list.has(id) and live.working_cash == remaining and live.owned_cargo[WAX] == 1 and store.next_id == next_id)
+	_check("多次存读档保留累计调度费，不再给钱", fees > 0 and CaravanUtils.get_commercial_empire_summary(state).total_fleet_overhead == fees and WSData.get_player_money() == cash - 1050 and B.verify_invariants(state).ok)

@@ -233,6 +233,14 @@ func _field_orders(squad: MWTeamVillager, village: MWLocationBase) -> void:
     ally.global_position = squad.global_position
     squad._field_step()
     _check("会面后粮食守恒", ally.json.food_stock_value > 5.0 and is_equal_approx(float(squad.json.food_stock_value + ally.json.food_stock_value), food + 5.0))
+    var live := EconomyMarketBgUtils.get_state()
+    var before_supply: float = squad.json.food_stock_value
+    var recipient: float = ally.json.food_stock_value
+    _check("重新安排送粮", squad.issue_field_order("supply", ally))
+    M.set_squad_locked(live, ally.json.appointed_leader_uid, true)
+    squad._field_step()
+    _check("友队中途锁定不会扣粮", not squad.json.has("field_order") and squad.json.food_stock_value == before_supply and ally.json.food_stock_value == recipient)
+    M.set_squad_locked(live, ally.json.appointed_leader_uid, false)
     var count := int(squad.json.team.size())
     _check("可借兵", squad.issue_field_order("lend", ally))
     squad._field_step()
@@ -291,10 +299,33 @@ func _field_orders(squad: MWTeamVillager, village: MWLocationBase) -> void:
         ally.json.food_stock_value = 50.0
     squad.json.behavior_data = initial
     ally.json.behavior_data = post
+    var saved_pos := squad.global_position
+    var saved_food: float = squad.json.food_stock_value
+    var place: MWLocationBase = GlobalLocationData.get_location_node(EconomyMarketBgConstants.LOC_DELA)
+    squad.global_position = place.global_position
+    squad.json.food_stock_value = 0.0
+    M.dispatch_batch_order("recall_low_supply", market)
+    _check("批量休整按分队实际位置选择同岸城市", squad.json.get("field_order", {}).get("location") == place.get_location_code())
+    squad._end_field_order()
+    squad.json.food_stock_value = saved_food
+    squad.global_position = saved_pos
     _check("可接防", squad.issue_field_order("relieve", ally))
     squad._field_step()
     _check("原队归随", ally.json.behavior_data.get("appointed_state") == "FOLLOWING")
     _check("可休整", squad.issue_field_order("rest", village))
     squad._end_field_order()
     _mworld._mod_close_moyan_map_mode()
+    var place_code: String = EconomyMarketBgConstants.LOC_KRISTALA
+    ally.is_in_location = true
+    ally.in_location_code = place_code
+    ally.json.food_stock_value = 0.0
+    var wallet := WSData.get_player_money()
+    var hs := EconomyMarketPilot1BUtils.assign_hero_squad_supply(market, ally.json.uid, 0.0, 300, "local_buy")
+    var vendor: Dictionary = market.actors[EconomyMarketBgConstants.NODE_PRIMARY_ACTOR[place_code]]
+    var bread: String = EconomyMarketBgConstants.GOODS_BREAD
+    var stock: int = vendor.stock[bread]
+    var cost := EconomyMarketBgUtils.get_node_unit_price(market, place_code, bread)
+    var first := EconomySquadSupplyUtils.on_day_pass(market)
+    var again := EconomySquadSupplyUtils.on_day_pass(market)
+    _check("驻地只买一次实粮且只花随队款", first.auto_buys == 1 and again.auto_buys == 0 and vendor.stock[bread] == stock - 1 and hs.budget_remaining == 300 - cost and WSData.get_player_money() == wallet and ally.json.food_stock_value > 0)
     ally.queue_free()

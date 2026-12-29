@@ -20,6 +20,7 @@ func _ready() -> void:
 	WSData.init_player(hero)
 	WSData.player_data.money = 1000
 	WSData.economy_data = {}
+	_auto_branch()
 	await _board()
 	_stall()
 	_run_season()
@@ -190,3 +191,49 @@ func _compare_route_plans() -> void:
 			" redirects=", reroutes, " dest=", destinations)
 		_check(book.get("trips", 0) > 20 and destinations.size() >= 3 and B.verify_invariants(state).ok
 			and WSData.get_player_money() + state.player_net_cash_out == 10000, "120日商路对照 " + plan)
+
+
+func _auto_branch() -> void:
+	WSData.system_counter = 1
+	WSData.player_data.money = 1000
+	var state := B.reset_state(0)
+	B.on_day_pass()
+	var offer: Dictionary = P.offers(state)[0]
+	var city: String = offer.dest
+	var shop := {"supplied":P.WORK_ORDERS, "next":1, "auto_dispatch":true}
+	state.partnership = {"partners":{}, "branches":{city:shop}, "trips":0, "net":0}
+	# 所有城市已有分号，让系统自行选择第 2 日有余货和报价的路线。
+	for loc in C.CITY_LOCATIONS:
+		state.partnership.branches[loc] = shop.duplicate()
+	var cash := WSData.get_player_money()
+	var copy := state.duplicate(true)
+	B.step_days(copy, 1)
+	_check(WSData.get_player_money() == cash and not copy.partnership.has("active"), "独立推演不为自动分号从主队扣款")
+	WSData.player_data.money = cash
+	WSData.system_counter = 2
+	B.on_day_pass()
+	var trip: Dictionary = state.partnership.get("active", {})
+	_check(not trip.is_empty() and str(trip.key).begins_with("2/") and trip.eta == 2 + B._get_route_days(trip.origin, trip.dest, state), "开市自动发车以当日为起点")
+	_check(not trip.is_empty() and cash == WSData.get_player_money() + trip.cost and B.verify_invariants(state).ok, "实机分号发车只付一次")
+	for catchup in [false, true]:
+		state = B.reset_state(0)
+		WSData.player_data.money = 1000
+		WSData.system_counter = 1
+		B.on_day_pass()
+		offer = P.offers(state)[0]
+		P.start(state, offer.key)
+		trip = state.partnership.active
+		state.partnership.branches[trip.dest] = shop.duplicate()
+		# 余额低于自动续发门槛，收款后没有下一笔行程。
+		WSData.player_data.money = 0
+		if not catchup:
+			WSData.system_counter = trip.eta
+			B.on_day_pass()
+			_check(trip.phase == "sold" and trip.gross > 0, "自动分号抵达真实买家")
+			copy = bytes_to_var(var_to_bytes(state))
+			B.step_days(copy, 1)
+			_check(WSData.get_player_money() == 0 and copy.partnership.has("active"), "推演成交副本不向主队重复发钱")
+			WSData.player_data.money = 0
+		WSData.system_counter = trip.eta + 1
+		var steps := B.on_day_pass()
+		_check(steps == (trip.eta if catchup else 1) and not state.partnership.has("active") and WSData.get_player_money() == trip.gross and B.verify_invariants(state).ok, "跨日收款后不再读取失效行程 " + str(catchup))

@@ -315,6 +315,37 @@ static func calc_quick_sell_value(_facility_type: String, _stock, _ratio: float 
     }
 
 
+# 现金紧张时只卖整件。先按原有矿种比例分配，再用零钱按铁、铜、银顺序补足。
+# 整批重算售价，确保稀木门槛、倾销折价与佣金取整均按实际成交批次计算。
+static func _affordable_lot(request: Dictionary, cash: int, dump: float, commission: float) -> Dictionary:
+    var ft: String = request.facility_type
+    var keys := ["iron", "copper", "silver"] if ft == FACILITY_MINE else ["wood"]
+    var lot := {}
+    var full_gross := roundi(request.payout * dump)
+    var full_net := maxi(1, full_gross - floori(full_gross * commission))
+    for key in keys:
+        lot[key] = int(request.get(key, request.units)) * cash / full_net
+    # 比例只用作起点。若取整后仍超预算，重新从空批次试算。
+    var base := calc_quick_sell_value(ft, lot, 1.0, request.rate)
+    var base_gross := roundi(base.payout * dump)
+    if base_gross - floori(base_gross * commission) > cash:
+        lot.clear()
+    for key in keys:
+        var lo := int(lot.get(key, 0))
+        var hi := int(request.get(key, request.units))
+        while lo < hi:
+            var mid := (lo + hi + 1) / 2
+            lot[key] = mid
+            var quote := calc_quick_sell_value(ft, lot, 1.0, request.rate)
+            var gross := roundi(quote.payout * dump)
+            if gross - floori(gross * commission) <= cash:
+                lo = mid
+            else:
+                hi = mid - 1
+        lot[key] = lo
+    return calc_quick_sell_value(ft, lot, 1.0, request.rate)
+
+
 static func execute_quick_sell(_facility_type: String, _stock, _ratio: float = 1.0, _rate_override: float = -1.0, _commission_rate: float = 0.0) -> Dictionary:
     var _ft: String = _normalize_facility(_facility_type)
     var _calc: Dictionary = calc_quick_sell_value(_ft, _stock, _ratio, _rate_override)
@@ -343,12 +374,10 @@ static func execute_quick_sell(_facility_type: String, _stock, _ratio: float = 1
     var _comm_r: float = clampf(_commission_rate, 0.0, 0.5)
     var _commission: int = int(floor(float(_gross_payout) * _comm_r))
     var _net_payout: int = maxi(_gross_payout - _commission, 0)
-    _st_pre["quick_sell_day_count"] = _day_cnt + 1
 
     # 先查市场活跃商行现金池（过滤已离场行商），确保零现金绝不凭空印钱、部分不足按比例折算库存且严格保持账目守恒
     var _market_cash_paid: int = 0
     var _market_cash_capped: bool = false
-    var _stock_scale: float = 1.0
     var _mkt_st: Dictionary = EconomyMarketBgUtils.get_state() if EconomyMarketBgUtils != null else {}
     var _use_mkt_pool: bool = _net_payout > 0 and bool(_mkt_st.get("enabled", false)) and _mkt_st.get("actors") is Dictionary and not _mkt_st["actors"].is_empty()
     var _payers: Array = []
@@ -358,40 +387,33 @@ static func execute_quick_sell(_facility_type: String, _stock, _ratio: float = 1
         for _aid in _actors_chk.keys():
             var _a = _actors_chk[_aid]
             if _a is Dictionary and str(_a.get("status", "active")) != "suspended_exit":
-                var _avail: int = maxi(int(_a.get("cash", 0)) - 50, 0)
+                var _avail: int = EconomyMarketPilot1AUtils.get_actor_spendable_cash(_a, 50)
                 if _avail > 0:
                     _payers.append({"id": _aid, "avail": _avail})
                     _total_avail += _avail
-        if _total_avail <= 0:
-            _st_pre["quick_sell_day_count"] = _day_cnt
-            return {
-                "ok": false,
-                "reason": "market_low_cash",
-                "units": 0,
-                "gross_payout": 0,
-                "commission": 0,
-                "net_payout": 0,
-                "market_cash_paid": 0,
-                "market_cash_capped": true,
-                "rate": float(_calc["rate"]),
-                "remaining_stock": _stock,
-                "detail": _calc,
-            }
         if _total_avail < _net_payout:
-            _stock_scale = clampf(float(_total_avail) / float(_net_payout), 0.0, 1.0)
-            _net_payout = _total_avail
-            _gross_payout = int(round(float(_gross_payout) * _stock_scale))
-            _commission = maxi(_gross_payout - _net_payout, 0)
-            _units = maxi(1, int(floor(float(_units) * _stock_scale)))
             _market_cash_capped = true
+            _calc = _affordable_lot(_calc, _total_avail, _dump_mult, _comm_r)
+            _units = int(_calc.units)
+            _gross_payout = roundi(_calc.payout * _dump_mult)
+            _commission = floori(_gross_payout * _comm_r)
+            _net_payout = _gross_payout - _commission
+            if _units <= 0 or _net_payout <= 0:
+                return {
+                    "ok": false, "reason": "market_low_cash", "units": 0,
+                    "gross_payout": 0, "commission": 0, "net_payout": 0,
+                    "market_cash_paid": 0, "market_cash_capped": true,
+                    "rate": _calc.rate, "remaining_stock": _stock, "detail": _calc,
+                }
         _payers.sort_custom(func(a, b): return int(a["avail"]) > int(b["avail"]))
 
+    _st_pre["quick_sell_day_count"] = _day_cnt + 1
     var _remaining = null
     if _ft == FACILITY_MINE:
         var _ore: Dictionary = _stock if _stock is Dictionary else {}
-        _ore["iron"] = maxf(float(_ore.get("iron", 0.0)) - floor(float(int(_calc["iron"])) * _stock_scale), 0.0)
-        _ore["copper"] = maxf(float(_ore.get("copper", 0.0)) - floor(float(int(_calc["copper"])) * _stock_scale), 0.0)
-        _ore["silver"] = maxf(float(_ore.get("silver", 0.0)) - floor(float(int(_calc["silver"])) * _stock_scale), 0.0)
+        _ore["iron"] = maxf(float(_ore.get("iron", 0.0)) - int(_calc["iron"]), 0.0)
+        _ore["copper"] = maxf(float(_ore.get("copper", 0.0)) - int(_calc["copper"]), 0.0)
+        _ore["silver"] = maxf(float(_ore.get("silver", 0.0)) - int(_calc["silver"]), 0.0)
         _remaining = _ore
     else:
         if _stock is Dictionary:

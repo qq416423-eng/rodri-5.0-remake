@@ -796,6 +796,27 @@ func issue_field_order(action: String, target: Node2D) -> bool:
     change_status_to_thinking()
     return true
 
+# 缺粮时优先选择随队预算买得起面包的城市。买卖仅在实际抵达时发生。
+func nearest_rest_city(prefer_food: bool = false) -> MWLocationBase:
+    var market: Dictionary = WSData.economy_data.get(EconomyMarketBgConstants.DATA_KEY, {})
+    var best: MWLocationBase = null
+    var best_dist := INF
+    var has_food := false
+    for code in EconomyMarketBgConstants.CITY_LOCATIONS:
+        var city := GlobalLocationData.get_location_node(code) as MWLocationBase
+        if not is_instance_valid(city) or city.is_queued_for_deletion() or (city.global_position.y > REGION_SPLIT_Y) != (global_position.y > REGION_SPLIT_Y):
+            continue
+        if CountryUtils.get_player_country_rel_value(WSLocationData.get_belong_country(code)) < 0:
+            continue
+        var can_buy: bool = prefer_food and market.get("enabled", false) and EconomyMarketPilot1BUtils.preview_hero_squad_out_of_contact(market, json.uid, code).action == "can_buy_local_food"
+        var dist := global_position.distance_squared_to(city.global_position)
+        if (can_buy and not has_food) or (can_buy == has_food and dist < best_dist):
+            best = city
+            best_dist = dist
+            has_food = can_buy
+    return best
+
+
 func _try_wounded_auto_retreat() -> bool:
     # 编制未满不代表有伤兵。健康小队否则会反复接到刚结束的休整令。
     if not available_for_squad_battle() or team_info.hurt_nop <= 0:
@@ -806,19 +827,7 @@ func _try_wounded_auto_retreat() -> bool:
     var _max_nop: int = _mod_get_team_max_nop()
     if _max_nop < 8 or float(team_info.count) >= float(_max_nop) * 0.25:
         return false
-    var _best_node: Node2D = null
-    var _best_dist: float = INF
-    var _my_south: bool = global_position.y > REGION_SPLIT_Y
-    for _cid in EconomyMarketBgConstants.CITY_LOCATIONS:
-        var _lnode = GlobalLocationData.get_location_node(_cid)
-        if _lnode == null or not is_instance_valid(_lnode) or not (_lnode is MWLocationBase):
-            continue
-        if (_lnode.global_position.y > REGION_SPLIT_Y) != _my_south:
-            continue
-        var _d: float = global_position.distance_to(_lnode.global_position)
-        if _d < _best_dist:
-            _best_dist = _d
-            _best_node = _lnode
+    var _best_node := nearest_rest_city()
     if _best_node == null:
         return false
     if not issue_field_order("rest", _best_node):
@@ -898,6 +907,14 @@ func _field_step() -> bool:
     if order.action == "resume_post" and ally.json.behavior_data.get("cover_for") != json.uid:
         clear_field_order()
         return false
+    # 会合前两队可能已经另接任务或被玩家锁定，不能继续调兵、扣粮或换防。
+    if order.action in ["lend", "return", "supply", "rotate", "relieve", "resume_post"]:
+        var market: Dictionary = WSData.economy_data.get(EconomyMarketBgConstants.DATA_KEY, {})
+        var locked: Dictionary = market.get(EconomyMoyanCommandUtils.MOYAN_KEY, {}).get("locked_squads", {})
+        if ally.json.has("field_order") or EconomyDispatchUtils.hero_has_dispatch(ally.json.appointed_leader_uid) \
+                or locked.get(json.appointed_leader_uid, false) or locked.get(ally.json.appointed_leader_uid, false):
+            clear_field_order()
+            return false
     var following_distance := 18 * 18 if order.action == "escort" else TEAM_CONTACT_DISTANCE_SQ
     if global_position.distance_squared_to(ally.global_position) >= following_distance:
         move_to_team(ally, true, false)
@@ -924,17 +941,16 @@ func _field_step() -> bool:
         change_status_to_idle()
         return true
     if order.action in ["lend", "return"]:
-        if not EconomyDispatchUtils.hero_has_dispatch(ally.json.appointed_leader_uid) and not EconomyMoyanCommandUtils.is_squad_locked(EconomyMarketBgUtils.get_state(), ally.json.appointed_leader_uid):
-            var indices := _field_troops(ally, order.action)
-            for index in indices:
-                var member: Dictionary = json.team.pop_at(index)
-                if order.action == "lend":
-                    member.loan_origin = json.uid
-                else:
-                    member.erase("loan_origin")
-                ally.json.team.append(member)
-            refresh_team_info(true)
-            ally.refresh_team_info(true)
+        var indices := _field_troops(ally, order.action)
+        for index in indices:
+            var member: Dictionary = json.team.pop_at(index)
+            if order.action == "lend":
+                member.loan_origin = json.uid
+            else:
+                member.erase("loan_origin")
+            ally.json.team.append(member)
+        refresh_team_info(true)
+        ally.refresh_team_info(true)
     elif order.action == "supply":
         var amount := minf(float(json.food_stock_value) - team_info.get_npc_food_consume_day() * 2.0, ally.team_info.get_npc_food_consume_day() * 3.0)
         if amount > 0:
@@ -950,7 +966,7 @@ func _field_step() -> bool:
             ally.json.food_stock_value = FoodUtils.take_squad_rations(dest, ally.json, ally.json.food_stock_value + sent)
             team_info.refresh_morale()
             ally.team_info.refresh_morale()
-    elif order.action in ["relieve", "rotate", "resume_post"] and ally.json.behavior_data.get("patrol_radius", 0) > 0 and not ally.json.has("field_order") and not EconomyDispatchUtils.hero_has_dispatch(ally.json.appointed_leader_uid) and not EconomyMoyanCommandUtils.is_squad_locked(EconomyMarketBgUtils.get_state(), ally.json.appointed_leader_uid):
+    elif order.action in ["relieve", "rotate", "resume_post"] and ally.json.behavior_data.get("patrol_radius", 0) > 0:
         if order.action == "rotate":
             if not is_instance_valid(GlobalLocationData.get_location_node(order.camp)) or CountryUtils.get_player_country_rel_value(WSLocationData.get_belong_country(order.camp)) < 0:
                 json.erase("field_order")

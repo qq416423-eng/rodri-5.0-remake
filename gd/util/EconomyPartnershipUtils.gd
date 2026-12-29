@@ -16,11 +16,11 @@ static func _freight(state: Dictionary, book: Dictionary, carrier: String, days:
 
 
 # 产地行商报现货价，销地只用已传回的收盘价。没有行情就不伪造买主。
-static func offers(state: Dictionary, new_cities_only := false, include_auto_branches := false) -> Array:
+static func offers(state: Dictionary, new_cities_only := false, include_auto_branches := false, market_day := -1) -> Array:
 	var book: Dictionary = state.get("partnership", {})
 	if not state.get("enabled", true) or book.has("active"):
 		return []
-	var day := int(state.last_sim_day)
+	var day := market_day if market_day >= 0 else int(state.last_sim_day)
 	var limit := 3 if book.get("branches", {}).size() >= 2 else 2
 	var choices := []
 	var repeat_pressure := {}
@@ -136,19 +136,24 @@ static func start(state: Dictionary, key: String, new_cities_only := false) -> b
 	for offer in offers(state, new_cities_only, true):
 		if offer.key != key:
 			continue
-		if not _charge(state, offer.cost):
-			return false
-		var seller: Dictionary = state.actors[C.NODE_PRIMARY_ACTOR[offer.origin]]
-		EconomyMarketBgUtils._move_stock_out_only(seller, offer.uid, offer.qty)
-		seller.cash += offer.buy * offer.qty
-		state.actors[offer.carrier].cash += offer.fee * offer.qty
-		if not state.has("partnership"):
-			state.partnership = {"partners": {}, "branches": {}, "net": 0, "trips": 0}
-		state.partnership.active = {"carrier": offer.carrier, "origin": offer.origin, "dest": offer.dest,
-			"uid": offer.uid, "qty": offer.qty, "initial": offer.qty, "cost": offer.cost, "gross": 0,
-			"eta": int(state.last_sim_day) + offer.days, "phase": "road", "key": key}
-		return true
+		return _dispatch_offer(state, offer, int(state.last_sim_day))
 	return false
+
+
+# 只接收本次同步询价产生的条目，界面入口仍须按 key 重验。日结时 last_sim_day 还是昨日。
+static func _dispatch_offer(state: Dictionary, offer: Dictionary, day: int) -> bool:
+	if not _charge(state, offer.cost):
+		return false
+	var seller: Dictionary = state.actors[C.NODE_PRIMARY_ACTOR[offer.origin]]
+	EconomyMarketBgUtils._move_stock_out_only(seller, offer.uid, offer.qty)
+	seller.cash += offer.buy * offer.qty
+	state.actors[offer.carrier].cash += offer.fee * offer.qty
+	if not state.has("partnership"):
+		state.partnership = {"partners": {}, "branches": {}, "net": 0, "trips": 0}
+	state.partnership.active = {"carrier": offer.carrier, "origin": offer.origin, "dest": offer.dest,
+		"uid": offer.uid, "qty": offer.qty, "initial": offer.qty, "cost": offer.cost, "gross": 0,
+		"eta": day + offer.days, "phase": "road", "key": offer.key}
+	return true
 
 
 # 开张费形成分号营运金，每单补缺按实支出工料费（严禁无成本凭空印货）。
@@ -199,11 +204,13 @@ static func _supply_branches(state: Dictionary, day: int) -> void:
 
 
 # 已开分号的掌柜能在开市时先接洽，其他车要等本地同行出完货。缺口和支付上限不变。
-static func on_market(state: Dictionary, day: int, opening: bool) -> void:
+static func on_market(state: Dictionary, day: int, opening: bool, sync_player := false) -> void:
 	var book: Dictionary = state.partnership
 	if opening:
 		_supply_branches(state, day)
-		_process_branch_auto_dispatch(state, day)
+		# 独立市场推演只推进货物，不能通过副本收款或动用主队钱包。
+		if sync_player and is_same(state, WSData.economy_data.get(C.DATA_KEY)):
+			_process_branch_auto_dispatch(state, day)
 	var trip: Dictionary = book.get("active", {})
 	if trip.get("phase", "") not in ["road", "wait"] or day < trip.eta or opening != book.branches.has(trip.dest):
 		return
@@ -279,7 +286,7 @@ static func redirect_offer(state: Dictionary) -> Dictionary:
 
 
 # 按钮只传动作和旧报价标识，钱货、去向、期限均从当前存档重算。
-static func decide(state: Dictionary, action: String, key: String, location: String = "") -> bool:
+static func decide(state: Dictionary, action: String, key: String, location: String = "", market_day := -1) -> bool:
 	var book: Dictionary = state.get("partnership", {})
 	var trip: Dictionary = book.get("active", {})
 	if trip.is_empty():
@@ -331,7 +338,7 @@ static func decide(state: Dictionary, action: String, key: String, location: Str
 		hh.cash += invest
 		book.branches[trip.dest] = {"supplied": 0, "next": int(state.last_sim_day) + 1, "fund": invest, "spent": 0}
 	var recent: Array = book.get("recent_legs", [])
-	recent.append({"dest": trip.dest, "day": int(state.last_sim_day)})
+	recent.append({"dest": trip.dest, "day": market_day if market_day >= 0 else int(state.last_sim_day)})
 	while recent.size() > 8:
 		recent.pop_front()
 	book.recent_legs = recent
@@ -361,7 +368,7 @@ static func _process_branch_auto_dispatch(state: Dictionary, day: int) -> void:
 	var trip: Dictionary = book.get("active", {})
 	if not trip.is_empty():
 		if str(trip.get("phase", "")) == "sold" and branches.has(trip.dest) and bool(branches[trip.dest].get("auto_dispatch", false)):
-			decide(state, "claim", str(trip.get("key", "")))
+			decide(state, "claim", str(trip.get("key", "")), "", day)
 		elif str(trip.get("phase", "")) == "stalled" and int(trip.get("stall_notified_day", -1)) != day:
 			trip["stall_notified_day"] = day
 			if GlobalMessageInterface != null and GlobalMessageInterface.has_method("show_center_message"):
@@ -379,11 +386,11 @@ static func _process_branch_auto_dispatch(state: Dictionary, day: int) -> void:
 		return
 	# 按历史自动续发次数最少优先轮询，防止多座分号开启自动续发时次优城市被饿死
 	auto_cities.sort_custom(func(a, b): return int(branches[a].get("auto_dispatched_trips", 0)) < int(branches[b].get("auto_dispatched_trips", 0)))
-	var avail := offers(state, false, true)
+	var avail := offers(state, false, true, day)
 	for target_city in auto_cities:
 		for offer in avail:
 			if offer.dest == target_city and WSData.get_player_money() >= int(offer.cost) + 300:
-				if start(state, str(offer.key), false):
+				if _dispatch_offer(state, offer, day):
 					branches[offer.dest]["auto_dispatched_trips"] = int(branches[offer.dest].get("auto_dispatched_trips", 0)) + 1
 					EconomyMarketBgUtils._push_rumor(state, day, "auto_branch_" + offer.dest, offer.dest,
 						"%s分号已按自动续发指令发出%s商队。" % [C.LOCATION_LABEL.get(offer.dest, offer.dest), C.GOODS_LABEL.get(offer.uid, offer.uid)])

@@ -538,14 +538,13 @@ static func on_day_pass(_state: Dictionary = {}) -> Dictionary:
 			var daily: float = _node.team_info.get_npc_food_consume_day()
 			var rations: float = float(_j.get("food_stock_value", 0.0))
 			var food_days: float = (rations / daily) if daily > 0.0 else 99.0
-			# 在城村据点内且余粮 < 2 天时，自动从随队款或玩家现金补足 3 天干粮（真实写入 _auto_buys）
-			if daily > 0.0 and rations < daily * 2.0 and bool(_node.get("is_in_location")) and not str(_node.get("in_location_code", "")).is_empty():
-				var _buy_days: float = 3.0
-				var _buy_cost: int = maxi(8, int(ceil(daily * _buy_days * 4.0)))
-				if WSData.get_player_money() >= _buy_cost:
-					WSData.update_money(-_buy_cost, false)
-					rations += daily * _buy_days
-					_j["food_stock_value"] = rations
+			# 与抵达回调共用地点、日号和随队预算，重复同步不再扣钱。无预算的旧队不隔空动用主队钱包。
+			if daily > 0.0 and rations < daily * 2.0 and _node is MWTeam and _node.is_in_location and not _node.in_location_code.is_empty():
+				var loc: String = _node.in_location_code
+				var key := "%s@%d" % [loc, int(WSData.get_system_counter())]
+				var result := EconomyMarketPilot1BUtils.settle_hero_squad_local_food_purchase(_st, _j.uid, loc, _j, key)
+				if result.get("action") == "bought_local_food":
+					rations = float(_j.food_stock_value)
 					food_days = rations / daily
 					_auto_buys += 1
 			var _sev: String = "critical" if (daily > 0.0 and rations < daily) else ("low" if (daily > 0.0 and rations < daily * 2.0) else "ok")

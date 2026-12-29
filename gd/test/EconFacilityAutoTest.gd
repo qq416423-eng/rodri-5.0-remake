@@ -314,6 +314,7 @@ func _run() -> void:
 
     _test_flood_forecast()
     _test_same_day_reload()
+    _test_partial_quick_sell()
     _reset_world(100000, 200)
     EconomyFacilityAutoUtils.set_mode("lumber", "foreman", true, 80)
     EconomyFacilityAutoUtils.force_window("lumber", "timber_rush", 5)
@@ -364,3 +365,29 @@ func _test_same_day_reload() -> void:
         and WSData.get_player_money() == _cash_after
         and EconomyFacilityAutoUtils.get_save_data() == _saved,
         "same-day reload must repeat neither foreman wages, quick sell nor windfall progress")
+
+
+func _test_partial_quick_sell() -> void:
+    _reset_world(1000, 90)
+    var state := EconomyMarketBgUtils.reset_state(90)
+    for row in state.actors.values():
+        row.cash = 50
+    var payer: Dictionary = state.actors[EconomyMarketBgConstants.ACTOR_LIGHT_VILLAGE]
+    var ore := {"iron":1.5, "copper":1.0, "silver":1.0}
+    payer.cash = 169
+    var result := EconomyFacilityAutoUtils.execute_quick_sell("mine", ore, 1.0, 0.8)
+    _check(not result.ok and result.reason == "market_low_cash" and WSData.get_player_money() == 1000 and payer.cash == 169 and ore.iron == 1.5, "差一德里不能空付矿款")
+    payer.cash = 170
+    result = EconomyFacilityAutoUtils.execute_quick_sell("mine", ore, 1.0, 0.8)
+    _check(result.ok and result.market_cash_capped and result.units == 1 and result.detail.iron == 1 and result.detail.silver == 0 and result.net_payout == 120 and payer.cash == 50 and ore.iron == 0.5 and ore.copper == 1.0 and ore.silver == 1.0, "混矿部分成交按实际件数付款，余货和小数保留")
+    payer.cash = 400
+    payer.reserved_cash = 134
+    result = EconomyFacilityAutoUtils.execute_quick_sell("mine", ore, 1.0, 0.8, 0.1)
+    _check(result.ok and result.units == 1 and result.net_payout == 216 and result.commission == 24 and payer.cash == 184 and ore.copper == 0 and ore.silver == 1, "委托快售保留商行预留金并按成交数量重算佣金")
+    _check(EconomyFacilityAutoUtils.get_facility_state("mine").quick_sell_day_count == 2 and WSData.get_player_money() == 1336, "未成交不占当日快售次数")
+    var wood := {"wood":40.5}
+    payer.cash = 50 + 134 + 39 * 120 + 1
+    result = EconomyFacilityAutoUtils.execute_quick_sell("lumber", wood, 1.0, 0.8)
+    _check(result.ok and result.units == 39 and result.net_payout == 4680 and result.detail.rare_wood == 0 and wood.wood == 1.5 and payer.cash == 185, "不足40件重算普通木价，零钱留在市场")
+    result = EconomyFacilityAutoUtils.execute_quick_sell("lumber", wood, 1.0, 0.8)
+    _check(not result.ok and wood.wood == 1.5 and payer.cash == 185, "买不起整件木材不扣最后一件")

@@ -409,6 +409,7 @@ static func preview_direct_sell(
 	var _buyers: Dictionary = _ledger["buyers"]
 	var _demands: Array = _ledger["demands"]
 	var _qty_left: int = maxi(_player_qty, 0)
+	var minimum := int(_opts.get("min_unit_price", 0))
 	var _today: int = int(_state.get("last_sim_day", 0))
 
 	# 收集符合条件的活跃需求
@@ -503,6 +504,11 @@ static func preview_direct_sell(
 			bonus = mini(int(_unit_price / 10), int(spare / urgent))
 		if bonus <= 0:
 			urgent = 0
+		# 商队只把达到底价的份额分给这家。低价旧约不占货量，急收加价只覆盖急需的件数。
+		if _unit_price < minimum:
+			if urgent <= 0 or _unit_price + bonus < minimum:
+				continue
+			_take = urgent
 		var _pay: int = _take * _unit_price + urgent * bonus
 		premium += urgent * bonus
 		shortage = maxi(0, shortage - _take)

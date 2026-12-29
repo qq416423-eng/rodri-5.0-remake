@@ -80,6 +80,16 @@ func _exercise() -> void:
     _check("已实际装载", cart.status == "en_route" and not Cart.moving_cart(leader).is_empty())
     if cart.status != "en_route":
         return
+    M.set_moyan_status(market, true)
+    var batch := M.dispatch_batch_order("auto_escort_caravans", market)
+    _check("批量护航绑定真实在途车和护卫", batch.get("count") == 1 and cart.get("escort_uid") == guard.json.uid and guard.json.get("field_order", {}).get("cart_id") == cart.caravan_id)
+    _check("重复护航不重复派队", M.dispatch_batch_order("auto_escort_caravans", market).count == 0)
+    var food: float = guard.json.food_stock_value
+    guard.json.food_stock_value = 0.0
+    M.dispatch_batch_order("recall_low_supply", market)
+    _check("批量休整不覆盖护航令", guard.json.get("field_order", {}).get("action") == "escort" and cart.get("escort_uid") == guard.json.uid)
+    guard.json.food_stock_value = food
+    guard._end_field_order()
     var road := origin + Vector2(220, 0)
     leader.global_position = road
     leader.team_info.combat_power = 100

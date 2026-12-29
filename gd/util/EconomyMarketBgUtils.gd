@@ -293,7 +293,8 @@ static func on_day_pass() -> int:
 	if _today <= _last_day:
 		return 0
 
-	var before: String = _state.get("partnership", {}).get("active", {}).get("phase", "")
+	var initial_trip: Dictionary = _state.get("partnership", {}).get("active", {})
+	var before: String = initial_trip.get("phase", "")
 	var _delta: int = mini(_today - _last_day, C.MAX_CATCHUP_DAYS)
 	var _start_day: int = _today - _delta + 1
 	var _steps: int = 0
@@ -308,8 +309,8 @@ static func on_day_pass() -> int:
 		if _state.has("local_ledgers") or _state.has(EconomyLocalEvolutionUtils.EVO_KEY):
 			EconomyLocalEvolutionUtils.on_day_pass(_state, _d)
 		_steps += 1
-	if before in ["road", "wait"]:
-		var trip: Dictionary = _state.partnership.active
+	if before in ["road", "wait"] and is_same(initial_trip, _state.get("partnership", {}).get("active")):
+		var trip := initial_trip
 		if trip.phase in ["sold", "stalled"]:
 			GlobalMessageInterface.add_message({
 				"content": "%s来信，%s。请到布告栏查看合伙商路。" % [C.LOCATION_LABEL[trip.dest], trip.note],
@@ -359,7 +360,7 @@ static func _simulate_single_day(_state: Dictionary, _day: int, sync_player: boo
 		Purchases.settle_day(_state, _day, sync_player)
 	_settle_local_competition(_state, _day)
 	if _state.has("partnership"):
-		Partnership.on_market(_state, _day, true)
+		Partnership.on_market(_state, _day, true, sync_player)
 	_step4_local_clearing_and_pricing(_state, _day)
 	if _state.has("partnership"):
 		Partnership.on_market(_state, _day, false)
@@ -2833,6 +2834,8 @@ static func compact_state_for_save(_state: Dictionary, _today: int = -1) -> void
 	Stage6Utils.compact_stage6_state(_state, _day)
 	StoryUtils.compact_story_state(_state, _day)
 	EconomyLocalDirectTradeUtils.compact_local_ledgers(_state, _day)
+	if _state.has(EconomySelfCaravanUtils.CARAVANS_KEY):
+		EconomySelfCaravanUtils.compact_settled_caravans(_state)
 	var _p1a_c := EconomyMarketPilot1AUtils.get_pilot_state_readonly(_state)
 	if _p1a_c is Dictionary:
 		_prune_zero_ints(_p1a_c.get("stats_lost", {}))

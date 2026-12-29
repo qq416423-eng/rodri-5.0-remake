@@ -12122,6 +12122,8 @@ func _mod_facility_on_quick_sell(_ft: String) -> void:
             _mod_lumber_mill_wood = float(_res["remaining_stock"])
     var _ok: bool = bool(_res["ok"])
     var _message: String = "商队快售 +%d 德里" % int(_res["net_payout"]) if _ok else "暂无可售库存。"
+    if _res.get("market_cash_capped", false):
+        _message = "商行只够买%d件，收到%d德里。余货留仓。" % [_res.units, _res.net_payout] if _ok else "商行现钱不够，货物已留仓。"
     _mod_facility_show_action_result(_ft, "quick_sell", _ok, _message)
 
 
@@ -12814,7 +12816,9 @@ func _open_commerce_overview_modal(keep_scroll: int = 0) -> void:
         )
         _btn_row.add_child(_b_dir)
         var _recalling: bool = bool(_c.get("recall_requested", false))
-        var _loop_txt: String = "返航召回中" if _recalling else ("自动循环:开" if _loop_on else "自动循环:关")
+        var _loop_txt: String = "自动循环:开" if _loop_on else "自动循环:关"
+        if _recalling:
+            _loop_txt = "回出发地领款" if _c.get("status") == "idle" else "返航召回中"
         var _b_loop := EconomyUiKit.make_variant_button(_loop_txt, EconomyUiKit.BTN_SLATE if _recalling else (EconomyUiKit.BTN_GOLD if _loop_on else EconomyUiKit.BTN_SLATE), Vector2(114, 30))
         _b_loop.add_theme_font_size_override("font_size", 12)
         _b_loop.disabled = _recalling
