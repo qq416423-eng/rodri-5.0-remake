@@ -1,5 +1,7 @@
 # RODRI 5.0 重置版 · 经营支柱版
 
+**[初入大陆 · 新手与回归玩家教学制作任务书](docs/onboarding/README.md)**　2027-01-01 03:30 北京时间　仅方案，未实装。以 `85e74f77` 为源码基线。　[支线剧本](docs/onboarding/02-stories.md) · [成就设计](docs/onboarding/03-achievements.md) · [45 项验收](docs/onboarding/05-acceptance.md)
+
 **[城村供需与地方生计 · 进度与复测](docs/经营支柱-v3/04-城村供需与地方生计.md#当前进度与复测)**　2026-12-29 北京时间核对 `fix/economy-delivery-regressions` 的 `8803301d`。三项交付部分完成，先修直卖地点、背包和地方账。　[自建商队设计](docs/经营支柱-v3/04-城村供需与地方生计.md#自建商队)
 
 [经营设计总纲](docs/经营支柱-v3/README.md)　·　[全部版本与文档](docs/README.md)　·　[历史 M11 下载](docs/README.md#下载与源码)

@@ -1,6 +1,8 @@
 # 罗德里仓库导航
 
-2026-12-28 23:13 北京时间 更新 · [返回当前分支首页](../README.md)
+**[初入大陆 · 新手与回归玩家教学制作任务书](onboarding/README.md)**　2027-01-01 03:30 北京时间　仅方案，未实装。以 `85e74f77` 为源码基线。　[支线剧本](onboarding/02-stories.md) · [成就设计](onboarding/03-achievements.md) · [45 项验收](onboarding/05-acceptance.md)
+
+[返回当前分支首页](../README.md)
 
 ## 下载与源码
 
