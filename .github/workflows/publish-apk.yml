@@ -1,0 +1,21 @@
+name: Publish verified D15 sync APK
+on:
+  push:
+    branches: [downloads/d15-sync-46]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and publish the existing signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat rodri-D15-sync-arm64.apk.part-0 rodri-D15-sync-arm64.apk.part-1 > rodri-D15-sync-arm64.apk
+          echo "0efdd4e0fdf374e87854c93307a13e8c727840c6459103024a34ebaf1215bc77  rodri-D15-sync-arm64.apk" | sha256sum -c -
+          gh release create d15-sync-46 rodri-D15-sync-arm64.apk --prerelease --title "罗德里 D15 同步版 · Android ARM64" --notes "下载 APK 即可安装。版本 46，测试签名。保留 D15 双压力测试和性能优化，更新白糖与干豆图标。自动生成的源码压缩包仅含发布文件。"
