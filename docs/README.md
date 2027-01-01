@@ -1,6 +1,6 @@
 # 罗德里仓库导航
 
-**[初入大陆 · 新手、回归和老玩家教学任务书](onboarding/README.md)**　2027-01-01 21:02 北京时间　仅方案，未实装。源码基线 `85e74f77`。　[支线剧本](onboarding/02-stories.md) · [成就与旧档](onboarding/03-achievements.md) · [60 项验收](onboarding/05-acceptance.md) · [真人观察表](onboarding/playtest.tsv)
+**[初入大陆 · 新手、新功能与回归玩家教学任务书](onboarding/README.md)**　2027-01-02 04:15 北京时间　仅方案，未实装。源码基线 `85e74f77`。　[新功能怎样教](onboarding/07-feature-learning.md) · [60 组玩家问题](onboarding/08-feature-catalog.md) · [支线与对白](onboarding/02-stories.md) · [成就与旧档](onboarding/03-achievements.md) · [72 项验收](onboarding/05-acceptance.md) · [真人观察表](onboarding/playtest.tsv)
 
 [返回当前分支首页](../README.md)
 
