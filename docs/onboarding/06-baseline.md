@@ -1,8 +1,8 @@
 # 06　接手前的游戏调查与回归基线
 
-[回到任务书](README.md) · [接线说明](04-integration.md) · [新功能验收](05-acceptance.md)　｜　2027-01-02 04:15 北京时间
+[回到任务书](README.md) · [接线说明](04-integration.md) · [新功能验收](05-acceptance.md)　｜　2027-01-02 16:01 北京时间
 
-**范围**　本次只读现有游戏、运行现有测试并写策划文件。没有新增游戏逻辑、改测试、改存档格式或制作安装包。以下为源码调查和旧场景实测，不代表新功能已经存在。
+**范围**　本次在 [027ed640](https://github.com/qq416423-eng/rodri-5.0-remake/commit/027ed640022a3156d0963efb449be4582ef217e5) 的任务书上完善支线与操作引导。从[游戏基线到这份任务书](https://github.com/qq416423-eng/rodri-5.0-remake/compare/85e74f774168ebb28a69632adda2ec2a9e3e7591...027ed640022a3156d0963efb449be4582ef217e5)共三次提交、14 个不同文件，均为文档和验收模板。本文新增的是同一分支的源码静态核对，沿用下方游戏基线。本次没有运行 Godot、制作安装包或进行玩家实测。下文的三轮运行记录均来自以前的原游戏调查，不能算新教学通过。
 
 ## 读的是哪一版
 
@@ -14,11 +14,28 @@
 | [dc89d914](https://github.com/qq416423-eng/rodri-5.0-remake/commit/dc89d914) | 返程金、待付策略费、分队改派和缺粮循环 |
 | [85e74f77](https://github.com/qq416423-eng/rodri-5.0-remake/commit/85e74f77) | 产业快售、分号跨日续发、墨言批量护航、选线和存档开销 |
 
-**上一稿复核**　远端现有 50 个分支。[初稿](https://github.com/qq416423-eng/rodri-5.0-remake/commit/76eb686ec6113a005e03fbdea529bab609032310) 后还有 [03556af1](https://github.com/qq416423-eng/rodri-5.0-remake/commit/03556af1f57e41728eadbab2da09c0734ea5d265)（`fix/playable-economy-29`，2027-01-01 03:34:55 北京时间）和 [127a9831](https://github.com/qq416423-eng/rodri-5.0-remake/commit/127a98319a656b554f5f978d9aba2469b425fba3)（APK 分发）。前者和经营分支的共同祖先为 `0b09438a`，此后该支仅变更了启动页、压力测试和两张食物贴图等 5 个文件，没有上述三次经营修复。后者只用于核对发布信息。本稿继续在原任务书所在的 `fix/market-squad-audit` 更新，对照源码仍为 `85e74f77`，没有合并另一条分支。
+**第二稿复核**　当时远端有 50 个分支。[初稿](https://github.com/qq416423-eng/rodri-5.0-remake/commit/76eb686ec6113a005e03fbdea529bab609032310) 后还有 [03556af1](https://github.com/qq416423-eng/rodri-5.0-remake/commit/03556af1f57e41728eadbab2da09c0734ea5d265)（`fix/playable-economy-29`，2027-01-01 03:34:55 北京时间）和 [127a9831](https://github.com/qq416423-eng/rodri-5.0-remake/commit/127a98319a656b554f5f978d9aba2469b425fba3)（APK 分发）。前者和经营分支的共同祖先为 `0b09438a`，此后该支仅变更了启动页、压力测试和两张食物贴图等 5 个文件，没有上述三次经营修复。后者只用于核对发布信息。本稿继续在原任务书所在的 `fix/market-squad-audit` 更新，对照源码仍为 `85e74f77`，没有合并另一条分支。
 
-**本次复核**　2027-01-02 北京时间复核 50 个分支。此前的[任务书重构稿](https://github.com/qq416423-eng/rodri-5.0-remake/commit/e661b9bee10799c7805394ccc3ccb56abaf3fbf2) 后未见更新的游戏源码。沿用同一游戏基线，补查原操作入口、无人值守的结算和地方变化，见 [07](07-feature-learning.md)、[08](08-feature-catalog.md)。所有功能名按这条游戏分支核对，尚未验证公开 APK 是否包含对应实现。
+**新功能稿复核**　2027-01-02 04:15 北京时间的文档记录了对 50 个分支的复核。此前的[任务书重构稿](https://github.com/qq416423-eng/rodri-5.0-remake/commit/e661b9bee10799c7805394ccc3ccb56abaf3fbf2) 后未见更新的游戏源码。沿用同一游戏基线，补查原操作入口、无人值守的结算和地方变化，见 [07](07-feature-learning.md)、[08](08-feature-catalog.md)。所有功能名按这条游戏分支核对，尚未验证公开 APK 是否包含对应实现。
 
 接手时用 `git log -1 --format="%h %ci %s"` 记录工作基线，并查看这之后的游戏代码变更。安装包时间、根目录旧里程碑、文档提交日期都不能替代游戏源码版本。实现前应确认当前分支包含这份修复或相应的新实现。
+
+## 支线落在哪里才不会说错话
+
+**怎样读这张表。** 中间列为已有逻辑，右列为[09 的演出提案](09-threads.md)。游戏里能从原入口走到哪一步，接手者按 [V73–V80](05-acceptance.md) 再实测。脚本存在、人物模板存在和玩家实际看见各是不同的证据。
+
+| 对照位置 | 这条分支能查到的事实 | 写进剧本时怎样处理 |
+|---|---|---|
+| [打听选项](../../gd/util/MarketDialogueMenu.gd#L232)、[村民](../../gd/util/DialogueCustomUtils.gd#L7035)、[商队](../../gd/util/DialogueCustomUtils.gd#L6896)、[费用](../../gd/util/DialogueCustomUtils.gd#L6774) | 选别的货有候选数条件。村民消息可只给方向，商队价分进货和出手。生成回复会触及情报或报价状态 | 「两个豆字」只接玩家已得到的原话。货、来源、方向与时效分开。查教学不重新生成回答 |
+| [车场需求](../../gd/util/EconomyMarketBgUtils.gd#L1292)、[同行出料](../../gd/util/EconomyMarketBgUtils.gd#L1535)、[真实成交](../../gd/util/EconomyMarketBgUtils.gd#L1744)、[车场用料](../../gd/util/EconomyMarketBgUtils.gd#L529) | 两匹布和一块蜡。搭档、补的货和实际供货者不一定相同，蓝旗可以本地现购。完工另有消耗 | 原构思中的两匹布只是起因。界面要照当前整副料和分账写。交货、完工、另买蜡分开，不保证后续买卖 |
+| [周转选择](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L1288)、[垫资原文](../../gd/util/EconomyMarketBgUtils.gd#L2055)、[偿付](../../gd/util/EconomyMarketBgUtils.gd#L434) | 原文说三天后奉还。实际到期还要求对方有足够现金，还后能留 120。达不到就继续等待 | 到期与收钱分开验。注明原文冲突。玩家看本人实收，不能从中读出别家钱箱或额外利息 |
+| [当地见闻](../../gd/util/EconomyCrystalRiverStoryUtils.gd#L1075)、[「细听」](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L1187)、[角色入口](../../gd/game/mwBuild/specialBuild/SpecialBuildInterface.gd#L76) | 同一位置会按地点、剧情和动态条件给不同说话人。原对话展开可能记已听。特殊人物有自己的地点和权限 | 已有织户、摊主、车场或原角色能说的事，不再加一位带路人复述。详见 [04](04-integration.md) |
+| [四户筹资](../../gd/util/EconomyStage5IndustryProjectsUtils.gd#L779)、[下一集](../../gd/util/EconomyStage5IndustryProjectsUtils.gd#L888)、[原卡片](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L1822) | 居民有自己的钱料。棚好以后才有集日记录。上次成交可以为零 | 看见棚不等于有人买。没卖出去也可接住下一场戏，玩家在光村看进度不能就地发烛 |
+| [起运](../../gd/util/EconomyCrystalRiverStoryUtils.gd#L787)、[交付](../../gd/util/EconomyCrystalRiverStoryUtils.gd#L811)、[留灯](../../gd/util/EconomyCrystalRiverStoryUtils.gd#L880)、[原有场景](../../gd/test/EconCrystalRiverPolishTest.gd#L357) | 还要两支香薰蜡烛、运费、可用商路。送到且未用时才按伊莎贝拉状态分话 | 出发、在途与到站分别叙述。保留原角色对白。有没有看过托运剧情都不能代替真正交烛 |
+| [工位](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L1850)、[担保余额](../../gd/util/EconomyStage5IndustryProjectsUtils.gd#L1170)、[出车](../../gd/util/EconomyStage5IndustryProjectsUtils.gd#L1251)、[核算](../../gd/util/EconomyStage5IndustryProjectsUtils.gd#L1264) | 翼村出发时就决定该趟是否独立。看是否损失、卖出量、回款及带回口粮成本与工钱、下次可用款，连续两趟满足才算自立 | 撤保不追改在途车。用真实累计与当前标志说话。老木匠收回账本只是文案，村里不另付红利 |
+| [队长进场](../../gd/game/MWorldScene.gd#L3841)、[三个原操作](../../gd/game/dialogue/MercenaryCommonDialogue.gd#L137)、[选「放人」](../../gd/util/DialogueCustomUtils.gd#L6392)、[按合同分流](../../gd/util/EconomyHireUtils.gd#L406)、[新版尾款](../../gd/util/EconomyStage4MercenaryUtils.gd#L680) | 临期选择放人，立即解除合同、移除对应士兵。新版尾款按结算日付，缺额仍可挂欠。续期与转买断走各自处理 | 纠正旧稿含混的“到期放人”。不把队长提到的潜在雇主当作已经签下的工作，也不把[后端候选](../../gd/util/EconomyStage4MercenaryUtils.gd#L1310)当作当前三个按钮 |
+| [集合与同行](../../gd/util/EconomyStage4MercenaryUtils.gd#L1196)、[到站](../../gd/util/EconomyStage4MercenaryUtils.gd#L1249)、[分队职责](../../gd/game/soldier/MWTeamVillager.gd#L707)、[交粮](../../gd/game/soldier/MWTeamVillager.gd#L954) | 主队护运要同车同货批，途中与到站都有要求。派自己的分队护送或送粮各有原状态 | 玩家需要知道跟哪辆车、哪里算交接。失败据实说明，不能把一次跟错车写成背叛。交粮看同一趟真实转移 |
+| [原剧情](../../gd/game/mwBuild/specialBuild/ModMintInterface.gd#L864)、[委托阶段](../../gd/game/MWorldScene.gd#L4401)、[日结](../../gd/game/MWorldScene.gd#L4545) | 已有委托故事，进度与逐厂结果分开，已有合并消息 | 阿洛接班后让人看哪间厂哪一炉确实运转。旧厂直接接当前结果，别重演拜师或叠第二个通知 |
 
 ## 这些地方会改变设计
 
@@ -96,7 +113,7 @@
 | `EconOrderTest` | 两次都在[城市](../../gd/test/EconOrderTest.gd#L1869)和[村庄](../../gd/test/EconOrderTest.gd#L1987)页签数失败。分别预期 3／2，实际 4／3 | 原界面另有「合伙商路」，与差一页的结果吻合。独立的 `EconOrderBoardUiTest` 本次 31 条通过。应核对实际可见内容和操作，不能为绿灯删合伙页，也不要为教程再加常驻页签 |
 | `EconDispatchDialogueTest` | 两次都缺“分队正在打仗，现在派不了”的说明及返回顶层选项。测试把[分队切到 ATTACK](../../gd/test/EconDispatchDialogueTest.gd#L637)后返回空结果 | [原分队对话](../../gd/game/dialogue/AppointedHeroDialogue.gd#L22)、[派遣条件](../../gd/util/EconomyDispatchUtils.gd#L169)和真实交战时序须同场复核。单凭此测试不能断定实机在战斗中一定能或不能派遣。教学不可绕开原限制 |
 
-## 上一稿补跑的四个场景
+## 第二稿补跑的四个场景
 
 沿用上面的同版本 Godot 4.3 和隔离目录做法。另核 `gd`、`tscn` 与目标源码一致。四场各运行一次。下面只报告已有游戏断言，教程仍未制作。尤其是接续存档场景只有一个通过断言，不能据此推断角色隔离已经覆盖。
 
@@ -113,7 +130,7 @@
 - 本例可核实的是当场报价与实扣一致，测试预期值来自另一套公式。仅凭这四条失败不能断言多扣钱，也不能宣布回话完全正确。V19、V59 仍须取同一份合同的报价、实扣、入队、回话和后续费用逐项重核。示例值不得写死进任何教程。
 - 前两次调查合计 **41 个不同场景、45 次进程运行**。按各场景末次运行计，37 个未报失败断言，4 个合计 9 条失败断言。回归时分清既有失败和新增失败。这里没有任何一条新教程的通过记录。
 
-## 本次新功能教学调查
+## 新功能稿的原游戏调查
 
 **37 个不同的原游戏场景，38 次进程运行。** 26 个补查场景，另复核前稿的 11 个场景。36 个场景无失败断言，1 个两次运行均有失败断言。数据取各场景最后一次输出，运行次数单列。沿用隔离的 Godot 4.3 工程及下方命令，核对了 `gd`、`tscn` 与 `project.godot`。本轮不重复计入前两次的运行次数。
 
@@ -162,7 +179,7 @@
 | [EconTaxTest](../../tscn/test/EconTaxTest.tscn) | 114 | 0 | 0 | 1 |
 | [EconTrade2E2ETest](../../tscn/test/EconTrade2E2ETest.tscn) | 51 | 0 | 0 | 1 |
 
-三轮按场景名去重共 67 个原游戏场景、83 次进程运行。**本轮没有重跑前两轮里所有失败的场景**，不能以本轮只有一项失败声称旧问题已经修复。三份教学回填表都从未验开始。
+三轮按场景名去重共 67 个原游戏场景、83 次进程运行。**第三轮没有重跑前两轮里所有失败的场景**，不能以本轮只有一项失败声称旧问题已经修复。三份教学回填表都从未验开始。
 
 ## 可重跑的最短命令
 

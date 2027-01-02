@@ -1,12 +1,14 @@
 # 08　新功能怎样被发现，又怎样让玩家看见效果
 
-[任务书](README.md) · [实际演法](07-feature-learning.md) · [功能逐项回填](feature-verification.tsv) · [总体验收](05-acceptance.md)　｜　2027-01-02 04:15 北京时间　｜　制作清单，未实装教学
+[任务书](README.md) · [实际演法](07-feature-learning.md) · [功能逐项回填](feature-verification.tsv) · [总体验收](05-acceptance.md)　｜　2027-01-02 16:01 北京时间　｜　制作清单，未实装教学
 
 这张表供制作和复核。D01–D60 是按玩家问题归在一起的 60 组场景，既有新做法，也包含玩家原本熟悉的入口。它们不代表同一个版本新增了六十项功能。每行把玩家的老习惯、可用的新做法、实际后果和反例连在一起。右列指向当前玩法的实现或原测试，不能证明新教程已经接入。引号内可能是**拟写台词**。按钮、数值、权限和事件要在目标版本重新核实。
 
 - **旧入口**优先让原本不会去翻新功能的人发现另一条路。**决定前**优先说清会花什么、失去什么。**结果处**在本人已经遇到变化时讲原因。**主动查**只在询问或本来就已接触相关人物时解释。每项只选最有用的一处先出现，后续结果留在原对象。
 - 同行列出的不同动作都要验。建车、换路线、开循环属于不同决定。已有入口和已有反馈足够好的地方，给证据即可复用。S、H、A 是故事、玩法入口和成就，D 是同一功能怎样在游戏中被玩家发现，不能各做一套引导。
 - 每条至少看一次适用和一次不适用的情形，实际效果要能回到同一笔账、同一对象或可验证的世界状态。遇到无证据、权限不足或尚未找到正式入口的功能，按文末处理。**不得把这张表做成玩家打勾清单。**
+
+**哪几处值得接人物。** [09 分路剧本](09-threads.md)里，D07 让小穗犯一次难，D09、D52 让同行记得上次跟谁做成生意，D28 留给摊主、木匠和酒馆，D39 的失约有机会在下一趟得到另一种结局。D29–D32 等委托先让原故事说完。其余各行都先看原入口能否自己讲清，能用一个摆在眼前的事实说明白，就不要再请人来讲一段。
 
 ## 买货、卖货和离开后的村子
 
@@ -23,9 +25,9 @@
 
 | 主题与首选位置 | 玩家在原来哪里遇到什么 | 新办法和决定前的取舍 | 效果在哪里，什么不算 | 来源举例 |
 |---|---|---|---|---|
-| D07 打听与核实 · 旧入口 | 见村民或商队想问价，连续听见同名货，或者想指定品种 | 「打听行情」按需要问指定货、这一路、最近缺什么。比较免费和付费范围、实际费用。没消息可离开 | 情报册区分时间、来源、方向或报价。两人说同货可以成立。不给真假印章，不将过期消息当现价 | [选项](../../gd/util/MarketDialogueMenu.gd#L232) · [入册](../../gd/util/DialogueCustomUtils.gd#L6906) |
+| D07 打听与核实 · 旧入口 | 见村民或商队想问价，连续听见同名货，或者想指定品种 | 「打听行情」有多种候选才指「问指定货」，另有问这一路、最近缺什么。村民多报方向，商队有买卖价。分清免费、付费核实范围与实扣。没消息可离开 | 情报册区分时间、来源、方向或报价。两人说同货可以成立。不把问来的收货价当进货价，不给真假印章，不将过期消息当现价 | [选项](../../gd/util/MarketDialogueMenu.gd#L232) · [入册](../../gd/util/DialogueCustomUtils.gd#L6906) |
 | D08 行情与行情变化 · 旧入口 | 带货到陌生地方，看到箭头却不知道该看谁的价 | 据点或杂货铺「行情」看已知信息。本地市集「今日货品行情」点货看缘由。对照同一地、货号、买卖方向和日期 | 展示实际能以何价买卖及数量。看涨、旧价、风声都不等于有人愿意全收。没亲见的异地不透底 | [行情](../../gd/game/interface/ws/EconomyMarketInterface.gd#L125) · [本地](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L1126) |
-| D09 紧缺合交、同行、清仓 · 决定前 | 市集缺一件自己手上没有的货，或正好有人清仓 | 在报价卡比较独自交齐、与实际出现的同行合交、买下甩卖批次的总价。写清对方出什么、本人分多少 | 同单查谁先交付、谁实收多少。同行也会先完成。以本人到账计，不把整单赏金和伙伴份额都记给玩家 | [报价卡](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L1232) · [办理](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L1318) |
+| D09 紧缺合交、同行、清仓 · 决定前 | 市集缺一件自己手上没有的货，或正好有人清仓、压货、缺周转钱 | 车场要两匹亚麻布和一块蜡，按原单比较独交、同行实际补哪件及各自分成。清仓看批价。商号周转另查折价接盘、转介邻城、垫资周转 | 同单核收据、先交者和本人实收。无压货不教接盘，转介要亲自交货。垫资本金可能延后归还，到期不等于入账 | [报价卡](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L1232) · [办理](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L1318) · [周转](../../gd/util/EconomyMarketBgUtils.gd#L1983) · [还款](../../gd/util/EconomyMarketBgUtils.gd#L434) |
 | D10 断路急收 · 结果处 | 快速直卖见到「急」，或某趟商队受阻 | 说清缺的是哪地哪种货和当前可交量。只有受影响的未补份额、买家有余款时才按实际报价解释加价 | 回执单列原实收里已经包含的急收加价。缺口补完或撤牌后复查，不能承诺所有卖家、全地图或永久加价 | [缺口](../../gd/util/EconomyLocalDirectTradeUtils.gd#L376) · [上限](../../gd/util/EconomyLocalDirectTradeUtils.gd#L498) · [实收](../../gd/util/MarketDialogueMenu.gd#L330) |
 | D11 订单、执照与急单 · 旧入口 | 玩家继续从杂货铺往别城卖货，想「这一路还有谁付赏钱」 | 有订单的城市布告栏看目的地、期限、件数、押金和执照。原接单条件不够就显示还差哪项。急单单看剩余日数 | 按原目标杂货铺实际交货看进度、返押和赏金。放弃或过期查真实损失。市集急收、普通直卖都不能冒充完成这张订单 | [订单](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L516) · [条件](../../gd/util/EconomyOrderUtils.gd#L374) · [急单](../../gd/util/EconomyOrderUtils.gd#L836) |
 | D12 商队捎货 · 旧入口 | 有余货却不愿绕路，刚好遇到可托货的商队 | 在该队对话看捎哪批、几件、去哪里、抽成和丢货风险。不能让玩家误以为能自选任意货和路线 | 按该单查看是否已经移出背包、是否结款。旧按日结的单与绑定实车的单分开，实车只到站或确认损毁才结 | [报价](../../gd/util/EconomyConsignUtils.gd#L222) · [结算](../../gd/util/EconomyConsignUtils.gd#L317) |
@@ -59,7 +61,7 @@
 | 主题与首选位置 | 玩家在原来哪里遇到什么 | 新办法和决定前的取舍 | 效果在哪里，什么不算 | 来源举例 |
 |---|---|---|---|---|
 | D27 工程、材料与修缮 · 结果处 | 路线耗时、当地项目暂停或原有工程出现修缮需要 | 布告栏「合伙商路 → 产业与工程」。先看现有建议及低成本试法，再核出资、实木、有效状态与修缮条件 | 建设、投入使用、维护分别报。新桥缩短的天数只认实际受益路线报价。既有借款按本债务看余额、到期和实还，不创建贷款按钮 | [项目](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L1627) · [执行](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L2080) · [路线](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L1971) |
-| D28 四户拼棚、灯火与养村 · 主动查 | 德拉当地居民有实际需求，或玩家已到翼村看见缺口 | 在合伙商路看当前可办的裁布、拼棚、托车送蜡、租工位担保工钱。分别说明锁料、工钱、送达及能否撤回 | 先看真实交料和居民使用，再看酒馆收到什么。翼村分清未用担保款、撤回和撤保后实际自立。其他村不冒用专属故事 | [地方卡](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L1822) · [原结果](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L2105) |
+| D28 四户拼棚、灯火与养村 · 主动查 | 德拉当地居民有实际需求，或玩家已到翼村看见缺口 | 「合伙商路」看裁布、四户出资拼棚、翼村担保工钱。德拉赶过一次集才可能托车送两支香薰蜡烛，另付运费。蜡块不行 | 集日零销量也算办过。送达前不演酒馆回话，到店要看谁在。翼村撤回未用担保和撤保后连续两趟合格分开，撤保前已上路那趟不算 | [地方卡](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L1822) · [原结果](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L2105) |
 | D29 炉火传人 · 旧入口 | 原铸钱厂再次收锭、取钱或添料。老厂满足业绩却仍手动 | 「委托」对比手动、自备料回炉汇款、全托管。按当前业绩逐步生效，签一次影响全部自有厂，先说明工钱与保底 | 本厂上次日结列实际调料、成锭、工钱、实汇和停炉原因。跨厂累计业绩不能当成本厂有木。取回印信只改后续操作 | [章节](../../gd/game/mwBuild/specialBuild/ModMintInterface.gd#L855) · [业绩](../../gd/game/MWorldScene.gd#L4401) · [汇款](../../gd/game/MWorldScene.gd#L4525) |
 | D30 铸额与下一炉急铸 · 决定前 | 有铜锭却等铸额，或手头缺现钱 | 「委托 → 市场与铸额」仅在可用城市比较足色与下一炉急铸。显示当前铸额、价格压力、恢复和撤回条件 | 看本城真正铸出的量和之后的恢复变化，实际本地成交才解释补额。发令不算已经铸出，不能教成无限加价 | [说明](../../gd/game/mwBuild/specialBuild/ModMintInterface.gd#L815) · [急铸](../../gd/util/EconomyMintMarket.gd#L60) · [恢复](../../gd/util/EconomyMintMarket.gd#L176) |
 | D31 缺木代购 · 结果处 | 全托管已生效，却因缺燃料停下 | 先看场内可调余量和保底，再问是否「允许缺木时买木」。核本城可售木、钱包留款、价格上限与当天已购量 | 报告这次买到几份、谁付钱、哪间厂用了。缺铜、无可售木、留款或限价挡住时不许诺复工。关闭不撤已买木料 | [开关](../../gd/game/mwBuild/specialBuild/ModMintInterface.gd#L860) · [买木](../../gd/util/EconomyMintMarket.gd#L190) · [使用](../../gd/game/MWorldScene.gd#L4483) |
@@ -74,8 +76,8 @@
 | D35 钱粮、税率与幸福 · 结果处 | 工资日钱包变少，或自己村庄的收入不合预期 | 原队伍信息 → 税收详情 → 经营账本，看欠款是否已经算入。自有村按实际入口找税务官，比较各档税率和幸福变化 | 选择后回村看当前档位，下期看实收。账本不能直接改税，预测不能当已入账。不要向无领地者推税务操作 | [账本](../../gd/game/interface/ws/IncomeDetailInterface.gd#L1) · [税务官](../../gd/game/dialogue/ModTaxOfficerDialogue.gd#L33) · [权限](../../gd/util/EconomyTaxUtils.gd#L65) |
 | D36 加入王国、授封与买村 · 主动查 | 领主拒见、入伙任务进行中，或已有身份想经营一块土地 | 找有资格的原领主或国王看真实条件。分开讲入伙、授封、买村及退国会失去什么。付款前看总价与保留款 | 核实际归属和权限才指出产业入口。宣誓后可能无地可封，不能把加入写成必得村庄或替人退出势力 | [加入](../../gd/game/dialogue/LordDialogueBase.gd#L158) · [买村](../../gd/game/dialogue/LordDialogueBase.gd#L874) |
 | D37 村庄募兵与匀粮 · 旧入口 | 广场人手不足或分队也在当地补员。断粮的人在村里看到匀粮 | 本地市集 → 商队与托管 → 本地募兵池。主队与分队共用名额，按原可招数量计。匀粮是把自己的粮交给村庄 | 列实际新兵、付款、本地剩余。重读不刷新额度。匀粮分列口粮减少、地方变化和关系，自己没粮绝不当救济推荐 | [村募](../../gd/util/MarketDialogueMenu.gd#L447) · [入口](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L2219) · [匀粮](../../gd/util/EconomyDistressUtils.gd#L59) |
-| D38 普通兵、短雇、买断 · 旧入口 | 广场招人太慢，或酒馆有可签佣兵。老队长带来临期合同 | 在同等人数与相同周期下列能立即到位的人、当场费、下次应付、后续养兵及到期安排。比较买断、短雇和慢慢培养 | 签约、实际入队、续雇、到期放人、转买断分开。按本合同版本看钱，不能把新约写得跟普通兵一样便宜或给固定倍数 | [报价](../../gd/util/EconomyHireUtils.gd#L103) · [签约](../../gd/util/EconomyStage4MercenaryUtils.gd#L378) · [对话](../../gd/util/DialogueCustomUtils.gd#L6323) |
-| D39 接别人的护运 · 旧入口 | 玩家习惯找悬赏却暂不想追敌，有真实可接的护运 | 合伙商路「佣兵护运」看自己要去哪集合、跟哪一队、计酬、改道和放弃后果。和雇护卫、派自家分队护车分别解释 | 记录集合、同行、到站和实付。最高报酬不能当作当场收入，协商绕路要看原减费与时限。没有委托不画出空目标 | [护运](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L1869) · [选择](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L2015) |
+| D38 普通兵、短雇、买断 · 旧入口 | 广场招人太慢，或酒馆有可签佣兵。老队长带来临期合同 | 在同等人数与相同周期下列能立即到位的人、当场费、下次应付、后续养兵及到期安排。比较买断、短雇和慢慢培养 | 续雇、当场放人、自然到期、转买断分开。新版提前放人也要算尾款。用本份合同实价和实到人数，不给固定倍数 | [报价](../../gd/util/EconomyHireUtils.gd#L103) · [签约](../../gd/util/EconomyStage4MercenaryUtils.gd#L378) · [对话](../../gd/util/DialogueCustomUtils.gd#L6323) |
+| D39 接别人的护运 · 旧入口 | 玩家习惯找悬赏却暂不想追敌，有真实可接的护运 | 合伙商路「佣兵护运」看自己要去哪集合、跟哪一队、计酬、改道和放弃后果。和雇护卫、派自家分队护车分别解释 | 按同车同货批记录集合、同行、到站和实付。只在终点附近可能领不到钱。绕路看减费和时限，缺委托不画空目标 | [护运](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L1869) · [选择](../../gd/game/interface/ws/EconomyBountyBoardInterface.gd#L2015) · [到站](../../gd/util/EconomyStage4MercenaryUtils.gd#L1249) |
 
 ## 英雄分队、军师与战场
 
@@ -98,7 +100,7 @@
 | D49 跑商小结与本城关系 · 结果处 | 刚做完原杂货铺跨地交易。明明货赚了，钱包却少了 | 小结把买入、卖出、商品差额、期间其他收支分开。跨城盈利时只在原规则实际改变后提示目的城关系，同城当日重复有上限 | 到有杂货铺的城市看「行商」档位。亏本也可完成一趟。同日另一笔不能虚报又加关系，更不能把关系变化说成发现金 | [小结](../../gd/game/interface/ws/EconomyTripSummaryInterface.gd#L4) · [关系](../../gd/util/EconomyTrade2Utils.gd#L346) · [城市](../../gd/game/mwBuild/LocationInfoPanel.gd#L230) |
 | D50 熟客到底便宜在哪 · 结果处 | 本城关系变动后再次租铺、问价、托货或看高阶订单 | 先看当前原报价是否使用了相应城市档位。能证实同条件差额才写「本次按熟客条款」。解释履约、违约和久未往来的影响 | 租金、抽成、核实费和接单资格各查实际适用城市。只变关系没变档，就说关系变化，不说全部东西打折 | [报价](../../gd/game/interface/ws/EconomyShopInterface.gd#L1168) · [实扣](../../gd/util/EconomyShopUtils.gd#L1001) · [待遇](../../gd/util/EconomyTrade2Utils.gd#L306) · [租金](../../gd/util/EconomyShopUtils.gd#L380) · [抽成](../../gd/util/EconomyConsignUtils.gd#L218) · [消息费](../../gd/util/DialogueCustomUtils.gd#L6546) |
 | D51 货性、载具和路上遭遇 · 结果处 | 交易页负重条变色，或携带易坏、沉重货品时路上出现抉择 | 比较马市载具、减货与继续走。看本队负重及移速明细。遇到事件才列当前可选项、所需代价、可否稍后。说明怎样回到原事件 | 载重增加不保证提速，徽章不代表新商队。核本次实扣、货损、士气和情报。不得展示隐藏概率、强行触发事故或保证有兵一定躲过 | [负重](../../gd/game/interface/ws/GoodsExchangeInterface.gd#L239) · [速度](../../gd/game/soldier/TeamInfo.gd#L478) · [物品](../../gd/game/interface/soldier/EquipmentDetailInterface.gd#L83) · [事件](../../gd/game/interface/ws/EconomyRoadEventInterface.gd#L240) · [结果](../../gd/util/EconomyTrade2Utils.gd#L833) |
-| D52 同行竞争与人物记忆 · 结果处 | 织户或车场已有交易，或在相应地点真的遇到蓝旗阿岚 | 从原人物或「细听」查看上次谁交了什么。独交、分交、另找搭档、拒绝各按原事实接话。没有这段经历就从陌生人开始 | 核收据归属、分成、是否已完工。别人先交、其他同行、未付工钱不能套阿岚的故事，复述不付第二次钱 | [分交](../../gd/util/EconomyCrystalRiverStoryUtils.gd#L715) · [酒馆](../../gd/util/EconomyCrystalRiverStoryUtils.gd#L1273) |
+| D52 同行竞争与人物记忆 · 结果处 | 织户或车场已有交易，或在相应地点真的遇到蓝旗阿岚 | 从原人物或「细听」查看上次谁交了什么。独交、分交、另找搭档、拒绝各按原事实接话。没有这段经历就从陌生人开始 | 核收据、分成、修篷完工。蓝旗补货也可能来自当地现购。其他搭手者不能冒名。本人选择影响倾向，未保证下一次伙伴或报价 | [分交](../../gd/util/EconomyCrystalRiverStoryUtils.gd#L715) · [酒馆](../../gd/util/EconomyCrystalRiverStoryUtils.gd#L1273) |
 | D53 熟悉的英雄换了招法 · 主动查 | 只有征伐骑士原对话已满足相应剧情、选项真实出现时，才帮老玩家认出新入口 | 在原对话承接「有人想了解你」。不提醒去旧地点等队伍刷新，不在版本摘要提前剧透人物、结局或坐标 | 看当前本人选择、实际入队和旧档兼容。人在队时不重复招，未满足时不出现隐藏提示 | [真实入口](../../gd/game/MWorldScene.gd#L3288) · [条件](../../gd/game/dialogue/ModHero0003Dialogue.gd#L289) · [旧档](../../gd/data/wsInfo/WSData.gd#L854) |
 | D54 目标追踪与过期 · 旧入口 | 有接过的事却找不回，或队伍、商队、合同塞满屏幕 | 首次明确追踪后在原面板短说「点标题收起，点一行看详情」。关窗回原滚动位置。已满时只在页头提供主动查看 | 同一目标在路单与原追踪区不重复占位。核失效、过日、读档和已折叠情形。展开不重做订单、不改截止时间 | [行详情](../../gd/game/interface/ws/EconomyTrackPanel.gd#L322) · [折叠](../../gd/game/interface/ws/EconomyTrackPanel.gd#L342) · [目标](../../gd/util/EconomyTrackUtils.gd#L1) |
 
@@ -125,6 +127,10 @@
 | 一点就能腾仓复工 | [原选项](../../gd/util/MarketDialogueMenu.gd#L498)在当地有误工原因时打开亚麻布详情，尚未付款或复工 | D06 先问“看看积布和停工缘由”。按 [07 例乙](07-feature-learning.md) 分清仓位、买家没钱和织户缺货。有可能不适合继续买 |
 | 自有村去哪找税务官 | 数据名是村庄厅，当前[地点按钮](../../gd/constant/LocationConstants.gd#L136)显示「铁匠铺」 | D35 用本人可见的按钮名，不指向后台名。不可进就查身份和地点 |
 | 能看见全世界的库存 | [全量盘点](../../gd/util/EconomyInventoryUtils.gd#L1)面向制作者和测试 | 不作为全知地图或玩家查询入口。只列正式对话、调查、订单和本人报告有权知道的信息 |
+
+### 另有原故事时怎样取舍
+
+[水晶之河的原剧本](../../gd/util/EconomyCrystalRiverStoryUtils.gd#L15)里还有宴席分烛、徒弟开铺等写法。**先找玩家在这个版本真正能点的动作。** 只有辅助方法或测试能走的情节不能当作正常教学路径。特别是[六支烛的分配](../../gd/util/EconomyCrystalRiverStoryUtils.gd#L829)与[德拉托车送两支](../../gd/util/EconomyCrystalRiverStoryUtils.gd#L787)分别取证，不能要求先选宴席才能送酒馆。已接入的地方一律保留原人物、条件和结算。本次不要求补做未接入的经济玩法。
 
 ## 每次更新都要逐项核对
 
